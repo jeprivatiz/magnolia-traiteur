@@ -5270,13 +5270,20 @@
      (devis, e-mail, SMS, appel, note, rendez-vous, attribution), elles passent dans « Suivi client » */
   /* un devis parti tout seul laisse la demande ici jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
   const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !dv.some(x => x.demandeId === d.id)));
+  const DMR = { etat: undefined, segId: '' }; /* filtre par règles des Nouvelles opportunités */
   async function demandes(id) {
     if (id) return demande(id);
     const [list0, dv, R0, prods] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), cache.R ? null : api(A + '/site').catch(() => null), cache.produits || api(A + '/produits').catch(() => null)]);
     if (R0) cache.R = R0; if (prods) cache.produits = prods;
     const chiffresDemande = d => { const x = dv.filter(v => v.demandeId === d.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))); const m = x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x[0]; return m ? k4Html(chiffres(m), '#/devis/' + m.id) + `<small>devis n° ${esc(m.numero)}</small>` : (d.lignes || []).length ? k4Html(chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents })) + '<small>estimation du site</small>' : ''; };
     const autoOn = (cache.R || {}).devisAuto !== false;
-    const list = list0.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    /* « 🔎 Filtrer par règles » (Jean-Luc, 2026-12-14) : seules les demandes qui suivent les règles restent (les messages simples ne sont pas filtrés) */
+    if (DMR.etat === undefined) Object.assign(DMR, filtreMem('mg_rg_demandes'));
+    await Promise.all([segmentsCharger(), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
+    const ficheDem = d => d._rg || (d._rg = RG.depuisOpp(opportunite(d, dv), ctxRegles()));
+    DMR.fiches = () => list0.filter(d => d.type !== 'contact' && aTraiter(d, dv)).map(ficheDem);
+    const list = list0.filter(d => !DMR.etat || d.type === 'contact' || RG.tester(ficheDem(d), DMR.etat)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    DMR.n = list0.filter(d => d.type !== 'contact' && aTraiter(d, dv)).length;
     cache.devisL = dv;
     const todo = list.filter(d => aTraiter(d, dv)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todo.includes(d) && !msgs.includes(d));
     badgeNouvelles(todo.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
@@ -5328,12 +5335,14 @@
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Opportunités en cours », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
+      <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
         : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
   demandes.after = id => {
     if (id) return demande.after(id);
+    brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; render(); }));
     $('[data-dasmsok]')?.addEventListener('click', async () => {
@@ -5540,6 +5549,7 @@
   async function suivi() {
     const [dem, devisL, eq, cl, fac, R, prods, rap] = await Promise.all([Promise.all([api(A + '/demandes'), chargerAlertesP()]).then(r => r[0]), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null), api(A + '/actions/rappels').catch(() => [])]);
     if (prods) cache.produits = prods;
+    cache.factures = fac; await Promise.all([segmentsCharger(true), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
     cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
     cache.annuaire = annuaire(cl, dem, devisL, fac);
@@ -5595,11 +5605,14 @@
       : `<p class="cf-none">Aucun client ne correspond à « ${esc(q)} ». Essayez le nom seul, les derniers chiffres du téléphone ou le n° du devis.</p>`;
   }
   const SV = { p: 'all', o: null, f: 'all', s: '', d1: '', d2: '', sel: new Set() };
+  const SVR = { etat: undefined, segId: '' }; /* filtre par règles des Opportunités en cours */
   function suiviDessin() {
     const box = $('#qs'); if (!box) return;
     /* « 📦 Archiver » (Jean-Luc, 2026-12-12) : les fiches archivées (surtout des essais d'avant la mise en ligne) sortent
        de la liste, des compteurs et de la frise ; jamais effacées, on les retrouve avec « Voir les archivées » */
-    const tout = cache.opps || [], all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
+    /* « 🔎 Filtrer par règles » (Jean-Luc, 2026-12-14) : la liste, les compteurs et les onglets ne gardent que les opportunités qui suivent les règles */
+    if (SVR.etat === undefined) Object.assign(SVR, filtreMem('mg_rg_suivi'));
+    const tout0 = cache.opps || [], tout = SVR.etat ? tout0.filter(o => RG.tester(ficheOpp(o), SVR.etat)) : tout0, all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
     const R = (() => { const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = (a, b, c) => new Date(a, b, c).getTime();
       if (SV.p === 'mois') return [D(y, m, 1), D(y, m + 1, 1)]; if (SV.p === 'mprec') return [D(y, m - 1, 1), D(y, m, 1)];
       if (SV.p === 'trim') { const t = m - m % 3; return [D(y, t, 1), D(y, t + 3, 1)]; } if (SV.p === 'an') return [D(y, 0, 1), D(y + 1, 0, 1)];
@@ -5627,7 +5640,7 @@
     const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch;
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
     const nSel = SV.sel.size;
-    box.innerHTML = `<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
+    box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
       <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
@@ -5900,6 +5913,7 @@
   suivi.after = () => {
     suiviDessin();
     const box = $('#qs');
+    brancherBarreRegles(box, SVR, 'mg_rg_suivi', 'Filtrer les opportunités en cours par règles', () => (cache.opps || []).filter(o => !o.d.archive).map(ficheOpp), suiviDessin);
     box.addEventListener('input', e => { if (e.target.matches('[data-qs]')) { SV.s = e.target.value; const p = e.target.selectionStart; suiviDessin(); const i = $('[data-qs]'); i.focus(); i.setSelectionRange(p, p); } });
     box.addEventListener('change', e => {
       if (e.target.matches('[data-qsel]')) { const id = e.target.dataset.qsel; if (e.target.checked) SV.sel.add(id); else SV.sel.delete(id); return suiviDessin(); }
@@ -7825,18 +7839,171 @@
         <div class="cl-f">${[['', `Tous (${(CL.vue ? r.acheteurs : r.tous).toLocaleString('fr-FR')})`], ['importes', `Fichier importé (${r.importes.toLocaleString('fr-FR')})`], ['autres', 'Site et back-office']].map(([k, l]) => `<button type="button" class="qs-own-b${CL.filtre === k ? ' on' : ''}" data-clf="${k}">${l}</button>`).join('')}</div></div>
       ${CL.dernier ? `<div class="okbox cl-remet"><span>🗑 ${CL.dernier.nb.toLocaleString('fr-FR')} contact${CL.dernier.nb > 1 ? 's' : ''} effacé${CL.dernier.nb > 1 ? 's' : ''}.</span><button type="button" class="btn ghost sm" data-clremet>↶ Remettre</button></div>` : ''}<div id="clTable">${tableClients(r)}</div>`);
   }
-  /* écran « Recherche multicritère » (menu de gauche, sous Contacts) : critères + contacts trouvés + envoi SMS / e-mail */
+  /* ---------- recherche par règles des opportunités, façon Teamleader « Ajouter segment » (Jean-Luc, 2026-12-14) ----------
+     3 cases par règle (champ · condition · valeur), « toutes les règles » ou « au moins une », + pour ajouter, 🗑 pour retirer,
+     segments enregistrés (privés ou partagés). Moteur et panneau : public/admin/regles.js ; segments : server/segments.js.
+     Écran Recherche multicritère + bouton « 🔎 Filtrer par règles » des Opportunités en cours et Nouvelles opportunités.
+     Droits : les listes /demandes, /devis, /factures et /regles/affaires ne donnent déjà que ce que la personne peut voir. */
+  const RGS = { segments: null };
+  async function segmentsCharger(force) { if (!RGS.segments || force) RGS.segments = await api(A + '/segments').catch(() => []); return RGS.segments; }
+  /* spécialité d'un produit (le « traiteur » de Teamleader) : sous-rubrique de Saveurs du monde (Buffet indien…), sinon la rubrique */
+  function specDe(slug) {
+    if (!slug) return '';
+    const p = (cache.produits || []).find(x => x.slug === slug || x.id === slug); if (!p) return /^lieu-/.test(slug) ? 'Lieux de réception' : '';
+    const r = (cache.rubriques || []).find(x => x.slug === p.rubrique);
+    return (r?.sous || []).find(x => x.slug === p.sous)?.nom || r?.nom || String(p.rubrique || '').replace(/-/g, ' ');
+  }
+  const ctxRegles = () => ({ tot, factures: cache.factures || [], specDe, canalDe });
+  const ficheOpp = o => o._rg || (o._rg = RG.depuisOpp(o, ctxRegles()));
+  /* listes de valeurs de la 3e case : celles des fiches + équipe, phases, sources connues */
+  function valsRegles(fiches) {
+    const v = {}; for (const c of RG.CHAMPS.flatMap(g => g.champs)) if (c.type === 'liste' || ['horaire', 'lieu', 'ville', 'cp', 'produits', 'societe'].includes(c.id)) v[c.id] = RG.valeurs(fiches, c.id);
+    v.com = RG.valeurs(fiches, 'com', commerciaux());
+    v.phase = RG.valeurs(fiches, 'phase', Object.values(RG.STATUTS)); v.etatDevis = RG.valeurs(fiches, 'etatDevis', [...Object.values(RG.DSTAT), 'Pas de devis']);
+    v.typeClient = RG.valeurs(fiches, 'typeClient', ['Particulier', 'Entreprise']); v.crm = RG.valeurs(fiches, 'crm', ['Nouveau CRM', 'Ancien CRM (Teamleader)']);
+    return v;
+  }
+  /* barre des segments enregistrés : un clic = le segment s'applique */
+  function segmentsHtml(actif) {
+    const L = RGS.segments || [];
+    return `<div class="rg-segs"><span class="rg-segs-t">📁 Mes segments</span>${L.length ? L.map(g => `<span class="rg-seg${actif === g.id ? ' on' : ''}"><button type="button" data-rgseg="${esc(g.id)}" title="${esc(RG.resume(g).join(' · ') || 'Aucune règle')}">${g.prive ? '🔒 ' : '👥 '}${esc(g.nom)}${g.moi ? '' : ` <small>· ${esc(g.auteur || '')}</small>`}</button>${g.modifiable ? `<button type="button" class="rg-seg-x" data-rgsegdel="${esc(g.id)}" title="Effacer ce segment" aria-label="Effacer le segment ${esc(g.nom)}">×</button>` : ''}</span>`).join('') : '<span class="muted sm">Aucun segment enregistré : composez vos règles puis « 💾 Enregistrer le segment ».</span>'}</div>`;
+  }
+  /* cadre « Nom / Segment privé / Enregistrer » (Informations générales de Teamleader) */
+  function segmentFormHtml(segId) {
+    const g = (RGS.segments || []).find(x => x.id === segId), modif = g?.modifiable;
+    return `<div class="rg-save"><label class="rg-nom"><span>Nom du segment</span><input data-rgnom maxlength="80" placeholder="Ex. Mariages de l’été sans acompte" value="${esc(modif ? g.nom : '')}"></label>
+      <label class="rg-prive"><span>Segment privé</span><select data-rgprive><option value="1"${!g || g.prive ? ' selected' : ''}>Oui : moi seul</option><option value="0"${g && !g.prive ? ' selected' : ''}>Non : toute l’équipe</option></select></label>
+      ${modif ? `<button type="button" class="btn sm" data-rgsave="maj">💾 Mettre à jour « ${esc(g.nom)} »</button><button type="button" class="btn ghost sm" data-rgsave="nouveau">+ Enregistrer comme nouveau</button>` : '<button type="button" class="btn sm" data-rgsave="nouveau">💾 Enregistrer le segment</button>'}</div>`;
+  }
+  /* branche segments + enregistrement autour d'un panneau. o = { etat, segId, appliquer(etat, segId) } */
+  function brancherSegments(root, o) {
+    root.addEventListener('click', async e => {
+      const sg = e.target.closest('[data-rgseg]');
+      if (sg) { const g = (RGS.segments || []).find(x => x.id === sg.dataset.rgseg); if (g) o.appliquer(RG.propre(g), g.id); return; }
+      const del = e.target.closest('[data-rgsegdel]');
+      if (del) { const g = (RGS.segments || []).find(x => x.id === del.dataset.rgsegdel); if (!g || !confirm(`Effacer le segment « ${g.nom} » ?${g.prive ? '' : ' Il disparaît aussi pour toute l’équipe.'}`)) return;
+        try { await api(A + '/segments/' + encodeURIComponent(g.id), { method: 'DELETE' }); await segmentsCharger(true); toast('Segment effacé.'); o.appliquer(o.etat, o.segId === g.id ? '' : o.segId); } catch (err) { toast(err.message, true); } return; }
+      const sv = e.target.closest('[data-rgsave]');
+      if (sv) {
+        const nom = $('[data-rgnom]', root)?.value.trim(); if (!nom) { toast('Donnez un nom au segment.', true); $('[data-rgnom]', root)?.focus(); return; }
+        if (!RG.nbRegles(o.etat)) return toast('Complétez au moins une règle (la 3e case) avant d’enregistrer.', true);
+        try { const g = await api(A + '/segments', { method: 'POST', body: { ...(sv.dataset.rgsave === 'maj' ? { id: o.segId } : {}), nom, prive: $('[data-rgprive]', root).value === '1', combi: o.etat.combi, regles: o.etat.regles } });
+          await segmentsCharger(true); toast(`Segment « ${g.nom} » enregistré${g.prive ? ' (privé)' : ' pour toute l’équipe'}.`); o.appliquer(o.etat, g.id); } catch (err) { toast(err.message, true); }
+      }
+    });
+  }
+  /* fenêtre « 🔎 Filtrer par règles » des listes d'opportunités. fiches = fiches à plat de la liste ; appliquer(etat|null, segId) */
+  async function fenetreRegles({ titre, fiches, etat, segId, appliquer }) {
+    await segmentsCharger();
+    const et = RG.propre(etat || RG.etatVide()); let sid = segId || '';
+    const md = document.createElement('div'); md.className = 'modal rg-modal'; md.setAttribute('role', 'dialog'); md.setAttribute('aria-modal', 'true');
+    const vals = valsRegles(fiches);
+    const compte = () => { const n = RG.filtrer(fiches, et).length; const b = $('[data-rgn]', md); if (b) b.innerHTML = `<b>${n.toLocaleString('fr-FR')}</b> opportunité${n > 1 ? 's' : ''} sur ${fiches.length.toLocaleString('fr-FR')} correspondent`; };
+    const dessiner = () => {
+      md.innerHTML = `<div class="modal-in rg-in"><div class="bh"><h2>🔎 ${esc(titre)}</h2><button type="button" class="x" data-close aria-label="Fermer">×</button></div>
+        <div class="rg-corps">${segmentsHtml(sid)}<div class="rg-pan" data-rgpan></div><p class="rg-n-res" data-rgn aria-live="polite"></p>${segmentFormHtml(sid)}</div>
+        <div class="row rg-bas"><button type="button" class="btn" data-rgok>✔ Appliquer le filtre</button><button type="button" class="btn ghost" data-rgraz>✕ Retirer le filtre</button><button type="button" class="btn ghost" data-close>Annuler</button></div></div>`;
+      RG.brancher($('[data-rgpan]', md), et, { vals: () => vals, change: compte }); compte();
+    };
+    document.body.append(md); dessiner();
+    brancherSegments(md, { get etat() { return et; }, get segId() { return sid; }, appliquer: (e2, id) => { Object.assign(et, RG.propre(e2)); sid = id || ''; dessiner(); } });
+    md.addEventListener('click', e => {
+      if (e.target === md || e.target.closest('[data-close]')) return md.remove();
+      if (e.target.closest('[data-rgok]')) { md.remove(); appliquer(RG.nbRegles(et) ? RG.propre(et) : null, RG.nbRegles(et) ? sid : ''); }
+      if (e.target.closest('[data-rgraz]')) { md.remove(); appliquer(null, ''); }
+    });
+  }
+  /* bouton + puces de segments en haut des listes d'opportunités, et bandeau du filtre actif */
+  function barreRegles(F, n, total) {
+    const L = RGS.segments || [];
+    return `<div class="rg-barre"><button type="button" class="btn ghost sm rg-ouvrir${F.etat ? ' on' : ''}" data-rgouvrir>🔎 Filtrer par règles${F.etat ? ` <b>${RG.nbRegles(F.etat)}</b>` : ''}</button>${L.length ? `<span class="rg-segs-mini">${L.slice(0, 12).map(g => `<button type="button" class="qs-chip${F.segId === g.id ? ' on' : ''}" data-rgsegmini="${esc(g.id)}" title="${esc(RG.resume(g).join(' · '))}">${g.prive ? '🔒' : '👥'} ${esc(g.nom)}</button>`).join('')}</span>` : ''}</div>
+      ${F.etat ? `<div class="rg-actif" role="status"><span>🔎 <b>Filtre par règles${F.segId ? ' · ' + esc((L.find(g => g.id === F.segId) || {}).nom || '') : ''}</b> : ${RG.resume(F.etat).map(esc).join(` <i>${F.etat.combi === 'ou' ? 'ou' : 'et'}</i> `)}</span><span class="rg-actif-n"><b>${n}</b> sur ${total}</span><button type="button" class="btn ghost sm" data-rgouvrir>✏ Modifier</button><button type="button" class="btn ghost sm" data-rgretirer>✕ Retirer le filtre</button></div>` : ''}`;
+  }
+  /* F = état du filtre de l'écran (gardé sur cet appareil) ; fiches() = fiches à plat de la liste ; redessine() après changement */
+  function brancherBarreRegles(zone, F, cle, titre, fiches, redessine) {
+    const garder = () => mem.set(cle, JSON.stringify(F.etat ? { etat: F.etat, segId: F.segId } : {}));
+    const appliquer = (etat, segId) => { F.etat = etat; F.segId = etat ? segId || '' : ''; garder(); redessine(); };
+    zone?.addEventListener('click', e => {
+      if (e.target.closest('[data-rgouvrir]')) return fenetreRegles({ titre, fiches: fiches(), etat: F.etat, segId: F.segId, appliquer });
+      if (e.target.closest('[data-rgretirer]')) return appliquer(null, '');
+      const b = e.target.closest('[data-rgsegmini]'); if (!b) return;
+      if (F.segId === b.dataset.rgsegmini) return appliquer(null, '');
+      const g = (RGS.segments || []).find(x => x.id === b.dataset.rgsegmini); if (g) appliquer(RG.propre(g), g.id);
+    });
+  }
+  const filtreMem = cle => { try { const x = JSON.parse(mem.get(cle) || '{}'); return x.etat ? { etat: RG.propre(x.etat), segId: x.segId || '' } : { etat: null, segId: '' }; } catch { return { etat: null, segId: '' }; } };
+
+  /* écran « Recherche multicritère » : les opportunités par règles (nouveau CRM + ancien CRM Teamleader), puis la recherche
+     dans tout le fichier des contacts (critères d'avant, gardés), avec SMS / e-mail aux contacts retenus */
+  const RCH = { etat: null, segId: '', tl: null, page: 1, tri: 'dateEvt', sens: 'desc' };
   async function recherche() {
     if (!CL.multi || CL.vue) { CL.vue = ''; CL.page = 1; CL.sel.clear(); }
     CL.multi = true;
-    const r = await api(urlClients());
-    return page('Recherche multicritère', '<a class="btn ghost" href="#/clients">👥 Liste des contacts</a>', `
-      <div class="df-compte rc-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-rcnb>${Number(r.total).toLocaleString('fr-FR')}</b><span class="df-sur">sur ${Number(r.tous).toLocaleString('fr-FR')}</span></span><button type="button" class="df-raz" data-raz title="Remettre tous les critères à zéro">↺ Recommencer</button></div>
-      <p class="muted sm">Choisissez un ou plusieurs critères : le compteur baisse à chaque critère, la liste des contacts trouvés se met à jour aussitôt, et vous pouvez leur envoyer un SMS ou un e-mail.</p>
-      <div class="cl-bar"><input type="search" placeholder="🔍 Un mot en plus (facultatif) : nom, téléphone, société, ville, métier, remarque…" data-q value="${esc(CL.q)}" aria-label="Mot à chercher"></div>
-      <div id="clMulti">${filtresClients(r.facettes, r.total)}</div><div id="clTable">${tableClients(r)}</div>`);
+    if (!RCH.etat) { const m = filtreMem('mg_rg_recherche'); RCH.etat = m.etat || RG.etatVide(); RCH.segId = m.segId; }
+    if (RCH.tl == null) RCH.tl = mem.get('mg_rg_tl') !== '0';
+    const [r, dem, devisL, fac, prods, rubs, eq] = await Promise.all([api(urlClients()), api(A + '/demandes'), api(A + '/devis'), api(A + '/factures').catch(() => []), cache.produits || api(A + '/produits').catch(() => []), cache.rubriques || api(A + '/rubriques').catch(() => []), cache.equipe || api(A + '/actions/equipe').catch(() => []), segmentsCharger(true)]);
+    cache.produits = prods; cache.rubriques = rubs; cache.factures = fac; if (!cache.equipe) cache.equipe = eq.filter(u => !u.desactive);
+    RCH.affaires = RCH.affaires || await api(A + '/regles/affaires').catch(() => []);
+    const opps = dem.filter(d => d.type !== 'contact').map(d => opportunite(d, devisL));
+    cache.opps = cache.opps || opps;
+    RCH.fiches = [...opps.map(ficheOpp), ...RCH.affaires.map(RG.depuisAffaire)];
+    return page('Recherche multicritère', '<a class="btn ghost" href="#/suivi">📋 Opportunités en cours</a><a class="btn ghost" href="#/clients">👥 Liste des contacts</a>', `
+      <div class="df-compte rc-compte rg-compte" aria-live="polite"><span class="df-cl1">📋 Opportunités retenues</span><span class="df-nbw"><b data-rgnbo>0</b><span class="df-sur" data-rgsuro></span></span><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-rgnbc>0</b></span><button type="button" class="df-raz" data-rgraz title="Remettre les règles à zéro">↺ Recommencer</button></div>
+      <p class="muted sm">Comme dans Teamleader : chaque règle a 3 cases (le champ, la condition, la valeur). Ajoutez autant de règles que vous voulez avec « + », choisissez « toutes les règles » ou « au moins une », et enregistrez la recherche comme segment pour la retrouver en un clic, ici et en haut des opportunités.</p>
+      <section class="box rg-box"><h2>🔎 Règles de recherche</h2>${segmentsHtml(RCH.segId)}<div class="rg-pan" data-rgpan></div>
+        <label class="chk rg-tl"><input type="checkbox" data-rgtl${RCH.tl ? ' checked' : ''}> Chercher aussi dans l’ancien CRM (Teamleader, affaires depuis 2017${RCH.affaires.length ? ' : ' + RCH.affaires.length.toLocaleString('fr-FR') : ''})</label>
+        ${segmentFormHtml(RCH.segId)}</section>
+      <section class="box rg-res-box"><h2>📋 Opportunités trouvées</h2><div data-rgres></div></section>
+      <section class="box rc-contacts" data-bp-ferme="1"><h2>👥 Tous les contacts du fichier : recherche par critères</h2>
+        <p class="muted sm">Pour chercher dans tout le fichier des contacts (même ceux sans opportunité) : métier, département, historique, joignable par SMS ou e-mail…</p>
+        <div class="cl-bar"><input type="search" placeholder="🔍 Un mot en plus (facultatif) : nom, téléphone, société, ville, métier, remarque…" data-q value="${esc(CL.q)}" aria-label="Mot à chercher"><button type="button" class="btn ghost sm" data-raz>↺ Effacer les critères</button></div>
+        <div id="clMulti">${filtresClients(r.facettes, r.total)}</div><div id="clTable">${tableClients(r)}</div></section>`);
   }
-  recherche.after = () => { clients.after('', ''); $('[data-raz]')?.addEventListener('click', () => { CL.k = {}; CL.q = ''; CL.filtre = ''; CL.page = 1; CL.sel.clear(); toast('Critères remis à zéro.'); render(); }); };
+  /* liste des opportunités trouvées (50 par page), envoi SMS / e-mail à leurs contacts */
+  function resultatsRegles() {
+    const zone = $('[data-rgres]'); if (!zone) return;
+    const base = RCH.fiches.filter(f => RCH.tl || f._k !== 'tl'), L = RG.filtrer(base, RCH.etat);
+    const cle = RCH.tri, sens = RCH.sens === 'asc' ? 1 : -1, val = f => { const v = f[cle]; return Array.isArray(v) ? v.join(', ') : v; };
+    L.sort((a, b) => { const x = val(a), y = val(b); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr', { numeric: true })) * sens; });
+    const ids = [...new Set(L.map(f => f._clientId).filter(Boolean))];
+    RCH.ids = ids;
+    const nbo = $('[data-rgnbo]'), nbc = $('[data-rgnbc]');
+    if (nbo && nbo.textContent !== L.length.toLocaleString('fr-FR')) { nbo.textContent = L.length.toLocaleString('fr-FR'); const c = nbo.closest('.df-compte'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    if (nbc) nbc.textContent = ids.length.toLocaleString('fr-FR'); const sur = $('[data-rgsuro]'); if (sur) sur.textContent = 'sur ' + base.length.toLocaleString('fr-FR');
+    const N = 50, pages = Math.max(1, Math.ceil(L.length / N)); RCH.page = Math.min(Math.max(1, RCH.page), pages);
+    const vue = L.slice((RCH.page - 1) * N, RCH.page * N);
+    const th = (k, l, cls = '') => `<th class="cl-th${cls ? ' ' + cls : ''}${RCH.tri === k ? ' on' : ''}"><button type="button" data-rgtri="${k}">${l}<span class="cl-fl">${RCH.tri === k ? (RCH.sens === 'asc' ? '▲' : '▼') : '▲▼'}</span></button></th>`;
+    const envoi = peut('diffusion') && ids.length ? `<div class="cl-env rg-env"><p>👥 <b>${ids.length.toLocaleString('fr-FR')}</b> contact${ids.length > 1 ? 's' : ''} retenu${ids.length > 1 ? 's' : ''}<small>les clients de ces opportunités (désinscrits et « ne pas contacter » jamais comptés à l’envoi)</small></p><button type="button" class="btn" data-rgenv="sms">💬 Envoyer un SMS</button><button type="button" class="btn or" data-rgenv="email">✉️ Envoyer un e-mail</button></div>` : '';
+    zone.innerHTML = `${envoi}<div class="table rg-table"><table><thead><tr>${th('client', 'Client')}${th('evt', 'Événement')}${th('dateEvt', 'Date')}${th('invites', 'Invités', 'n')}${th('ville', 'Lieu / ville')}${th('com', 'Commercial')}${th('phase', 'Phase')}${th('ttc', 'Montant TTC', 'n')}</tr></thead><tbody>
+      ${vue.map(f => `<tr${f._lien ? ` data-href="${esc(f._lien)}"` : ''}><td><b>${esc(f.client || '—')}</b>${f.societe ? `<small>🏢 ${esc(f.societe)}</small>` : ''}${f._k === 'tl' ? '<small class="rg-tlb">ancien CRM</small>' : ''}</td><td>${esc(f.evt || '—')}${f.titre && f._k === 'tl' ? `<small>${esc(f.titre)}</small>` : ''}</td><td class="nw">${f.dateEvt ? dateFr(f.dateEvt) : '—'}</td><td class="n">${f.invites ?? ''}</td><td>${esc((f.lieu || [])[0] || [f.cp, f.ville].filter(Boolean).join(' '))}</td><td>${esc(f.com || '—')}</td><td><span class="pill">${esc(f.phase || '')}</span></td><td class="n nw">${f.ttc != null ? eurosRond(f.ttc) : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune opportunité ne correspond à ces règles.</td></tr>'}</tbody></table></div>
+      ${L.length > N ? `<div class="cl-pages"><button type="button" class="btn ghost sm" data-rgp="-1"${RCH.page <= 1 ? ' disabled' : ''}>‹ Précédentes</button><span>${((RCH.page - 1) * N + 1).toLocaleString('fr-FR')} à ${Math.min(L.length, RCH.page * N).toLocaleString('fr-FR')} sur ${L.length.toLocaleString('fr-FR')}</span><button type="button" class="btn ghost sm" data-rgp="1"${RCH.page >= pages ? ' disabled' : ''}>Suivantes ›</button></div>` : ''}`;
+  }
+  function envoyerAuxRegles(canal) {
+    let st = {}; try { st = JSON.parse(mem.get(DFK(canal)) || '{}') || {}; } catch { /* */ }
+    st.mode = 'recherche'; st.recherche = { ids: RCH.ids || [], resume: ['Opportunités : ' + (RG.resume(RCH.etat).join(RCH.etat.combi === 'ou' ? ' ou ' : ' et ') || 'toutes')], multi: true };
+    mem.set(DFK(canal), JSON.stringify(st));
+    location.hash = '#/clients/' + canal;
+  }
+  recherche.after = () => {
+    clients.after('', '');
+    $('[data-raz]')?.addEventListener('click', () => { CL.k = {}; CL.q = ''; CL.filtre = ''; CL.page = 1; CL.sel.clear(); toast('Critères des contacts remis à zéro.'); render(); });
+    const garder = () => mem.set('mg_rg_recherche', JSON.stringify({ etat: RCH.etat, segId: RCH.segId }));
+    const pan = $('[data-rgpan]'); if (!pan) return;
+    const vals = valsRegles(RCH.fiches);
+    RG.brancher(pan, RCH.etat, { vals: () => vals, change: () => { RCH.page = 1; garder(); resultatsRegles(); } });
+    const box = $('.rg-box');
+    brancherSegments(box, { get etat() { return RCH.etat; }, get segId() { return RCH.segId; }, appliquer: (e2, id) => { RCH.etat = RG.propre(e2); RCH.segId = id || ''; RCH.page = 1; garder(); render(); } });
+    $('[data-rgtl]')?.addEventListener('change', e => { RCH.tl = e.target.checked; mem.set('mg_rg_tl', RCH.tl ? '1' : '0'); RCH.page = 1; resultatsRegles(); });
+    $('[data-rgraz]')?.addEventListener('click', () => { RCH.etat = RG.etatVide(); RCH.segId = ''; RCH.page = 1; garder(); toast('Règles remises à zéro.'); render(); });
+    const zone = $('[data-rgres]');
+    zone.addEventListener('click', e => {
+      const t = e.target.closest('[data-rgtri]'); if (t) { const k = t.dataset.rgtri; if (RCH.tri === k) RCH.sens = RCH.sens === 'asc' ? 'desc' : 'asc'; else { RCH.tri = k; RCH.sens = ['client', 'evt', 'ville', 'com', 'phase'].includes(k) ? 'asc' : 'desc'; } return resultatsRegles(); }
+      const p = e.target.closest('[data-rgp]'); if (p) { RCH.page += +p.dataset.rgp; resultatsRegles(); return zone.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      const env = e.target.closest('[data-rgenv]'); if (env) return envoyerAuxRegles(env.dataset.rgenv);
+      const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a,button')) location.hash = tr.dataset.href;
+    });
+    resultatsRegles();
+  };
   /* grand compteur collant de l'écran Recherche multicritère (Jean-Luc, 2026-12-01) */
   function majCompteRecherche(total) {
     const b = $('[data-rcnb]'); if (!b) return;

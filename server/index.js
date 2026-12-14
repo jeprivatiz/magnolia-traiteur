@@ -2918,6 +2918,8 @@ ${texteAppel}`;
   const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, log });
   app.locals.deroulesTour = DEROULES.tour;
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
+  /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
+  require('./segments').routes(A, { store, wrap, json, sameSite, audit, affairesVisibles });
   const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
   app.locals.bilanAds = BILAN_ADS;
   app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
@@ -5153,6 +5155,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* mode « recherche » : les contacts trouvés par la recherche multicritère de la liste Contacts (mêmes filtres, côté serveur) */
   const rechercheDe = b => { const r = b && typeof b === 'object' ? b : {}, k = {}; for (const x of CRIT_CLIENTS) if (r.k?.[x]) k[x] = s(r.k[x], 80); return { q: s(r.q, 80), filtre: ['importes', 'autres'].includes(r.filtre) ? r.filtre : '', vue: r.vue === 'clients' ? 'clients' : '', k }; };
   async function idsRecherche(b) {
+    /* contacts des opportunités trouvées par la recherche par règles (Jean-Luc, 2026-12-14) : liste d'identifiants */
+    if (Array.isArray(b?.ids)) return new Set(b.ids.slice(0, 100000).map(x => String(x).slice(0, 80)));
     const r = rechercheDe(b), { items } = await annuaireServeur();
     let l = filtrerCriteres(filtrerClients(items, r.q), r.k);
     if (r.vue === 'clients') l = l.filter(a => a.acheteur);
