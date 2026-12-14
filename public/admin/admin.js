@@ -624,6 +624,38 @@
         : '<p class="ech-vide">✓ Aucun déroulé en attente d’envoi.</p>'}
       ${att.length ? `<details class="ech-att"${att.some(d => echJours(d.echeanceDeroule, L.aujourdhui) >= 0) ? ' open' : ''}><summary>⏳ ${att.length} client${att.length > 1 ? 's attendent' : ' attend'} encore ${att.length > 1 ? 'leur' : 'son'} bon de commande</summary><p class="muted sm">Le déroulé sera prêt ici dès que le bon sera rempli.</p><div class="ech-l">${att.map(d => `<a class="ech-r ech-r-att" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}</div><span class="btn sm ghost">📋 Remplir le bon ›</span></a>`).join('')}</div></details>` : ''}</section>`;
   }
+  /* 🚨 Changement de régisseur / de personnel (Jean-Luc, 2026-12-14) : message pré-rédigé au client, on tape le nom et le portable du remplaçant,
+     SMS et/ou e-mail cochés, on relit, puis « Envoyer au client » (rien ne part sans ce clic). Déroulé et bon de commande mis à jour, historique client noté. */
+  function drChangement(e) {
+    if (!e) return;
+    const url = `${A}/deroules/envois/${encodeURIComponent(e.id)}/changement`;
+    const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Changement de régisseur ou de personnel');
+    m.innerHTML = `<form class="modal-in dr-chgm"><h2>🚨 Changement de régisseur / de personnel</h2>
+      <p class="muted sm">Client : <b>${esc(e.nomClient || '—')}</b>${e.date ? ' · ' + esc(dateFr(e.date, { weekday: 'long', day: 'numeric', month: 'long' })) : ''}${e.lieu ? ' · ' + esc(e.lieu) : ''}${e.regisseur ? `<br>Régisseur actuel : <b>${esc(e.regisseur)}</b>${e.telRegisseur ? ' · ' + esc(e.telRegisseur) : ''}` : ''}</p>
+      <label>Qui change ?<select name="role"><option value="regisseur">🎩 Le régisseur</option><option value="personnel">🤵 Le personnel (la personne en charge de l’événement)</option></select></label>
+      <div class="g2"><label>Nom de la personne qui prend le relais<input name="nom" required placeholder="Prénom NOM" autocomplete="off"></label><label>Son portable<input name="tel" type="tel" required placeholder="06 12 34 56 78"></label></div>
+      <div class="row"><label class="chk"><input type="checkbox" name="sms"${e.tel ? ' checked' : ' disabled'}> 💬 SMS${e.tel ? ' au ' + esc(e.tel) : ' (pas de portable)'}</label><label class="chk"><input type="checkbox" name="email"${e.email ? ' checked' : ' disabled'}> ✉️ E-mail${e.email ? ' à ' + esc(e.email) : ' (pas d’e-mail)'}</label></div>
+      <label>💬 SMS <small class="muted" data-chgn></small><textarea name="texteSms" rows="3"></textarea></label>
+      <label>✉️ E-mail <small class="muted">(avec un bouton pour revoir son déroulé)</small><textarea name="texteEmail" rows="9"></textarea></label>
+      <p class="muted sm">Le message se remplit tout seul quand vous tapez le nom et le portable ; vous pouvez le retoucher. Pour un changement de régisseur, le déroulé du client${e.devisId ? ' et le bon de commande prennent' : ' prend'} le nouveau nom. C’est noté dans l’historique du client.</p>
+      <div class="row df-cf"><button type="button" class="btn ghost" data-non>Annuler</button><button type="submit" class="btn dr-urg">📨 Envoyer au client</button></div></form>`;
+    document.body.append(m);
+    const f = m.querySelector('form'), touche = { texteSms: false, texteEmail: false }, fermer = () => m.remove();
+    const compte = () => { const n = f.texteSms.value.length; m.querySelector('[data-chgn]').textContent = `· ${n} caractères${n > 160 ? ` (${Math.ceil(n / 153)} SMS)` : ' (1 SMS)'}`; };
+    let t = 0; const maj = () => { clearTimeout(t); t = setTimeout(async () => { try { const r = await api(url, { method: 'POST', body: { apercu: true, role: f.role.value, nom: f.nom.value, tel: f.tel.value } }); if (!touche.texteSms) f.texteSms.value = r.texteSms; if (!touche.texteEmail) f.texteEmail.value = r.texteEmail; compte(); } catch (x) { toast(x.message, true); } }, 250); };
+    f.texteSms.addEventListener('input', () => { touche.texteSms = true; compte(); }); f.texteEmail.addEventListener('input', () => { touche.texteEmail = true; });
+    ['nom', 'tel'].forEach(k => f[k].addEventListener('input', maj)); f.role.addEventListener('change', () => { touche.texteSms = touche.texteEmail = false; maj(); });
+    maj(); f.nom.focus();
+    m.addEventListener('click', ev => { if (ev.target === m || ev.target.closest('[data-non]')) fermer(); });
+    f.addEventListener('submit', async ev => { ev.preventDefault();
+      if (!f.sms.checked && !f.email.checked) return toast('Cochez SMS, e-mail, ou les deux.', true);
+      const canaux = [f.sms.checked && 'SMS', f.email.checked && 'e-mail'].filter(Boolean).join(' et ');
+      if (!(await confirmer(`<h2>Envoyer le changement au client ?</h2><p>${esc(e.nomClient || 'Le client')} recevra ce message par <b>${canaux}</b> : nouveau contact <b>${esc(f.nom.value)}</b>, ${esc(f.tel.value)}.</p>`, '📨 Oui, envoyer', 'Non, relire encore'))) return;
+      const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+      try { const r = await api(url, { method: 'POST', body: { role: f.role.value, nom: f.nom.value, tel: f.tel.value, sms: f.sms.checked, email: f.email.checked, texteSms: f.texteSms.value, texteEmail: f.texteEmail.value } });
+        fermer(); toast(`Client prévenu${r.resultat.smsOk ? ' par SMS' : ''}${r.resultat.emailOk ? (r.resultat.smsOk ? ' et' : ' par') + ' e-mail' : ''}${r.brevo ? '' : ' (mode essai : rien n’est vraiment parti)'}. Déroulé mis à jour.`); render(); }
+      catch (x) { toast(x.message, true); bt.disabled = false; } });
+  }
   async function deroules(id, sub) {
     DR.d = await api(A + '/deroules');
     if (id === 'm' && sub) return drModele(sub);
@@ -670,8 +702,8 @@
   function drEnvoyes() {
     const E = DR.d.envois, couleur = { envoye: 'var(--or)', vu: '#0b79a8', accepte: 'var(--vert-ok)', annule: 'var(--gris)' };
     return page('📋 Déroulés clients', '', `${drOnglets('e')}${E.length ? `<div class="table"><table><thead><tr><th>Client</th><th>Lieu</th><th>Événement</th><th>État</th><th>Envoyé</th><th></th></tr></thead><tbody>
-      ${E.map(e => `<tr><td><b>${esc(e.nomClient || '—')}</b>${e.devisNumero ? `<br><a class="sm" href="#/devis/${esc(e.devisId)}">Devis ${esc(e.devisNumero)}</a>` : ''}</td><td>${esc(e.lieu || '—')}</td><td class="nw">${e.date ? dateFr(e.date) : '—'}${e.cautionCents ? `<br><small class="muted">caution ${euros(e.cautionCents)}</small>` : ''}</td>
-        <td><span class="pill" style="--c:${couleur[e.statut] || 'var(--gris)'}">${esc(DR.d.statuts[e.statut] || e.statut)}</span>${e.reponse ? `<br><small>par ${esc(e.reponse.nom)} le ${dateH(e.accepteLe)}</small>${e.reponse.commentaire ? `<br><small class="dr-com">💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}` : ''}${e.rappelLe ? '<br><small class="muted">🔔 rappel envoyé le ' + dateH(e.rappelLe) + '</small>' : ''}${e.reponse?.commentaire ? `<br><small>💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}</td>
+      ${E.map(e => `<tr><td><b>${esc(e.nomClient || '—')}</b>${e.devisNumero ? `<br><a class="sm" href="#/devis/${esc(e.devisId)}">Devis ${esc(e.devisNumero)}</a>` : ''}${e.statut !== 'annule' ? `<br><button class="btn sm dr-urg" type="button" data-drchg="${esc(e.id)}" title="Prévenir le client d’un changement de régisseur ou de personnel">🚨 Changement de régisseur / personnel</button>` : ''}</td><td>${esc(e.lieu || '—')}</td><td class="nw">${e.date ? dateFr(e.date) : '—'}${e.cautionCents ? `<br><small class="muted">caution ${euros(e.cautionCents)}</small>` : ''}</td>
+        <td><span class="pill" style="--c:${couleur[e.statut] || 'var(--gris)'}">${esc(DR.d.statuts[e.statut] || e.statut)}</span>${e.reponse ? `<br><small>par ${esc(e.reponse.nom)} le ${dateH(e.accepteLe)}</small>${e.reponse.commentaire ? `<br><small class="dr-com">💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}` : ''}${e.rappelLe ? '<br><small class="muted">🔔 rappel envoyé le ' + dateH(e.rappelLe) + '</small>' : ''}${(e.changements || []).map(c => `<br><small class="dr-chg">🚨 ${c.role === 'personnel' ? 'Personnel' : 'Régisseur'} changé le ${dateH(c.at)} : <b>${esc(c.nom)}</b> ${esc(c.tel)} (${[c.smsOk && 'SMS', c.emailOk && 'e-mail'].filter(Boolean).join(' + ')}, par ${esc(c.par || '—')})</small>`).join('')}${e.reponse?.commentaire ? `<br><small>💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}</td>
         <td class="nw sm">${dateH(e.createdAt)}<br><small class="muted">par ${esc(e.par || '—')}</small></td>
         <td class="nw"><a class="btn ghost sm" href="${esc(e.lien)}" target="_blank" rel="noopener">👁 Voir</a>${e.statut !== 'annule' && !e.reponse ? `<button class="btn ghost sm" type="button" data-drrenv="${esc(e.id)}">↻ Renvoyer</button><button class="btn ghost sm" type="button" data-dran="${esc(e.id)}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun déroulé envoyé pour l’instant.</p><p class="sm">Ouvrez un devis et cliquez sur « 📋 Envoyer le déroulé ».</p></div>'}`);
   }
@@ -754,6 +786,7 @@
       e.target.disabled = false;
     });
     /* envoyés */
+    $$('[data-drchg]').forEach(b => b.addEventListener('click', () => drChangement(DR.d.envois.find(x => x.id === b.dataset.drchg))));
     $$('[data-drrenv]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.drrenv)}/renvoyer`, { method: 'POST', body: {} }); toast('Déroulé renvoyé.'); } catch (x) { toast(x.message, true); } b.disabled = false; }));
     $$('[data-dran]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Son lien affichera « déroulé annulé ».</p>', 'Annuler le déroulé'))) return; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.dran)}`, { method: 'DELETE' }); render(); } catch (x) { toast(x.message, true); } }));
     /* envoyer : « ⇩ Transférer les informations » d'un devis ou de son bon de préparation (Jean-Luc, 2026-12-13) */

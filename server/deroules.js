@@ -299,6 +299,38 @@ const smsTexte = (e, lien, rappel = false) => rappel
   ? `Magnolia Traiteur : votre evenement approche, merci de lire et accepter le deroule${e.lieu ? ' (' + e.lieu + ')' : ''} : ${lien}`
   : `Magnolia Traiteur : voici le deroule de votre evenement${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' du ' + e.date.split('-').reverse().join('/') : ''}, a lire et accepter : ${lien}`;
 
+/* ---------- 🚨 changement de régisseur / de personnel (Jean-Luc, 2026-12-14) ----------
+   Imprévu de dernière minute : message pré-rédigé au client (SMS et/ou e-mail), on tape seulement le nom et le portable du remplaçant.
+   SMS court (1 SMS dans la plupart des cas) avec le lien du site ; e-mail plus rassurant. Envoyé seulement après le clic de l'équipe. */
+const ROLES_CHANGEMENT = { regisseur: 'Régisseur', personnel: 'Personnel (responsable de l’événement)' };
+const prenomDe = n => String(n || '').trim().split(/\s+/)[0] || '';
+const jjmm = d => estDate(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+function smsChangement(e = {}, { role = 'regisseur', nom = '', tel = '' } = {}) {
+  const p = prenomDe(e.nomClient), qui = role === 'personnel' ? 'la personne en charge de votre événement change' : 'votre régisseur change';
+  return `Bonjour${p ? ' ' + p : ''}, suite à un imprévu, ${qui}. ${e.date ? 'Pour le ' + jjmm(e.date) + ', c' : 'C'}ontactez désormais ${nom || '[nom]'} au ${tel || '[portable]'}. magnoliatraiteur.fr`;
+}
+function emailChangement(e = {}, { role = 'regisseur', nom = '', tel = '' } = {}) {
+  const p = prenomDe(e.nomClient), qui = role === 'personnel' ? 'la personne en charge de votre événement a changé' : 'votre régisseur a changé';
+  return `Bonjour${p ? ' ' + p : ''},\n\nSuite à un imprévu, ${qui}${e.date ? ' pour votre événement du ' + dateLongue(e.date) : ''}${e.lieu ? ' à ' + e.lieu : ''}.\n\nVotre contact est désormais ${nom || '[nom]'}, joignable au ${tel || '[portable]'}. ${nom ? nom.split(' ')[0] : 'Cette personne'} a toutes les informations de votre déroulé et s’occupera de votre événement comme prévu.\n\nNous restons bien sûr à votre disposition pour toute question.\n\nL’équipe Magnolia Traiteur`;
+}
+function emailChangementHtml({ texte = '', R = {}, siteUrl = '', lien = '' }) {
+  const M = coordMagnolia(R, siteUrl);
+  const corps = String(texte).split(/\n{2,}/).map(par => `<p style="margin:0 0 12px">${esc(par).replace(/\n/g, '<br>')}</p>`).join('');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#efe9dc;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;color:#22312a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9dc;padding:24px 10px"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:6px">
+<tr><td style="padding:24px 30px 14px;border-bottom:3px solid #b08a4f"><img src="${esc(M.logo)}" alt="" width="50" style="vertical-align:middle"> <span style="font-family:Georgia,serif;font-size:22px;color:#1d3b2f;vertical-align:middle">${esc(M.nomM)}</span></td></tr>
+<tr><td style="padding:20px 30px 6px;font-size:15px;line-height:1.6">${corps}<!--signature--></td></tr>
+${lien ? `<tr><td style="padding:10px 30px 26px" align="center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:15px">📋 Revoir mon déroulé</a></td></tr>` : ''}
+</table></td></tr></table></body></html>`;
+}
+/* le nom et le téléphone de l'ancien régisseur remplacés dans le texte du déroulé (la page du client montre le nouveau) */
+function remplacerDansTexte(texte, avant = [], apres = []) {
+  let t = String(texte || '');
+  avant.forEach((a, i) => { const v = String(a || '').trim(); if (v.length >= 3 && apres[i]) t = t.split(v).join(apres[i]); });
+  return t;
+}
+
 /* ---------- accès au lieu (Jean-Luc, 2026-12-13) : Google Maps, parkings à proximité, QR code et lien à partager aux invités ---------- */
 const ouChercher = e => [e.lieu, e.adresse].filter(Boolean).join(', ');
 const mapsLien = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
@@ -662,6 +694,42 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     await store.set('deroulesEnvois/' + x.id, { ...x, envois: [...(x.envois || []), envoi].slice(-20) });
     res.json({ ok: true, resultat: envoi });
   }));
+  /* 🚨 changement de régisseur / de personnel : SMS et/ou e-mail au client, déroulé et bon de commande mis à jour, noté dans l'historique */
+  A.post('/deroules/envois/:id/changement', sameSite, json, wrap(async (req, res) => {
+    const x = await store.get('deroulesEnvois/' + req.params.id);
+    if (!x || x.statut === 'annule') return res.status(404).json({ error: 'Déroulé introuvable ou annulé.' });
+    const b = req.body || {}, role = b.role === 'personnel' ? 'personnel' : 'regisseur';
+    const nom = nomPropre(ligne(b.nom, 120)) || ligne(b.nom, 120), tel = ligne(b.tel, 40);
+    /* textes pré-rédigés pour la fenêtre (rien n'est envoyé) */
+    if (b.apercu) return res.json({ ok: true, texteSms: smsChangement(x, { role, nom, tel }), texteEmail: emailChangement(x, { role, nom, tel }) });
+    if (!nom || !tel) return res.status(400).json({ error: 'Indiquez le nom et le portable de la personne qui prend le relais.' });
+    const parSms = b.sms !== false, parEmail = b.email !== false;
+    if (!(parSms && x.tel) && !(parEmail && isEmail(x.email))) return res.status(400).json({ error: 'Cochez SMS ou e-mail (le client doit avoir un portable ou un e-mail sur le déroulé).' });
+    const v = { role, nom, tel };
+    const tSms = str(b.texteSms, 600) || smsChangement(x, v), tMail = str(b.texteEmail, 6000) || emailChangement(x, v);
+    if (/\[(nom|portable)\]/.test(tSms + tMail)) return res.status(400).json({ error: 'Le message contient encore [nom] ou [portable] : complétez-le.' });
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {}, lien = SITE + '/deroule/' + x.token;
+    const r = { at: new Date().toISOString(), par: req.ctx.name || '', role, nom, tel, avant: { nom: x.regisseur || '', tel: x.telRegisseur || '' }, test: !brevo.live };
+    if (parEmail && isEmail(x.email)) {
+      const html = emailChangementHtml({ texte: tMail, R, siteUrl: SITE, lien });
+      const o = await brevo.sendEmail({ signature: req.ctx, to: x.email, name: x.nomClient, replyTo: req.ctx.email || E.email || R.email, subject: role === 'personnel' ? 'Changement de contact pour votre événement' : 'Changement de régisseur pour votre événement', html: signer ? await signer(html, { signature: req.ctx }) : html, text: tMail }).catch(er => ({ error: er.message }));
+      r.email = x.email; r.emailOk = !o?.error && !o?.skipped; if (!r.emailOk) r.erreur = o?.error || o?.skipped || '';
+    }
+    if (parSms && x.tel) {
+      const o = await brevo.sendSms({ to: x.tel, content: tSms }).catch(er => ({ error: er.message }));
+      r.sms = x.tel; r.smsOk = !o?.error && !o?.skipped; if (!r.smsOk) r.erreur = [r.erreur, o?.error || o?.skipped].filter(Boolean).join(' · ');
+    }
+    if (!r.emailOk && !r.smsOk) return res.status(502).json({ error: 'Le message n’est pas parti : ' + (r.erreur || 'erreur d’envoi') + '.' });
+    r.texteSms = r.smsOk ? tSms : ''; r.texteEmail = r.emailOk ? tMail : '';
+    const x2 = { ...x, changements: [...(x.changements || []), r].slice(-20) };
+    if (role === 'regisseur') Object.assign(x2, { regisseur: nom, telRegisseur: tel, texte: remplacerDansTexte(x.texte, [x.telRegisseur, x.regisseur], [tel, nom]) });
+    await store.set('deroulesEnvois/' + x.id, x2);
+    /* le bon de commande suit : le nouveau régisseur remplace l'ancien (Bon de commande › Équipe) */
+    if (role === 'regisseur' && x.devisId) { const bon = await store.get('prepas/' + x.devisId).catch(() => null); if (bon) await store.set('prepas/' + x.devisId, { ...bon, regisseurs: [{ nom, tel, email: '' }], updatedAt: r.at, majPar: req.ctx.name || '' }); }
+    await noterClient(x.clientId, `🚨 Changement de ${role === 'personnel' ? 'personnel' : 'régisseur'} annoncé au client par ${[r.smsOk && 'SMS', r.emailOk && 'e-mail'].filter(Boolean).join(' et ')} : ${r.avant.nom ? r.avant.nom + ' → ' : ''}${nom} (${tel})`, req.ctx.name);
+    audit(req.ctx, `changement de ${role === 'personnel' ? 'personnel' : 'régisseur'} envoyé au client`, 'deroulesEnvois/' + x.id, `${x.nomClient} · ${nom} ${tel}`);
+    res.json({ ok: true, resultat: r, envoi: pub(x2), brevo: !!brevo.live });
+  }));
   A.delete('/deroules/envois/:id', sameSite, wrap(async (req, res) => {
     const x = await store.get('deroulesEnvois/' + req.params.id);
     if (!x) return res.status(404).json({ error: 'Déroulé introuvable.' });
@@ -724,4 +792,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { lignesEnBlocs, accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { smsChangement, emailChangement, emailChangementHtml, remplacerDansTexte, ROLES_CHANGEMENT, lignesEnBlocs, accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };

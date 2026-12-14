@@ -5927,6 +5927,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
    avec la fiche « … en préparation » qui se remplit au fil de la conversation */
 @media (min-width: 1100px) {
   body.bb-cote .bo { margin-right: 484px; }
+  body.bb-cote .modal { padding-right: 484px; } /* les fenêtres restent dans la partie gauche, Barbara visible à droite (2026-12-14) */
   body.bb-cote .bb-pan, body.bb-cote .bb-pan.bb-avec-scene { top: 16px; bottom: 16px; right: 16px; height: auto; width: 452px; }
 }
 .bb-dossier { margin: 14px 22px 6px; padding: 14px 16px 10px; border-radius: 14px; background: #fffaf0; border: 2px solid #c9a45c; box-shadow: 0 10px 26px -16px rgba(31, 42, 36, .55); color: #1f2a24; }
@@ -6236,3 +6237,10 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ech-r { --bd: #c9a56b; }
 .ech-r-retard { --bd: #c0392b; }
 .ech-r .pc-date { grid-area: auto; }
+/* 🚨 Changement de régisseur / de personnel sur un déroulé envoyé (Jean-Luc, 2026-12-14) */
+.btn.dr-urg { background: #c0392b; border-color: #c0392b; color: #fff; }
+.btn.dr-urg:hover { background: #a93226; }
+.dr-chg { color: #a93226; }
+.dr-chgm { max-width: 640px; display: flex; flex-direction: column; gap: 10px; }
+.dr-chgm h2 { color: #a93226; }
+.dr-chgm input:not([type=checkbox]), .dr-chgm select, .dr-chgm textarea { background: color-mix(in srgb, var(--doux) 55%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
