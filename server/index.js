@@ -5328,6 +5328,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     for (const it of items) { const l = livs.get(it.id); if (l?.nom) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
     res.json(items.sort((a, b) => String(a.date).localeCompare(String(b.date))));
   }));
+  /* couleurs du Planning (livraison, récupération, prestation, Click & Collect, tâche), communes à toute l'équipe (Jean-Luc, 2026-12-14) */
+  A.get('/planning/couleurs', wrap(async (req, res) => { res.json((await store.get('planningReglages/couleurs')) || {}); }));
+  A.post('/planning/couleurs', sameSite, json, wrap(async (req, res) => {
+    const c = {}; for (const k of ['livraison', 'retrait', 'prestation', 'cc', 'tache']) { const v = String(req.body?.[k] || ''); if (/^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); }
+    await store.set('planningReglages/couleurs', c); audit(req.ctx, 'couleurs du planning modifiées', 'planning/couleurs', Object.entries(c).map(([k, v]) => k + ' ' + v).join(', '));
+    res.json(c);
+  }));
   /* « Ajouter le livreur » depuis le Planning des prestations : nom + téléphone ; aussi recopié sur le bon de commande s'il existe */
   A.post('/planning/livreur', sameSite, json, wrap(async (req, res) => {
     const id = String(req.body?.id || '').slice(0, 120), nom = nomPropre(s(req.body?.nom, 80)), tel = s(req.body?.tel, 30);
