@@ -64,18 +64,39 @@ test('parcours : bon à réaliser → déroulé à envoyer → envoyé', async (
     assert.equal(L.devis.find(d => d.devisId === lucie).echeanceBon, dans(-2));
     // bon rempli → quitte « À réaliser », arrive dans « À envoyer »
     const g = (await call('/api/admin/prepa/' + lucie)).j;
-    assert.equal((await call('/api/admin/prepa/' + lucie, { method: 'PUT', body: { ...g.bon, regisseurs: [{ nom: 'Liam Bernard', tel: '06 11 22 33 44' }] } })).status, 200);
+    assert.equal((await call('/api/admin/prepa/' + lucie, { method: 'PUT', body: { ...g.bon, regisseurs: [{ nom: 'Liam Bernard', tel: '06 11 22 33 44', email: 'liam@example.test' }], personnel: [{ nom: 'Julie Serveuse', tel: '06 99 88 77 66' }, { nom: 'DJ Max', email: 'max@example.test' }] } })).status, 200);
+    // 📤 bon de commande envoyé au régisseur (e-mail + SMS, sans prix), noté dans l'historique
+    const er = await call('/api/admin/prepa/' + lucie + '/envoyer', { method: 'POST', body: { a: [{ nom: 'Liam BERNARD', email: 'liam@example.test', tel: '06 11 22 33 44' }], canaux: ['email', 'sms'], message: 'Bonjour' } });
+    assert.equal(er.status, 200, JSON.stringify(er.j));
     L = (await call('/api/admin/prepa')).j;
     assert.ok(!L.aRealiser.includes(lucie) && L.aEnvoyer.includes(lucie) && !L.attenteBon.includes(lucie));
+    // ⚠ bon incomplet : l'horaire de livraison manque encore ; une fois mis → plus cet avertissement
+    const it = L.devis.find(d => d.devisId === lucie);
+    assert.ok(it.manques.includes('Horaire de livraison'), JSON.stringify(it.manques));
+    assert.equal(L.devis.find(d => d.devisId === paul).manques, null);
+    const g3 = (await call('/api/admin/prepa/' + lucie)).j;
+    const s3 = await call('/api/admin/prepa/' + lucie, { method: 'PUT', body: { ...g3.bon, horaires: { ...g3.bon.horaires, livraison: '17 h' } } });
+    assert.ok(!s3.j.manques.includes('Horaire de livraison') && !s3.j.manques.includes('Aucun régisseur'), JSON.stringify(s3.j.manques));
     // le déroulé est pré-rempli depuis le bon (régisseur), rien n'est envoyé tout seul
     const pr = (await call('/api/admin/deroules/preparer?devis=' + lucie + '&source=bon')).j;
     assert.equal(pr.source, 'bon'); assert.equal(pr.envoi.regisseur, 'Liam BERNARD'); assert.equal(pr.envoi.date, dans(5));
+    // 👥 équipe de la prestation reprise du bon
+    assert.deepEqual(pr.envoi.equipe.map(p => [p.nom, p.role]), [['Liam BERNARD', 'Régisseur'], ['Julie SERVEUSE', 'Personnel'], ['DJ MAX', 'Personnel']].map(([n, r]) => [pr.envoi.equipe.find(p => p.role === r && p.nom.toUpperCase() === n.toUpperCase())?.nom || n, r]));
+    assert.equal(pr.envoi.equipe.length, 3);
     // envoyé après relecture → quitte « À envoyer »
     const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...pr.envoi, texte: 'Bonjour, voici votre déroulé.' } });
     assert.equal(env.status, 200, JSON.stringify(env.j));
+    assert.equal(env.j.equipe.length, 3, 'chaque participant reçoit le déroulé');
+    assert.ok(env.j.equipe.every(o => o.emailOk || o.smsOk));
+    // la page du client ne montre pas l'équipe ; la version interne, si
+    const pageClient = await (await fetch(base + '/deroule/' + env.j.envoi.token)).text();
+    assert.ok(!pageClient.includes('Julie') && !pageClient.includes('06 99 88 77 66'));
+    const pageEq = await (await fetch(base + '/deroule-equipe/' + env.j.envoi.tokenEquipe)).text();
+    assert.ok(pageEq.includes('Équipe de la prestation'), pageEq.slice(0, 300) + ' TOK ' + env.j.envoi.tokenEquipe);
+    assert.ok(pageEq.includes('Équipe de la prestation') && /Julie/i.test(pageEq) && !pageEq.includes('id="fm"'));
     L = (await call('/api/admin/prepa')).j;
     assert.ok(!L.aEnvoyer.includes(lucie));
-    assert.equal(L.devis.find(d => d.devisId === lucie).deroule.statut, 'envoye');
+    assert.equal(L.devis.find(d => d.devisId === lucie).deroule.statut, 'vu');
     // 🚨 changement de régisseur : texte pré-rédigé, puis envoi après clic → déroulé, bon et historique mis à jour
     const envId = env.j.envoi.id;
     const ap = (await call(`/api/admin/deroules/envois/${envId}/changement`, { method: 'POST', body: { apercu: true, nom: 'Romain Goujon', tel: '06 22 33 44 55' } })).j;
@@ -92,5 +113,7 @@ test('parcours : bon à réaliser → déroulé à envoyer → envoyé', async (
     const dv = (await call('/api/admin/devis/' + lucie)).j;
     const cli = (await call('/api/admin/clients/' + (dv.clientId || dv.devis?.clientId))).j;
     assert.ok(JSON.stringify(cli).includes('Changement de régisseur annoncé au client par SMS et e-mail'), 'noté dans l’historique');
+    assert.ok(JSON.stringify(cli).includes('Bon de commande (sans prix) envoyé par e-mail et SMS à Liam BERNARD (régisseur)'));
+    assert.ok(JSON.stringify(cli).includes('Déroulé envoyé à l’équipe de la prestation'));
   } finally { srv.close(); }
 });

@@ -6244,3 +6244,35 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-chgm { max-width: 640px; display: flex; flex-direction: column; gap: 10px; }
 .dr-chgm h2 { color: #a93226; }
 .dr-chgm input:not([type=checkbox]), .dr-chgm select, .dr-chgm textarea { background: color-mix(in srgb, var(--doux) 55%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
+/* 👥 Équipe de la prestation dans l'envoi du déroulé (Jean-Luc, 2026-12-14) */
+.dr-eq { border: 2px dashed color-mix(in srgb, var(--or) 55%, var(--ligne)); }
+.dr-eqint { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #1d3b2f; color: #fff; font-size: .75rem; font-weight: 600; vertical-align: middle; }
+.dr-eqh, .dr-eqr { display: grid; grid-template-columns: 56px 1.2fr 1fr 1.3fr 1fr 32px; gap: 8px; align-items: center; }
+.dr-eqh { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gris, #666); padding: 0 2px 4px; }
+.dr-eqr { padding: 6px 0; border-top: 1px solid var(--ligne); }
+.dr-eqr .chk { justify-content: center; }
+.dr-eqr input:not([type=checkbox]), .dr-eqadd input { background: color-mix(in srgb, var(--doux) 55%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
+.dr-eqf { grid-column: 2 / -1; color: #1f6b3a; }
+.dr-eqadd { margin-top: 10px; position: relative; }
+.dr-eqsug { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.dr-eqs { text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--ligne); background: var(--carte); cursor: pointer; }
+.dr-eqs:hover { border-color: var(--or); }
+@media (max-width: 760px) { .dr-eqh { display: none; } .dr-eqr { grid-template-columns: 40px 1fr 32px; } .dr-eqr [data-eq="role"], .dr-eqr [data-eq="email"], .dr-eqr [data-eq="tel"] { grid-column: 2 / 3; } }
+.btn.pc-envreg { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
+.btn.pc-envreg:hover { background: #2a5443; }
+/* ⚠ bon incomplet (clignote) / ✓ bon terminé (Jean-Luc, 2026-12-14) */
+@keyframes pcClign { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.pc-inc { display: inline-block; margin-top: 6px; color: #b3261e; font-weight: 700; font-size: .85rem; }
+.pc-inc summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; background: #fdecea; border: 1.5px solid #e4a59f; }
+.pc-inc summary::-webkit-details-marker { display: none; }
+.pc-inc small { font-weight: 500; }
+.pc-incb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #d93025; color: #fff; font-size: .8rem; animation: pcClign 1.1s ease-in-out infinite; }
+.pc-inc ul { margin: 6px 0 0; padding: 8px 12px 8px 26px; background: #fff; border: 1px solid #e4a59f; border-radius: 10px; font-weight: 500; color: #7a1d16; }
+.pc-inc-n { padding: 4px 10px; border-radius: 999px; background: #fdecea; border: 1.5px solid #e4a59f; }
+.pc-ok2 { display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 999px; background: #1f8a4c; color: #fff; font-weight: 700; font-size: .85rem; }
+.pc-manq { margin: 4px 0 12px; }
+.pc-inc-g, .pc-inc-g summary, .pc-ok2.pc-inc-g { font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .pc-incb { animation: none; } }
+.pc-st { min-width: 0; }
+.pc-inc { max-width: 100%; }
+.pc-inc ul { max-width: 360px; overflow-wrap: anywhere; }

@@ -221,6 +221,25 @@ function lignesDepuisDevis(devis, bySlug = new Map()) {
 }
 const personnelDuDevis = (devis, bySlug = new Map()) => (devis?.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l) && estPersonnelL(l, bySlug)).map(l => `${String(l.designation || '').replace(/\*\*/g, '')}${l.qte ? ' × ' + String(l.qte).replace('.', ',') + (l.unite ? ' ' + nomUnite(l.qte, l.unite) : '') : ''}`.trim());
 
+/* ⚠ bon incomplet / ✓ bon terminé (Jean-Luc, 2026-12-14) : ce qui manque encore sur un bon de commande enregistré.
+   Personnel prévu au devis sans personne inscrite, pas de régisseur (événementiel), horaire de livraison, produit sans quantité à préparer
+   ou formule dont les choix ne sont pas faits. Liste vide = bon terminé (vert). */
+function manquesBon(b, { plateaux = false, bySlug = new Map() } = {}) {
+  if (!b) return ['Bon de commande pas encore rempli'];
+  const m = [];
+  if (!plateaux && !(b.regisseurs || []).some(p => p?.nom)) m.push('Aucun régisseur');
+  if ((b.personnelDevis || []).length && !(b.personnel || []).some(p => p?.nom)) m.push('Personnel prévu au devis, mais personne d’inscrit (' + b.personnelDevis.slice(0, 3).join(' · ') + ')');
+  if (!String(b.horaires?.livraison || '').trim()) m.push('Horaire de livraison');
+  const L = (b.lignes || []).filter(l => l && l.type === 'produit');
+  if (!L.length) m.push('Aucun produit à préparer');
+  for (const l of L) {
+    const nom = String(l.designation || 'un produit').replace(/\*\*/g, '').slice(0, 60);
+    if (!String(l.qtePrepa || '').trim() && (l.qteDevis === '' || l.qteDevis == null)) m.push('Quantité à préparer : ' + nom);
+    else if (l.liste === 'compo' && !(l.items || []).some(i => i?.nom) && choixProduit(bySlug.get(l.produit)).length) m.push('Choix à faire : ' + nom);
+  }
+  return m.slice(0, 12);
+}
+
 /* produits proposés dans « Ajouter un produit du catalogue » (sans personnel, livraison ni lieux) */
 function catalogueAjout(produits = [], rubriques = []) {
   const nomR = new Map((rubriques || []).map(r => [r.slug, r.nom]));
@@ -627,7 +646,7 @@ ${consigne ? 'Consigne de la personne qui envoie (prioritaire) : ' + consigne + 
 Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
-module.exports = {
+module.exports = { manquesBon,
   THEMES, themeDe, grouperLignes,
   cautionNette, cautionDoc,
   catalogueAjout,
