@@ -284,7 +284,7 @@ function docHtml(M) {
   const q = v => String(v).replace('.', ',');
   const F = new Map(); for (const t of M.total) { const k = t.fournisseur || 'Fournisseur à préciser'; if (!F.has(k)) F.set(k, []); F.get(k).push(t); }
   const li = t => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
-  return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Prépa de commande › Plateaux des cocktails et buffets).</p>' : ''}
+  return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Bon de commande › Plateaux des cocktails et buffets).</p>' : ''}
 ${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
 ${/* récapitulatif par formule retiré (Jean-Luc, 2026-12-08 : « il répète les informations ») ; pièces salées / sucrées sous le produit dans « À préparer » */ M.formules.map(f => (f.animationsSalees?.length ? `<p class="md">🔥 <b>${esc(f.nom)}</b> : animations salées de la formule : <b>${f.animationsSalees.map(esc).join(' · ')}</b></p>` : '') + (f.animations?.length ? `<p class="md">🍫 <b>${esc(f.nom)}</b> : animations sucrées de la formule : <b>${f.animations.map(esc).join(' · ')}</b></p>` : '')).join('')}</div>`;
 }

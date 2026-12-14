@@ -35,7 +35,7 @@ const USAGES = [
   [/^\/api\/(admin\/)?photo/, 'Reportages photo'],
   [/^\/api\/admin\/boite/, 'Boîte mail partagée'],
   [/^\/api\/admin\/stocks/, 'Gestion des stocks'],
-  [/^\/api\/admin\/prepa/, 'Prépa de commande'],
+  [/^\/api\/admin\/prepa/, 'Bon de commande'],
   [/^\/api\/admin\/actions\/discussion/, 'Discussions clients'],
   [/heures/, 'Heures du personnel'],
   [/^\/api\/vocal/, 'Assistant vocal du site'],

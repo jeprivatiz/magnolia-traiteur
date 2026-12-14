@@ -93,7 +93,7 @@
         + '<p class="bb-mini">' + p.nbProduits + ' produit' + (p.nbProduits > 1 ? 's' : '') + ' repris du devis, sans prix' + ((p.produits || []).length ? ' : ' + esc(p.produits.join(' · ')) + (p.nbProduits > p.produits.length ? '…' : '') : '') + '.</p>'
         + (p.manque && p.manque.length ? '<p class="bb-mini">⚠️ À compléter : ' + esc(p.manque.join(', ')) + '</p>' : '')
         + (p.ajouts && p.ajouts.length ? '<ul class="bb-dm">' + p.ajouts.map(function (a) { return '<li class="bb-chg c-ajoute">＋ ' + esc(a.designation) + ' × ' + esc(a.qteDevis) + (a.unite ? ' ' + esc(a.unite) : '') + ' <small>ajouté au bon, hors devis</small></li>'; }).join('') + '</ul>' : '')
-        + '<p class="bb-mini">Enregistré dans Prépa de commande' + (p.existe ? ' (seules les cases remplies changent)' : '') + '. Rien n’est envoyé.</p>'
+        + '<p class="bb-mini">Enregistré dans Bon de commande' + (p.existe ? ' (seules les cases remplies changent)' : '') + '. Rien n’est envoyé.</p>'
         + (p.etat === 'ok' ? '<p>' + (p.bons !== 'livraison' ? '<a class="bb-lien" target="_blank" rel="noopener" href="/api/admin/prepa/' + encodeURIComponent(p.devisId) + '/document">📄 Ouvrir le bon de commande</a> ' : '') + (p.bons !== 'commande' ? '<a class="bb-lien" target="_blank" rel="noopener" href="/api/admin/prepa/' + encodeURIComponent(p.devisId) + '/document?livraison=1">🚚 Ouvrir le bon de livraison</a>' : '') + '</p>' : '');
     }
     if (p.type === 'rappel_rdv') corps = '<p><b>' + esc(p.titre) + '</b> le ' + esc(p.rdvDate.split('-').reverse().join('/')) + ' à ' + esc(p.rdvHeure.replace(':', ' h ')) + '</p><p class="bb-mini">SMS sur votre portable ' + esc(p.delai) + ' avant, le ' + esc(p.date.split('-').reverse().join('/')) + ' à ' + esc(p.heure.replace(':', ' h ')) + ', même si l’application est fermée.</p>';
@@ -853,7 +853,7 @@
       rafraichir('#/prepa/' + p.devisId);
       if (matchMedia('(max-width: 640px)').matches) B.reduit = true;
       var quoi = { commande: 'Le bon de commande est prêt', livraison: 'Le bon de livraison est prêt' }[p.bons] || 'Le bon de commande et le bon de livraison sont prêts';
-      return quoi + ', je vous ouvre la Prépa de commande. Les liens pour les ouvrir ou les imprimer sont sur la carte.';
+      return quoi + ', je vous ouvre l’écran Bon de commande. Les liens pour les ouvrir ou les imprimer sont sur la carte.';
     });
   }
   /* fiche client : création, ou seulement les champs donnés (jamais d'effacement) */

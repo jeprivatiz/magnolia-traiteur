@@ -1520,7 +1520,7 @@ async function createApp(opts = {}) {
   /* Filet du journal (Jean-Luc, 2026-12-06 : « tout ce qui sera fait, je veux absolument savoir ce que chacun a fait ») :
      chaque ajout / modification / suppression réussi dans le back-office ou l'appli Stock est noté, même si sa route
      n'écrit pas elle-même dans le journal. Les simples signes de vie et la voix lue ne sont pas notés. */
-  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Prépa de commande', 'prepa-kits': 'Prépa de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', 'relance-un-an': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
+  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Bon de commande', 'prepa-kits': 'Bon de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', 'relance-un-an': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
   const SANS_FILET = /^\/api\/admin\/(actions\/presence|voix$|voix\/etat|stocks\/voix)/;
   app.use((req, res, next) => {
     if (!/^(POST|PUT|PATCH|DELETE)$/.test(req.method) || !req.path.startsWith('/api/admin/') || SANS_FILET.test(req.path)) return next();
@@ -7301,7 +7301,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!avant && !dv) return res.status(404).json({ error: 'Événement introuvable.' });
     if (avant) await store.delete('prepas/' + req.params.id);
     await store.set('prepasRetires/' + req.params.id, { at: new Date().toISOString(), par: req.ctx.name || '' });
-    audit(req.ctx, 'événement retiré de la prépa de commande', 'prepas/' + req.params.id, `${avant?.client?.nom || dv?.clientNom || ''} · ${dv?.numero || ''}`); res.json({ ok: true });
+    audit(req.ctx, 'événement retiré de l’écran Bon de commande', 'prepas/' + req.params.id, `${avant?.client?.nom || dv?.clientNom || ''} · ${dv?.numero || ''}`); res.json({ ok: true });
   }));
   /* cases « Bon de commande préparé » / « Bon de livraison préparé » du tableau (Jean-Luc, 2026-11-28) : cochées à la main, en vert */
   A.post('/prepa/:id/etat', sameSite, json, wrap(async (req, res) => {
@@ -7324,7 +7324,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* remettre dans la liste un événement retiré (le bon repart du devis) */
   A.post('/prepa/:id/remettre', sameSite, wrap(async (req, res) => {
     await store.delete('prepasRetires/' + req.params.id);
-    audit(req.ctx, 'événement remis dans la prépa de commande', 'prepas/' + req.params.id, ''); res.json({ ok: true });
+    audit(req.ctx, 'événement remis dans l’écran Bon de commande', 'prepas/' + req.params.id, ''); res.json({ ok: true });
   }));
   A.get('/prepa/:id/document', wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
@@ -7369,7 +7369,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     const envois = [...(bon.envois || []), { at: new Date().toISOString(), par: req.ctx.name || '', a: ok.map(p => p.nom || p.tel || p.email).join(', '), canaux: [canal], groupe: role, ...(canal === 'email' ? { sujet } : {}), texte, ...(sans.length ? { sans: sans.join(', ') } : {}) }].slice(-300);
     await store.set('prepas/' + req.params.id, { ...bon, envois });
-    audit(req.ctx, 'message à l’équipe (prépa de commande)', 'prepas/' + req.params.id, `${PREP.NOM_ROLE[role]} · ${canal} · ${ok.length}`);
+    audit(req.ctx, 'message à l’équipe (bon de commande)', 'prepas/' + req.params.id, `${PREP.NOM_ROLE[role]} · ${canal} · ${ok.length}`);
     res.json({ ok: true, a: ok.map(p => p.nom), sans, envois });
   }));
   A.post('/prepa/:id/envoyer', sameSite, json, wrap(async (req, res) => {
