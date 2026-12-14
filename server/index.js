@@ -5326,16 +5326,61 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     /* livreur de chaque ligne du Planning (Jean-Luc, 2026-12-14) : celui tapé dans le Planning, sinon le 1er livreur du bon de commande */
     const livs = new Map((await store.list('planningLivreurs')).map(x => [x.id, x.data]));
     for (const it of items) { const l = livs.get(it.id); if (l?.nom) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
+    /* type (donc couleur) choisi à la main pour un événement (Jean-Luc, 2026-12-14) : il passe avant le titre */
+    const typs = new Map((await store.list('planningTypes')).map(x => [x.id, x.data]));
+    for (const it of items) { const t = typs.get(it.id); if (t?.type) it.genreChoisi = t.type; }
     res.json(items.sort((a, b) => String(a.date).localeCompare(String(b.date))));
   }));
   /* couleurs du Planning (livraison, récupération, prestation, Click & Collect, tâche), communes à toute l'équipe (Jean-Luc, 2026-12-14) */
   A.get('/planning/couleurs', wrap(async (req, res) => { res.json((await store.get('planningReglages/couleurs')) || {}); }));
   A.post('/planning/couleurs', sameSite, json, wrap(async (req, res) => {
-    const c = {}; for (const k of ['livraison', 'retrait', 'prestation', 'cc', 'materiel', 'tache']) { const v = String(req.body?.[k] || ''); if (/^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); }
+    const c = {}; for (const k of ['livraison', 'retrait', 'partenaire', 'prestation', 'cc', 'materiel', 'tache']) { const v = String(req.body?.[k] || ''); if (/^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); }
     await store.set('planningReglages/couleurs', c); audit(req.ctx, 'couleurs du planning modifiées', 'planning/couleurs', Object.entries(c).map(([k, v]) => k + ' ' + v).join(', '));
     res.json(c);
   }));
   /* « Ajouter le livreur » depuis le Planning des prestations : nom + téléphone ; aussi recopié sur le bon de commande s'il existe */
+  const majLivreurPlanning = async (ctx, id, nom, tel) => {
+    if (nom) await store.set('planningLivreurs/' + id, { nom, tel, par: ctx.name || '', at: new Date().toISOString() }); else await store.delete('planningLivreurs/' + id);
+    const devisId = id.startsWith('devis-') ? id.slice(6) : '', bon = devisId ? await store.get('prepas/' + devisId) : null;
+    if (bon) {
+      const autres = (bon.livreurs || []).filter(p => nomCle(p?.nom) !== nomCle(nom) && nomCle(p?.nom) !== nomCle(bon.livreurPlanning || ''));
+      await store.set('prepas/' + devisId, { ...bon, livreurs: nom ? [{ nom, tel, email: '' }, ...autres] : autres, livreurPlanning: nom || '', updatedAt: new Date().toISOString(), majPar: ctx.name || '' });
+    }
+    audit(ctx, nom ? 'livreur ajouté au planning' : 'livreur retiré du planning', 'planning/' + id, nom ? `${nom} · ${tel}` : '');
+  };
+  /* modifications du Planning en une fois (Barbara après le « Oui », choix du type / couleur d'un événement) : lignes [{ action: modifier | ajouter | supprimer, id, champs }] */
+  A.post('/planning/maj', sameSite, json, wrap(async (req, res) => {
+    const PM = require('./planning-modifs'), lignes = (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 60), faits = [], erreurs = [];
+    for (const l of lignes) {
+      const action = ['modifier', 'ajouter', 'supprimer'].includes(l?.action) ? l.action : 'modifier', id = String(l?.id || '').slice(0, 120);
+      const { champs: c, erreurs: e } = PM.nettoyer(l?.champs || {});
+      if (e.length) { erreurs.push(`${id || 'nouvelle ligne'} : ${e.join(', ')} à corriger`); continue; }
+      if (action === 'ajouter') {
+        if (!c.date || !c.titre) { erreurs.push('nouvelle ligne : jour et titre obligatoires'); continue; }
+        const nid = 'bar_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await store.set('rdv/' + nid, PM.nouveau(c, req.ctx.name));
+        if (c.livreurNom) await majLivreurPlanning(req.ctx, nid, nomPropre(c.livreurNom), c.livreurTel);
+        if (c.type) await store.set('planningTypes/' + nid, { type: c.type, par: req.ctx.name || '', at: new Date().toISOString() });
+        audit(req.ctx, 'ligne ajoutée au planning', 'planning/' + nid, c.date + ' ' + c.titre); faits.push(nid); continue;
+      }
+      if (!/^[\w-]+$/.test(id)) { erreurs.push('ligne inconnue'); continue; }
+      const signe = id.startsWith('devis-'), r = signe ? null : await store.get('rdv/' + id);
+      if (!signe && (!r || !PM.estPlanning(r))) { erreurs.push(`${id} : pas dans le planning des prestations`); continue; }
+      if (action === 'supprimer') {
+        if (signe) { erreurs.push('un devis signé ne s’efface pas du planning : il faut changer le devis'); continue; }
+        await store.delete('rdv/' + id); await store.delete('planningLivreurs/' + id); await store.delete('planningTypes/' + id);
+        audit(req.ctx, 'ligne effacée du planning', 'planning/' + id, (r.date || '') + ' ' + PM.titreDe(r)); faits.push(id); continue;
+      }
+      const touche = ['date', 'heure', 'heureFin', 'titre', 'notes', 'lieu'].filter(k => c[k] !== undefined);
+      if (signe && touche.length) { erreurs.push('devis signé : le jour, l’heure, le titre et l’adresse se changent sur le devis ou le bon de commande (seuls le livreur et le type se changent ici)'); continue; }
+      if (touche.length) { await store.set('rdv/' + id, PM.appliquer(r, c)); audit(req.ctx, 'ligne du planning modifiée', 'planning/' + id, touche.join(', ')); }
+      if (c.livreurNom !== undefined) await majLivreurPlanning(req.ctx, id, c.livreurNom ? nomPropre(c.livreurNom) : '', c.livreurTel);
+      if (c.type !== undefined) { if (c.type) await store.set('planningTypes/' + id, { type: c.type, par: req.ctx.name || '', at: new Date().toISOString() }); else await store.delete('planningTypes/' + id); audit(req.ctx, 'type du planning choisi', 'planning/' + id, c.type || 'selon le titre'); }
+      faits.push(id);
+    }
+    if (!faits.length && erreurs.length) return res.status(400).json({ error: erreurs.join(' ; ') });
+    res.json({ ok: true, n: faits.length, ids: faits, erreurs });
+  }));
   A.post('/planning/livreur', sameSite, json, wrap(async (req, res) => {
     const id = String(req.body?.id || '').slice(0, 120), nom = nomPropre(s(req.body?.nom, 80)), tel = s(req.body?.tel, 30);
     if (!/^[\w-]+$/.test(id)) return res.status(400).json({ error: 'Prestation inconnue.' });
