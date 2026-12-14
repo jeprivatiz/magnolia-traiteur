@@ -112,7 +112,9 @@ test('écrans : bilan refait avec le faux Windsor (lecture seule) et période', 
     assert.equal(r.j.bilan.du, '2026-12-07');
     assert.match(r.j.bilan.commentaire, /progresse/);
     assert.ok(fw.appels.every(a => a.cle === 'cle-essai'));
-    assert.ok(fw.appels.some(a => a.du === '2025-01-01'), 'historique complet chargé une fois');
+    assert.ok(fw.appels.some(a => a.du === B.DEBUT_HISTO), 'historique complet chargé une fois');
+    r = await call('/api/admin/google-ads/annees?type=mois&ref=2025-11');
+    assert.equal(r.status, 200); assert.equal(r.j.periodes[0].annee, 2025);
     r = await call('/api/admin/google-ads/bilan');
     assert.equal(r.j.semaines.length, 1); assert.equal(r.j.bilan.lundi, '2026-12-14');
     r = await call('/api/admin/google-ads/periode?du=2026-01-01&au=2026-12-13');
@@ -130,4 +132,22 @@ test('écrans : bilan refait avec le faux Windsor (lecture seule) et période', 
     assert.equal(b.lundi, '2026-12-21');
     assert.equal(await app.locals.bilanAds.tour(Date.parse('2026-12-21T09:00:00Z')), null);
   } finally { srv.close(); }
+});
+
+test('d’une année sur l’autre : même mois et même semaine les années d’avant, période en cours coupée aux jours passés', () => {
+  const rows = [];
+  for (let d = '2024-03-01'; d <= '2026-12-13'; d = B.ajJ(d, 1)) rows.push(B.ligneJour({ date: d, campaign: '[KLEEK] Search - Traiteur Antillais', campaign_id: '1', spend: d >= '2026-01-01' ? 20 : 10, conversions: 1, clicks: 5, impressions: 50 }));
+  const m = B.comparatifAnnees(rows, 'mois', '2026-12', { hier: '2026-12-13' });
+  assert.deepEqual(m.periodes.map(p => p.annee), [2026, 2025, 2024]);
+  assert.equal(m.periodes[1].au, '2025-12-13', 'mêmes jours l’année d’avant');
+  assert.equal(m.periodes[0].sp, 260); assert.equal(m.periodes[1].sp, 130);
+  assert.equal(m.periodes[0].jours.at(-1).cv, 13, 'cumul');
+  assert.equal(m.periodes[0].familles[0].famille, 'Antillais');
+  const n = B.comparatifAnnees(rows, 'mois', '2025-11', { hier: '2026-12-13' });
+  assert.equal(n.periodes[0].au, '2025-11-30'); assert.equal(n.periodes.length, 2, '2024 + 2025');
+  const s = B.comparatifAnnees(rows, 'semaine', '2026-12-10', { hier: '2026-12-13' });
+  assert.equal(s.titre, 'Semaine 50');
+  assert.deepEqual(s.periodes.map(p => p.du), ['2026-12-07', '2025-12-08', '2024-12-09']);
+  const vieux = B.comparatifAnnees(rows, 'mois', '2024-02', { hier: '2026-12-13' });
+  assert.equal(vieux.periodes.length, 1); assert.equal(vieux.periodes[0].actif, false);
 });
