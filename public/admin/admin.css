@@ -5473,6 +5473,10 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-oui { flex: 1; min-height: 44px; border-radius: 999px; border: 0; background: #2f7a4f; color: #fff; font: 600 .95rem var(--sans); cursor: pointer; }
 .bb-oui:disabled { opacity: .6; }
 .bb-non { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #cdbf9f; background: #fff; color: #555e57; font: 500 .95rem var(--sans); cursor: pointer; }
+/* gros boutons Oui / Non (questions de Barbara et cartes à valider, 2026-12-14) : faciles à toucher sur iPhone */
+.bb-oui.bb-gros, .bb-non.bb-gros { flex: 1 1 120px; min-height: 56px; font-size: 1.12rem; font-weight: 700; }
+.bb-non.bb-gros { border: 2px solid #b4412f; color: #b4412f; }
+.bb-ouinon { margin-top: 12px; }
 .bb-mini { margin: 0; font-size: .75rem; color: #7b7f78; }
 .bb-fait { margin: 0; color: #2f7a4f; font-weight: 600; }
 .bb-annule { margin: 0; color: #7b7f78; }
@@ -5504,6 +5508,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .bb-prop { background: #222a22; } .bb-prop.fini { background: #1d2420; border-color: #33423a; }
   .bb-prop-t { color: #b9d8c5; }
   .bb-prop input, .bb-prop textarea, .bb-prop select, .bb-saisie textarea, .bb-puces button, .bb-non { background: #111815; color: #e8e4da; border-color: #44554a; }
+  .bb-non.bb-gros { color: #f08a78; border-color: #b4412f; }
   .bb-prop label { color: #aeb5ab; }
   .bb-puces button { color: #b9d8c5; }
 }

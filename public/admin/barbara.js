@@ -114,7 +114,7 @@
     if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
       + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
     var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
-      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', produit: '✅ Oui, enregistre', lieux: (p.lieux || []).length > 1 ? '✅ Oui, enregistre les lieux cochés' : '✅ Oui, enregistre', devis_modif: '✅ Oui, modifie le devis', devis_effacer: '🗑 Oui, efface-le', bons: '✅ Oui, prépare ' + (p.bons === 'les_deux' ? 'les bons' : 'le bon'), rappel_rdv: '✅ Oui, rappelle-moi', ranger: '✅ Oui, range-le', sortie_stock: '✅ Oui, sors-le', ecoute: '🎧 Oui, écoute', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_equipe: '📤 Oui, envoie-lui', gmail_reponse: '✅ Oui, envoie', gmail_demande: '✅ Oui, crée-la', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
+      : '<div class="bb-act"><button type="button" class="bb-oui bb-gros" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', produit: '✅ Oui, enregistre', lieux: (p.lieux || []).length > 1 ? '✅ Oui, enregistre les lieux cochés' : '✅ Oui, enregistre', devis_modif: '✅ Oui, modifie le devis', devis_effacer: '🗑 Oui, efface-le', bons: '✅ Oui, prépare ' + (p.bons === 'les_deux' ? 'les bons' : 'le bon'), rappel_rdv: '✅ Oui, rappelle-moi', ranger: '✅ Oui, range-le', sortie_stock: '✅ Oui, sors-le', ecoute: '🎧 Oui, écoute', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_equipe: '📤 Oui, envoie-lui', gmail_reponse: '✅ Oui, envoie', gmail_demande: '✅ Oui, crée-la', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non bb-gros" data-bb-non="' + k + '">✖ Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function histHtml() {
@@ -135,7 +135,7 @@
       if (m.role === 'user') return '<div class="bb-m moi">' + docsHtml(m.docs) + '<p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + (m.temps.d && m.temps.d.length > 1 ? ' : ' + m.temps.d.map(sec).join(' + ') : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + (m.temps.mot ? ' · 1ers mots ' + sec(m.temps.mot) : '') + (m.temps.eclair ? ' · ⚡' : '') + '</small>' : '') + '</div>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (mi === dernier && !B.attente ? ouiNonHtml(m) : '') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + (m.temps.d && m.temps.d.length > 1 ? ' : ' + m.temps.d.map(sec).join(' + ') : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + (m.temps.mot ? ' · 1ers mots ' + sec(m.temps.mot) : '') + (m.temps.eclair ? ' · ⚡' : '') + '</small>' : '') + '</div>';
     }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> ' + (B.lecture ? esc(B.lecture) : 'Je regarde…') + '</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
@@ -146,6 +146,16 @@
   function morceauxHtml(m) {
     var n = m.total || 0, i = m.morceau || 1;
     return '<div class="bb-act bb-suite"><button type="button" class="bb-oui" data-bb-suite>▶ Suite' + (n > 1 ? ' <small>(' + (i + 1) + '/' + n + ')</small>' : '') + '</button><button type="button" class="bb-non" data-bb-repete>🔁 Répéter</button><button type="button" class="bb-non" data-bb-assez>✋ Stop</button></div>';
+  }
+  /* question oui / non de Barbara (Jean-Luc 2026-12-14 : « à la voix elle ne m'entend pas toujours ») : deux gros boutons sous sa réponse ;
+     un appui = « Oui » ou « Non » exactement comme s'il l'avait dit ou tapé. Pas de boutons si une carte attend déjà sa réponse (elle a les siens). */
+  function ouiNonHtml(m) {
+    if (!m.ouiNon || m.erreur || (m.reste && m.reste.length) || (m.props || []).some(function (p) { return !p.etat; })) return '';
+    return '<div class="bb-act bb-ouinon"><button type="button" class="bb-oui bb-gros" data-bb-ouinon="Oui">✅ Oui</button><button type="button" class="bb-non bb-gros" data-bb-ouinon="Non">✖ Non</button></div>';
+  }
+  function questionOuverte() {
+    for (var mi = B.msgs.length - 1; mi >= 0; mi--) { var m = B.msgs[mi]; if (m.cache) continue; return m.role === 'assistant' && !!ouiNonHtml(m); }
+    return false;
   }
   /* le dernier message visible, s'il reste des morceaux à donner */
   function morceauEnCours() {
@@ -159,14 +169,14 @@
     var m = B.msgs[mi], reste = m.reste.slice(), t = reste.shift(); delete m.reste;
     taire();
     B.msgs.push({ role: 'user', texte: dit || '▶ La suite' });
-    dire({ role: 'assistant', texte: reste.length ? t + '\n\n' + QUESTION_SUITE : t, reste: reste, morceau: (m.morceau || 1) + 1, total: m.total });
+    dire({ role: 'assistant', texte: reste.length ? t + '\n\n' + QUESTION_SUITE : t, reste: reste, morceau: (m.morceau || 1) + 1, total: m.total, ouiNonFin: m.ouiNonFin, ouiNon: !reste.length && !!m.ouiNonFin });
   }
   function morceauRepete(dit) {
     var mi = morceauEnCours(); if (mi < 0) return;
     var m = B.msgs[mi], reste = m.reste; delete m.reste;
     taire();
     B.msgs.push({ role: 'user', texte: dit || '🔁 Répétez, s’il vous plaît' });
-    dire({ role: 'assistant', texte: m.texte, reste: reste, morceau: m.morceau, total: m.total });
+    dire({ role: 'assistant', texte: m.texte, reste: reste, morceau: m.morceau, total: m.total, ouiNonFin: m.ouiNonFin, ouiNon: m.ouiNon });
   }
   function morceauStop(dit) {
     if (morceauEnCours() < 0) return;
@@ -554,7 +564,7 @@
     if (window.MGEcoute && window.MGEcoute.commande) { var c = window.MGEcoute.commande(t); if (c.cmd === 'arret') { finMorceaux(); sauver(); arreterMicro(); redessiner(); parler('À votre service.'); return; } if (c.cmd) t = c.reste || t; n = norm(t); }
     /* un morceau attend « la suite » : oui / répète / stop (avant les cartes) */
     if (morceauEnCours() >= 0) { var rm = reponseMorceau(t); if (rm === 'suite') return morceauSuite(t); if (rm === 'repete') return morceauRepete(t); if (rm === 'stop') return morceauStop(t); }
-    var att = enAttente();
+    var att = questionOuverte() ? null : enAttente(); /* « oui » à sa dernière question oui/non : c'est la réponse à CETTE question, pas à une vieille carte */
     if (att && mots <= 6) {
       if (/^(oui|ok|okay|vas y|va y|envoie|envoie le|envoie la|d'accord|d accord|c'est bon|c est bon|parfait|valide|go|programme|note le|oui merci|oui vas y|oui envoie)\b/.test(n)) { confirmer(att.mi, att.pi); return; }
       if (/^(non|annule|laisse tomber|pas maintenant|non merci)\b/.test(n)) { refuser(att.mi, att.pi); return; }
@@ -627,7 +637,7 @@
   var LECTURES = { point_du_jour: 'Je regarde votre journée…', chercher_client: 'Je cherche le client…', dossier_client: 'J’ouvre le dossier du client…', agenda: 'Je regarde l’agenda…', demandes: 'Je regarde les demandes…', devis: 'Je regarde les devis…', factures: 'Je regarde les factures…', statistiques: 'Je fais les comptes…', etat_site: 'Je vérifie le site…', mes_taches: 'Je regarde vos tâches…', taches_confiees: 'Je regarde les tâches confiées…', stock: 'Je regarde le stock…', appels_ecoutes: 'Je relis les appels…', liste_produits: 'Je cherche dans le catalogue…', produit: 'Je regarde la fiche produit…', liste_lieux: 'Je regarde les lieux…', lieu: 'Je regarde le lieu…', mes_emails: 'Je regarde vos e-mails…', lire_email: 'Je lis l’e-mail…', bilan_equipe_emails: 'Je regarde les e-mails de l’équipe…', retenir: 'Je le note dans mon carnet…' };
   function bulleFlux() {
     var p = document.querySelector('#bb-pan .bb-m.elle.pense p') || document.querySelector('.bb-m.elle.pense p'); if (!p) return;
-    var t = String(B.fluxTexte || '').split('[[suite]]')[0].replace(/\*\*/g, '').trim();
+    var t = String(B.fluxTexte || '').split('[[suite]]')[0].replace(/\[\[\s*oui\s*\/?\s*non\s*\]\]|\[\[[a-z\/ ]*$/gi, '').replace(/\*\*/g, '').trim();
     p.innerHTML = t ? esc(t).replace(/\n/g, '<br>') + ' <span class="bb-pts"><i></i><i></i><i></i></span>' : '<span class="bb-pts"><i></i><i></i><i></i></span> ' + esc(B.lecture || 'Je réfléchis…');
     var c = p.closest('.bb-conv, .bb-fil') || p.parentNode.parentNode; if (c && c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight;
   }
@@ -635,7 +645,7 @@
   var QUESTION_SUITE = 'C’est clair ? Je répète, ou je passe à la suite ?';
   function premierMorceau(t) {
     var i = String(t || '').search(/\[\[\s*suite\s*\]\]/i); if (i < 0) return '';
-    var x = t.slice(0, i).replace(/\n*[^\n]*\b(c.est clair|je (vous )?(le )?r[ée]p[èe]te|(je )?passe (à|a) la suite|on continue)\b[^\n]*\?\s*$/i, '')
+    var x = t.slice(0, i).replace(/\[\[\s*oui\s*\/?\s*non\s*\]\]/gi, '').replace(/\n*[^\n]*\b(c.est clair|je (vous )?(le )?r[ée]p[èe]te|(je )?passe (à|a) la suite|on continue)\b[^\n]*\?\s*$/i, '')
       .replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
     return x ? x + '\n\n' + QUESTION_SUITE : '';
   }
@@ -697,7 +707,8 @@
         B.evoques = r.evoques || B.evoques;
         var tt = r.temps || {}, tot = Date.now() - tEnvoi;
         var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total), mot: tt.premierMot || 0, eclair: !!tt.eclair, d: (tt.appels || []).map(function (x) { return x.ms; }) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
-        if (r.morceaux && r.morceaux.length) { m.reste = r.morceaux.slice(); m.morceau = 1; m.total = r.morceaux.length + 1; }
+        if (r.morceaux && r.morceaux.length) { m.reste = r.morceaux.slice(); m.morceau = 1; m.total = r.morceaux.length + 1; m.ouiNonFin = !!r.ouiNonFin; }
+        else if (r.ouiNon) m.ouiNon = true;
         B.msgs.push(m); sauver();
         if (r.dossier) {
           if (!B.dossier || B.dossier.devisId !== r.dossier.devisId) B.saisies = null;
@@ -913,6 +924,7 @@
       if (t.matches('[data-bb-suite]')) return morceauSuite();
       if (t.matches('[data-bb-repete]')) return morceauRepete();
       if (t.matches('[data-bb-assez]')) return morceauStop();
+      if (t.matches('[data-bb-ouinon]')) return envoyer(t.dataset.bbOuinon);
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
       if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }

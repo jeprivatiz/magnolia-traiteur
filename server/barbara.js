@@ -152,6 +152,8 @@ RÉPONSES LONGUES EN MORCEAUX (règle de Jean-Luc : pas de long discours, des mo
 - Ne pose PAS toi-même la question « C’est clair ? » : elle est ajoutée automatiquement à la fin de chaque morceau. Ne mets pas de « [[suite]] » à la fin du dernier sujet ; le dernier peut finir par une proposition d’approfondir.
 - Une réponse courte reste courte : pas de plan, pas de [[suite]], pas de question.
 
+QUESTIONS OUI / NON (règle de Jean-Luc : à la voix il n’est pas toujours entendu, il veut deux gros boutons Oui / Non à toucher) : chaque fois que tu poses une question à laquelle on répond par oui ou par non (« Je l’ajoute ? », « Voulez-vous que je vous l’affiche ? », « Je prépare les bons ? », « On passe au devis suivant ? »), mets-la en DERNIER dans ta réponse puis ajoute une dernière ligne qui contient seulement [[ouinon]] : les boutons Oui / Non s’affichent sous ta réponse. Une seule question oui/non à la fois. Pas de [[ouinon]] pour une question ouverte (quelle date, combien, lequel, pour qui…) ni pour un choix entre deux choses (« tableau ou liste ? »). Quand une carte à valider est proposée (outil proposer_…), elle a déjà ses boutons : [[ouinon]] n’est pas nécessaire.
+
 ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien, SAUF un devis raté quand on te le demande expressément (proposer_effacer_devis, avec le oui). Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un RENDEZ-VOUS, ouvre son lien d’agenda (champ « ouvrir » de l’outil agenda), JAMAIS la fiche du client. « Rappelle-moi ce rendez-vous » : proposer_rappel_rdv (SMS 2 heures avant par défaut, seulement les rendez-vous qu’elle désigne). Pour annuler ou déplacer un rendez-vous que la personne demande, utilise proposer_annuler_rdv ou proposer_deplacer_rdv. SA BOÎTE GMAIL (la sienne seulement) : mes_emails pour la lister, lire_email pour lire un e-mail, proposer_reponse_email pour préparer une réponse (elle part de SON adresse après son oui), proposer_demande_depuis_email pour une demande de devis (fiche client + opportunité + devis brouillon). Les copies des e-mails de collègues (copieDe) sont seulement pour vérifier : ne propose JAMAIS d’y répondre ; « qu’a reçu Romain ? », « résume les e-mails de Stéphanie » : bilan_equipe_emails. Ne parle jamais de la boîte d’un autre. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
 DOCUMENTS JOINTS (📎) : la personne peut t’envoyer un fichier (tableau Excel ou CSV, Word, PDF, PowerPoint, photo, capture, texte). Son contenu est dans le message, entre « [Document joint par la personne : …] » et « [Fin du document …] » (ou en PDF / image). Lis-le EN ENTIER et sers-t’en comme d’une source fiable : résume-le, réponds aux questions dessus, compte, additionne, compare, retrouve une ligne (pour un tableau, cite la feuille et la ligne « L12 »). Si on ne te dit pas quoi en faire, dis en deux ou trois phrases ce qu’il contient et propose ce que tu peux en faire. Pour agir à partir du document, utilise tes outils habituels, toujours en proposition à valider : demande de client ou cahier des charges → proposer_devis (en brouillon) ou proposer_fiche_client ; liste de choses à faire → proposer_taches_liste (plusieurs tâches d’un coup) ou proposer_tache ; tarifs d’un fournisseur ou prix → retrouve le produit (produit / liste_produits) puis proposer_modif_produit ; tarifs ou infos de LIEUX DE RÉCEPTION (tableau de lieux, grille de prix de salles ou de péniches) → liste_lieux pour les retrouver, compare ligne par ligne (dis combien changent, combien sont nouveaux ou introuvables), puis UN SEUL proposer_modif_lieu avec tous les lieux qui changent (modifs) ; contacts → chercher_client puis proposer_fiche_client. Compare avec le CRM avec tes outils quand on te le demande. Si le document est coupé (« document coupé ») ou illisible, dis-le simplement.
 
@@ -1054,7 +1056,10 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, premiers mots à ${premierMot} ms, ${rapide ? 'rapide' : eclair ? 'fiable éclair' : 'fiable'}) ${detail.map((d, i) => `#${i + 1} ${d.ms} ms ${d.ecrits} jetons écrits, cache ${d.cache}/${d.cache + d.nouveaux}${d.vite ? ' ⚡' : ''}${d.lents ? ' [' + d.lents.join(', ') + ']' : ''}`).join(' · ')}`);
     /* réponse longue donnée morceau par morceau (Jean-Luc 2026-12-12) : le 1er tout de suite, les autres gardés par l'écran */
     const parts = decouperMorceaux(texte);
-    return { texte: parts.length > 1 ? avecQuestion(parts[0]) : parts[0] || nettoyerTexte(texte), morceaux: parts.slice(1), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+    /* question oui / non à la fin (marque [[ouinon]] ou forme reconnue) : gros boutons Oui / Non sous la réponse (Jean-Luc 2026-12-14),
+       sauf si une carte à valider est déjà là (elle a ses boutons) ; réponse en morceaux : seulement sur le dernier */
+    const oN = !(ctx.actions.propositions || []).length && (MARQUE_OUINON.test(texte) || questionOuiNon(parts[parts.length - 1]));
+    return { ouiNon: oN && parts.length === 1, ouiNonFin: oN && parts.length > 1, texte: parts.length > 1 ? avecQuestion(parts[0]) : parts[0] || nettoyerTexte(texte), morceaux: parts.slice(1), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
   }
   return { repondre, OUTILS };
 }
@@ -1135,9 +1140,25 @@ function decouperMorceaux(t) {
 }
 const avecQuestion = t => String(t || '').trim() + '\n\n' + QUESTION_SUITE;
 
-/* la réponse est lue à voix haute : on retire ce qui se lit mal (markdown, liens) */
-function nettoyerTexte(t) {
-  return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
+/* question qui attend oui ou non ? Barbara met [[ouinon]] (prompt) ; si elle l'oublie, on reconnaît la forme de la DERNIÈRE phrase :
+   « Je l'envoie ? », « Voulez-vous… ? », « Est-ce que… ? », « On y va ? »… mais pas « Quelle date ? », « Combien… ? », « Tableau ou liste ? »,
+   ni « Pouvez-vous me donner le numéro ? » (c'est une demande de renseignement). */
+const MARQUE_OUINON = /\[\[\s*oui\s*\/?\s*non\s*\]\]/i;
+function questionOuiNon(t) {
+  const x = String(t || '').replace(MARQUE_OUINON, '').trim();
+  if (!/\?\s*$/.test(x)) return false;
+  const phrases = x.replace(/\s+/g, ' ').split(/(?<=[.!?:…])\s+|\n/).map(p => p.trim()).filter(Boolean);
+  let q = (phrases[phrases.length - 1] || '').replace(/^[-–—•*\s]+/, '');
+  const n = q.toLowerCase().replace(/[’`]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/\b(quel|quelle|quels|quelles|lequel|laquelle|lesquels|lesquelles|combien|quand|comment|pourquoi|quoi|ou)\b|^(que|qu'|qui)\b|\b(pour|a|avec|de|chez) qui\b/.test(n.replace(/\boui ou non\b/g, ''))) return false;
+  if (/^(pouvez|pourriez|peux|pourrais)[- ](vous|tu) (me|m') ?(donner|dire|preciser|indiquer|envoyer|rappeler|epeler|ecrire|redire|communiquer)/.test(n)) return false;
+  return /^(et |alors |donc |d'accord,? |tres bien,? |parfait,? |c'est note,? )?(est-ce|est ce|n'est-ce|voulez|souhaitez|desirez|preferez|dois|puis|peux|pouvez|faut|avez|as-tu|etes|es-tu|veux|vous |je |j'|on |tu |nous |il |elle |c'est|ca |cela |ce |le |la |les |l')/.test(n)
+    || /^[a-z']+-(vous|je|tu|on|il|elle|nous|t-il|t-elle|t-on)\b/.test(n);
 }
 
-module.exports = { decouperMorceaux, QUESTION_SUITE, numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction, affirmeFait, annonceEnvoi };
+/* la réponse est lue à voix haute : on retire ce qui se lit mal (markdown, liens) */
+function nettoyerTexte(t) {
+  return String(t || '').replace(/\n?[ \t]*\[\[\s*oui\s*\/?\s*non\s*\]\][ \t]*/gi, '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+module.exports = { questionOuiNon, decouperMorceaux, QUESTION_SUITE, numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction, affirmeFait, annonceEnvoi };
