@@ -6357,3 +6357,25 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 #side .chip .urg-badge { background: #d93025 !important; color: #fff !important; animation: urgTxt 1.2s ease-in-out infinite; }
 @media (max-width: 760px) { .urg-r { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .urg-box, .urg-ico, .ech-r-urg, #side .chip .urg-badge { animation: none; } .urg-box { background: #c0392b; } }
+.plx-tout[hidden] { display: none !important; }
+/* Planning : grille dans un cadre repliable, livreur sur chaque case (Jean-Luc, 2026-12-14) */
+.mms-box > .mms { margin-bottom: 0; }
+.mms-box .mms-sem { margin-top: 4px; }
+.mms-alerte { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #fff1de; border-left: 5px solid #e07b00; color: #7a3d00; }
+.mms-recap h2 { font-size: 1.1rem; }
+.mms-e[data-href] { cursor: pointer; }
+.mms-liv { display: block; margin-top: 4px; font-size: .74rem; line-height: 1.35; }
+.mms-liv button { all: unset; cursor: pointer; color: #1d3b2f; border-bottom: 1px dotted currentColor; }
+.mms-liv button:focus-visible { outline: 2px solid #b8862b; }
+.mms-liv.inconnu button { color: #fff; background: #e07b00; border: 0; border-radius: 6px; padding: 1px 6px; font-weight: 600; }
+.mms-liv.inconnu i { font-style: normal; font-weight: 700; opacity: .9; }
+.mms-liv a { color: #1e7d45; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.mms-sanstel { color: #a85a00; font-style: normal; }
+.pl-livpop form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; margin-bottom: 10px; }
+.pl-livpop input, .pl-livpop select { padding: 10px 12px; border: 1px solid #c9bd9b; border-radius: 8px; background: #fff; font-size: 1rem; }
+@media (max-width: 700px) { .mms-liv { font-size: .88rem; } .mms-liv button { padding: 3px 0; } .mms-liv.inconnu button { padding: 3px 8px; } }
+/* Click & Collect dans le Planning Matin · Midi · Soir (Jean-Luc, 2026-12-14) : lavande, ni vert, ni orange, ni rouge */
+.mms-e.cc { --c: #6a3fb5; background: #efe8fb; border-color: #c9b5ee; }
+.mms-cc { display: inline-block; margin-bottom: 3px; background: #6a3fb5; color: #fff; font-weight: 700; font-size: .74rem; border-radius: 999px; padding: 1px 9px; }
+.mms-recup { display: inline-block; margin-bottom: 3px; color: #0b79a8; font-weight: 700; font-size: .72rem; }
+@media (max-width: 700px) { .mms-cc { font-size: .85rem; padding: 2px 10px; } }
