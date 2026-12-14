@@ -6385,7 +6385,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pm-vte small { font-size: .72rem; }
 /* ---------- Couleurs du Planning (Jean-Luc et Stéphanie, 2026-12-14) : livraison orange, récupération rouge, prestation bleu, Click & Collect violet ----------
    modifiables dans le planning (🎨) ; les chevauchements ne sont plus en couleur mais en bordure épaisse jaune/noire + ⚠ */
-:root { --pl-livraison: #e07b00; --pl-retrait: #c0281c; --pl-prestation: #2b5d95; --pl-cc: #7b3fb5; --pl-tache: #5d6470; }
+:root { --pl-livraison: #1e7d45; --pl-retrait: #c0281c; --pl-prestation: #2b5d95; --pl-cc: #7b3fb5; --pl-tache: #5d6470; }
 .cal-e.st-pl-prestation { --c: var(--pl-prestation); background: var(--pl-prestation); }
 .cal-e.st-pl-livraison { --c: var(--pl-livraison); background: var(--pl-livraison); }
 .cal-e.st-pl-retrait { --c: var(--pl-retrait); background: var(--pl-retrait); }
@@ -6489,3 +6489,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .plh-b.grave { border: 2px solid #f2c200; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .mms-recap.alerte { border-left-width: 3px; }
 .mms-alerte { border-left-width: 3px; }
+.pl-coulf[hidden] { display: none; }
