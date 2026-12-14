@@ -379,7 +379,8 @@
   }
   async function bilanAds(id) {
     BA.charts = {};
-    const onglets = cur => `<div class="ba-onglets"><a href="#/bilan-ads" class="btn sm${cur === 's' ? '' : ' ghost'}">🗓 Bilan de la semaine</a><a href="#/bilan-ads/periode" class="btn sm${cur === 'p' ? '' : ' ghost'}">📊 De date à date</a></div>`;
+    const onglets = cur => `<div class="ba-onglets"><a href="#/bilan-ads" class="btn sm${cur === 's' ? '' : ' ghost'}">🗓 Bilan de la semaine</a><a href="#/bilan-ads/periode" class="btn sm${cur === 'p' ? '' : ' ghost'}">📊 De date à date</a><a href="#/bilan-ads/annees" class="btn sm${cur === 'a' ? '' : ' ghost'}">📆 D’une année sur l’autre</a></div>`;
+    if (id === 'annees') return page('📈 Bilan Google Ads', '', `<div class="ba-root">${onglets('a')}${await baAnneesHtml()}</div>`);
     if (id === 'periode') return page('📈 Bilan Google Ads', '', `<div class="ba-root">${onglets('p')}${await baPeriodeHtml()}</div>`);
     const qs = new URLSearchParams(location.hash.split('?')[1] || '');
     BA.d = await api(A + '/google-ads/bilan' + (qs.get('lundi') ? '?lundi=' + encodeURIComponent(qs.get('lundi')) : ''));
@@ -435,7 +436,7 @@
     const mp = new Date(Date.UTC(+y, +hier.slice(5, 7) - 2, 1)).toISOString().slice(0, 10), mpf = new Date(Date.UTC(+y, +hier.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
     const moins = n => new Date(Date.parse(hier + 'T00:00:00Z') - n * 864e5).toISOString().slice(0, 10);
     const PRE = [['Depuis janvier 2026', '2026-01-01', hier], ['Toute l’année 2025', '2025-01-01', '2025-12-31'], ['12 derniers mois', moins(364), hier], ['3 derniers mois', moins(90), hier], ['30 derniers jours', moins(29), hier], ['Mois dernier', mp, mpf], ['Ce mois-ci', m1, hier]];
-    const form = `<form class="ba-dates" data-ba-dates><label>Du <input type="date" name="du" min="2025-01-01" max="${hier}" value="${BA.du}"></label><label>au <input type="date" name="au" min="2025-01-01" max="${hier}" value="${BA.au}"></label><button class="btn sm">Afficher</button></form>
+    const form = `<form class="ba-dates" data-ba-dates><label>Du <input type="date" name="du" min="2019-01-01" max="${hier}" value="${BA.du}"></label><label>au <input type="date" name="au" min="2019-01-01" max="${hier}" value="${BA.au}"></label><button class="btn sm">Afficher</button></form>
       <div class="ba-pre">${PRE.map(([l, du, au]) => `<button type="button" class="btn sm${BA.du === du && BA.au === au ? '' : ' ghost'}" data-ba-pre="${du}|${au}">${l}</button>`).join('')}</div>`;
     let p;
     try { p = BA.p && BA.p.du === BA.du && BA.p.au === BA.au ? BA.p : (BA.p = await api(A + `/google-ads/periode?du=${BA.du}&au=${BA.au}`)); }
@@ -468,6 +469,47 @@
       <section class="box"><h2>📍 Par département</h2>${dep ? `${dep.courbes.length ? `<div class="ba-graphs">${baGraph({ titre: `Demandes par département, par ${gr}`, labels: L, tips: T, series: dep.courbes.map(c => ({ n: c.dep, c: coulD[c.dep], v: c.serie.map(s => s.cv) })) })}${baGraph({ titre: `Dépense par département, par ${gr} (HT)`, labels: L, tips: T, series: dep.courbes.map(c => ({ n: c.dep, c: coulD[c.dep], v: c.serie.map(s => s.sp) })), fmt: baEur })}</div>` : ''}${baTableDep(dep.liste.slice(0, 25))}` : '<p class="muted sm">Les départements n’ont pas pu être lus cette fois-ci.</p>'}</section>
       <p class="muted sm">Chiffres lus chez Windsor.ai (compte Google Ads relié en lecture seule)${p.cache?.maj ? `, mis à jour le ${new Date(p.cache.maj).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''}. Historique disponible depuis le ${baJour(p.debutHisto)}.</p>`;
   }
+  /* ---------- 📆 D'une année sur l'autre (Jean-Luc, 2026-12-14) : un mois ou une semaine, comparé aux mêmes périodes des années d'avant ---------- */
+  async function baAnneesHtml() {
+    const hier = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    if (!BA.aType) { BA.aType = 'mois'; BA.aRef = hier.slice(0, 7); }
+    let r;
+    try { r = BA.a && BA.a.type === BA.aType && BA.a.ref === BA.aRef ? BA.a : (BA.a = await api(A + `/google-ads/annees?type=${BA.aType}&ref=${BA.aRef}`)); }
+    catch (e) { return e.data?.code === 'sans_cle' ? baSansCle() : `<p class="err">${esc(e.message)}</p>`; }
+    const an0 = +String(r.premier || '2019').slice(0, 4), anN = +hier.slice(0, 4);
+    const ans = []; for (let a = anN; a >= an0; a--) ans.push(a);
+    const MO = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const [ry, rm] = BA.aType === 'mois' ? BA.aRef.split('-') : [hier.slice(0, 4), hier.slice(5, 7)];
+    const form = `<form class="ba-dates" data-ba-annees>
+      <label>Comparer <select name="type"><option value="mois"${BA.aType === 'mois' ? ' selected' : ''}>un mois</option><option value="semaine"${BA.aType === 'semaine' ? ' selected' : ''}>une semaine</option></select></label>
+      ${BA.aType === 'mois' ? `<label>Mois <select name="m">${MO.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}"${+rm === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></label><label>Année <select name="y">${ans.map(a => `<option${+ry === a ? ' selected' : ''}>${a}</option>`).join('')}</select></label>`
+        : `<label>Un jour de la semaine <input type="date" name="d" value="${esc(BA.aRef)}" max="${hier}"></label>`}
+      <button class="btn sm">Afficher</button></form>`;
+    const P = r.periodes || [];
+    if (!P.length) return form + '<p class="muted">Pas de chiffres pour cette période.</p>';
+    const coul = {}; P.forEach((p, i) => { coul[p.annee] = i < 8 ? BA_COUL[i] : 'var(--gris)'; });
+    const nomP = p => String(p.annee);
+    const tab = `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Année</th><th>Période</th><th>Dépense</th><th>Demandes</th><th>Coût / demande</th><th>Clics</th><th>Taux de clic</th></tr></thead><tbody>${P.map((p, i) => { const av = P[i + 1]; return `<tr><td><i class="ba-pastille" style="background:${coul[p.annee]}"></i><b>${p.annee}</b></td><td class="muted">${baJourC(p.du)} → ${baJour(p.au)}</td><td>${p.actif ? baEur(p.sp) : '—'} ${av?.actif && p.actif ? baFleche(p.sp, av.sp, 0) : ''}</td><td><b>${p.actif ? baNb(p.cv) : '—'}</b> ${av?.actif && p.actif ? baFleche(p.cv, av.cv, 1) : ''}</td><td>${baEur(p.cpa)} ${av?.actif && p.actif ? baFleche(p.cpa, av.cpa, -1) : ''}</td><td>${p.actif ? baNb(p.cl) : '—'}</td><td>${baPct(p.ctr)}</td></tr>`; }).join('')}</tbody></table></div><p class="muted sm">Chaque flèche compare à l’année juste en dessous. « — » = pas de publicité cette année-là sur ces dates.</p>`;
+    const n = Math.max(...P.map(p => p.jours.length));
+    const labels = Array.from({ length: n }, (_, i) => BA.aType === 'mois' ? String(i + 1) : ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'][i]);
+    const tips = labels.map(l => BA.aType === 'mois' ? `au ${l} ${MO[+P[0].du.slice(5, 7) - 1]}` : `jusqu’à ${l}`);
+    const serieA = (k) => P.filter(p => p.actif).slice(0, 8).map(p => ({ n: nomP(p), c: coul[p.annee], v: labels.map((_, i) => p.jours[i] ? p.jours[i][k] : null) }));
+    const famNoms = [...new Set(P.flatMap(p => p.familles.map(f => f.famille)))];
+    const famT = famNoms.length ? `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Spécialité</th>${P.filter(p => p.actif).map(p => `<th>${p.annee}</th>`).join('')}</tr></thead><tbody>${famNoms.map(f => `<tr><td><b>${esc(f)}</b></td>${P.filter(p => p.actif).map(p => { const x = p.familles.find(y => y.famille === f); return `<td>${x ? `<b>${baNb(x.cv)}</b> dem.<small class="muted"> ${baEur(x.sp)} · ${baEur(x.cpa)}/dem.</small>` : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted sm">Par case : demandes, puis dépense et coût d’une demande.</p>` : '';
+    const actifs = P.filter(p => p.actif);
+    return `${form}
+      <p class="ba-per"><b>${esc(r.titre.charAt(0).toUpperCase() + r.titre.slice(1))}</b> : ${actifs.length} année${actifs.length > 1 ? 's' : ''} de publicité comparée${actifs.length > 1 ? 's' : ''}${r.partiel ? ' <span class="muted sm">· période en cours : seulement les jours déjà passés, et les mêmes jours les autres années</span>' : ''}</p>
+      <section class="box"><h2>📆 Année par année</h2>${tab}</section>
+      <section class="box"><h2>📊 Les courbes</h2><div class="ba-graphs">
+        <figure class="ba-fig"><figcaption>Demandes de devis</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.cv })), baNb, coul)}</figure>
+        <figure class="ba-fig"><figcaption>Coût d’une demande (HT)</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.cpa })), baEur, coul)}</figure>
+        <figure class="ba-fig"><figcaption>Dépense (HT)</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.sp })), baEur, coul)}</figure>
+        ${baGraph({ titre: `Demandes cumulées, ${BA.aType === 'mois' ? 'jour après jour' : 'du lundi au dimanche'}`, labels, tips, series: serieA('cv') })}
+        ${baGraph({ titre: 'Dépense cumulée (HT)', labels, tips, series: serieA('sp'), fmt: baEur })}
+      </div><p class="muted sm">Courbes « cumulées » : chaque point additionne tous les jours depuis le début de la période. Une année au-dessus des autres est « en avance ».</p></section>
+      ${famT ? `<section class="box"><h2>🍽 Par spécialité</h2>${famT}</section>` : ''}`;
+  }
+
   bilanAds.after = id => {
     baBindGraphs();
     const recharger = async () => { const c = $('.content'); if (c) { c.innerHTML = await bilanAds(id); bilanAds.after(id); } };
@@ -483,6 +525,12 @@
     });
     const aller = async (du, au) => { BA.du = du; BA.au = au; const c = $('.content'); if (c) { c.innerHTML = '<p class="muted">Calcul en cours…</p>'; c.innerHTML = await bilanAds('periode'); bilanAds.after('periode'); } };
     $('[data-ba-dates]')?.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target); if (f.get('du') && f.get('au')) aller(f.get('du'), f.get('au')); });
+    const ann = $('[data-ba-annees]');
+    if (ann) {
+      const go = async () => { const c = $('.content'); if (c) { c.innerHTML = await bilanAds('annees'); bilanAds.after('annees'); } };
+      ann.type.addEventListener('change', () => { BA.aType = ann.type.value; BA.aRef = ann.type.value === 'mois' ? (BA.a?.hier || '').slice(0, 7) : (BA.a?.hier || ''); go(); });
+      ann.addEventListener('submit', e => { e.preventDefault(); BA.aType = ann.type.value; BA.aRef = BA.aType === 'mois' ? `${ann.y.value}-${ann.m.value}` : ann.d.value; if (BA.aRef) go(); });
+    }
     for (const b of document.querySelectorAll('[data-ba-pre]')) b.addEventListener('click', () => { const [du, au] = b.dataset.baPre.split('|'); aller(du, au); });
   };
 

@@ -8,14 +8,14 @@
  * - LECTURE SEULE : les chiffres viennent de Windsor.ai (déjà relié au compte Google Ads 335-417-7074), par son API
  *   https://connectors.windsor.ai/google_ads?api_key=… ; rien n'est jamais modifié dans Google Ads.
  * - Variables Railway : WINDSOR_API_KEY (obligatoire), WINDSOR_ADS_COMPTE (facultatif, ex. 335-417-7074).
- * - Les lignes « jour × campagne » sont gardées dans _adsCache/campagnes (historique depuis 2025-01-01), rafraîchies
+ * - Les lignes « jour × campagne » sont gardées dans _adsCache/campagnes (historique depuis 2019), rafraîchies
  *   au plus toutes les 3 h sur les 40 derniers jours (Google corrige les conversions après coup).
  * - Chaque lundi à 7 h (heure de Paris), le bilan de la semaine lundi → dimanche est calculé, commenté par l'IA et gardé
  *   dans bilansAds/<lundi>. L'historique des modifications du compte (change_event, 30 jours chez Google) y est figé.
  * - Écran : Back-office › 🔒 Mon espace perso › « 📈 Bilan Google Ads » (admin seulement).
  */
 
-const DEBUT_HISTO = '2025-01-01';
+const DEBUT_HISTO = '2019-01-01'; /* tout l'historique du compte (comparatif d'une année sur l'autre, Jean-Luc 2026-12-14) */
 const BASE = 'https://connectors.windsor.ai/google_ads';
 const CHAMPS_JOUR = ['date', 'campaign', 'campaign_id', 'campaign_status', 'clicks', 'impressions', 'spend', 'conversions'];
 const CHAMPS_MODIFS = ['change_event_change_date_time', 'change_event_change_resource_type', 'change_event_resource_change_operation', 'change_event_user_email', 'change_event_changed_fields', 'change_event_client_type', 'change_event_campaign'];
@@ -169,6 +169,54 @@ function rapportPeriode(toutes, du, au, { geo = null } = {}) {
     campagnes: parCampagne(rows, prevRows, connues),
     departements: geo ? rapportGeo(geo, S, g) : null,
   };
+}
+
+/* ---------- comparatif d'une année sur l'autre (Jean-Luc, 2026-12-14) ----------
+   « si on tape le mois de novembre 2026, on pourra voir ce qui s'est passé en novembre 2025, 2024, 2023 ».
+   type mois : AAAA-MM ; type semaine : n'importe quel jour → sa semaine (lundi → dimanche), comparée à la même semaine
+   (même numéro) des années d'avant. Période en cours : seulement les jours déjà passés, et les mêmes jours les autres années. */
+const lundiSemaine1 = y => lundiDe(ajJ(`${y}-01-04`, 0));
+function numSemaine(d) { const l = lundiDe(d), j = ajJ(l, 3), y = +j.slice(0, 4); return { y, n: Math.floor(ecartJ(lundiSemaine1(y), l) / 7) + 1 }; }
+function periodesAnnees(type, ref, { hier, premier = DEBUT_HISTO } = {}) {
+  const L = [];
+  if (type === 'semaine') {
+    const { y, n } = numSemaine(ref);
+    const du0 = ajJ(lundiSemaine1(y), (n - 1) * 7);
+    const nbJ = hier && hier < ajJ(du0, 6) ? Math.max(0, ecartJ(du0, hier) + 1) : 7;
+    for (let a = y; a >= +premier.slice(0, 4); a--) {
+      const du = ajJ(lundiSemaine1(a), (n - 1) * 7);
+      if (numSemaine(du).n !== n) continue; /* semaine 53 absente certaines années */
+      L.push({ annee: a, du, au: ajJ(du, Math.max(nbJ, 1) - 1), titre: `Semaine ${n} de ${a} (${jourCourt(du)} → ${jourCourt(ajJ(du, 6))})`, partiel: nbJ < 7 });
+    }
+    return { type, titre: `Semaine ${n}`, nbJ, periodes: L };
+  }
+  const m = /^(\d{4})-(\d\d)$/.exec(ref) || /^(\d{4})-(\d\d)/.exec(hier || '');
+  const y = +m[1], mo = m[2];
+  const finRef = finMois(`${y}-${mo}-01`);
+  const jMax = hier && hier < finRef && hier >= `${y}-${mo}-01` ? +hier.slice(8) : null;
+  for (let a = y; a >= +premier.slice(0, 4); a--) {
+    const du = `${a}-${mo}-01`, fm = finMois(du);
+    const au = jMax ? `${a}-${mo}-${String(Math.min(jMax, +fm.slice(8))).padStart(2, '0')}` : fm;
+    L.push({ annee: a, du, au, titre: `${nomMois(du)}${jMax ? ` (1 → ${jMax})` : ''}`, partiel: !!jMax });
+  }
+  return { type: 'mois', titre: MOIS[+mo - 1], jMax, periodes: L };
+}
+function comparatifAnnees(toutes, type, ref, { hier } = {}) {
+  const premier = toutes[0]?.d || DEBUT_HISTO;
+  const P = periodesAnnees(type, ref, { hier, premier });
+  const connues = campagnesConnues(toutes);
+  const periodes = P.periodes.map(p => {
+    const rows = entre(toutes, p.du, p.au);
+    const t = total(rows);
+    /* courbe jour par jour, cumulée (on voit l'année « en avance » ou « en retard ») */
+    const jours = [];
+    let cum = vide();
+    for (let d = p.du, i = 0; d <= p.au; d = ajJ(d, 1), i++) { for (const r of rows) if (r.d === d) ajoute(cum, r); jours.push({ i, d, ...fin({ ...cum }) }); }
+    const fam = new Map();
+    for (const r of rows) { const f = famille(connues.get(r.id)?.nom); ajoute(fam.get(f) || fam.set(f, vide()).get(f), r); }
+    return { ...p, ...t, actif: rows.length > 0, jours, familles: [...fam.entries()].map(([f, x]) => ({ famille: f, ...fin(x) })).sort((a, b) => b.sp - a.sp) };
+  }).filter((p, i, L) => i === 0 || p.actif || L.slice(i).some(x => x.actif)); /* pas d'années vides avant le tout premier jour de pub */
+  return { type: P.type, titre: P.titre, partiel: !!periodes[0]?.partiel, premier, periodes };
 }
 
 /* ---------- départements (zone de la personne qui a cliqué) ---------- */
@@ -436,6 +484,14 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
       res.json({ ...r, debutHisto: DEBUT_HISTO, cache: await cache.etat() });
     } catch (e) { erreur(res, e); }
   }));
+  A.get('/google-ads/annees', peut('admin'), wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const hier = ajJ(jourParis(maintenant()), -1);
+    const type = req.query.type === 'semaine' ? 'semaine' : 'mois';
+    const ref = type === 'semaine' ? (estJour(req.query.ref) ? req.query.ref : hier) : (/^\d{4}-\d\d$/.test(req.query.ref || '') ? req.query.ref : hier.slice(0, 7));
+    try { res.json({ ...comparatifAnnees(await cache.lignes(), type, ref, { hier }), ref, hier }); }
+    catch (e) { erreur(res, e); }
+  }));
   A.post('/google-ads/bilan/reglages', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const b = req.body || {};
     const r = { email: String(b.email || '').trim().slice(0, 120), sms: String(b.sms || '').replace(/[^\d+ ]/g, '').trim().slice(0, 20) };
@@ -446,4 +502,4 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
   return { tour, faireBilan, cache, windsor };
 }
 
-module.exports = { routes, construireBilan, rapportPeriode, modifications, traduire, quiFait, vigilance, famille, promptCommentaire, creerWindsor, creerCache, granularite, seaux, lundiDe, moisAvant, ajJ, ligneJour, ligneGeo, departementDe, DEBUT_HISTO };
+module.exports = { routes, comparatifAnnees, periodesAnnees, numSemaine, construireBilan, rapportPeriode, modifications, traduire, quiFait, vigilance, famille, promptCommentaire, creerWindsor, creerCache, granularite, seaux, lundiDe, moisAvant, ajJ, ligneJour, ligneGeo, departementDe, DEBUT_HISTO };
