@@ -98,7 +98,8 @@ test('écrans : bilan refait avec le faux Windsor (lecture seule) et période', 
   const { createApp } = require('../server/index');
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'uploads'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', WINDSOR_API_KEY: 'cle-essai' };
   const fw = fauxWindsor({ modifs: MODIFS });
-  const app = await createApp({ env, noTimers: true, fetchWindsor: fw, iaAsk: async () => 'La campagne progresse.\n\nGrégoire a travaillé.', log: { log() {}, warn() {}, error() {}, info() {} } });
+  const questions = [];
+  const app = await createApp({ env, noTimers: true, fetchWindsor: fw, iaAsk: async q => { questions.push(q); return 'La campagne progresse.\n\nGrégoire a travaillé.'; }, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
   let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => null) }; };
@@ -121,6 +122,17 @@ test('écrans : bilan refait avec le faux Windsor (lecture seule) et période', 
     assert.equal(r.status, 200);
     assert.equal(r.j.granularite, 'semaine');
     assert.ok(r.j.departements.liste.some(d => d.dep === 'Yvelines (78)'));
+    /* l'avis de Claude : gardé pour la journée, refait sur demande */
+    const n0 = questions.length;
+    r = await call('/api/admin/google-ads/avis', { method: 'POST', body: { onglet: 'annees', type: 'mois', ref: '2025-11' } });
+    assert.equal(r.status, 200); assert.match(r.j.texte, /progresse/);
+    assert.match(questions.at(-1), /aLaMemeDate/); assert.match(questions.at(-1), /parAnnee/);
+    await call('/api/admin/google-ads/avis', { method: 'POST', body: { onglet: 'annees', type: 'mois', ref: '2025-11' } });
+    assert.equal(questions.length, n0 + 1, 'pas de second appel à l’IA');
+    await call('/api/admin/google-ads/avis', { method: 'POST', body: { onglet: 'annees', type: 'mois', ref: '2025-11', refaire: true } });
+    assert.equal(questions.length, n0 + 2);
+    r = await call('/api/admin/google-ads/avis', { method: 'POST', body: { onglet: 'periode', du: '2026-01-01', au: '2026-12-13' } });
+    assert.equal(r.status, 200); assert.match(questions.at(-1), /periodeDAvant/);
     r = await call('/api/admin/google-ads/bilan/reglages', { method: 'POST', body: { email: 'pas-une-adresse' } });
     assert.equal(r.status, 400);
     r = await call('/api/admin/google-ads/bilan/reglages', { method: 'POST', body: { email: 'jl@exemple.fr', sms: '06 12 34 56 78' } });
@@ -148,6 +160,11 @@ test('d’une année sur l’autre : même mois et même semaine les années d�
   const s = B.comparatifAnnees(rows, 'semaine', '2026-12-10', { hier: '2026-12-13' });
   assert.equal(s.titre, 'Semaine 50');
   assert.deepEqual(s.periodes.map(p => p.du), ['2026-12-07', '2025-12-08', '2024-12-09']);
+  const t = B.comparatifAnnees(rows, 'trimestre', '2026-T4', { hier: '2026-12-13' });
+  assert.deepEqual(t.periodes.map(p => p.du + '→' + p.au), ['2026-10-01→2026-12-13', '2025-10-01→2025-12-13', '2024-10-01→2024-12-13']);
+  const a = B.comparatifAnnees(rows, 'annee', '2025', { hier: '2026-12-13' });
+  assert.deepEqual(a.periodes.map(p => p.au), ['2025-12-31', '2024-12-31']);
+  assert.equal(B.refAnnees('trimestre', '', '2026-12-13'), '2026-T4');
   const vieux = B.comparatifAnnees(rows, 'mois', '2024-02', { hier: '2026-12-13' });
   assert.equal(vieux.periodes.length, 1); assert.equal(vieux.periodes[0].actif, false);
 });
