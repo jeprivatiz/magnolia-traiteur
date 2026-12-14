@@ -14,7 +14,7 @@ const DROITS = [
   { k: 'effacerDevis', nom: 'Effacer des devis', aide: 'Mettre des devis à la corbeille (jamais un devis signé ou facturé).' },
   { k: 'effacerContacts', nom: 'Effacer des contacts et des entreprises', aide: 'Cocher des contacts dans Contacts et les effacer (jamais un contact qui a une demande, un devis ou une facture, annulable), et supprimer une fiche entreprise (ses contacts sont gardés).' },
   { k: 'devisSignes', nom: 'Modifier un devis signé', aide: 'Changer un devis déjà signé par le client.' },
-  { k: 'site', nom: 'Photos et textes du site', aide: 'Bandeaux, textes de l’accueil, avis clients, médiathèque.' },
+  { k: 'site', nom: 'Photos et textes du site', aide: 'Avis clients et médiathèque. (Photos & textes du site, Pages du site et Blog sont dans « Mon espace perso », réservés à l’Administrateur.)' },
   { k: 'entreprise', nom: 'Mon entreprise', aide: 'SIRET, assurance, banque et IBAN, logo des devis et factures. Réservé à l’Administrateur.', adminSeul: true },
   { k: 'stock', nom: 'Gérer le stock', aide: 'Gestion des stocks : dire ou saisir les entrées et sorties, retours, inventaires, voir l’état du stock et l’historique.' },
   { k: 'outils', nom: 'Modèles de relance et CGV', aide: 'Écran Outils : modèles de relance, CGV et pages légales.' },
