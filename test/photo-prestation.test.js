@@ -13,16 +13,18 @@ const iso = (hm, jour = 12) => { const [h, m] = hm.split(':').map(Number); retur
 const photo = (pris, recu = pris) => ({ src: '/media/x.jpg', prisLe: iso(pris), recuLe: iso(recu) });
 const dix = heures => Object.fromEntries(PP.CLES.map((k, i) => [k, photo(...[].concat(heures[i]))]));
 
-test('10 photos axées sur le buffet (Jean-Luc, 2026-12-11) : 2 avant, 2 pendant, 2 après, bonus équipe avant les invités, 2 au choix, 1 ambiance', () => {
-  assert.equal(PP.PHOTOS.length, 10);
-  assert.deepEqual(PP.PHOTOS.map(p => p.cle), ['avant1', 'avant2', 'pendant1', 'pendant2', 'apres1', 'apres2', 'staff', 'choix1', 'choix2', 'ambiance']);
+test('8 photos + bonus (Jean-Luc, 2026-12-14) : 2 avant, 2 pendant, 1 buffet terminé, bonus équipe avant les invités, 1 au choix, 2 ambiances', () => {
+  assert.equal(PP.PHOTOS.length, 9);
+  assert.deepEqual(PP.PHOTOS.map(p => p.cle), ['avant1', 'avant2', 'pendant1', 'pendant2', 'apres1', 'staff', 'choix1', 'ambiance', 'ambiance2']);
+  assert.deepEqual(PP.PHOTOS_V2.map(p => p.cle), ['avant1', 'avant2', 'pendant1', 'pendant2', 'apres1', 'apres2', 'staff', 'choix1', 'choix2', 'ambiance']);
+  assert.equal(PP.nbDe({ modele: 2 }), 9); assert.equal(PP.nbDe({ modele: 1 }), 9); assert.equal(PP.nbDe({}), 8);
   const st = PP.PHOTOS.find(p => p.bonus); assert.equal(st.cle, 'staff'); assert.match(st.conseil, /AVANT L’ARRIVÉE DES INVITÉS/); assert.match(st.conseil, /TABLIER avec le LOGO MAGNOLIA/);
-  assert.equal(PP.BASE.length, 9); assert.ok(!PP.PHOTOS.some(p => /selfie|organisat/i.test(p.titre + p.conseil)), 'plus de selfie avec les clients');
-  /* sens (Jean-Luc, 2026-12-11) : tout en portrait, sauf les 2 du buffet terminé en paysage (bandeaux du blog) */
-  assert.deepEqual(PP.PHOTOS.filter(p => p.sens === 'paysage').map(p => p.cle), ['apres1', 'apres2']);
+  assert.equal(PP.BASE.length, 8); assert.ok(!PP.PHOTOS.some(p => /selfie|organisat/i.test(p.titre + p.conseil)), 'plus de selfie avec les clients');
+  /* sens : tout en portrait, sauf le buffet terminé en paysage (bandeau du blog) */
+  assert.deepEqual(PP.PHOTOS.filter(p => p.sens === 'paysage').map(p => p.cle), ['apres1']);
   assert.ok(PP.PHOTOS.every(p => p.sens === 'portrait' || p.sens === 'paysage'));
   /* les reportages déjà faits gardent leur liste */
-  assert.equal(PP.listeDe({ modele: 1 }), PP.PHOTOS_V1); assert.equal(PP.listeDe({}), PP.PHOTOS);
+  assert.equal(PP.listeDe({ modele: 1 }), PP.PHOTOS_V1); assert.equal(PP.listeDe({ modele: 2 }), PP.PHOTOS_V2); assert.equal(PP.listeDe({}), PP.PHOTOS);
   const v1 = PP.bilan({ modele: 1, photos: { organisateur: photo('21:00', '21:05'), buffet: photo('20:00') } }, BON, Date.parse(iso('22:00')));
   assert.equal(v1.bonus, true); assert.equal(v1.faites, 1); assert.equal(v1.recues, 2);
   assert.equal(PP.bilan({ photos: { organisateur: photo('21:00', '21:05') } }, BON).recues, 0, 'nouvelle liste : l’ancienne clé ne compte pas');
@@ -52,7 +54,7 @@ test('prime : 10 photos + envoyées tout de suite + étalées sur la soirée', (
   /* la dernière est après minuit : on la met le 13 */
   bien.ambiance = { src: '/media/f.jpg', prisLe: iso('00:40', 13), recuLe: iso('00:42', 13) };
   let B = PP.bilan({ photos: bien }, BON, Date.parse(iso('00:45', 13)));
-  assert.equal(B.faites, 9); assert.equal(B.total, 9); assert.equal(B.recues, 10); assert.equal(B.retards, 0); assert.ok(B.ecartMin >= 90); assert.equal(B.acquise, true); assert.equal(B.etat, 'acquise');
+  assert.equal(B.faites, 8); assert.equal(B.total, 8); assert.equal(B.recues, 9); assert.equal(B.retards, 0); assert.ok(B.ecartMin >= 90); assert.equal(B.acquise, true); assert.equal(B.etat, 'acquise');
   assert.equal(B.bonus, true); assert.equal(B.montantCents, 2000, '15 € + bonus 5 € = 20 €');
   assert.match(PP.primeTexte(B), /15 € acquise \+ bonus de 5 € = 20 €/);
   const sansOrga = { ...bien }; delete sansOrga.staff;
@@ -77,7 +79,7 @@ test('prime : 10 photos + envoyées tout de suite + étalées sur la soirée', (
   /* il en manque : en cours */
   const neuf = { ...bien }; delete neuf.choix1;
   B = PP.bilan({ photos: neuf }, BON, Date.parse(iso('22:00')));
-  assert.equal(B.etat, 'encours'); assert.match(B.raisons[0], /il manque 1 photo sur 9/);
+  assert.equal(B.etat, 'encours'); assert.match(B.raisons[0], /il manque 1 photo sur 8/);
 
   /* décision du manager */
   assert.equal(PP.bilan({ photos: tard, prime: { decision: 'accordee' } }, BON).acquise, true);
@@ -94,10 +96,10 @@ test('rappels SMS pendant la soirée', () => {
   const r1 = PP.rappelDu({ ...rec, rappels: [{ type: 'jourJ', at: iso('10:05') }] }, BON, at('18:35'));
   assert.equal(r1.type, 'debut'); assert.match(r1.texte, /buffet terminé/); assert.match(r1.texte, /toute l'équipe en tablier devant le buffet/); assert.match(r1.texte, /arrivent dans 30 min/); assert.match(r1.texte, /https:\/\/x\/photos\/t/);
   const r2 = PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }], photos: { avant1: photo('18:55') } }, BON, at('20:30'));
-  assert.equal(r2.type, 'milieu'); assert.match(r2.texte, /1\/9/); assert.match(r2.texte, /Avant n° 2/);
+  assert.equal(r2.type, 'milieu'); assert.match(r2.texte, /1\/8/); assert.match(r2.texte, /Avant n° 2/);
   assert.equal(PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }], photos: { avant1: photo('20:00') } }, BON, at('20:30')), null, 'photo reçue il y a 30 min : pas de rappel');
   const r3 = PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }, { type: 'milieu', at: iso('00:20', 13) }] }, BON, at('00:35', 13));
-  assert.equal(r3.type, 'fin'); assert.match(r3.texte, /Il reste 9 photos/); assert.doesNotMatch(r3.texte, /soirée|selfie/);
+  assert.equal(r3.type, 'fin'); assert.match(r3.texte, /Il reste 8 photos/); assert.doesNotMatch(r3.texte, /soirée|selfie/);
   assert.equal(PP.rappelDu({ ...rec, photos: dix(Array(10).fill('20:00')) }, BON, at('20:30')), null, '10 photos : plus de rappel');
   assert.equal(PP.rappelDu({ ...rec, coupe: true }, BON, at('18:50')), null, 'lien coupé');
   assert.equal(PP.rappelDu({ ...rec, rappels: Array(5).fill({ type: 'x', at: iso('10:00') }) }, BON, at('18:50')), null, '5 rappels au plus');
@@ -128,7 +130,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     await store.set('prepas/dv1', { id: 'dv1', devisId: 'dv1', client: { nom: 'Marie DUPONT' }, evenement: { date: auj, lieu: 'Péniche Le Calife', cp: '75006', ville: 'Paris', invites: 80 }, horaires: { debut: '0 h', fin: '23 h 45' }, regisseurs: [{ nom: 'Romain GOUJON', tel: '06 22 22 22 22' }], personnel: [{ nom: 'Sans PORTABLE', tel: '' }], livreurs: [], lignes: [] });
 
     const g = (await chef('/api/admin/photo-prestation/dv1')).j;
-    assert.equal(g.photo, null); assert.equal(g.gens[0].nom, 'Romain GOUJON'); assert.equal(g.gens[0].role, 'Régisseur'); assert.equal(g.photos.length, 10);
+    assert.equal(g.photo, null); assert.equal(g.gens[0].nom, 'Romain GOUJON'); assert.equal(g.gens[0].role, 'Régisseur'); assert.equal(g.photos.length, 9);
     assert.equal((await chef('/api/admin/photo-prestation/dv1/envoyer', { method: 'POST', body: { nom: 'Sans PORTABLE', tel: '' } })).status, 400);
     const env1 = await chef('/api/admin/photo-prestation/dv1/envoyer', { method: 'POST', body: { nom: 'romain goujon', tel: '06 22 22 22 22', notifierTel: '06 11 11 11 11' } });
     assert.equal(env1.status, 200, env1.t);
@@ -143,7 +145,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     assert.match(page, /Bonjour Romain, vos photos de l’événement/); assert.match(page, /Jusqu’à 20 € : 15 € \+ bonus de 5 €/); assert.match(page, /capture="environment"/);
     assert.equal((await fetch(base + '/photos/mauvais-jeton-de-vingt-car')).status, 404);
     const etat = await fetch(base + '/api/photos/' + t).then(r => r.json());
-    assert.equal(etat.liste.length, 10); assert.equal(etat.bilan.faites, 0);
+    assert.equal(etat.liste.length, 9); assert.equal(etat.bilan.faites, 0);
 
     const jpeg = n => { const b = Buffer.alloc(4000 + n, n); b[0] = 0xFF; b[1] = 0xD8; return new Blob([b], { type: 'image/jpeg' }); };
     const envoyer = async (cle, n, prisLe = new Date().toISOString(), sens = '') => { const fd = new FormData(); fd.append('cle', cle); fd.append('prisLe', prisLe); if (sens) fd.append('sens', sens); fd.append('photo', jpeg(n), cle + '.jpg'); const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }); return { status: r.status, j: await r.json() }; };
@@ -151,12 +153,12 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     assert.equal(r1.j.photos.apres1.sens, 'portrait', 'sens gardé : l’appli dira de la refaire à l’horizontale');
     assert.equal(r1.status, 200, JSON.stringify(r1.j)); assert.equal(r1.j.bilan.faites, 1); assert.match(r1.j.photos.apres1.src, /^\/media\/pp-marie-dupont-75006-paris-le-calife-apres1-[0-9a-f]{6}\.jpg$/);
     const med = (await chef('/api/admin/actions/medias')).j.envoyes.find(x => x.url === r1.j.photos.apres1.src);
-    assert.match(med.infos, /^Marie DUPONT · Le Calife \(notre lieu\) · 75006 Paris · .+ · Après n° 1 : le buffet terminé$/); assert.equal(med.client, 'Marie DUPONT'); assert.equal(med.ville, '75006 Paris');
+    assert.match(med.infos, /^Marie DUPONT · Le Calife \(notre lieu\) · 75006 Paris · .+ · Le buffet terminé$/); assert.equal(med.client, 'Marie DUPONT'); assert.equal(med.ville, '75006 Paris');
     assert.ok(fs.existsSync(path.join(dir, 'up', r1.j.photos.apres1.src.replace('/media/', ''))));
-    const dbl = await envoyer('apres2', 1);
-    assert.equal(dbl.status, 400); assert.match(dbl.j.error, /déjà été envoyée pour « Après n° 1 : le buffet terminé »/);
-    const vieille = await envoyer('apres2', 2, new Date(Date.now() - 3 * 3600e3).toISOString());
-    assert.equal(vieille.j.photos.apres2.retard, true, 'prise il y a 3 h : en retard');
+    const dbl = await envoyer('choix1', 1);
+    assert.equal(dbl.status, 400); assert.match(dbl.j.error, /déjà été envoyée pour « Le buffet terminé »/);
+    const vieille = await envoyer('choix1', 2, new Date(Date.now() - 3 * 3600e3).toISOString());
+    assert.equal(vieille.j.photos.choix1.retard, true, 'prise il y a 3 h : en retard');
     assert.equal((await envoyer('inconnue', 3)).status, 400);
 
     const admin = (await chef('/api/admin/photo-prestation/dv1')).j.photo;
@@ -166,7 +168,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
 
     /* galerie (lien du SMS de Jean-Luc) */
     const gal = await fetch(admin.galerie.replace('https://essai.test', base)).then(r => r.text());
-    assert.match(gal, /Marie DUPONT/); assert.match(gal, /2\/10/); assert.match(gal, /en retard/);
+    assert.match(gal, /Marie DUPONT/); assert.match(gal, /2\/9/); assert.match(gal, /en retard/);
 
     /* prime à la main + payée */
     const pr = await chef('/api/admin/photo-prestation/dv1/prime', { method: 'POST', body: { decision: 'accordee' } });
@@ -176,7 +178,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     const l1 = liste.liste.find(x => x.devisId === 'dv1'); assert.equal(liste.liste.length, 2); assert.equal(l1.client, 'Marie DUPONT'); assert.equal(l1.apercu.length, 2);
 
     /* retirer une photo, couper le lien */
-    assert.equal((await chef('/api/admin/photo-prestation/dv1/photo/apres2', { method: 'DELETE' })).j.photo.bilan.faites, 1);
+    assert.equal((await chef('/api/admin/photo-prestation/dv1/photo/choix1', { method: 'DELETE' })).j.photo.bilan.faites, 1);
     await chef('/api/admin/photo-prestation/dv1/couper', { method: 'POST', body: {} });
     assert.equal((await fetch(base + '/api/photos/' + t)).status, 404, 'lien coupé');
     await chef('/api/admin/photo-prestation/dv1/couper', { method: 'POST', body: { rouvrir: true } });
@@ -198,7 +200,7 @@ test('l’IA vérifie chaque photo : hors sujet = à refaire, hors prime, sauf �
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', SITE_URL: 'https://essai.test' };
   const vus = [];
-  const iaAsk = async (prompt, { images }) => { vus.push({ prompt, n: images.length, apercu: Buffer.from(images[0], 'base64')[5] }); if (/Toute l’équipe devant le buffet/.test(prompt) && /TABLIER/.test(prompt)) return '{"correspond": false, "raison": "On ne voit qu’une seule personne : il faut toute l’équipe en tablier."}'; if (/« Photo au choix n° 1 »/.test(prompt)) return new Promise(ok => setTimeout(() => ok('{"correspond": false, "raison": "Photo noire."}'), 300)); return 'Voici : {"correspond": true, "raison": "On voit bien le buffet."}'; };
+  const iaAsk = async (prompt, { images }) => { vus.push({ prompt, n: images.length, apercu: Buffer.from(images[0], 'base64')[5] }); if (/Toute l’équipe devant le buffet/.test(prompt) && /TABLIER/.test(prompt)) return '{"correspond": false, "raison": "On ne voit qu’une seule personne : il faut toute l’équipe en tablier."}'; if (/« Photo au choix »/.test(prompt)) return new Promise(ok => setTimeout(() => ok('{"correspond": false, "raison": "Photo noire."}'), 300)); return 'Voici : {"correspond": true, "raison": "On voit bien le buffet."}'; };
   const { createApp } = require('../server/index');
   const app = await createApp({ env, noTimers: true, iaAsk, delaiIaPhoto: 100, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
@@ -215,7 +217,7 @@ test('l’IA vérifie chaque photo : hors sujet = à refaire, hors prime, sauf �
     const envoyer = async (cle, n) => { const fd = new FormData(); fd.append('cle', cle); fd.append('prisLe', new Date().toISOString()); fd.append('photo', jpeg(n), cle + '.jpg'); fd.append('apercu', jpeg(200 + n), 'a.jpg'); const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }); return { status: r.status, j: await r.json() }; };
     const ok = await envoyer('apres1', 1);
     assert.equal(ok.j.photos.apres1.horsSujet, false); assert.equal(ok.j.photos.apres1.verifiee, true); assert.equal(ok.j.bilan.faites, 1);
-    assert.equal(vus[0].apercu, 201, 'l’IA voit l’aperçu 800 px'); assert.match(vus[0].prompt, /Après n° 1 : le buffet terminé/);
+    assert.equal(vus[0].apercu, 201, 'l’IA voit l’aperçu 800 px'); assert.match(vus[0].prompt, /Le buffet terminé/);
     const ko = await envoyer('staff', 2);
     assert.equal(ko.j.photos.staff.horsSujet, true); assert.match(ko.j.photos.staff.raison, /équipe en tablier/); assert.equal(ko.j.bilan.bonus, false);
     /* l'IA répond après le délai : photo gardée sans avis, l'avis arrive ensuite */
@@ -234,6 +236,6 @@ test('l’IA vérifie chaque photo : hors sujet = à refaire, hors prime, sauf �
     /* la page de l'appli reste un script valable */
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
     new Function(page.split('<script>')[1].split('</script>')[0]);
-    assert.match(page, /toute l’équipe en tablier devant le buffet, AVANT l’arrivée des invités/); assert.match(page, /SAUF les 2 photos du buffet terminé : à l’horizontale/); assert.match(page, /Refaites-la en tournant le téléphone/); assert.match(page, /pas de gros plan sur les invités/); assert.doesNotMatch(page, /selfie/i); assert.match(vus.find(v => /Toute l’équipe/.test(v.prompt)).prompt, /logo Magnolia/);
+    assert.match(page, /toute l’équipe en tablier devant le buffet, AVANT l’arrivée des invités/); assert.match(page, /SAUF <span id="payTxt">la photo du buffet terminé<\/span> : à l’horizontale/); assert.match(page, /Refaites-la en tournant le téléphone/); assert.match(page, /pas de gros plan sur les invités/); assert.doesNotMatch(page, /selfie/i); assert.match(vus.find(v => /Toute l’équipe/.test(v.prompt)).prompt, /logo Magnolia/);
   } finally { srv.close(); }
 });

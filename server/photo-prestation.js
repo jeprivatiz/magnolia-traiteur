@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const { esc, nomPropre, slugify } = require('./util');
 const { normTel } = require('./import-clients');
 
-const PRIME_CENTS = 1500; /* les 9 photos de l'événement */
+const PRIME_CENTS = 1500; /* les 8 photos de l'événement (9 dans les anciennes listes) */
 const BONUS_CENTS = 500; /* + la photo bonus (Jean-Luc, 2026-12-07) : 20 € en tout ; depuis le 2026-12-11 : l'équipe devant le buffet */
 const RETARD_MAX = 30; /* minutes : une photo doit arriver au plus 30 min après avoir été prise */
 const ECART_MIN = 90; /* minutes : entre la 1re et la dernière photo (ou la moitié de l'événement si elle est plus courte) */
@@ -41,7 +41,7 @@ const PHOTOS_V1 = [
    2 avant (à l'arrivée), 2 pendant (la mise en place), 2 après (le buffet terminé), puis le bonus (l'équipe devant le buffet,
    à faire AVANT l'arrivée des invités : après c'est trop tard), 2 au choix, 1 ambiance avec les invités.
    Sens (Jean-Luc, 2026-12-11) : toutes en PORTRAIT, sauf les 2 du buffet terminé en PAYSAGE (bandeaux du blog). */
-const PHOTOS = [
+const PHOTOS_V2 = [
   { cle: 'avant1', sens: 'portrait', titre: 'Avant n° 1 : à votre arrivée', moment: 'avant', conseil: 'Dès que vous arrivez, avant de préparer : la salle ou l’emplacement du buffet, encore vide.' },
   { cle: 'avant2', sens: 'portrait', titre: 'Avant n° 2', moment: 'avant', conseil: 'Une 2e photo avant la préparation : un autre angle de la salle, les tables nues, le matériel qui arrive.' },
   { cle: 'pendant1', sens: 'portrait', titre: 'Pendant n° 1 : la mise en place', moment: 'pendant', conseil: 'L’équipe qui installe le buffet : nappes, présentoirs, plats qu’on dispose.' },
@@ -53,15 +53,30 @@ const PHOTOS = [
   { cle: 'choix2', sens: 'portrait', titre: 'Photo au choix n° 2', moment: 'au choix', conseil: 'Une autre idée, différente de la première.' },
   { cle: 'ambiance', sens: 'portrait', titre: 'L’ambiance avec les invités', moment: 'pendant la réception', conseil: 'Les invités qui se servent ou trinquent, de loin ou de dos : les clients n’aiment pas être pris en photo de près.' },
 ];
+/* liste du 2026-12-14 (Jean-Luc) : 2 avant, 2 pendant, UNE seule du buffet terminé (paysage, bandeau du blog), le bonus de l'équipe en tablier
+   AVANT l'arrivée des invités, 1 au choix, 2 d'ambiance avec les invités de loin ou de dos : 8 photos (prime 15 €) + le bonus (5 €).
+   Les reportages qui avaient déjà des photos gardent leur liste (modele: 2 = liste du 2026-12-11, modele: 1 = la toute première). */
+const PHOTOS = [
+  { cle: 'avant1', sens: 'portrait', titre: 'Avant n° 1 : à votre arrivée', moment: 'avant', conseil: 'Dès que vous arrivez, avant de préparer : la salle ou l’emplacement du buffet, encore vide.' },
+  { cle: 'avant2', sens: 'portrait', titre: 'Avant n° 2', moment: 'avant', conseil: 'Une 2e photo avant la préparation : un autre angle de la salle, les tables nues, le matériel qui arrive.' },
+  { cle: 'pendant1', sens: 'portrait', titre: 'Pendant n° 1 : la mise en place', moment: 'pendant', conseil: 'L’équipe qui installe le buffet : nappes, présentoirs, plats qu’on dispose.' },
+  { cle: 'pendant2', sens: 'portrait', titre: 'Pendant n° 2', moment: 'pendant', conseil: 'Une autre photo de la mise en place, un peu plus tard ou à un autre bout du buffet.' },
+  { cle: 'apres1', sens: 'paysage', titre: 'Le buffet terminé', moment: 'après', conseil: 'Tout le buffet (ou le cocktail) prêt, en entier, de face, bien rangé, sans personne devant. Téléphone À L’HORIZONTALE : elle servira de bandeau sur le blog.' },
+  { cle: 'staff', sens: 'portrait', titre: 'Toute l’équipe devant le buffet', bonus: true, avantInvites: true, conseil: '⏰ À FAIRE AVANT L’ARRIVÉE DES INVITÉS (après, c’est trop tard) : tout le staff présent, en TABLIER avec le LOGO MAGNOLIA bien visible, debout devant le buffet terminé. Sourire !' },
+  { cle: 'choix1', sens: 'portrait', titre: 'Photo au choix', moment: 'au choix', conseil: 'Ce qui vous plaît : un détail gourmand, la décoration, la vue, les verres… Pas de gros plan sur les invités.' },
+  { cle: 'ambiance', sens: 'portrait', titre: 'Ambiance n° 1 : les invités', moment: 'pendant la réception', conseil: 'Les invités qui se servent ou trinquent, de loin ou de dos : les clients n’aiment pas être pris en photo de près.' },
+  { cle: 'ambiance2', sens: 'portrait', titre: 'Ambiance n° 2', moment: 'pendant la réception', conseil: 'Une autre photo d’ambiance, plus tard dans la réception, toujours de loin ou de dos.' },
+];
 /* liste du reportage : l'ancienne pour ceux qui avaient déjà des photos le 2026-12-11 (modele: 1), sinon la nouvelle */
-const listeDe = rec => (rec?.modele === 1 ? PHOTOS_V1 : PHOTOS);
+const listeDe = rec => (rec?.modele === 1 ? PHOTOS_V1 : rec?.modele === 2 ? PHOTOS_V2 : PHOTOS);
+const nbDe = rec => listeDe(rec).filter(p => !p.bonus).length; /* 8 (liste actuelle) ou 9 (anciennes listes) */
 const clesDe = rec => listeDe(rec).map(p => p.cle);
 const baseDe = rec => listeDe(rec).filter(p => !p.bonus).map(p => p.cle);
 const bonusDe = rec => listeDe(rec).find(p => p.bonus).cle;
 const CLES = PHOTOS.map(p => p.cle);
 const BASE = PHOTOS.filter(p => !p.bonus).map(p => p.cle);
-const NB = BASE.length; /* 9, dans les deux listes */
-const titreDe = (cle, rec) => (listeDe(rec).find(p => p.cle === cle) || [...PHOTOS, ...PHOTOS_V1].find(p => p.cle === cle))?.titre || cle;
+const NB = BASE.length; /* 8 dans la liste actuelle (2026-12-14) */
+const titreDe = (cle, rec) => (listeDe(rec).find(p => p.cle === cle) || [...PHOTOS, ...PHOTOS_V2, ...PHOTOS_V1].find(p => p.cle === cle))?.titre || cle;
 /* l'IA a jugé que la photo ne correspond pas à ce qui était demandé (Jean-Luc, 2026-12-08), et personne ne l'a acceptée à la main */
 const horsSujet = f => !!(f?.src && f.verif && f.verif.ok === false && !f.verif.force);
 const valide = f => !!f?.src && !horsSujet(f);
@@ -89,10 +104,10 @@ function minutesDepuis(date, quand = new Date()) {
 const hParis = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
 const dureeTxt = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
 
-/* bilan de la prime : 10 photos, aucune envoyée plus de 30 min après la prise, et étalées sur l'événement.
+/* bilan de la prime : toutes les photos de la liste (8 + bonus depuis le 2026-12-14), aucune envoyée plus de 30 min après la prise, et étalées sur l'événement.
    La décision du manager (« accordée » / « refusée ») passe avant le calcul. */
 function bilan(rec = {}, bon = {}, now = Date.now()) {
-  const ph = rec.photos || {};
+  const ph = rec.photos || {}, NB = nbDe(rec);
   const retardDe = k => Math.max(0, (Date.parse(ph[k].recuLe) - Date.parse(ph[k].prisLe || ph[k].recuLe)) / 6e4);
   const faites = baseDe(rec).filter(k => valide(ph[k]));
   const refusees = clesDe(rec).filter(k => horsSujet(ph[k]));
@@ -131,6 +146,7 @@ const prochaine = rec => listeDe(rec).find(p => !valide(rec.photos?.[p.cle])) ||
    - pendant l'événement : si rien n'est arrivé depuis 60 min (au plus toutes les 70 min)
    - 30 min avant la fin : les photos qui manquent */
 function rappelDu(rec = {}, bon = {}, now = Date.now()) {
+  const NB = nbDe(rec);
   const date = rec.date || bon.evenement?.date;
   if (!rec.token || rec.coupe || rec.sansSms || !date || !rec.personne?.tel) return null; /* personne enregistrée sans SMS : pas de rappel */
   const B = bilan(rec, bon, now);
@@ -148,7 +164,7 @@ function rappelDu(rec = {}, bon = {}, now = Date.now()) {
   if (n >= 600 && n < h.debut - 30 && !deja('jourJ') && minutesDepuis(date, rec.envoyeLe) < 0)
     return { type: 'jourJ', texte: `Magnolia Traiteur : bonjour ${prenom}, c'est aujourd'hui ! Faites les ${NB} photos au fil de la prestation (avant, pendant la mise en place, buffet terminé) et envoyez-les au fur et à mesure : prime de 15 €. Bonus de 5 € : toute l'équipe en tablier devant le buffet, AVANT l'arrivée des invités : ${lien}` };
   if (!v1 && n >= h.debut - 30 && n < h.debut + 15 && !deja('debut') && !(valide(ph.staff) && valide(ph.apres1)))
-    return { type: 'debut', texte: `Magnolia Traiteur : ${prenom}, les invités arrivent dans 30 min ! C'est MAINTENANT : les 2 photos du buffet terminé, téléphone à l'horizontale${valide(ph.staff) ? '' : ' et la photo de toute l\'équipe en tablier devant le buffet (bonus de 5 €, après ce sera trop tard)'}. Envoyez-les tout de suite : ${lien}` };
+    return { type: 'debut', texte: `Magnolia Traiteur : ${prenom}, les invités arrivent dans 30 min ! C'est MAINTENANT : ${rec.modele === 2 ? 'les 2 photos' : 'la photo'} du buffet terminé, téléphone à l'horizontale${valide(ph.staff) ? '' : ' et la photo de toute l\'équipe en tablier devant le buffet (bonus de 5 €, après ce sera trop tard)'}. Envoyez-les tout de suite : ${lien}` };
   if (v1 && n >= h.debut - 15 && n < h.debut + 30 && !deja('debut') && !ph.buffet?.src)
     return { type: 'debut', texte: `Magnolia Traiteur : ${prenom}, c'est parti dans 15 min ! 1re photo : le buffet dressé, avant l'arrivée des invités. Envoyez-la tout de suite : ${lien}` };
   if (n >= h.fin - 30 && n < h.fin + 30 && !deja('fin') && reste > 0)
@@ -185,6 +201,7 @@ const ATTENDU = {
   pendant2: 'la mise en place du buffet en cours : nappes, plats, présentoirs qu’on installe, personnel qui dispose les plats (un buffet presque fini convient aussi)',
   apres1: 'le buffet terminé et prêt (tables garnies de plats, plateaux, pièces cocktail ou desserts), vu en entier ou en grande partie',
   apres2: 'le buffet terminé : vu sous un autre angle, ou un gros plan sur des plats ou des pièces cocktail',
+  ambiance2: 'l’ambiance de la réception avec des invités : des invités qui se servent au buffet, trinquent ou discutent (de loin ou de dos convient très bien)',
   staff: 'plusieurs membres du personnel (au moins deux) qui posent ensemble devant ou derrière le buffet, en TABLIER ; le logo Magnolia (« MT » / « Magnolia ») doit être visible sur au moins un tablier. Pas besoin d’invités. Une photo sans personnel en tablier, ou d’une seule personne, ne convient pas',
   choix1: 'une photo libre de la prestation (buffet, détail gourmand, décoration, lieu, vue, verres) : tout ce qui se rapporte à la réception convient',
   choix2: 'une photo libre de la prestation (buffet, détail gourmand, décoration, lieu, vue, verres) : tout ce qui se rapporte à la réception convient',
@@ -243,11 +260,11 @@ function pageMobile({ jeton = '', invalide = false, titre = '' } = {}) {
 <link rel="apple-touch-icon" sizes="180x180" href="/heures-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>`;
   if (invalide) return tete + `<header><small>Magnolia Traiteur</small><h1>Lien coupé</h1></header><main><div class="carte"><p>Ce lien n’existe pas ou n’est plus actif. Demandez à votre responsable de vous renvoyer le lien par SMS.</p></div></main></body></html>`;
-  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1 id="titre">${esc(titre || 'Vos 10 photos de l’événement')}</h1><p id="sous"></p></header>
+  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1 id="titre">${esc(titre || 'Vos photos de l’événement')}</h1><p id="sous"></p></header>
 <main>
-<div class="carte prime" id="prime"><span class="m" id="primeM">20 €</span><div><b id="primeT">Jusqu’à 20 € : 15 € + bonus de 5 €</b><p id="primeD">15 € pour les 9 photos envoyées au fil de l’événement, + 5 € de bonus pour la photo de toute l’équipe en tablier devant le buffet, AVANT l’arrivée des invités.</p></div></div>
+<div class="carte prime" id="prime"><span class="m" id="primeM">20 €</span><div><b id="primeT">Jusqu’à 20 € : 15 € + bonus de 5 €</b><p id="primeD">15 € pour les photos envoyées au fil de l’événement, + 5 € de bonus pour la photo de toute l’équipe en tablier devant le buffet, AVANT l’arrivée des invités.</p></div></div>
 <div class="carte"><h2>Comment faire</h2><div class="barre"><i id="barre" style="width:0"></i></div><p id="compte" style="margin:0 0 8px;font-weight:600;color:var(--vert)"></p>
-<ul class="regles"><li>Le plus important, c’est <b>le buffet</b> : avant, pendant la mise en place et terminé.</li><li>Prenez chaque photo <b>au bon moment</b> et envoyez-la <b>tout de suite</b> (pas toutes à la fin).</li><li>⏰ La photo de <b>toute l’équipe devant le buffet</b> se fait <b>avant l’arrivée des invités</b> : après, c’est trop tard.</li><li>🤫 <b>Soyez discret</b> : prenez les photos sans déranger notre client ni ses invités. Les clients n’aiment pas être pris en photo : <b>pas de gros plan sur les invités</b>, de loin ou de dos seulement.</li><li>📱 Téléphone <b>à la verticale (portrait)</b> pour toutes les photos, <b>SAUF les 2 photos du buffet terminé : à l’horizontale (paysage)</b>, pour le bandeau du blog. Sans flash si possible.</li><li>Pas de réseau sur le bateau ? Prenez la photo quand même : elle partira toute seule dès que le réseau revient (laissez cette page ouverte).</li></ul></div>
+<ul class="regles"><li>Le plus important, c’est <b>le buffet</b> : avant, pendant la mise en place et terminé.</li><li>Prenez chaque photo <b>au bon moment</b> et envoyez-la <b>tout de suite</b> (pas toutes à la fin).</li><li>⏰ La photo de <b>toute l’équipe devant le buffet</b> se fait <b>avant l’arrivée des invités</b> : après, c’est trop tard.</li><li>🤫 <b>Soyez discret</b> : prenez les photos sans déranger notre client ni ses invités. Les clients n’aiment pas être pris en photo : <b>pas de gros plan sur les invités</b>, de loin ou de dos seulement.</li><li>📱 Téléphone <b>à la verticale (portrait)</b> pour toutes les photos, <b>SAUF <span id="payTxt">la photo du buffet terminé</span> : à l’horizontale (paysage)</b>, pour le bandeau du blog. Sans flash si possible.</li><li>Pas de réseau sur le bateau ? Prenez la photo quand même : elle partira toute seule dès que le réseau revient (laissez cette page ouverte).</li></ul></div>
 <div class="carte" id="liste"><p>Chargement…</p></div>
 <p class="astuce">Sur iPhone : Partager puis « Sur l’écran d’accueil » pour retrouver cette page en un geste.</p>
 </main>
@@ -265,13 +282,13 @@ if((m&0xFF00)!==0xFF00)break;o+=2+l}}catch(e){}return null}
 function reduire(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var M=2000,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,M/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){if(!b)return ko(new Error('photo illisible'));b.w=c.width;b.h=c.height;var a=document.createElement('canvas'),k2=Math.min(1,800/Math.max(c.width,c.height));a.width=Math.round(c.width*k2);a.height=Math.round(c.height*k2);a.getContext('2d').drawImage(c,0,0,a.width,a.height);a.toBlob(function(ap){b.apercu=ap;ok(b)},'image/jpeg',.7)},'image/jpeg',.86)};im.onerror=function(){URL.revokeObjectURL(u);ko(new Error('Photo illisible : reprenez-la avec l’appareil photo.'))};im.src=u})}
 function charger(){return fetch(API,{cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Erreur');return j})}).then(function(j){S=Object.assign(S,j);dessiner()}).catch(function(e){$('#liste').innerHTML='<p class="envoi err">'+esc(e.message)+'</p>'})}
 function bonne(f){return f&&!f.horsSujet}
-function dessiner(){var p=S.photos||{},n=S.liste.filter(function(x){return bonne(p[x.cle])}).length,suiv=S.liste.filter(function(x){return !bonne(p[x.cle])})[0];
-$('#sous').textContent=S.sous||'';$('#barre').style.width=(n*10)+'%';$('#compte').textContent=n+' photo'+(n>1?'s':'')+' envoyée'+(n>1?'s':'')+' sur 10 (9 + le bonus)';
+function dessiner(){var p=S.photos||{},n=S.liste.filter(function(x){return bonne(p[x.cle])}).length,NX=S.liste.filter(function(x){return !x.bonus}).length,TX=S.liste.length,PX=S.liste.filter(function(x){return x.sens==='paysage'}).length,suiv=S.liste.filter(function(x){return !bonne(p[x.cle])})[0];
+$('#sous').textContent=S.sous||'';$('#barre').style.width=Math.round(n*100/TX)+'%';$('#compte').textContent=n+' photo'+(n>1?'s':'')+' envoyée'+(n>1?'s':'')+' sur '+TX+' ('+NX+' + le bonus)';if($('#payTxt'))$('#payTxt').textContent=PX>1?'les '+PX+' photos du buffet terminé':'la photo du buffet terminé';
 var B=S.bilan||{},pr=$('#prime');pr.className='carte prime'+(B.acquise?' ok':B.etat==='non'?' non':'');$('#primeM').textContent=B.montantCents?(B.montantCents/100)+' €':'20 €';
 $('#primeT').textContent=B.acquise?(B.bonus?'Bravo : 15 € + bonus de 5 € = 20 € !':'Bravo, prime de 15 € acquise !'):B.etat==='non'?(B.bonus?'Bonus de 5 € acquis, prime de 15 € non acquise':'Prime non acquise'):(B.bonus?'Bonus de 5 € acquis !':'Jusqu’à 20 € : 15 € + bonus de 5 €');
 var BX=(S.liste.filter(function(x){return x.bonus})[0]||{}).titre||'la photo bonus';
-$('#primeD').textContent=B.acquise?(B.bonus?'Les 9 photos et la photo bonus sont arrivées. Merci !':'Les 9 photos sont arrivées au fil de l’événement. Merci !'):(B.raisons&&B.raisons.length&&(B.etat==='non'||B.retards)?B.raisons.join(' ; ')+'.':B.bonus?'Encore 15 € à gagner : envoyez les 9 photos au fur et à mesure.':'15 € pour les 9 photos envoyées au fil de l’événement, + 5 € de bonus : '+BX.charAt(0).toLowerCase()+BX.slice(1)+'.');
-var nn=0;$('#liste').innerHTML='<h2>Vos 9 photos + la photo bonus</h2>'+S.liste.map(function(x){var i=x.bonus?-1:nn++;var f=p[x.cle],q=S.file[x.cle];var hs=f&&f.horsSujet;return '<div class="ph'+(f&&!hs?' fait':'')+(hs?' hs':'')+(x.bonus?' bonus':'')+(suiv&&suiv.cle===x.cle&&!hs?' suiv':'')+'" id="ph-'+x.cle+'"><span class="num">'+(hs?'!':f?'✓':x.bonus?'★':i+1)+'</span><div>'+(x.bonus?'<span class="bon">⭐ Bonus + 5 €</span>':x.moment?'<span class="mom">'+esc(x.moment)+'</span>':'')+(x.sens?'<span class="sens'+(x.sens==='paysage'?' pay':'')+'">'+(x.sens==='paysage'?'↔ À L’HORIZONTALE (paysage)':'↕ À la verticale (portrait)')+'</span>':'')+'<h3>'+esc(x.titre)+'</h3><p class="c">'+esc(x.conseil)+'</p>'+
+$('#primeD').textContent=B.acquise?(B.bonus?'Les '+NX+' photos et la photo bonus sont arrivées. Merci !':'Les '+NX+' photos sont arrivées au fil de l’événement. Merci !'):(B.raisons&&B.raisons.length&&(B.etat==='non'||B.retards)?B.raisons.join(' ; ')+'.':B.bonus?'Encore 15 € à gagner : envoyez les '+NX+' photos au fur et à mesure.':'15 € pour les '+NX+' photos envoyées au fil de l’événement, + 5 € de bonus : '+BX.charAt(0).toLowerCase()+BX.slice(1)+'.');
+var nn=0;$('#liste').innerHTML='<h2>Vos '+NX+' photos + la photo bonus</h2>'+S.liste.map(function(x){var i=x.bonus?-1:nn++;var f=p[x.cle],q=S.file[x.cle];var hs=f&&f.horsSujet;return '<div class="ph'+(f&&!hs?' fait':'')+(hs?' hs':'')+(x.bonus?' bonus':'')+(suiv&&suiv.cle===x.cle&&!hs?' suiv':'')+'" id="ph-'+x.cle+'"><span class="num">'+(hs?'!':f?'✓':x.bonus?'★':i+1)+'</span><div>'+(x.bonus?'<span class="bon">⭐ Bonus + 5 €</span>':x.moment?'<span class="mom">'+esc(x.moment)+'</span>':'')+(x.sens?'<span class="sens'+(x.sens==='paysage'?' pay':'')+'">'+(x.sens==='paysage'?'↔ À L’HORIZONTALE (paysage)':'↕ À la verticale (portrait)')+'</span>':'')+'<h3>'+esc(x.titre)+'</h3><p class="c">'+esc(x.conseil)+'</p>'+
 (hs?'<p class="ko">⚠ Cette photo ne correspond pas à ce qui est demandé'+(f.raison?' : '+esc(f.raison):'')+'.</p><p class="c"><b>Refaites-la</b> avec le bouton ci-dessous : sinon elle ne compte pas pour la prime.</p><img src="'+esc(f.src)+'" alt="" loading="lazy">':f?'<p class="etat'+(f.retard?' late':'')+'">✓ Envoyée à '+hh(f.recuLe)+(f.retard?' (prise à '+hh(f.prisLe)+' : envoyée trop tard)':'')+'</p>'+(x.sens&&f.sens&&f.sens!==x.sens?'<p class="sensko">⚠ Elle est '+(f.sens==='paysage'?'à l’horizontale':'à la verticale')+' : il la faut '+(x.sens==='paysage'?'À L’HORIZONTALE (paysage), pour le bandeau du blog':'à la verticale (portrait)')+'. Refaites-la en tournant le téléphone.</p>':'')+'<img src="'+esc(f.src)+'" alt="" loading="lazy">':'')+
 (q?'<p class="envoi'+(q.err?' err':'')+'">'+esc(q.msg)+'</p>':'')+
 '<div class="bts"><label class="bt">📷 '+(f?'Refaire':'Prendre la photo')+'<input type="file" accept="image/*" capture="environment" data-k="'+x.cle+'"></label><label class="bt g">🖼 '+(f?'Remplacer':'Mes photos')+'<input type="file" accept="image/*" data-k="'+x.cle+'"></label></div></div></div>'}).join('')}
@@ -298,7 +315,7 @@ function pageGalerie({ rec, bon = {}, B, invalide = false }) {
   const ph = rec.photos || {}, e = bon.evenement || {};
   const date = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
   return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1>${esc(bon.client?.nom || 'Prestation')}${date ? ' · ' + esc(date) : ''}</h1><p>${esc([e.lieu, e.ville].filter(Boolean).join(', '))}${rec.personne?.nom ? ' · photos de ' + esc(rec.personne.nom) : ''}</p></header>
-<main class="l"><div class="carte prime${B.acquise ? ' ok' : B.etat === 'non' ? ' non' : ''}"><span class="m">${B.recues}/10</span><div><b>${esc(primeTexte(B))}</b><p>Mise à jour à chaque photo : rechargez la page pour voir les nouvelles.</p></div></div>
+<main class="l"><div class="carte prime${B.acquise ? ' ok' : B.etat === 'non' ? ' non' : ''}"><span class="m">${B.recues}/${B.total + 1}</span><div><b>${esc(primeTexte(B))}</b><p>Mise à jour à chaque photo : rechargez la page pour voir les nouvelles.</p></div></div>
 <div class="gal">${listeDe(rec).map(p => { const f = ph[p.cle]; if (!f?.src) return `<figure><div class="vide">Pas encore reçue</div><figcaption><b>${p.bonus ? '⭐ ' : ''}${esc(p.titre)}</b>${p.bonus ? 'Bonus + 5 €' : ''}</figcaption></figure>`;
     const r = (Date.parse(f.recuLe) - Date.parse(f.prisLe || f.recuLe)) / 6e4 > RETARD_MAX;
     return `<figure><a href="${esc(f.src)}" target="_blank"><img src="${esc(f.src)}" alt="${esc(p.titre)}" loading="lazy"></a><figcaption><b>${p.bonus ? '⭐ ' : ''}${esc(p.titre)}${p.bonus ? ' · bonus 5 €' : ''}</b>Prise à ${esc(hParis(f.prisLe || f.recuLe))} · reçue à ${esc(hParis(f.recuLe))}${r ? ' <span class="late">(en retard)</span>' : ''}${horsSujet(f) ? `<br><span class="late">⚠ Ne correspond pas à la demande${f.verif.raison ? ' : ' + esc(f.verif.raison) : ''}</span>` : ''}</figcaption></figure>`; }).join('')}</div>
@@ -314,7 +331,13 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     let n = 0;
     for (const { id, data: rec } of await store.list(COL)) if (rec && !rec.modele && Object.values(rec.photos || {}).some(f => f?.src)) { await store.set(COL + '/' + id, { ...rec, modele: 1 }); n++; }
     await store.set('_migr/photosBuffet', { at: new Date().toISOString(), n });
-  })().catch(e => log.error?.('[photo prestation] migration', e.message));
+  })().then(async () => {
+    /* liste du 2026-12-14 (8 photos + bonus) : les reportages qui ont déjà des photos gardent la liste du 2026-12-11 (modele: 2). Une seule fois. */
+    if (await store.get('_migr/photosBuffet3')) return;
+    let n = 0;
+    for (const { id, data: rec } of await store.list(COL)) if (rec && !rec.modele && Object.values(rec.photos || {}).some(f => f?.src)) { await store.set(COL + '/' + id, { ...rec, modele: 2 }); n++; }
+    await store.set('_migr/photosBuffet3', { at: new Date().toISOString(), n });
+  }).catch(e => log.error?.('[photo prestation] migration', e.message));
   const jeton = () => crypto.randomBytes(18).toString('base64url');
   const lienDe = t => SITE + '/photos/' + t;
   const galerieDe = t => SITE + '/galerie-prestation/' + t;
@@ -511,7 +534,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     noStore(res).json({ blog: await blogDe(req.params.id), libre: rec?.libre || null, evenement: { client: bon.client?.nom || '', ...(bon.evenement || {}) }, photo: vue(rec, bon), photos: listeDe(rec), gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
   }));
 
-  const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos, surtout du BUFFET (avant, pendant la mise en place, terminé), téléphone à la verticale sauf les 2 photos du buffet terminé à l'horizontale, et de les envoyer au fur et à mesure avec ce lien (la liste, les conseils et le bon moment pour chacune y sont) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de l'événement, + 5 € de bonus pour la photo de toute l'équipe en tablier devant le buffet, à faire AVANT l'arrivée des invités. Soyez discret : prenez les photos sans déranger notre client ni ses invités (pas de gros plan sur eux). Merci !`; };
+  const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire ${NB} photos, surtout du BUFFET (avant, pendant la mise en place, terminé), téléphone à la verticale sauf la photo du buffet terminé à l'horizontale, et de les envoyer au fur et à mesure avec ce lien (la liste, les conseils et le bon moment pour chacune y sont) : ${lien} Prime de 15 € si les ${NB} photos arrivent au fil de l'événement, + 5 € de bonus pour la photo de toute l'équipe en tablier devant le buffet, à faire AVANT l'arrivée des invités. Soyez discret : prenez les photos sans déranger notre client ni ses invités (pas de gros plan sur eux). Merci !`; };
   /* aperçu de TOUS les SMS (Jean-Luc, 2026-12-14 : « montre-moi ce que vont recevoir les gens par SMS ») : les vrais textes, calculés par les
      mêmes fonctions que les envois, sur un exemple (Romain, 19 h → 23 h, lien d'exemple) */
   function apercuSms() {
@@ -531,7 +554,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
         { quand: 'Pendant l’événement, si aucune photo n’est arrivée depuis 1 h', texte: r(21 * 60, recMilieu) },
         { quand: '30 min avant la fin, s’il manque des photos', texte: r(23 * 60 - 30) },
       ].filter(x => x.texte),
-      fin: { quand: 'À la fin du reportage (10 photos reçues, lien coupé, ou 30 min après la fin)', texte: smsFin({ ...rec, gtoken: 'exemple', photos: Object.fromEntries(clesDe(rec).map(k => [k, { src: '/x' }])) }, bon) },
+      fin: { quand: 'À la fin du reportage (toutes les photos reçues, lien coupé, ou 30 min après la fin)', texte: smsFin({ ...rec, gtoken: 'exemple', photos: Object.fromEntries(clesDe(rec).map(k => [k, { src: '/x' }])) }, bon) },
       maxRappels: MAX_RAPPELS,
     };
   }
@@ -707,16 +730,16 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     if (ancienne?.src) rec.remplacees = [...(rec.remplacees || []), { cle, ...ancienne, remplaceeLe: recu }].slice(-30);
     const { bon } = await contexte(p.id);
     const B = bilan(rec, bon);
-    if (B.faites === NB && !rec.complet) rec.complet = recu;
+    if (B.faites === B.total && !rec.complet) rec.complet = recu;
     await store.set(COL + '/' + p.id, rec);
     await brouillonBlog(p.id).catch(e => log.error?.('[photo prestation] brouillon de blog', e.message));
-    audit({ name: rec.personne?.nom || 'téléphone', uid: '' }, 'photo prestation reçue', COL + '/' + p.id, `${titreDe(cle, rec)} (${B.recues}/10)${verif && !verif.ok ? ' · ne correspond pas selon l’IA' : ''}`);
+    audit({ name: rec.personne?.nom || 'téléphone', uid: '' }, 'photo prestation reçue', COL + '/' + p.id, `${titreDe(cle, rec)} (${B.recues}/${B.total + 1})${verif && !verif.ok ? ' · ne correspond pas selon l’IA' : ''}`);
     /* la photo arrive tout de suite sur le portable du responsable */
     if (rec.notifier?.tel) {
       const prenom = String(rec.personne?.nom || '').split(' ')[0];
-      const fin = B.faites === NB && rec.complet === recu ? ` Les ${NB} photos sont arrivées : ${B.acquise ? 'prime de 15 € acquise' : 'prime NON acquise'}${B.bonus ? ' + bonus 5 €' : ''}.` : cle === bonusDe(rec) ? ` Bonus : ${B.bonus ? '5 € acquis' : 'envoyée trop tard'}.` : '';
+      const fin = B.faites === B.total && rec.complet === recu ? ` Les ${B.total} photos sont arrivées : ${B.acquise ? 'prime de 15 € acquise' : 'prime NON acquise'}${B.bonus ? ' + bonus 5 €' : ''}.` : cle === bonusDe(rec) ? ` Bonus : ${B.bonus ? '5 € acquis' : 'envoyée trop tard'}.` : '';
       const hs = verif && !verif.ok ? ` ATTENTION : selon l'IA, elle ne correspond pas à la demande${verif.raison ? ' (' + verif.raison.replace(/’/g, "'").slice(0, 120) + ')' : ''}.` : '';
-      brevo.sendSms({ to: rec.notifier.tel, content: `Magnolia : photo ${B.recues}/10 de ${prenom} (${bon.client?.nom || 'prestation'}) : ${titreDe(cle, rec).replace(/’/g, "'")}.${hs}${fin} Voir : ${galerieDe(rec.gtoken)}`, tag: 'photo-prestation' }).catch(e => log.error?.('[photo prestation] sms', e.message));
+      brevo.sendSms({ to: rec.notifier.tel, content: `Magnolia : photo ${B.recues}/${B.total + 1} de ${prenom} (${bon.client?.nom || 'prestation'}) : ${titreDe(cle, rec).replace(/’/g, "'")}.${hs}${fin} Voir : ${galerieDe(rec.gtoken)}`, tag: 'photo-prestation' }).catch(e => log.error?.('[photo prestation] sms', e.message));
     }
     noStore(res).json({ ok: true, ...(await etatTel(p.id, rec)) });
   }));
@@ -769,4 +792,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   return { tour, completerAnciennes };
 }
 
-module.exports = { infosPrestation, nomFichierPhoto, PHOTOS, PHOTOS_V1, listeDe, CLES, BASE, PRIME_CENTS, BONUS_CENTS, RETARD_MAX, minutesHeure, horairesSoiree, minutesDepuis, bilan, rappelDu, primeTexte, pageMobile, pageGalerie, routes };
+module.exports = { infosPrestation, nomFichierPhoto, PHOTOS, PHOTOS_V2, PHOTOS_V1, nbDe, listeDe, CLES, BASE, PRIME_CENTS, BONUS_CENTS, RETARD_MAX, minutesHeure, horairesSoiree, minutesDepuis, bilan, rappelDu, primeTexte, pageMobile, pageGalerie, routes };
