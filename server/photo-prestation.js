@@ -463,7 +463,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     /* historique (Jean-Luc, 2026-12-10) : le plus récent en haut, le même jour par heure */
     L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (minutesHeure(b.heure) ?? -1) - (minutesHeure(a.heure) ?? -1));
     const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
-    noStore(res).json({ liste: L, effaces: req.ctx.droits?.admin ? await require('./remise-zero').reportagesEffaces(store) : [], smsTous: await smsTous(), photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
+    noStore(res).json({ apercuSms: apercuSms(), liste: L, effaces: req.ctx.droits?.admin ? await require('./remise-zero').reportagesEffaces(store) : [], smsTous: await smsTous(), photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
   }));
 
   /* nouveau reportage photo sans bon de commande ni devis : id « rp-… » */
@@ -512,6 +512,29 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   }));
 
   const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos, surtout du BUFFET (avant, pendant la mise en place, terminé), téléphone à la verticale sauf les 2 photos du buffet terminé à l'horizontale, et de les envoyer au fur et à mesure avec ce lien (la liste, les conseils et le bon moment pour chacune y sont) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de l'événement, + 5 € de bonus pour la photo de toute l'équipe en tablier devant le buffet, à faire AVANT l'arrivée des invités. Soyez discret : prenez les photos sans déranger notre client ni ses invités (pas de gros plan sur eux). Merci !`; };
+  /* aperçu de TOUS les SMS (Jean-Luc, 2026-12-14 : « montre-moi ce que vont recevoir les gens par SMS ») : les vrais textes, calculés par les
+     mêmes fonctions que les envois, sur un exemple (Romain, 19 h → 23 h, lien d'exemple) */
+  function apercuSms() {
+    const date = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const bon = { client: { nom: 'Sophie MARTIN' }, evenement: { date, lieu: 'Péniche Le Calife' }, horaires: { debut: '19 h', fin: '23 h' } };
+    const lien = SITE + '/photos/exemple', t0 = Date.parse(date + 'T00:00:00Z'), m0 = minutesDepuis(date, t0);
+    const a = min => t0 + (min - m0) * 6e4;
+    const rec = { token: 'exemple', date, lien, personne: { nom: 'Romain GOUJON', tel: '06 00 00 00 00' }, envoyeLe: new Date(a(-600)).toISOString(), photos: {}, rappels: [] };
+    const r = (min, extra = {}) => rappelDu({ ...rec, ...extra }, bon, a(min))?.texte || '';
+    const recMilieu = { photos: { avant1: { src: '/x', prisLe: new Date(a(17 * 60)).toISOString(), recuLe: new Date(a(17 * 60)).toISOString() } }, envoyeLe: new Date(a(17 * 60)).toISOString() };
+    return {
+      exemple: 'Exemple : Romain, prestation de 19 h à 23 h (Début et Fin du bon) pour Sophie MARTIN, Péniche Le Calife.',
+      personne: [
+        { quand: 'Quand on clique sur « Envoyer le SMS »', texte: smsTexte({ nom: 'Romain' }, bon, lien) },
+        { quand: 'Le jour J à 10 h (si le lien a été envoyé les jours d’avant)', texte: r(600) },
+        { quand: '30 min avant le début (arrivée des invités), si le buffet terminé ou la photo de l’équipe manquent', texte: r(19 * 60 - 30) },
+        { quand: 'Pendant l’événement, si aucune photo n’est arrivée depuis 1 h', texte: r(21 * 60, recMilieu) },
+        { quand: '30 min avant la fin, s’il manque des photos', texte: r(23 * 60 - 30) },
+      ].filter(x => x.texte),
+      fin: { quand: 'À la fin du reportage (10 photos reçues, lien coupé, ou 30 min après la fin)', texte: smsFin({ ...rec, gtoken: 'exemple', photos: Object.fromEntries(clesDe(rec).map(k => [k, { src: '/x' }])) }, bon) },
+      maxRappels: MAX_RAPPELS,
+    };
+  }
 
   /* désigner la personne + envoyer le SMS (une nouvelle personne = nouveau lien ; les photos déjà reçues restent) */
   A.post('/photo-prestation/:id/envoyer', sameSite, json, wrap(async (req, res) => {
