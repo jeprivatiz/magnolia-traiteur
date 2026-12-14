@@ -6506,3 +6506,17 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .mms-e.pl-materiel { --c: var(--pl-materiel); background: color-mix(in srgb, var(--pl-materiel) 10%, #fff); }
 .mms-recup.mat { color: var(--pl-materiel); } .mms-recup.pre { color: var(--pl-prestation); }
 .plh-b.g-materiel, .plh-s.g-materiel { background: var(--pl-materiel); }
+
+/* Récupération chez un partenaire (restaurateur, pâtissier… avant l'événement, Jean-Luc 2026-12-14) : bleu canard ; Click & Collect en rubrique */
+:root { --pl-partenaire: #0f8b8d; }
+.cal-e.st-pl-partenaire { --c: var(--pl-partenaire); background: var(--pl-partenaire); color: #fff; font-weight: 600; }
+.cal-e.st-pl-cc { --c: var(--pl-cc); background: var(--pl-cc); color: #fff; font-weight: 600; }
+.ag-liste tr.pl-partenaire td:first-child { border-left: 6px solid var(--pl-partenaire); }
+.ag-liste tr.pl-cc td:first-child { border-left: 6px solid var(--pl-cc); }
+.ag-rub[data-agrub="partenaire"] { --c: var(--pl-partenaire) !important; }
+.ag-rub[data-agrub="cc"] { --c: var(--pl-cc) !important; }
+.mms-e.pl-partenaire { --c: var(--pl-partenaire); background: color-mix(in srgb, var(--pl-partenaire) 10%, #fff); }
+.mms-recup.par { color: var(--pl-partenaire); }
+.plh-b.g-partenaire, .plh-s.g-partenaire { background: var(--pl-partenaire); }
+.plh-type { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.plh-type select { max-width: 100%; }

@@ -11,9 +11,9 @@
     { k: 'soir', lab: 'Soir', ico: '🌙', de: 16 * 60, a: 24 * 60, aide: 'à partir de 16 h' },
   ];
   /* durée supposée quand l'heure de fin manque : une prestation dure ~4 h, le reste (livraison, retrait, tâche) ~1 h */
-  const DUREE_DEFAUT = { prestation: 240, livraison: 60, retrait: 60, materiel: 60, tache: 60 };
+  const DUREE_DEFAUT = { prestation: 240, livraison: 60, retrait: 60, partenaire: 60, materiel: 60, tache: 60 };
   /* genres qui comptent pour les chevauchements : ce qui sort du labo (les tâches internes PREPA, COM… n'en font pas) */
-  const GENRES_SORTIE = ['prestation', 'livraison', 'retrait', 'materiel'];
+  const GENRES_SORTIE = ['prestation', 'livraison', 'retrait', 'partenaire', 'materiel'];
   /* symbole en début de ligne, comme dans le planning Teamleader (Jean-Luc, 2026-12-14) :
      « * » = livraison traiteur simple, sans récupération ni personnel ; « ** » = livraison traiteur AVEC récupération (avec ou sans personnel) ;
      « # » = livraison de matériel seul (verres, tables…), sans traiteur. Renvoie '*', '**', '#' ou ''. */
@@ -23,6 +23,27 @@
     if (/^\*\s*\*/.test(t)) return '**';
     if (/^\*/.test(t)) return '*';
     return '';
+  }
+  /* type d'une ligne du planning, lu dans le titre (règles de Jean-Luc, 2026-12-11 → 14), commun au back-office et à Barbara :
+     CC / C&C / click & collect / RECUP = retrait ; symbole Teamleader (# matériel, * livraison simple, ** livraison + récupération = prestation) ;
+     LIV sans équipe = livraison ; RECEPT° = prestation ; « Tâche » Teamleader = tâche ; le reste = prestation */
+  const titreDe = x => String((x && (x.motif || x.titre)) || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, '');
+  /* type choisi à la main sur l'événement (« 🎨 Type et couleur », Jean-Luc 2026-12-14) : passe avant le titre */
+  const CHOIX = ['prestation', 'livraison', 'retrait', 'partenaire', 'cc', 'materiel', 'tache'];
+  function estCC(x) { if (x && CHOIX.includes(x.genreChoisi)) return x.genreChoisi === 'cc'; const t = titreDe(x), avant = t.split('//')[0]; return /(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*(&|and|et)?\s*collect/i.test(t); }
+  function genreDe(x) {
+    if (x && CHOIX.includes(x.genreChoisi)) return x.genreChoisi === 'cc' ? 'retrait' : x.genreChoisi;
+    const t = titreDe(x), avant = t.split('//')[0];
+    const equipe = /SERV|REGI|RGI\b|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant);
+    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t) || /\bRECU[PO]S?\b/i.test(avant)) return 'retrait';
+    const sg = signeDe(t);
+    if (sg === '#') return 'materiel';
+    if (sg === '*') return 'livraison';
+    if (sg === '**') return 'prestation';
+    if (/\bLIV\b/i.test(avant) && !equipe) return 'livraison';
+    if (/\bRECEPT/i.test(avant)) return 'prestation';
+    if (/t[âa]che/i.test((x && x.typeImport) || '')) return 'tache';
+    return 'prestation';
   }
   const SIGNES = { '*': '🚚 Livraison simple · sans récupération', '**': '🔁 Livraison + récupération', '#': '📦 Matériel seul · sans traiteur' };
 
@@ -98,10 +119,11 @@
   const COULEURS = [
     ['livraison', '🚚 Livraison', '#1e7d45'],
     ['retrait', '♻ Récupération', '#c0281c'],
+    ['partenaire', '🛒 Récup. chez un partenaire', '#0f8b8d'],
     ['prestation', '🍽 Prestation', '#2b5d95'],
     ['cc', '🛍 Click & Collect', '#7b3fb5'],
     ['materiel', '📦 Matériel seul', '#8a5a2b'],
     ['tache', '✓ Tâche interne', '#5d6470'],
   ];
-  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, COULEURS, signeDe, SIGNES, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe, colonnes, morceauxJour };
+  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, COULEURS, signeDe, SIGNES, genreDe, estCC, titreDe, CHOIX, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe, colonnes, morceauxJour };
 });

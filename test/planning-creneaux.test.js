@@ -88,6 +88,7 @@ test('symboles Teamleader en début de ligne : * livraison simple, ** livraison 
   assert.equal(M.signeDe('LIV 9H30 //Z//'), '');
   assert.ok(M.COULEURS.some(([k]) => k === 'materiel'));
   assert.ok(M.GENRES_SORTIE.includes('materiel'));
-  const admin = require('fs').readFileSync(require('path').join(__dirname, '../public/admin/admin.js'), 'utf8');
-  assert.match(admin, /sg === '#'\) return 'materiel'/);
+  assert.equal(M.genreDe({ motif: '#VERRES //Y//' }), 'materiel');
+  assert.equal(M.genreDe({ motif: '*LIV //Y//' }), 'livraison');
+  assert.equal(M.genreDe({ motif: '**LIV //Y//' }), 'prestation');
 });
