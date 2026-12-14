@@ -212,7 +212,7 @@
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -268,6 +268,7 @@
     if (!cache.sources) await chargerSources();
     if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
+    if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
     if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); }).catch(() => {});
@@ -620,7 +621,7 @@
     const retard = l.filter(d => echJours(d.echeanceDeroule, L.aujourdhui) > 0).length;
     return `<section class="box ech-box ech-dr" data-drafaire><h2>📨 Déroulés à envoyer <span class="ech-n${retard ? ' ech-n-r' : ''}">${l.length}</span>${retard ? ` <small class="ech-rt">dont ${retard} en retard</small>` : ''}</h2>
       <p class="muted sm">Dès que le <b>bon de commande</b> d’un client est rempli, son déroulé arrive ici, <b>déjà rempli</b> avec le bon, le devis et le lieu. Vous vérifiez, puis vous appuyez sur « 📨 Envoyer le déroulé » : rien ne part sans vous. À envoyer au plus tard <b>${L.joursDeroule || 6} jours avant</b> l’événement.</p>
-      ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceDeroule, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}" href="#/deroules/envoyer?devis=${encodeURIComponent(d.devisId)}&source=bon">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}<small class="ech-ok2">✅ Bon de commande rempli${d.bon?.maj ? ' le ' + esc(dateFr(d.bon.maj, { day: 'numeric', month: 'short' })) : ''}${d.bon?.majPar || d.bon?.par ? ' par ' + esc(d.bon.majPar || d.bon.par) : ''}</small>${d.deroule?.statut === 'annule' ? '<small class="muted">Déroulé précédent annulé</small>' : ''}</div><span class="btn sm vt-or">👁 Vérifier et envoyer ›</span></a>`).join('')}</div>`
+      ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceDeroule, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}${(L.urgentDeroule || []).includes(d.devisId) ? ' ech-r-urg' : ''}" href="#/deroules/envoyer?devis=${encodeURIComponent(d.devisId)}&source=bon">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}<small class="ech-ok2">✅ Bon de commande rempli${d.bon?.maj ? ' le ' + esc(dateFr(d.bon.maj, { day: 'numeric', month: 'short' })) : ''}${d.bon?.majPar || d.bon?.par ? ' par ' + esc(d.bon.majPar || d.bon.par) : ''}</small>${d.deroule?.statut === 'annule' ? '<small class="muted">Déroulé précédent annulé</small>' : ''}</div><span class="btn sm vt-or">👁 Vérifier et envoyer ›</span></a>`).join('')}</div>`
         : '<p class="ech-vide">✓ Aucun déroulé en attente d’envoi.</p>'}
       ${att.length ? `<details class="ech-att"${att.some(d => echJours(d.echeanceDeroule, L.aujourdhui) >= 0) ? ' open' : ''}><summary>⏳ ${att.length} client${att.length > 1 ? 's attendent' : ' attend'} encore ${att.length > 1 ? 'leur' : 'son'} bon de commande</summary><p class="muted sm">Le déroulé sera prêt ici dès que le bon sera rempli.</p><div class="ech-l">${att.map(d => `<a class="ech-r ech-r-att" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}</div><span class="btn sm ghost">📋 Remplir le bon ›</span></a>`).join('')}</div></details>` : ''}</section>`;
   }
@@ -661,7 +662,7 @@
     if (id === 'm' && sub) return drModele(sub);
     if (id === 'envoyes') return drEnvoyes();
     if (id === 'envoyer') return drEnvoyer();
-    const P = await api(A + '/prepa').catch(() => null);
+    const P = await api(A + '/prepa').catch(() => null); if (P) pcUrgBadges(P);
     const M = DR.d.modeles, q = rechNorm(DR.q);
     const L = M.filter(m => !q || rechNorm([m.titre, m.titreOrigine, ...drNomsLieux(m.lieux)].join(' ')).includes(q));
     const sansLieu = M.filter(m => !m.standard && !(m.lieux || []).length).length, aFormater = M.filter(m => !m.formatIa).length;
@@ -670,7 +671,7 @@
       <small class="muted">${[m.cautionCents ? '🔐 caution ' + euros(m.cautionCents) : '', m.heureArrivee ? '🕐 ' + esc(m.heureArrivee) : '', m.formatIa ? '✨ mis au format' : '', m.source ? 'repris de ' + esc(m.source) : ''].filter(Boolean).join(' · ')}</small></a>`;
     const imp = DR.import ? `<section class="box hl"><h2>⬆ Importer des déroulés</h2><p class="muted sm">Collez le texte de vos déroulés. Mettez une ligne <b>===== Nom du déroulé</b> avant chacun (ou collez un fichier JSON). Chaque déroulé est rattaché tout seul au lieu dont il porte le nom ou l’un des « Autres noms » (fiche du lieu) ; sinon, il reste « Lieu à choisir ».</p>
       <textarea id="dr-imp" rows="10" placeholder="===== Déroulé péniche de Bercy&#10;Arrivée à partir de 18 h…&#10;&#10;===== Déroulé standard&#10;…"></textarea><div class="row"><label class="btn ghost sm">📎 Choisir un fichier (.txt, .json)<input type="file" accept=".txt,.json,text/plain,application/json" data-drfile hidden></label><button class="btn" type="button" data-drimp>⬆ Importer</button><button class="btn ghost" type="button" data-drimpx>Fermer</button><span class="muted sm" id="dr-impmsg"></span></div></section>` : '';
-    return page('📋 Déroulés clients', `<button class="btn ghost" type="button" data-drimpo>⬆ Importer des déroulés</button><a class="btn" href="#/deroules/m/nouveau">+ Nouveau déroulé</a>`, `${P ? drAEnvoyer(P) : ''}${drOnglets('m')}
+    return page('📋 Déroulés clients', `<button class="btn ghost" type="button" data-drimpo>⬆ Importer des déroulés</button><a class="btn" href="#/deroules/m/nouveau">+ Nouveau déroulé</a>`, `${P ? pcUrgent(P, 'deroule') + drAEnvoyer(P) : ''}${drOnglets('m')}
       <section class="box"><p class="sm">Le <b>déroulé</b> est envoyé au client avant sa prestation dans un lieu : heure d’arrivée, ce qu’il faut faire ou ne pas faire, bruit, nettoyage, poubelles, caution. Un modèle par lieu ; le <b>modèle standard</b> sert quand le lieu n’a pas le sien. Depuis un devis, le bouton <b>« 📋 Envoyer le déroulé »</b> le remplit (client, date, heures, caution), vous relisez, puis il part par e-mail et SMS. Le client l’accepte et le signe en ligne ; un rappel part tout seul ${DR.d.rappelJours} jours avant l’événement s’il ne l’a pas fait.</p>
       <p class="sm"><b>${M.length}</b> modèle${M.length > 1 ? 's' : ''}${sansLieu ? ` · <b style="color:#b3402f">${sansLieu} sans lieu</b>` : ''}${M.length && aFormater ? ` · ${aFormater} pas encore mis au format` : ''}</p>
       ${M.length && aFormater && DR.d.ia ? `<div class="row"><button class="btn ghost sm" type="button" data-drtous>✨ Mettre les ${aFormater} déroulés au même format avec l’IA</button><span class="muted sm" id="dr-tousmsg">Rien n’est inventé : l’IA range le texte dans les mêmes rubriques. Vous pouvez relire et corriger chacun ensuite.</span></div>` : ''}</section>
@@ -3225,22 +3226,40 @@
       : `<span class="ech-p ech-ok">📅 ${verbe.charAt(0).toUpperCase() + verbe.slice(1)} avant le ${esc(dateFr(ech, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>`; };
   const echDate = d => `<div class="pc-date ech-date"><span class="pc-dj">${esc(dateFr(d.date, { weekday: 'short' }).replace('.', ''))}</span><span class="pc-dn">${esc(dateFr(d.date, { day: 'numeric' }))}</span><span class="pc-dm">${esc(dateFr(d.date, { month: 'short', year: 'numeric' }).replace('.', ''))}</span></div>`;
   const echQui = d => `<div class="ech-qui"><b>${esc(d.client || '—')}</b><span>${esc(d.type || 'Événement')}${d.invites ? ` · <b>${esc(d.invites)} pers.</b>` : ''} · devis ${esc(d.numero || '')}</span>${d.lieu || d.ville ? `<small>📍 ${esc([d.lieu, d.ville].filter(Boolean).join(' · '))}</small>` : ''}${d.commercial ? `<small>👤 ${esc(d.commercial)}</small>` : ''}</div>`;
+  /* 🚨 urgent à J-3 (Jean-Luc, 2026-12-14) : bandeau rouge qui clignote tout en haut de Bon de commande et de Déroulé client + pastille rouge dans le menu */
+  function pcUrgBadges(L) {
+    cache.urgBon = (L.urgentBon || []).length;
+    const attUrg = (L.attenteBon || []).filter(i => (L.urgentBon || []).includes(i)).length;
+    cache.urgDr = (L.urgentDeroule || []).length + attUrg;
+    $$('#side .chip[data-tab=prepa] .urg-badge').forEach(x => { x.textContent = cache.urgBon || ''; });
+    $$('#side .chip[data-tab=deroules] .urg-badge').forEach(x => { x.textContent = cache.urgDr || ''; });
+  }
+  const jRestants = (d, auj) => { const n = echJours(auj, d.date); return n <= 0 ? 'C’EST AUJOURD’HUI' : n === 1 ? 'DEMAIN' : `dans ${n} jours`; };
+  function pcUrgent(L, quoi) {
+    const par = new Map(L.devis.map(d => [d.devisId, d]));
+    const bons = (L.urgentBon || []).map(i => par.get(i)).filter(Boolean), drs = quoi === 'deroule' ? (L.urgentDeroule || []).map(i => par.get(i)).filter(Boolean) : [];
+    if (!bons.length && !drs.length) return '';
+    const ligne = (d, lien, bt) => `<a class="urg-r" href="${lien}"><b>${esc(d.client || '—')}</b><span>${esc(d.type || 'Événement')}${d.invites ? ' · ' + esc(d.invites) + ' pers.' : ''} · ${esc(dateFr(d.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · <b>${jRestants(d, L.aujourdhui)}</b></span><span class="btn sm">${bt}</span></a>`;
+    return `<section class="urg-box" role="alert"><h2><span class="urg-ico">🚨</span> URGENT${bons.length ? ` · ${bons.length} bon${bons.length > 1 ? 's' : ''} de commande pas fait${bons.length > 1 ? 's' : ''}` : ''}${drs.length ? ` · ${drs.length} déroulé${drs.length > 1 ? 's' : ''} pas envoyé${drs.length > 1 ? 's' : ''}` : ''}</h2>
+      <p>Événement${bons.length + drs.length > 1 ? 's' : ''} dans ${L.joursUrgent || 3} jours ou moins : à faire tout de suite.</p>
+      ${bons.map(d => ligne(d, '#/prepa/' + encodeURIComponent(d.devisId), '📋 Faire le bon ›')).join('')}${drs.map(d => ligne(d, '#/deroules/envoyer?devis=' + encodeURIComponent(d.devisId) + '&source=bon', '📨 Envoyer le déroulé ›')).join('')}</section>`;
+  }
   function pcAFaire(L) {
     const par = new Map(L.devis.map(d => [d.devisId, d])), l = (L.aRealiser || []).map(i => par.get(i)).filter(Boolean);
     const retard = l.filter(d => echJours(d.echeanceBon, L.aujourdhui) > 0).length;
     return `<section class="box ech-box" data-pcafaire><h2>⏰ Bons de commande à réaliser <span class="ech-n${retard ? ' ech-n-r' : ''}">${l.length}</span>${retard ? ` <small class="ech-rt">dont ${retard} en retard</small>` : ''}</h2>
       <p class="muted sm">Chaque événement signé apparaît ici <b>${L.joursBon || 7} jours avant sa date</b> (événement le 17 → bon à faire le 10), du plus proche au plus lointain. Une fois le bon rempli et enregistré, le client passe tout seul dans <a href="#/deroules">Déroulé client › À envoyer</a>. Les plateaux repas ne sont pas concernés.</p>
-      ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceBon, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceBon, L.aujourdhui, 'à faire')}</div><span class="btn sm vt-or">📋 Remplir le bon ›</span></a>`).join('')}</div>`
+      ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceBon, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}${(L.urgentBon || []).includes(d.devisId) ? ' ech-r-urg' : ''}" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceBon, L.aujourdhui, 'à faire')}</div><span class="btn sm vt-or">📋 Remplir le bon ›</span></a>`).join('')}</div>`
         : '<p class="ech-vide">✓ Aucun bon de commande en attente : tout est à jour.</p>'}</section>`;
   }
   async function prepa(id, sub) {
     if (id === 'packs') return prepaPacks(sub);
     if (id === 'plateaux') return prepaMetro();
     if (id) return prepaEdit(id);
-    const L = await api(A + '/prepa'); PC.liste = L;
+    const L = await api(A + '/prepa'); PC.liste = L; pcUrgBadges(L);
     return page('📋 Bon de commande', '', `
       <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a> <a class="btn ghost sm" href="#/prepa/plateaux">🧺 Plateaux des cocktails et buffets (Metro, DS Distribution…)</a></p>
-      ${pcAFaire(L)}
+      ${pcUrgent(L, 'bon')}${pcAFaire(L)}
       <p class="muted pc-intro">Choisissez l’événement : le bon de préparation se remplit tout seul avec le devis, la facture et la fiche du client. Vous le complétez (horaires, équipe, quantités), puis vous l’imprimez ou l’envoyez à la cuisine. <b>Aucun prix n’apparaît sur le bon.</b></p>
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
         <div class="pc-seg" role="group" aria-label="Période">${[['avenir', 'À venir'], ['passes', 'Passés'], ['tout', 'Tous']].map(([k, l]) => `<button type="button" data-pcvue="${k}" class="${PC.vue === k ? 'on' : ''}" aria-pressed="${PC.vue === k}">${l}</button>`).join('')}</div>

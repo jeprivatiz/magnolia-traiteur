@@ -7266,7 +7266,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     });
     /* « À réaliser » (J-7) et « À envoyer » (déroulés, J-6) : listes d'identifiants, triées par date de l'événement */
     const E = ECH.echeances(L, aujourdhui()), ids = l => l.map(d => d.devisId);
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), joursBon: ECH.JOURS_BON, joursDeroule: ECH.JOURS_DEROULE, aRealiser: ids(E.aRealiser), aEnvoyer: ids(E.aEnvoyer), attenteBon: ids(E.attenteBon), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), joursBon: ECH.JOURS_BON, joursDeroule: ECH.JOURS_DEROULE, aRealiser: ids(E.aRealiser), aEnvoyer: ids(E.aEnvoyer), attenteBon: ids(E.attenteBon), urgentBon: ids(E.urgentBon), urgentDeroule: ids(E.urgentDeroule), joursUrgent: ECH.JOURS_URGENT, devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
   }));
   A.get('/prepa/:id', wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
