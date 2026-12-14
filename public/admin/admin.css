@@ -6276,3 +6276,18 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pc-st { min-width: 0; }
 .pc-inc { max-width: 100%; }
 .pc-inc ul { max-width: 360px; overflow-wrap: anywhere; }
+/* 🚨 urgent à J-3 : bandeau rouge qui clignote en haut de Bon de commande / Déroulé client + pastille du menu (Jean-Luc, 2026-12-14) */
+@keyframes urgClign { 0%, 100% { background: #c0392b; box-shadow: 0 0 0 0 rgba(192, 57, 43, .55); } 50% { background: #e74c3c; box-shadow: 0 0 0 8px rgba(192, 57, 43, 0); } }
+@keyframes urgTxt { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.urg-box { margin: 0 0 16px; padding: 16px 18px; border-radius: 14px; color: #fff; animation: urgClign 1.2s ease-in-out infinite; }
+.urg-box h2 { margin: 0 0 4px; color: #fff; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.urg-ico { animation: urgTxt 1s steps(2) infinite; font-size: 1.4rem; }
+.urg-box > p { margin: 0 0 10px; color: #fff; }
+.urg-r { display: grid; grid-template-columns: minmax(140px, auto) 1fr auto; gap: 12px; align-items: center; padding: 9px 12px; margin-top: 6px; border-radius: 10px; background: #fff; color: #7a1d16; text-decoration: none; }
+.urg-r .btn { background: #c0392b; border-color: #c0392b; color: #fff; }
+.ech-r-urg { animation: urgBord 1.2s ease-in-out infinite; }
+@keyframes urgBord { 0%, 100% { border-color: #c0392b; box-shadow: 0 0 0 0 rgba(192, 57, 43, .5); } 50% { border-color: #e74c3c; box-shadow: 0 0 0 5px rgba(192, 57, 43, .15); } }
+#side .chip .urg-badge:empty { display: none; }
+#side .chip .urg-badge { background: #d93025 !important; color: #fff !important; animation: urgTxt 1.2s ease-in-out infinite; }
+@media (max-width: 760px) { .urg-r { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .urg-box, .urg-ico, .ech-r-urg, #side .chip .urg-badge { animation: none; } .urg-box { background: #c0392b; } }

@@ -5,7 +5,7 @@
    - « À envoyer » (écran Déroulé client) : dès que le bon est rempli, le client passe dans le déroulé à vérifier et envoyer,
      échéance 6 jours avant (un jour de décalage). L'envoi au client reste TOUJOURS un clic humain après relecture.
    Les commandes de plateaux repas ne sont pas concernées (elles ont leur propre écran). */
-const JOURS_BON = 7, JOURS_DEROULE = 6;
+const JOURS_BON = 7, JOURS_DEROULE = 6, JOURS_URGENT = 3; /* urgent (rouge qui clignote) à J-3 et moins (Jean-Luc, 2026-12-14) */
 const estDate = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
 function moinsJours(date, n) {
   if (!estDate(date)) return '';
@@ -27,11 +27,12 @@ function echeances(liste = [], auj) {
       if (ed <= auj) attenteBon.push(d);
     } else if (!d.deroule || d.deroule.statut === 'annule') aEnvoyer.push(d);
   }
-  return { aRealiser: aRealiser.sort(parDate), aEnvoyer: aEnvoyer.sort(parDate), attenteBon: attenteBon.sort(parDate) };
+  const urgent = d => ecart(auj, d.date) <= JOURS_URGENT;
+  return { aRealiser: aRealiser.sort(parDate), aEnvoyer: aEnvoyer.sort(parDate), attenteBon: attenteBon.sort(parDate), urgentBon: aRealiser.filter(urgent), urgentDeroule: aEnvoyer.filter(urgent) };
 }
 /* texte de l'échéance : « À faire aujourd'hui », « En retard de 2 jours », « À faire avant le … » (retard = rouge) */
 function etatEcheance(echeance, auj) {
   const n = ecart(echeance, auj);
   return { echeance, retard: n > 0 ? n : 0, aujourdhui: n === 0, avance: n < 0 ? -n : 0 };
 }
-module.exports = { JOURS_BON, JOURS_DEROULE, moinsJours, ecart, echeances, etatEcheance };
+module.exports = { JOURS_URGENT, JOURS_BON, JOURS_DEROULE, moinsJours, ecart, echeances, etatEcheance };

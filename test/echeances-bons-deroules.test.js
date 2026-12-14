@@ -27,6 +27,9 @@ test('échéances : J-7 pour le bon, J-6 pour le déroulé', () => {
   assert.deepEqual(E.attenteBon.map(d => d.devisId), ['c']);
   assert.equal(ECH.echeances(L, '2027-01-11').aRealiser.map(d => d.devisId).join(), 'c,a,b');
   assert.equal(ECH.etatEcheance('2027-01-08', '2027-01-10').retard, 2);
+  // urgent à J-3 : bon pas fait de c (le 12, J-2) ; a (le 17) pas encore
+  assert.deepEqual(E.urgentBon.map(d => d.devisId), ['c']);
+  assert.deepEqual(ECH.echeances(L, '2027-02-17').urgentDeroule.map(d => d.devisId), ['f']);
 });
 
 test('parcours : bon à réaliser → déroulé à envoyer → envoyé', async () => {
@@ -59,6 +62,7 @@ test('parcours : bon à réaliser → déroulé à envoyer → envoyé', async (
     let L = (await call('/api/admin/prepa')).j;
     assert.equal(L.joursBon, 7);
     assert.ok(L.aRealiser.includes(lucie), 'J-5 : bon à réaliser (en retard)');
+    assert.ok(!L.urgentBon.includes(lucie), 'J-5 : pas encore urgent');
     assert.ok(!L.aRealiser.includes(paul), 'J-30 : pas encore');
     assert.ok(L.attenteBon.includes(lucie) && !L.aEnvoyer.includes(lucie));
     assert.equal(L.devis.find(d => d.devisId === lucie).echeanceBon, dans(-2));
