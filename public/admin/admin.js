@@ -737,11 +737,11 @@
 
   /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
      Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
-  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, edit: '', faits: false };
+  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false };
   const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
   const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
   async function taches() {
-    [TC.d, TC.eq, TC.conf] = await Promise.all([api(A + '/taches'), api(A + '/taches/equipe').then(r => r.equipe).catch(() => []), api(A + '/taches/confiees').then(r => r.taches).catch(() => [])]);
+    [TC.d, TC.eq, TC.conf, TC.td] = await Promise.all([api(A + '/taches'), api(A + '/taches/equipe').then(r => r.equipe).catch(() => []), api(A + '/taches/confiees').then(r => r.taches).catch(() => []), api(A + '/taches/todoist').catch(() => ({ relie: false }))]);
     const auj = TC.d.aujourdhui;
     TC.g = TC.d.google.relie ? await api(A + '/taches/google?du=' + auj + '&au=' + new Date(new Date(auj + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10)).catch(e => ({ erreur: e.message, evenements: [] })) : null;
     return tachesHtml();
@@ -763,8 +763,14 @@
     const gbox = TC.voirGoogle ? `<section class="box hl tc-gbox"><h2>📅 Relier mon Google Agenda</h2>
       <ol class="sm"><li>Sur un ordinateur, ouvrez <b>Google Agenda</b> › ⚙️ <b>Paramètres</b>.</li><li>À gauche, sous « Paramètres de mes agendas », cliquez sur <b>votre agenda</b> (votre nom).</li><li>Tout en bas, section <b>« Intégrer l’agenda »</b> : copiez l’<b>adresse secrète au format iCal</b> (elle finit par <code>.ics</code>).</li><li>Collez-la ici. Barbara lira vos rendez-vous (lecture seule, elle n’écrit rien dans Google). Ne donnez cette adresse à personne d’autre.</li></ol>
       <form class="tc-gform" data-tc-gform><input name="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off"><button class="btn">Relier</button>${d.google.relie ? '<button type="button" class="btn ghost" data-tc-gdelier>Délier</button>' : ''}<button type="button" class="btn ghost" data-tc-gfermer>Fermer</button></form>${d.google.relie ? `<p class="muted sm">Relié (adresse finissant par …${esc(d.google.fin)}).</p>` : ''}</section>` : '';
-    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button>`, `
-      ${imp}${gbox}
+    const td = TC.td || { relie: false };
+    /* Todoist relié par jeton (Jean-Luc 2026-12-14) : toutes les tâches d'un coup, sans doublon, rien n'est changé dans Todoist */
+    const tdbox = TC.voirTd ? `<section class="box hl tc-tdbox"><h2>🔗 Importer mes tâches Todoist</h2>
+      ${td.relie ? `<p class="sm">Todoist est relié (jeton finissant par …${esc(td.fin)})${td.dernier ? `, dernière lecture le ${esc(new Date(td.dernier).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} à ${esc(new Date(td.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}` : ''}.</p>${td.erreur ? `<p class="err sm">${esc(td.erreur)}</p>` : ''}`
+      : `<ol class="sm"><li>Ouvrez <b>Todoist</b> (sur ordinateur : app.todoist.com).</li><li>Cliquez sur votre <b>photo/nom</b> en haut à gauche › <b>Paramètres</b> › <b>Intégrations</b> › onglet <b>Développeur</b>.</li><li>Cliquez sur <b>« Copier le jeton d’API »</b>, puis collez-le ci-dessous.</li></ol><p class="muted sm">Toutes vos tâches en cours arrivent ici avec leur jour, leur heure, leur priorité et leur projet. Rien n’est modifié ni effacé dans Todoist. Une tâche déjà présente n’est pas ajoutée deux fois.</p>`}
+      <form class="tc-gform" data-tc-tdform>${td.relie ? '' : '<input name="token" placeholder="Jeton d’API Todoist" autocomplete="off">'}<label class="tc-sms"><input type="checkbox" name="auto"${td.relie ? (td.auto ? ' checked' : '') : ' checked'}> Reprendre aussi mes nouvelles tâches Todoist (toutes les 15 minutes)</label><button class="btn">${td.relie ? '🔄 Importer à nouveau' : '⬇ Importer mes tâches'}</button>${td.relie ? '<button type="button" class="btn ghost" data-tc-tddelier>Délier Todoist</button>' : ''}<button type="button" class="btn ghost" data-tc-tdfermer>Fermer</button></form></section>` : '';
+    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-td>🔗 ${td.relie ? 'Todoist relié' : 'Importer de Todoist'}</button><button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button>`, `
+      ${tdbox}${imp}${gbox}
       <section class="box tc-ajout"><form data-tc-ajout>${tcForm({})}</form>
         <label class="tc-sms"><input type="checkbox" data-tc-sms${d.smsDefaut ? ' checked' : ''}> Me prévenir par SMS à l’heure de la tâche${d.portable ? '' : ' <span class="err">(ajoutez votre portable dans Équipe &amp; activité › votre fiche)</span>'}</label></section>
       ${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
@@ -798,6 +804,9 @@
         if (b.matches('[data-tc-imp-fermer]')) { TC.voirImport = false; return tcRedess(); }
         if (b.matches('[data-tc-imp-annule]')) { TC.imp = null; return tcRedess(); }
         if (b.matches('[data-tc-voir-g]')) { TC.voirGoogle = !TC.voirGoogle; return tcRedess(); }
+        if (b.matches('[data-tc-voir-td]')) { TC.voirTd = !TC.voirTd; return tcRedess(); }
+        if (b.matches('[data-tc-tdfermer]')) { TC.voirTd = false; return tcRedess(); }
+        if (b.matches('[data-tc-tddelier]')) { if (!confirm('Délier Todoist ? Les tâches déjà importées restent ici.')) return; await api(A + '/taches/todoist', { method: 'POST', body: { delier: true } }); toast('Todoist délié.'); TC.voirTd = false; return render(); }
         if (b.matches('[data-tc-gfermer]')) { TC.voirGoogle = false; return tcRedess(); }
         if (b.matches('[data-tc-barbara]')) return window.MGBarbara?.ouvrir();
         if (b.matches('[data-tc-gdelier]')) { await api(A + '/taches/google', { method: 'POST', body: { url: '' } }); toast('Google Agenda délié.'); TC.voirGoogle = false; return render(); }
@@ -815,6 +824,11 @@
       } catch (err) { toast(err.message, true); b.disabled = false; }
     });
     $('[data-tc-sms]', c)?.addEventListener('change', e => api(A + '/taches/reglages', { method: 'POST', body: { sms: e.target.checked } }).catch(() => {}));
+    $('[data-tc-tdform]', c)?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bt = e.target.querySelector('button.btn'); bt.disabled = true; bt.textContent = 'Lecture de Todoist…';
+      try { const r = await api(A + '/taches/todoist', { method: 'POST', body: { token: e.target.token ? e.target.token.value.trim() : '', auto: e.target.auto.checked } }); toast(`${r.n} tâche${r.n > 1 ? 's' : ''} importée${r.n > 1 ? 's' : ''} de Todoist${r.deja ? ` (${r.deja} déjà là)` : ''}.`); TC.voirTd = false; render(); } catch (err) { toast(err.message, true); bt.disabled = false; bt.textContent = '⬇ Importer mes tâches'; }
+    });
     $('[data-tc-gform]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
       try { const r = await api(A + '/taches/google', { method: 'POST', body: { url: e.target.url.value.trim() } }); toast(r.erreur ? 'Relié, mais ' + r.erreur : `Google Agenda relié : ${r.evenements} rendez-vous dans les 7 prochains jours.`, !!r.erreur); TC.voirGoogle = false; render(); } catch (err) { toast(err.message, true); }
@@ -4115,12 +4129,17 @@
         ${rpForm()}
         ${rpQui(r)}
         <div class="row"><button type="button" class="btn vt-or" data-rpnew="1">📲 Créer et envoyer le lien par SMS</button><button type="button" class="btn ghost" data-rpnew="0">💾 Créer sans envoyer de SMS</button><span class="muted sm">Pas besoin de compte : un serveur, un régisseur ou un intervenant extérieur peut le faire.</span></div></section>
+      ${(r.effaces || []).map(x => `<section class="box rp-remet"><h2>♻️ ${x.n} reportage${x.n > 1 ? 's' : ''} photo effacé${x.n > 1 ? 's' : ''} par « Repartir de zéro » le ${esc(dateFr(x.at.slice(0, 10)))}</h2><p class="muted sm">Ils peuvent être remis tels quels, avec leurs photos. Les devis et demandes de test restent effacés. Désormais, « Repartir de zéro » ne touche plus aux reportages photo.</p><div class="row"><button type="button" class="btn vt-or" data-rpremet="${esc(x.lot)}">♻️ Remettre ${x.n > 1 ? 'ces ' + x.n + ' reportages' : 'ce reportage'}</button></div></section>`).join('')}
       ${rpListe('⏳ Reportages en cours', 'rp-cours', L.filter(x => x.enCours), 'Aucun reportage en cours.', 'à venir compris')}
       ${rpListe('🕘 Historique des reportages', 'rp-hist', L.filter(x => !x.enCours), 'Aucun reportage terminé pour l’instant.')}
       <section class="box rp-tous"><h2>📲 Reçoivent toutes les photos à la fin de chaque reportage</h2>
         <p class="muted sm">À la fin de chaque reportage (les 10 photos reçues, ou 30 min après la fin prévue), ces personnes reçoivent <b>un SMS avec le lien de toutes les photos</b>.</p>
         <div data-rptous>${(r.smsTous || []).map(g => rpTousLigne(g)).join('')}</div>
         <div class="row"><button type="button" class="btn ghost sm" data-rptousadd>➕ Ajouter une personne</button><button type="button" class="btn" data-rptoussave>💾 Enregistrer</button></div></section>
+      ${r.apercuSms ? (x => `<section class="box rp-smsap"><h2>💬 Les SMS que reçoit la personne qui fait le reportage</h2>
+        <p class="muted sm">Les vrais textes, tels qu’ils partent. ${esc(x.exemple)} Au plus ${esc(String(x.maxRappels))} rappels, et aucun si la personne est enregistrée « sans envoyer de SMS » ou si toutes les photos sont déjà arrivées.</p>
+        <div class="rp-bulles">${x.personne.map(b => `<div class="rp-bul"><small>${esc(b.quand)}</small><p>${esc(b.texte)}</p></div>`).join('')}</div>
+        <h3 class="sub">Et à la fin, pour les personnes ci-dessus (Hermine…)</h3><div class="rp-bulles"><div class="rp-bul"><small>${esc(x.fin.quand)}</small><p>${esc(x.fin.texte)}</p></div></div></section>`)(r.apercuSms) : ''}
       <section class="box pp-sum"><div><b>${L.length}</b><small>reportage${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
       <section class="box"><h2>Les photos demandées : 9 + 1 bonus</h2><ol class="pp-ol">${r.photos.map((p, i, t) => `<li${p.bonus ? ' class="pp-olb"' : ` value="${t.slice(0, i).filter(y => !y.bonus).length + 1}"`}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b>${p.sens === 'paysage' ? ' <span class="pp-pay">↔ paysage</span>' : ''} <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
   }
@@ -4146,6 +4165,8 @@
     const rpCoches = () => $$('[data-rpck]:checked').map(c => c.dataset.rpck);
     const rpMajDel = () => { const n = rpCoches().length; $$('[data-rpdelck]').forEach(b => { b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n > 1 ? 'les ' + n + ' reportages cochés' : 'le reportage coché'}` : '🗑 Effacer les reportages cochés'; b.classList.toggle('rp-delon', !!n); }); };
     $$('[data-rpck]').forEach(c => c.addEventListener('change', rpMajDel));
+    /* remettre les reportages effacés par « Repartir de zéro » (Jean-Luc, 2026-12-14) */
+    $$('[data-rpremet]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(`${A}/remise-a-zero/${encodeURIComponent(b.dataset.rpremet)}/remettre-reportages`, { method: 'POST' }); toast(`${x.remis} reportage${x.remis > 1 ? 's' : ''} remis.`); render(); } catch (err) { b.disabled = false; toast(err.message, true); } }));
     $$('[data-rpdelck]').forEach(b => b.addEventListener('click', async () => {
       const ids = rpCoches(); if (!ids.length) return;
       if (!confirm(`Effacer ${ids.length > 1 ? 'ces ' + ids.length + ' reportages' : 'ce reportage'} ? Les photos reçues restent dans la Médiathèque. Les bons de commande ne sont pas touchés.`)) return;

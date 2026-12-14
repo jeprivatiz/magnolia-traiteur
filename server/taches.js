@@ -137,6 +137,52 @@ function lireIcs(txt, du, au) {
   return sortie.sort((a, b) => (a.jour + (a.heure || '00:00')).localeCompare(b.jour + (b.heure || '00:00')));
 }
 
+
+/* ---------- Todoist (Jean-Luc, 2026-12-14 : « mettre toutes mes tâches Todoist à Barbara ») ----------
+   La personne colle SON jeton d'API Todoist (Paramètres › Intégrations › Développeur) ; on LIT ses tâches
+   (api/v1/sync, rien n'est jamais écrit ni effacé dans Todoist) et on les range dans SES tâches, sans doublon
+   (todoistId, ou même titre + même jour). Option : nouvelles tâches Todoist reprises toutes les 15 minutes. */
+const TD_SYNC = 'https://api.todoist.com/api/v1/sync';
+function repeteTodoist(s) {
+  const t = String(s || '').toLowerCase();
+  if (!t) return '';
+  if (/ouvr|weekday|workday|lundi au vendredi|lun.{0,3}ven/.test(t)) return 'jours-ouvres';
+  if (/(tous les|chaque|every|ev) ?(jours?|day)\b|quotidien|daily/.test(t)) return 'jour';
+  if (/(semaine|week)|(tous les|chaque|every) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|mon|tue|wed|thu|fri|sat|sun)/.test(t)) return 'semaine';
+  if (/mois|month|mensuel/.test(t)) return 'mois';
+  if (/\b(an|ans|année|annee|year|annuel)/.test(t)) return 'an';
+  return '';
+}
+/* « 2026-12-14 » | « 2026-12-14T10:00:00 » (heure locale) | « 2026-12-14T09:00:00Z » → { date, heure } (heure de Paris) */
+function dueTodoist(d) {
+  const v = String(d?.date || '');
+  const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/.exec(v);
+  if (!m) return { date: '', heure: '' };
+  if (!m[2]) return { date: m[1], heure: '' };
+  if (/Z$/.test(v)) { const ms = Date.parse(v); return { date: jourParis(ms), heure: heureParis(ms) }; }
+  return { date: m[1], heure: `${m[2]}:${m[3]}` };
+}
+const cleTitre = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+/* une tâche Todoist (item de l'API) → champs de « Mes tâches » */
+function depuisTodoist(it, projets = {}, parents = {}) {
+  const due = dueTodoist(it.due), dl = !due.date && it.deadline?.date ? { date: String(it.deadline.date).slice(0, 10), heure: '' } : null;
+  const rep = it.due?.is_recurring ? repeteTodoist(it.due.string) : '';
+  const notes = [];
+  if (it.description) notes.push(String(it.description).trim());
+  if (it.parent_id && parents[it.parent_id]) notes.push('Sous-tâche de : ' + parents[it.parent_id]);
+  if (dl) notes.push('Échéance Todoist');
+  if (it.due?.is_recurring && !rep && it.due.string) notes.push('Répétition dans Todoist : « ' + it.due.string + ' »');
+  if (Array.isArray(it.labels) && it.labels.length) notes.push('Étiquettes : ' + it.labels.join(', '));
+  const projet = projets[it.project_id] || '';
+  return propre({
+    titre: String(it.content || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, ''),
+    date: (dl || due).date, heure: (dl || due).heure, repete: rep && (dl || due).date ? rep : '',
+    priorite: [1, 2, 3, 4].includes(+it.priority) ? 5 - +it.priority : 4, /* Todoist : 4 = p1 (urgente) */
+    projet: /^(inbox|boîte de réception)$/i.test(projet) ? '' : projet,
+    note: notes.join('\n'),
+  });
+}
+
 function promptImport(texte, aujourdhui) {
   return `Voici la liste de tâches d'un chef d'entreprise (traiteur), copiée depuis son application Todoist ou écrite en vrac. Aujourd'hui : ${aujourdhui} (heure de Paris).
 Découpe-la en tâches. Pour chacune : "titre" (court, clair, sans la date), "date" AAAA-MM-JJ si un jour est donné ou compréhensible (« demain », « lundi », « 15 déc. » → la prochaine occurrence ; « aujourd'hui » → ${aujourdhui}), sinon "", "heure" HH:MM si une heure est donnée, sinon "", "repete" : "jour" (tous les jours), "jours-ouvres" (du lundi au vendredi), "semaine", "mois", "an" ou "", "priorite" 1 (urgente, p1) à 4 (normale), "projet" (rubrique ou projet Todoist s'il y en a, sinon ""), "note" (précisions utiles, sinon "").
@@ -147,7 +193,7 @@ Liste :
 """${String(texte).slice(0, 60000)}"""`;
 }
 
-function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
+function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetchTodoist = null }) {
   const mes = async uid => (await store.list('taches')).map(d => d.data).filter(t => t && t.uid === uid && !t.efface);
   const cacheG = new Map(); /* uid → { at, txt } */
 
@@ -204,6 +250,54 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
     t.smsEnvoye = smsEnvoye; t.mailEnvoye = mailEnvoye;
     await store.set('taches/' + t.id, t);
     return { ok: true, n: 1, taches: [t], pour: { id: String(b.pour), nom: u.name || u.email, portable: !!u.portable }, smsEnvoye, mailEnvoye };
+  }
+
+
+  /* ---------- Todoist : lecture + import sans doublon ---------- */
+  async function lireTodoist(token) {
+    const f = fetchTodoist || fetch;
+    let r;
+    try { r = await f(TD_SYNC, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/x-www-form-urlencoded' }, body: 'sync_token=*&resource_types=' + encodeURIComponent('["items","projects","user"]'), signal: AbortSignal.timeout(30000) }); }
+    catch (e) { const x = new Error('Todoist ne répond pas (' + e.message + ').'); x.status = 502; x.texte = x.message; throw x; }
+    if (r.status === 401 || r.status === 403) { const x = new Error('Todoist refuse ce jeton : recopiez-le dans Todoist › Paramètres › Intégrations › Développeur.'); x.status = 400; x.texte = x.message; throw x; }
+    if (!r.ok) { const x = new Error('Todoist répond ' + r.status + '.'); x.status = 502; x.texte = x.message; throw x; }
+    return r.json();
+  }
+  async function importerTodoist(uid, token) {
+    const d = await lireTodoist(token);
+    const moi = d.user?.id != null ? String(d.user.id) : '';
+    const projets = Object.fromEntries((d.projects || []).filter(p => !p.is_deleted).map(p => [p.id, p.name]));
+    const items = (d.items || []).filter(it => it && !it.checked && !it.is_deleted && !(it.responsible_uid && moi && String(it.responsible_uid) !== moi));
+    const parents = Object.fromEntries((d.items || []).map(it => [it.id, it.content]));
+    const toutes = (await store.list('taches')).map(x => x.data).filter(t => t && t.uid === uid);
+    const ids = new Set(toutes.map(t => t.todoistId).filter(Boolean));
+    const vus = new Set(toutes.filter(t => !t.efface).map(t => cleTitre(t.titre) + '|' + (t.date || '')));
+    const regl = await store.get('_tachesReglages/' + uid);
+    const crees = []; let deja = 0;
+    for (const it of items) {
+      const t = depuisTodoist(it, projets, parents);
+      if (!t.titre) continue;
+      const cle = cleTitre(t.titre) + '|' + (t.date || '');
+      if (ids.has(String(it.id)) || vus.has(cle)) { deja++; continue; }
+      Object.assign(t, { id: 't_' + rid(8), uid, todoistId: String(it.id), sms: regl?.sms !== false, fait: false, createdAt: new Date().toISOString(), par: 'Todoist' });
+      await store.set('taches/' + t.id, t);
+      ids.add(t.todoistId); vus.add(cle); crees.push(t);
+    }
+    return { ok: true, n: crees.length, deja, total: items.length, taches: crees };
+  }
+  /* nouvelles tâches Todoist toutes les 15 minutes, pour qui l'a demandé */
+  let tdDernier = 0;
+  async function tourTodoist(now = Date.now(), force = false) {
+    if (!force && now - tdDernier < 15 * 6e4) return 0;
+    tdDernier = now;
+    let n = 0;
+    for (const { id, data: c } of await store.list('_todoist')) {
+      if (!c?.token || !c.auto) continue;
+      const uid = String(id).split('/').pop();
+      try { const r = await importerTodoist(uid, c.token); n += r.n; await store.set('_todoist/' + uid, { ...c, dernier: new Date().toISOString(), erreur: '' }); }
+      catch (e) { log.warn?.('[todoist]', e.message); await store.set('_todoist/' + uid, { ...c, erreur: e.texte || e.message }); }
+    }
+    return n;
   }
 
   function routes(A, { sameSite, json, wrap }) {
@@ -281,6 +375,22 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
         res.json({ taches: (Array.isArray(r) ? r : r?.taches || []).map(x => propre({ priorite: 4, ...x })).filter(t => t.titre).slice(0, 300) });
       } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas pu lire la liste.' }); }
     }));
+    /* Todoist : relier (jeton), importer, garder à jour */
+    A.get('/taches/todoist', wrap(async (req, res) => {
+      const c = await store.get('_todoist/' + req.ctx.uid);
+      res.set('Cache-Control', 'no-store').json(c?.token ? { relie: true, fin: c.token.slice(-4), auto: !!c.auto, dernier: c.dernier || '', erreur: c.erreur || '' } : { relie: false });
+    }));
+    A.post('/taches/todoist', sameSite, json, wrap(async (req, res) => {
+      const b = req.body || {}, cle = '_todoist/' + req.ctx.uid, avant = await store.get(cle);
+      if (b.delier) { await store.set(cle, { token: '', auto: false, at: new Date().toISOString() }); return res.json({ ok: true, relie: false }); }
+      const token = str(b.token, 200).replace(/\s+/g, '') || avant?.token || '';
+      if (!/^[A-Za-z0-9]{20,100}$/.test(token)) return res.status(400).json({ error: 'Collez votre jeton d’API Todoist (Todoist › Paramètres › Intégrations › Développeur › Copier le jeton).' });
+      try {
+        const r = await importerTodoist(req.ctx.uid, token);
+        await store.set(cle, { token, auto: 'auto' in b ? !!b.auto : !!avant?.auto, dernier: new Date().toISOString(), erreur: '' });
+        res.json({ ...r, taches: undefined });
+      } catch (e) { if (e.status) return res.status(e.status).json({ error: e.texte }); throw e; }
+    }));
     /* rappels pour l'écran ouvert : tâches arrivées à leur heure */
     A.get('/taches/maintenant', wrap(async (req, res) => {
       const now = Date.now();
@@ -323,7 +433,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
     return n;
   }
 
-  return { routes, tour, mes, google, equipe, confier, lireIcs, parisMs, jourParis };
+  return { routes, tour, tourTodoist, importerTodoist, mes, google, equipe, confier, lireIcs, parisMs, jourParis };
 }
 
-module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs, phraseConfiee, quandParis };
+module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs, phraseConfiee, quandParis, depuisTodoist, repeteTodoist, dueTodoist };

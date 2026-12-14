@@ -39,6 +39,10 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     /* liste : le reportage apparaît, marqué « sans bon » */
     const lst = (await chef('/api/admin/photo-prestation')).j;
     assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /surtout du BUFFET/); assert.match(lst.sms, /AVANT l'arrivée des invités/); assert.match(lst.sms, /Soyez discret : prenez les photos sans déranger notre client ni ses invités/);
+    /* aperçu de tous les SMS (2026-12-14) : les vrais textes */
+    assert.equal(lst.apercuSms.personne.length, 5);
+    assert.match(lst.apercuSms.personne[0].texte, /Soyez discret/); assert.match(lst.apercuSms.personne[2].texte, /tablier devant le buffet/);
+    assert.match(lst.apercuSms.fin.texte, /reportage photo terminé.*galerie-prestation/);
     let L = lst.liste;
     assert.equal(L.length, 1); assert.equal(L[0].libre, true); assert.equal(L[0].client, 'Sophie MARTIN'); assert.equal(L[0].motif, 'Événement corporate');
 
