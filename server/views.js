@@ -1160,7 +1160,7 @@ const LANDINGS = {
       points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
-      ['https://images.pexels.com/photos/36933442/pexels-photo-36933442.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Canapés du cocktail Magnolia'],
+      ['/site/c/cocktail7-photos/canapes-buffet-lac.webp', 'Canapés du cocktail Magnolia'],
       ['/site/c/cocktail10-client-20261104.jpg.webp', 'Cocktail servi chez un client'],
       ['/site/v/accueil/cocktail.jpg', 'Cocktail servi en réception'],
       ['/site/c/cocktail7-photos/mini-clubs.webp.webp', 'Mini clubs sandwichs'],

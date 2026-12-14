@@ -30,7 +30,7 @@ const px = (id, w = 1600) => `https://images.pexels.com/photos/${id}/pexels-phot
 
 /* photos (toutes déjà présentes sur le site) */
 const PH = {
-  canapes: { src: px(36933442, 2400), alt: 'Plateau de canapés de réception variés' },
+  canapes: { src: '/site/c/cocktail7-photos/canapes-buffet-lac.webp', alt: 'Canapés de réception sur un buffet en plein air, au bord d’un lac' } /* photo de Jean-Luc (2026-12-14), à la place de Pexels 36933442 qui « fait trop IA » */,
   canapesVerrines: { src: '/site/c/brochure/canapes-verrines.webp', alt: 'Canapés et verrines de cocktail sur un buffet' },
   miniBrochettes: { src: '/site/c/brochure/mini-brochettes-plateau.webp', alt: 'Mini-brochettes servies sur ardoise' },
   tomateMozza: { src: '/site/c/brochure/brochettes-tomate-mozzarella.webp', alt: 'Brochettes tomate confite et mozzarella sur un buffet' },
