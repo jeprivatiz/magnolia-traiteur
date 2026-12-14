@@ -89,7 +89,8 @@ const BANDEAU_FORMULES = { 'buffet-antillais': px(32689486), 'buffet-libanais': 
 const PHOTO_PLEINE = { 'couscous-party': [px(23025176), 'Le couscous, un plat qui rassemble'] };
 /* Grand Cocktail Magnolia : vraie photo de canapés sur planches lors d'une réception (Pexels 36933442, licence Pexels) à la place
    du plateau de canapés de studio, qui « se voit énormément comme une photo IA » (Jean-Luc, 2026-12-10) ; posée aussi en tête de la fiche */
-const PHOTO_GRAND_COCKTAIL = 'https://images.pexels.com/photos/36933442/pexels-photo-36933442.jpeg?auto=compress&cs=tinysrgb&w=2400';
+/* 2026-12-14 : la photo Pexels 36933442 « fait trop IA » elle aussi (Jean-Luc) : remplacée par sa photo de canapés au bord d'un lac */
+const PHOTO_GRAND_COCKTAIL = '/site/c/cocktail7-photos/canapes-buffet-lac.webp';
 /* photos choisies pour la brochure seulement (Jean-Luc, 2026-11-28 : un burger, pas des frites, pour le stand à burgers) */
 /* Jean-Luc 2026-12-11 : ses photos pour la brochure (brochure seulement) : ardoise de canapés pour le Grand Cocktail,
    plateau de verrines tenu par un serveur ganté pour le Cocktail Premium (au lieu de la découpe du saumon, déjà en vignette en bas) */

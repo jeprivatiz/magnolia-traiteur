@@ -7817,6 +7817,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/grandCocktailPhoto1', { at: new Date().toISOString() });
     }
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
+  /* Cocktail 14 pièces : photo de Jean-Luc (canapés au bord d'un lac) en principale et Pexels 36933442 (« fait trop IA », 2026-12-14) retirée de tout le site, une fois */
+  try { if (await require('./photo-canapes-lac').photoCanapesLac(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photo canapés lac', e); }
   /* Stand de sorbet coco sans hôtesse : photo de la sorbetière en bois à manivelle envoyée par Jean-Luc (2026-12-13 ; même photo que la fiche Sorbetière, en 720 px)
      en tête de la fiche, l'ancienne photo principale gardée en 2e, une fois */
   try {
