@@ -159,7 +159,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
@@ -175,15 +175,15 @@
     ['clients', 'Contacts'],
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
-    ['prepa', 'Prépa de commande'],
-    ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Prépa de commande › Plateaux */
+    ['prepa', 'Bon de commande'],
+    ['deroules', 'Déroulé client'], /* déroulés des lieux envoyés aux clients avant leur prestation (Jean-Luc, 2026-12-12) ; sous Bon de commande dans le CRM (2026-12-14) */
+    ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Bon de commande › Plateaux */
     ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
     ['remarketing', 'Remarketing'],
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
-    ['deroules', '📋 Déroulés clients'], /* déroulés des lieux envoyés aux clients avant leur prestation (Jean-Luc, 2026-12-12) */
     ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
     ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 8 photos par événement = 15 € + bonus 5 € (2026-12-14) ; dans Mon espace perso (2026-12-14) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
@@ -211,7 +211,7 @@
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -684,7 +684,7 @@
         ${erreurNum ? `<p class="aq-info">⚠ ${esc(erreurNum)}</p>` : e.devisId ? `<p class="muted sm">✓ Rempli depuis ${p.source === 'bon' ? 'le <b>bon de préparation</b>' : 'le <b>devis</b>'} n° ${esc(e.devisNumero)}${p.source === 'devis' && !p.bonTrouve ? ' (pas encore de bon de préparation pour ce devis)' : ''}.</p>` : ''}</section>
       ${e.devisId && !p.lieuTrouve ? `<p class="aq-info">⚠ Aucun de nos lieux n’est reconnu dans ce devis${p.envoi.lieu ? ` (lieu indiqué : « ${esc(p.envoi.lieu)} »)` : ''} : ${p.modele ? 'le modèle standard est proposé' : 'choisissez le déroulé'} ci-dessous.</p>` : ''}
       <form id="dre"><div class="cols"><section class="box"><h2>1. Le déroulé</h2><label>Modèle<select name="modeleId"><option value="">— Choisir —</option>${p.modeles.map(m => `<option value="${esc(m.id)}"${m.id === e.modeleId ? ' selected' : ''}>${m.standard ? '⭐ ' : ''}${esc(m.titre)}${!m.standard && (m.lieux || []).length ? ' · ' + drNomsLieux(m.lieux).map(esc).join(', ') : ''}</option>`).join('')}</select></label>
-        <div class="g2">${f('date', '📅 Date de l’événement', e.date, 'type="date"')}${f('invites', '👥 Invités', e.invites, 'inputmode="numeric"')}${f('nature', '🎉 Nature de l’événement', e.nature, 'placeholder="Anniversaire, mariage…"')}${f('heureArrivee', '🕐 Heure d’arrivée', h(e.heureArrivee), 'type="time"')}${f('heureFin', '🕛 Heure de fin', h(e.heureFin), 'type="time"')}${f('caution', '🔐 Caution (€)', e.cautionCents ? fromCents(e.cautionCents) : '', 'inputmode="decimal" placeholder="0 = pas de caution"')}${f('lieu', '📍 Lieu', e.lieu)}</div><div class="dr-adr">${f('rue', '🏠 Adresse du lieu (rue)', e.rue ?? e.adresse, 'placeholder="Ex. : 48 quai Gorse"')}${f('cp', 'Code postal', e.cp, 'inputmode="numeric" maxlength="10"')}${f('ville', 'Ville', e.ville)}</div>${f('regisseur', '🎩 Régisseur de la prestation', e.regisseur, 'placeholder="Repris du bon de commande (Prépa de commande › Équipe)"')}${f('telRegisseur', '📞 Téléphone du régisseur', e.telRegisseur, 'type="tel" placeholder="Repris du bon de commande"')}${f('proprietaire', '👤 Propriétaire du lieu', e.proprietaire, 'placeholder="Repris de la fiche du lieu"')}${f('telProprietaire', '📞 Téléphone du propriétaire', e.telProprietaire, 'type="tel"')}</section>
+        <div class="g2">${f('date', '📅 Date de l’événement', e.date, 'type="date"')}${f('invites', '👥 Invités', e.invites, 'inputmode="numeric"')}${f('nature', '🎉 Nature de l’événement', e.nature, 'placeholder="Anniversaire, mariage…"')}${f('heureArrivee', '🕐 Heure d’arrivée', h(e.heureArrivee), 'type="time"')}${f('heureFin', '🕛 Heure de fin', h(e.heureFin), 'type="time"')}${f('caution', '🔐 Caution (€)', e.cautionCents ? fromCents(e.cautionCents) : '', 'inputmode="decimal" placeholder="0 = pas de caution"')}${f('lieu', '📍 Lieu', e.lieu)}</div><div class="dr-adr">${f('rue', '🏠 Adresse du lieu (rue)', e.rue ?? e.adresse, 'placeholder="Ex. : 48 quai Gorse"')}${f('cp', 'Code postal', e.cp, 'inputmode="numeric" maxlength="10"')}${f('ville', 'Ville', e.ville)}</div>${f('regisseur', '🎩 Régisseur de la prestation', e.regisseur, 'placeholder="Repris du bon de commande (Bon de commande › Équipe)"')}${f('telRegisseur', '📞 Téléphone du régisseur', e.telRegisseur, 'type="tel" placeholder="Repris du bon de commande"')}${f('proprietaire', '👤 Propriétaire du lieu', e.proprietaire, 'placeholder="Repris de la fiche du lieu"')}${f('telProprietaire', '📞 Téléphone du propriétaire', e.telProprietaire, 'type="tel"')}</section>
       <section class="box"><h2>2. Le client</h2>${f('nomClient', 'Prénom et nom', e.nomClient)}<div class="g2">${f('email', 'E-mail', e.email, 'type="email"')}${f('tel', 'Portable', e.tel, 'type="tel"')}</div><div class="g2">${f('commercial', 'Votre nom (contact du client)', e.commercial)}${f('telCommercial', 'Votre téléphone', e.telCommercial)}</div>
         <div class="row"><label class="chk"><input type="checkbox" name="canalEmail" checked> E-mail</label><label class="chk"><input type="checkbox" name="canalSms" checked> SMS avec le lien</label></div></section></div>
       <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><div class="row"><button class="btn sm or" type="button" data-drap>👁 Voir ce que recevra le client</button><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
@@ -3157,7 +3157,7 @@
     if (id === 'plateaux') return prepaMetro();
     if (id) return prepaEdit(id);
     const L = await api(A + '/prepa'); PC.liste = L;
-    return page('📋 Prépa de commande', '', `
+    return page('📋 Bon de commande', '', `
       <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a> <a class="btn ghost sm" href="#/prepa/plateaux">🧺 Plateaux des cocktails et buffets (Metro, DS Distribution…)</a></p>
       <p class="muted pc-intro">Choisissez l’événement : le bon de préparation se remplit tout seul avec le devis, la facture et la fiche du client. Vous le complétez (horaires, équipe, quantités), puis vous l’imprimez ou l’envoyez à la cuisine. <b>Aucun prix n’apparaît sur le bon.</b></p>
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
@@ -3182,12 +3182,12 @@
       <div class="pc-kitc2">${(k.composants || []).map((x, j) => `<div class="pc-itr" data-j="${j}"><input data-kc="nom" value="${esc(x.nom)}" aria-label="Composant" placeholder="Composant"><input data-kc="n" type="number" min="0" step="any" inputmode="decimal" value="${esc(x.n ?? '')}" placeholder="Qté" aria-label="Quantité"><button type="button" class="pc-itx" data-kcrm="${j}" aria-label="Retirer">×</button></div>`).join('')}</div>
       <div class="row"><button type="button" class="btn ghost sm" data-kcadd>➕ Ajouter un composant</button><span class="pc-sp"></span><button type="button" class="btn ghost sm" data-kdel>🗑 Supprimer le pack</button><button type="button" class="btn vt-or" data-ksave>💾 Enregistrer</button></div></section>`);
     }
-    return page('🧰 Packs d’organisation', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a><button type="button" class="btn vt-or" data-knew>➕ Nouveau pack</button>`, `
+    return page('🧰 Packs d’organisation', `<a class="btn ghost" href="#/prepa">← Bon de commande</a><button type="button" class="btn vt-or" data-knew>➕ Nouveau pack</button>`, `
       <p class="muted pc-intro">Le matériel et les consommables de Magnolia à ajouter dans les préparations pour monter un stand ou une animation. <b>Ils ne sont jamais vendus ni visibles sur le site.</b> Ouvrez un pack pour ajouter, modifier ou retirer ses composants.</p>
       <section class="box pc-box"><div class="table pc-kitlt"><table><thead><tr><th>Pack</th><th>Composants</th><th>Proposé quand la commande contient</th><th></th></tr></thead><tbody>${PC.kits.map((k, i) => `<tr data-href="#/prepa/packs/${esc(k.id)}"><td><b>🧰 ${esc(k.nom)}</b>${k.recup ? ' <span class="pill d-envoye">♻ à récupérer</span>' : ''}</td><td class="nw">${(k.composants || []).length} élément${(k.composants || []).length > 1 ? 's' : ''}</td><td class="muted sm">${esc((k.mots || []).join(', '))}</td><td class="n nw"><a class="btn vt-or sm" href="#/prepa/packs/${esc(k.id)}">Ouvrir ›</a><button type="button" class="btn ghost sm pc-eff1" data-kdl="${i}" title="Supprimer ce pack" aria-label="Supprimer ce pack">🗑</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun pack.</td></tr>'}</tbody></table></div></section>`);
   }
   prepaPacks.after = kid => {
-    const suppr = async k => { if (!confirm(`Supprimer le pack « ${k.nom} » ?\n\nIl ne sera plus proposé dans Prépa de commande (les bons déjà faits ne changent pas).`)) return false; try { await api(`${A}/prepa-kits/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); toast('Pack supprimé.'); return true; } catch (err) { toast(err.message, true); return false; } };
+    const suppr = async k => { if (!confirm(`Supprimer le pack « ${k.nom} » ?\n\nIl ne sera plus proposé dans Bon de commande (les bons déjà faits ne changent pas).`)) return false; try { await api(`${A}/prepa-kits/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); toast('Pack supprimé.'); return true; } catch (err) { toast(err.message, true); return false; } };
     if (!kid) {
       $$('.pc-kitlt tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button')) location.hash = tr.dataset.href; }));
       $$('[data-kdl]').forEach(bt => bt.addEventListener('click', async () => { if (await suppr(PC.kits[+bt.dataset.kdl])) render(); }));
@@ -3277,7 +3277,7 @@
     const selMaj = () => { const ok = new Set(PC.liste.devis.filter(d => !d.retire).map(d => d.devisId)); [...PC.sel].forEach(i => { if (!ok.has(i)) PC.sel.delete(i); }); const n = PC.sel.size, bar = $('[data-pcsel]'); bar.hidden = !n; $('[data-pcseln]').textContent = n + (n > 1 ? ' lignes cochées' : ' ligne cochée'); $('[data-pceffsel]').textContent = n > 1 ? `🗑 Effacer les ${n} lignes` : '🗑 Effacer cette ligne'; $('[data-pceffsel]').disabled = !n; const vis = $$('[data-pcsl]'), t = $('[data-pctout]'); if (t) { t.checked = vis.length > 0 && vis.every(c => c.checked); t.indeterminate = !t.checked && vis.some(c => c.checked); } };
     const effacer = async ids => {
       const noms = ids.map(i => PC.liste.devis.find(d => d.devisId === i)).filter(Boolean).map(d => `${d.client || '—'} (${d.numero})`);
-      if (!ids.length || !confirm(`Effacer ${ids.length > 1 ? 'ces ' + ids.length + ' lignes' : 'cette ligne'} de la Prépa de commande ?\n\n${noms.join('\n')}\n\nLe bon de préparation est effacé et la ligne quitte la liste. Le devis et la facture ne sont pas touchés. Pour la faire revenir : cochez « Afficher les événements retirés » puis « Remettre dans la liste ».`)) return;
+      if (!ids.length || !confirm(`Effacer ${ids.length > 1 ? 'ces ' + ids.length + ' lignes' : 'cette ligne'} de l’écran Bon de commande ?\n\n${noms.join('\n')}\n\nLe bon de préparation est effacé et la ligne quitte la liste. Le devis et la facture ne sont pas touchés. Pour la faire revenir : cochez « Afficher les événements retirés » puis « Remettre dans la liste ».`)) return;
       let ok = 0; for (const i of ids) { try { await api(`${A}/prepa/${encodeURIComponent(i)}`, { method: 'DELETE' }); ok++; PC.sel.delete(i); } catch (err) { toast(err.message, true); } }
       PC.liste = await api(A + '/prepa'); maj(); toast(ok > 1 ? `${ok} lignes effacées.` : ok ? 'Ligne effacée.' : 'Rien n’a été effacé.');
     };
@@ -3444,7 +3444,7 @@
   async function prepaMetro() {
     const r = await api(A + '/metro'); PMX.d = r; PMX.sale = false;
     const lecture = !peut('produits');
-    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a>${lecture ? '' : '<button type="button" class="btn" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmannul>✖ Annuler</button><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
+    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Bon de commande</a>${lecture ? '' : '<button type="button" class="btn" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmannul>✖ Annuler</button><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
       <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez et tous les composants de vos menus : salades, cakes, quiches, buffets… (nom, famille, fournisseur ou « Fait maison », nombre de pièces ou de portions). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
       ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
       ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
@@ -3825,7 +3825,7 @@
     $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
   };
   /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur.
-     Commun à Prépa de commande et Gestion des plateaux (Jean-Luc, 2026-12-04) ; plus = autres éléments ouverts/fermés par « Tout … » */
+     Commun à Bon de commande et Gestion des plateaux (Jean-Luc, 2026-12-04) ; plus = autres éléments ouverts/fermés par « Tout … » */
   function pcRepliables(PLIS, sel, plus) {
     let plis = {}; try { plis = JSON.parse(localStorage.getItem(PLIS) || '{}'); } catch (e) {}
     const cadres = $$(sel);
@@ -4172,7 +4172,7 @@
   };
 
   /* ---------- Photo prestation (Jean-Luc, 2026-12-07) : server/photo-prestation.js ----------
-     Cadre « 📸 Photo prestation » de l'événement (Prépa de commande) : on désigne la personne (équipe du bon ou intervenant extérieur),
+     Cadre « 📸 Photo prestation » de l'événement (Bon de commande) : on désigne la personne (équipe du bon ou intervenant extérieur),
      elle reçoit un SMS avec le lien de la mini-application (/photos/<jeton>), envoie ses 10 photos une à une ; elles arrivent ici
      et sur le portable choisi. Prime de 15 € calculée toute seule. Onglet « 📸 Reportage photo » (#/photos) = toutes les prestations + primes, et reportages sans bon (2026-12-09). */
   const PP = { autre: false, form: false };
@@ -4290,9 +4290,9 @@
     const r = await api(A + '/photo-prestation'); const L = r.liste; PP.equipe = r.equipe || [];
     const aPayer = L.filter(x => x.bilan.montantCents && !x.bilan.payee);
     /* en haut, le cadre du nouveau reportage (rond vert pour plier / déplier, fermé au premier passage), dessous en cours puis historique (Jean-Luc, 2026-12-10) */
-    return page('📸 Reportage photo', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
+    return page('📸 Reportage photo', '<a class="btn ghost" href="#/prepa">📋 Bon de commande</a>', `
       <section class="box rp-new" data-bp-ferme="1"><h2>➕ Nouveau reportage photo · 👤 qui fait le reportage ? <small class="muted">sans bon de commande</small></h2>
-        <p class="muted sm">Pour une prestation de dernière minute, la visite d’un client ou d’un traiteur : remplissez ces cases, choisissez la personne qui fera les photos : elle reçoit par SMS le lien qui lui dit quoi photographier, comment et à quel moment. Pour une commande qui a déjà son bon, le cadre <b>📸 Photo prestation</b> reste aussi dans <b>Prépa de commande</b> › l’événement.</p>
+        <p class="muted sm">Pour une prestation de dernière minute, la visite d’un client ou d’un traiteur : remplissez ces cases, choisissez la personne qui fera les photos : elle reçoit par SMS le lien qui lui dit quoi photographier, comment et à quel moment. Pour une commande qui a déjà son bon, le cadre <b>📸 Photo prestation</b> reste aussi dans <b>Bon de commande</b> › l’événement.</p>
         ${rpForm()}
         ${rpQui(r)}
         <div class="row"><button type="button" class="btn vt-or" data-rpnew="1">📲 Créer et envoyer le lien par SMS</button><button type="button" class="btn ghost" data-rpnew="0">💾 Créer sans envoyer de SMS</button><span class="muted sm">Pas besoin de compte : un serveur, un régisseur ou un intervenant extérieur peut le faire.</span></div></section>
@@ -4382,7 +4382,7 @@
     const inp = (k, lab, v, at = '') => `<label>${lab}<input data-f="${k}" value="${esc(v ?? '')}"${at}></label>`;
     const env = (b.envois || []).slice().reverse();
     const nonSigne = x.devis.statut !== 'accepte' && !x.devis.facture;
-    return page(`📋 Prépa de commande <small class="pc-sub">${esc(c.nom || 'Client')}${e.date ? ' · ' + esc(dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' })) : ''}</small>`,
+    return page(`📋 Bon de commande <small class="pc-sub">${esc(c.nom || 'Client')}${e.date ? ' · ' + esc(dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' })) : ''}</small>`,
       `<a class="btn ghost" href="#/prepa">← Tous les événements</a><button type="button" class="btn ghost pc-2l" data-pcdoc>🖨 Aperçu A4 · Imprimer<small>Bon de préparation</small></button><button type="button" class="btn ghost" data-pcdoc="recup">♻ Bon de récupération</button><button type="button" class="btn ghost" data-pcenv>✉ Envoyer</button><button type="button" class="btn vt-or" data-pcsave>💾 Enregistrer</button>`, `
       <p class="muted pc-intro">${x.existe ? `Bon enregistré${b.updatedAt ? ' le ' + esc(dateH(b.updatedAt)) : ''}${b.majPar ? ' par ' + esc(b.majPar) : ''}.` : '<b>Nouveau bon</b>, pré-rempli avec le devis et la fiche du client : vérifiez, complétez puis enregistrez.'} Devis <a href="#/devis/${esc(id)}">${esc(x.devis.numero)}</a>${x.devis.facture ? ` · facture ${esc(x.devis.facture)}` : ''}.${nonSigne ? ' <span class="pc-ns">Attention : ce devis n’est pas encore signé.</span>' : ''}</p>
       <div class="pc-valid"><div class="pc-validq">${x.existe ? `✍ Bon préparé dans le back-office par <b>${esc(b.creePar || b.majPar || '—')}</b>${b.majPar && b.majPar !== b.creePar ? ` · dernière modification par <b>${esc(b.majPar)}</b>` : ''}${b.updatedAt ? ' le ' + esc(dateH(b.updatedAt)) : ''}` : '✍ Bon pas encore enregistré : votre nom sera noté à l’enregistrement.'}</div><div class="pc-valide" data-pcvalid>${pcEtat({ devisId: id, etat: x.etat || {} }, 'commande') + pcEtat({ devisId: id, etat: x.etat || {} }, 'livraison') + pcCauBtn(id, x.caution)}</div></div>

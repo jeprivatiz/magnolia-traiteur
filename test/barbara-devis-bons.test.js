@@ -1,6 +1,6 @@
 'use strict';
 /* Barbara (Jean-Luc 2026-12-12) : prend tous les renseignements avant le devis, puis prépare le bon de commande
-   et le bon de livraison de la Prépa de commande, après le oui. IA simulée. */
+   et le bon de livraison de l’écran Bon de commande, après le oui. IA simulée. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -77,7 +77,7 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = await parle('Fais le bon de livraison de Durand', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux' }));
     assert.equal(r.propositions?.length || 0, 0);
     assert.ok(retour.aDemander.includes('l’heure de livraison') && retour.aDemander.includes('les allergies (ou « aucune »)'), JSON.stringify(retour));
-    assert.equal(r.dossier.type, 'bons'); assert.equal(r.dossier.devisId, id, 'la Prépa de commande de ce devis s’ouvre à côté');
+    assert.equal(r.dossier.type, 'bons'); assert.equal(r.dossier.devisId, id, 'l’écran Bon de commande de ce devis s’ouvre à côté');
     /* une question à la fois : la première case qui manque clignote, puis la suivante */
     const p1 = r.dossier.prochaine; assert.ok(p1, JSON.stringify(r.dossier.items));
     assert.equal(retour.prochaineQuestion, r.dossier.items.find(x => x.cle === p1).label);
@@ -90,7 +90,7 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     scenario = outil('proposer_bons', { devis: String(+num.match(/\d+$/)[0]) });
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'le ' + num, ecran: '#/prepa/' + id } })).j;
     assert.equal(r.dossier?.devisId, id, JSON.stringify(retour));
-    assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : la Prépa de commande/);
+    assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : l’écran Bon de commande/);
     /* case tapée à la main sur la page de gauche (Jean-Luc : « qu'elle détecte ce qu'on a tapé à l'écran ») : comptée comme dite */
     scenario = outil('proposer_bons', { devisId: id });
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: '[Tapé à l’écran] Départ du laboratoire : 16 h 30', ecran: '#/prepa/' + id, saisies: { devisId: id, champs: { 'horaires.depart': '16 h 30', 'contactSurPlace': 'Marcel 06 12 34 56 78' } } } })).j;
