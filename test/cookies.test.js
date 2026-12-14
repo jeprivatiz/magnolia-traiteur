@@ -10,9 +10,22 @@ const SRC = require('../server/sources');
 test('origine de la visite : Google Ads reconnu, champs nettoyés', () => {
   assert.equal(SRC.canalVisite(SRC.visiteDe({ gclid: 'abc123', entree: '/saveurs-du-monde/antillais' })), 'Google Ads');
   assert.equal(SRC.canalVisite(SRC.visiteDe({ utm_source: 'google', utm_medium: 'cpc' })), 'Google Ads');
-  assert.equal(SRC.canalVisite(SRC.visiteDe({ utm_source: 'newsletter', utm_medium: 'email' })), '');
+  assert.equal(SRC.canalVisite(SRC.visiteDe({ utm_source: 'newsletter', utm_medium: 'email' })), 'Newsletter');
+  assert.equal(SRC.canalVisite(SRC.visiteDe({ entree: '/' })), '');
   assert.equal(SRC.visiteDe({ entree: 'http://ailleurs', toto: 1 }), null);
   assert.equal(SRC.visiteDe(null), null);
+  /* provenance lisible (Jean-Luc, 2026-12-14) : mêmes noms de portails que la Boîte mail partagée */
+  const P = v => SRC.provenance(SRC.visiteDe(v) || {});
+  assert.equal(P({ utm_source: '1001salles' }), '1001 salles');
+  assert.equal(P({ utm_source: 'abcsalles' }), 'ABC salles');
+  assert.equal(P({ utm_source: 'mariages-net' }), 'Mariages.net');
+  assert.equal(P({ referent: 'www.1001salles.com' }), '1001 salles');
+  assert.equal(P({ referent: 'www.google.fr' }), 'Google (naturel)');
+  assert.equal(P({ referent: 'www.google.fr', clic: 'google' }), 'Google Ads');
+  assert.equal(P({ referent: 'magnoliatraiteur.fr' }), 'Ancien site Magnolia');
+  assert.equal(P({ entree: '/' }), 'Direct');
+  assert.equal(P({ clic: 'pirate' }), 'Direct');
+  assert.equal(SRC.provenance(null), '');
   assert.equal(SRC.visiteDe({ utm_campaign: '<b>x</b>' }).utm_campaign, 'bx/b');
 });
 
@@ -56,5 +69,20 @@ test('pages : consentement refusé par défaut, liens cookies, page Politique co
     assert.equal(d.visite.entree, '/saveurs-du-monde/antillais');
     const cl = (await call('/api/admin/clients/' + d.clientId)).j;
     assert.equal((cl.data || cl).canal, 'Google Ads');
+    assert.equal(d.provenance, 'Google Ads');
+    /* lien marqué d'un portail (Jean-Luc, 2026-12-14) : provenance « 1001 salles » sur la demande, la liste et la fiche client */
+    const r2 = await call('/api/demandes', { method: 'POST', body: { nom: 'Paul Portail', email: 'paul@example.test', tel: '06 22 33 44 55', type: 'contact', message: 'Bonjour', lignes: [], visite: { utm_source: '1001salles', entree: '/', le: '2026-12-10' } } });
+    assert.equal(r2.status, 200);
+    const d2 = (await call('/api/admin/demandes')).j.find(x => /Paul/.test(x.contact.nom));
+    assert.equal(d2.provenance, '1001 salles');
+    assert.equal(d2.canal, '1001 salles');
+    assert.equal(d2.visite.le, '2026-12-10');
+    const f2 = (await call('/api/admin/actions/historique-client/' + d2.clientId)).j;
+    if (f2?.demandes) assert.equal(f2.demandes[0].provenance, '1001 salles');
+    /* visite directe : « Direct », l'origine reste « Site » */
+    await call('/api/demandes', { method: 'POST', body: { nom: 'Dora Direct', email: 'dora@example.test', tel: '06 33 44 55 66', type: 'contact', message: 'Bonjour', lignes: [], visite: { entree: '/' } } });
+    const d3 = (await call('/api/admin/demandes')).j.find(x => /Dora/.test(x.contact.nom));
+    assert.equal(d3.provenance, 'Direct');
+    assert.equal(d3.canal, 'Site');
   } finally { srv.close(); }
 });

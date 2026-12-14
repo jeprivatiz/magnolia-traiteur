@@ -1863,8 +1863,8 @@ async function createApp(opts = {}) {
     const prenomCl = compteCl ? prenomDe(contact.nom) : await store.get('clients/' + clientId).then(x => String(x?.prenom || prenomDe(x?.nom || contact.nom) || '')).catch(() => prenomDe(contact.nom));
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const visite = SRC.visiteDe(b.visite);
-    /* nouveau client venu par une annonce : sa fiche prend l'origine « Google Ads » */
-    if (nouveau && SRC.canalVisite(visite)) { const cl = await store.get('clients/' + clientId); if (cl && (!cl.canal || cl.canal === 'Site')) await store.set('clients/' + clientId, { ...cl, canal: SRC.canalVisite(visite) }); }
+    /* client venu par une annonce ou un portail (Google Ads, 1001 salles…) : sa fiche prend cette origine si elle n'en a pas encore (nouvelle fiche : à la place de « Site ») */
+    if (SRC.canalVisite(visite)) { const cl = await store.get('clients/' + clientId); if (cl && (nouveau ? (!cl.canal || cl.canal === 'Site') : !SRC.canalClient(cl))) await store.set('clients/' + clientId, { ...cl, canal: SRC.canalVisite(visite) }); }
     const id = 'd_' + rid(8);
     const ref = await prochainNumero(store, 'demande');
     const demande = {
@@ -1880,6 +1880,7 @@ async function createApp(opts = {}) {
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
       createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : conseil ? 'Site · Demander un devis' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
       ...(visite ? { visite } : {}), /* page d'arrivée, campagne utm, identifiant de clic Google (Jean-Luc, 2026-12-04) */
+      provenance: SRC.provenance(visite || {}), /* « 1001 salles », « Google Ads », « Google (naturel) », « Direct »… (Jean-Luc, 2026-12-14) */
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
@@ -3221,7 +3222,9 @@ ${texteAppel}`;
     if (coll !== 'demandes' && coll !== 'devis') return docs;
     const { canaux } = await annuaireServeur();
     const demById = coll === 'devis' ? new Map((await store.list('demandes')).map(x => [x.data?.id || x.id, { ...x.data, id: x.data?.id || x.id }])) : null;
-    return docs.map(d => ({ ...d, canalAuto: coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId)) }));
+    const prov = d => d ? (d.provenance || SRC.provenance(d.visite)) : '';
+    return docs.map(d => ({ ...d, canalAuto: coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId)),
+      provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }));
   }
   A.get('/sources', wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store').json({ sources: await SOURCES.liste() });
@@ -4997,7 +5000,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       facturesTl: factTlC.length ? { ...HIST.resumeFactures(factTlC), liste: factTlC.map(f => ({ numero: f.numero, entite: f.entite, date: f.date, netHtCents: f.netHtCents, netTtcCents: f.netTtcCents, duCents: f.duCents, payeLe: f.payeLe, oppTitre: f.oppTitre, creditHtCents: f.creditHtCents })) } : null,
       historique: affaires.length ? { ...HIST.resumeClient(affaires), affaires: affaires.map(a => ({ id: a.id, statut: a.statut, evenement: a.evenement, age: a.age, dateEvt: a.dateEvt, accepteLe: a.accepteLe, refuseLe: a.refuseLe, invites: a.invites, lieu: a.lieu, montantHtCents: a.montantHtCents, margeHtCents: a.margeHtCents, facture: a.facture, source: a.source, commercial: a.commercial, motif: a.motif })) } : null,
       rdv: rdv.filter(r => r.clientId === c.id && r.type).sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)),
-      demandes: demandes.map(d => ({ id: d.id, ref: d.ref, statut: d.statut, type: d.type, evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial || '', canal: SRC.canalDemande(d, c) })),
+      demandes: demandes.map(d => ({ id: d.id, ref: d.ref, statut: d.statut, type: d.type, evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial || '', canal: SRC.canalDemande(d, c), provenance: d.provenance || SRC.provenance(d.visite) })),
       devis: devisL.map(d => ({ id: d.id, numero: d.numero, statut: d.statut, rappel: (d.rappels || []).find(r => !r.traiteLe) || null, ttcCents: totaux(d).ttcCents, token: d.statut !== 'brouillon' ? d.token : '', evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial?.nom || '', facture: fac.some(f => f.devisId === d.id) })),
       factures: facts.map(f => { const e = FAC.etat(f); return { id: f.id, numero: f.numero, type: f.type, totalCents: f.totalCents, regleCents: e.regleCents, resteCents: e.resteCents, nbReglements: e.reglements.length, payee: e.payee, annulee: !!f.annuleeParAvoir, archivee: !!f.archivee, payeeLe: f.payeeLe, moyen: f.moyen }; }),
       resume: { signeCents: signes.reduce((s2, d) => s2 + totaux(d).ttcCents, 0), regleCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).regleCents, 0), aEncaisserCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).resteCents, 0), nbDevis: devisL.length, nbSignes: signes.length, nbDemandes: demandes.filter(d => d.type !== 'contact').length },

@@ -34,21 +34,69 @@ function canalDevis(v, demande, client) {
 }
 
 /* Visite d'où vient une demande du site (Jean-Luc, 2026-12-04, campagne Google Ads) : page d'arrivée, site d'où l'on vient,
-   paramètres de campagne utm_… et identifiant de clic Google (gclid / gbraid / wbraid, envoyés seulement avec l'accord « publicité »). */
-const CLES_VISITE = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'entree', 'referent'];
+   paramètres de campagne utm_… et identifiant de clic Google (gclid / gbraid / wbraid, envoyés seulement avec l'accord « publicité »).
+   Depuis le 2026-12-14 : gardée 90 jours dans le navigateur (avec l'accord cookies), `clic` = « google » / « microsoft » / « meta »
+   (le visiteur est arrivé par une annonce, sans son identifiant de clic) et `le` = date de la première visite. */
+const CLES_VISITE = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'entree', 'referent', 'clic', 'le'];
 function visiteDe(v) {
   if (!v || typeof v !== 'object') return null;
   const o = {};
   for (const k of CLES_VISITE) { const x = String(v[k] ?? '').replace(/[\u0000-\u001f<>"]/g, '').trim().slice(0, 150); if (x) o[k] = x; }
   if (o.entree && !o.entree.startsWith('/')) delete o.entree;
+  if (o.clic && !['google', 'microsoft', 'meta'].includes(o.clic)) delete o.clic;
+  if (o.le && !/^\d{4}-\d{2}-\d{2}/.test(o.le)) delete o.le;
   return Object.keys(o).length ? o : null;
 }
-/* « Google Ads » quand la visite vient d'un clic sur une annonce (identifiant de clic, ou utm source google + support payant) */
-function canalVisite(v) {
+
+/* Provenance lisible d'une visite (Jean-Luc, 2026-12-14 : savoir d'où vient chaque demande, 1001 Salles, ABC Salles, Google Ads…).
+   Ordre : annonce (identifiant de clic) → paramètre utm_source du lien marqué → site d'où l'on vient (référent) → « Direct ».
+   Les portails portent les mêmes noms que dans la Boîte mail partagée (PORTAILS de server/boite-mail.js). */
+const PAYANT = /^(cpc|ppc|paid|paid_?search|paid_?social|sem|ads?|display|annonce|pub)$/i;
+const SOURCES_UTM = [
+  [/^(facebook|fb|meta)$/i, 'Facebook'], [/^(instagram|ig)$/i, 'Instagram'], [/^linkedin$/i, 'LinkedIn'], [/^tiktok$/i, 'TikTok'],
+  [/^(brevo|sendinblue|newsletter|e-?mailing)$/i, 'Newsletter'], [/^sms$/i, 'SMS'],
+  [/^(qr|qrcode|qr-?code|brochure|flyer|affiche)$/i, 'Brochure / QR code'],
+  [/^(gmb|google_?business|google_?my_?business|fiche_?google)$/i, 'Fiche Google'],
+];
+const REFERENTS = [
+  [/(^|\.)google\.[a-z.]+$/i, 'Google (naturel)'], [/(^|\.)bing\.com$/i, 'Bing (naturel)'],
+  [/(^|\.)(duckduckgo\.com|qwant\.com|ecosia\.org|yahoo\.[a-z.]+|lilo\.org)$/i, 'Moteur de recherche'],
+  [/(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$/i, 'Facebook'], [/(^|\.)instagram\.com$/i, 'Instagram'],
+  [/(^|\.)(linkedin\.com|lnkd\.in)$/i, 'LinkedIn'], [/(^|\.)tiktok\.com$/i, 'TikTok'],
+  [/(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/i, 'Assistant IA'],
+  [/(^|\.)magnoliatraiteur\.fr$/i, 'Ancien site Magnolia'],
+  [/(^|\.)(mail\.google\.com|outlook\.[a-z.]+|mail\.yahoo\.[a-z.]+|webmail)/i, 'E-mail'],
+];
+let PORTAILS = null;
+const portail = x => { PORTAILS = PORTAILS || require('./boite-mail').PORTAILS; return (PORTAILS.find(p => p.re.test(x) || p.re.test(String(x).replace(/[_-]+/g, ' ')) || p.re.test(String(x).replace(/[_-]+/g, '.'))) || {}).nom || ''; };
+const majuscule = x => x.charAt(0).toUpperCase() + x.slice(1);
+function provenance(v) {
   if (!v) return '';
-  if (v.gclid || v.gbraid || v.wbraid) return 'Google Ads';
-  if (/google/i.test(v.utm_source || '') && /^(cpc|ppc|paid|paid_search|sem|ads?)$/i.test(v.utm_medium || '')) return 'Google Ads';
-  return '';
+  if (v.gclid || v.gbraid || v.wbraid || v.clic === 'google') return 'Google Ads';
+  const src = String(v.utm_source || '').trim(), med = String(v.utm_medium || '').trim();
+  if (src) {
+    const p = portail(src); if (p) return p;
+    if (/^(google|adwords|gads)$/i.test(src)) return PAYANT.test(med) || /^(adwords|gads)$/i.test(src) ? 'Google Ads' : 'Google (naturel)';
+    if (/^(bing|microsoft)$/i.test(src)) return PAYANT.test(med) ? 'Microsoft Ads' : 'Bing (naturel)';
+    for (const [re, nom] of SOURCES_UTM) if (re.test(src)) return nom + (PAYANT.test(med) && ['Facebook', 'Instagram', 'LinkedIn', 'TikTok'].includes(nom) ? ' (pub)' : '');
+    if (/^e-?mail$/i.test(med)) return 'Newsletter';
+    return propre(majuscule(src.replace(/[_+]+/g, ' ')));
+  }
+  if (v.clic === 'microsoft') return 'Microsoft Ads';
+  const ref = String(v.referent || '').trim().toLowerCase().replace(/^www\./, '');
+  if (ref) {
+    const p = portail(ref); if (p) return p;
+    for (const [re, nom] of REFERENTS) if (re.test(ref)) return nom;
+    if (v.clic === 'meta') return 'Facebook';
+    return propre('Site ' + ref);
+  }
+  if (v.clic === 'meta') return 'Facebook';
+  return 'Direct';
+}
+/* source à poser dans « Origine du contact » : la provenance, sauf une visite directe (la demande garde alors « Site · … ») */
+function canalVisite(v) {
+  const p = provenance(v);
+  return p === 'Direct' ? '' : p;
 }
 
 function creerSources({ store }) {
@@ -110,4 +158,4 @@ function parSource({ demandes = [], devis = [], clients = new Map(), totaux, mai
   return { depuis: depuis.slice(0, 10), lignes: l, total: { demandes: somme('demandes'), devis: somme('devis'), envoyes: somme('envoyes'), signes: somme('signes'), caTtcCents: somme('caTtcCents'), caHtCents: somme('caHtCents') } };
 }
 
-module.exports = { visiteDe, canalVisite, DEFAUT, canalClient, canalDemande, canalDevis, creerSources, parSource, propre };
+module.exports = { visiteDe, canalVisite, provenance, DEFAUT, canalClient, canalDemande, canalDevis, creerSources, parSource, propre };
