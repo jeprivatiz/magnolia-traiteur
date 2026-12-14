@@ -143,7 +143,7 @@ function articleDepuisIa(j, { photos = [], slugsValides = new Set(), notes = '' 
 }
 
 /* ---------- rappel « préparez le prochain reportage » ---------- */
-const heureParis = now => +new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now));
+const heureParis = now => parseInt(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now)), 10) /* « 06 h » : le + donnait NaN */;
 function reglagesRappel(R) { const r = { ...RAPPEL_DEFAUT, ...(R?.blog?.rappel || {}) }; r.jours = Math.min(30, Math.max(1, +r.jours || 3)); r.heure = Math.min(20, Math.max(7, +r.heure || 9)); return r; }
 /* dernier repère : la dernière publication ou le dernier rappel, le plus récent des deux */
 function etatRappel({ articles = [], dernierRappel = null, R = {}, now = Date.now() }) {
