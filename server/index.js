@@ -2915,7 +2915,7 @@ ${texteAppel}`;
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
   require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
   /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
-  const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, log });
+  const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), log });
   app.locals.deroulesTour = DEROULES.tour;
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
   /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
@@ -7262,7 +7262,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, commercial: d.commercial?.nom || (typeof d.commercial === 'string' ? d.commercial : ''), echeanceBon: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_BON), echeanceDeroule: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_DEROULE), deroule: drDe.has(d.id) ? { statut: drDe.get(d.id).statut, at: drDe.get(d.id).createdAt, par: drDe.get(d.id).par || '' } : null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, commercial: d.commercial?.nom || (typeof d.commercial === 'string' ? d.commercial : ''), manques: b ? PREP.manquesBon(b, { plateaux: estPlat(d), bySlug: bySlugP }) : null, echeanceBon: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_BON), echeanceDeroule: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_DEROULE), deroule: drDe.has(d.id) ? { statut: drDe.get(d.id).statut, at: drDe.get(d.id).createdAt, par: drDe.get(d.id).par || '' } : null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
     /* « À réaliser » (J-7) et « À envoyer » (déroulés, J-6) : listes d'identifiants, triées par date de l'événement */
     const E = ECH.echeances(L, aujourdhui()), ids = l => l.map(d => d.devisId);
@@ -7276,7 +7276,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+    let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
+    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
   /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
   A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
@@ -7297,7 +7298,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const bon = { ...PREP.nettoyer({ ...req.body, devisId: req.params.id }, { id: req.params.id, devisId: req.params.id, creePar: req.ctx.name || '', ...avant }, x.bySlug), updatedAt: new Date().toISOString(), majPar: req.ctx.name || '' };
     await store.set('prepas/' + req.params.id, bon); await store.delete('prepasRetires/' + req.params.id);
     audit(req.ctx, avant.id ? 'bon de préparation modifié' : 'bon de préparation créé', 'prepas/' + req.params.id, `${x.devis.numero || ''} · ${bon.client.nom}`);
-    res.json({ ok: true, bon });
+    let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
+    res.json({ ok: true, bon, manques: PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) });
   }));
   /* effacer un bon de préparation (le devis et la facture ne sont jamais touchés) : on repart du devis à la prochaine ouverture */
   A.delete('/prepa/:id', sameSite, wrap(async (req, res) => {
@@ -7398,6 +7400,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const envois = [...(bon.envois || []), { at: new Date().toISOString(), par: req.ctx.name || '', a: faits.join(', '), canaux, sujet, texte: [txt(b.message), canaux.includes('sms') ? PREP.smsTexte(bon, lien) : ''].filter(Boolean).join('\n\n') }].slice(-300);
     await store.set('prepas/' + req.params.id, { ...bon, token, envois });
     audit(req.ctx, 'bon de préparation envoyé', 'prepas/' + req.params.id, `${faits.join(', ')} (${canaux.join(' + ')})`);
+    /* noté dans l'historique du client (Jean-Luc, 2026-12-14 : bon envoyé au régisseur) */
+    try { const dv = await store.get('devis/' + req.params.id), c = dv?.clientId ? await store.get('clients/' + dv.clientId) : null; const regs = new Set((bon.regisseurs || []).map(p => p.nom));
+      if (c && faits.length) await store.set('clients/' + dv.clientId, { ...c, journal: [...(c.journal || []), { id: rid(6), at: new Date().toISOString(), type: 'note', texte: `📤 Bon de commande (sans prix) envoyé par ${canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' et ')} à ${faits.map(n => regs.has(n) ? n + ' (régisseur)' : n).join(', ')}`, par: req.ctx.name || '' }] }); } catch (err) { log.error?.(err); }
     res.json({ ok: true, lien, a: faits, envois });
   }));
   /* ---------- Fiches techniques des plateaux repas (Jean-Luc, 2026-12-02) : server/fiches-techniques.js ----------

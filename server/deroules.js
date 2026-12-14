@@ -299,6 +299,43 @@ const smsTexte = (e, lien, rappel = false) => rappel
   ? `Magnolia Traiteur : votre evenement approche, merci de lire et accepter le deroule${e.lieu ? ' (' + e.lieu + ')' : ''} : ${lien}`
   : `Magnolia Traiteur : voici le deroule de votre evenement${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' du ' + e.date.split('-').reverse().join('/') : ''}, a lire et accepter : ${lien}`;
 
+/* ---------- 👥 équipe de la prestation (Jean-Luc, 2026-12-14) ----------
+   Tous les participants du bon de commande (régisseur, personnel : serveurs, DJ, cuisiniers…, livraison) reçoivent le déroulé
+   du client, chacun séparément, avec un lien interne. Le client ne voit que le régisseur. */
+const cleP = n => norm(n).replace(/[^a-z0-9]+/g, ' ').trim();
+function equipeDuBon(bon = {}) {
+  const out = [], vus = new Map();
+  for (const [k, role] of [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livraison']]) {
+    for (const x of bon?.[k] || []) {
+      const nom = ligne(x?.nom, 120); if (!nom) continue;
+      const c = cleP(nom);
+      if (vus.has(c)) { const o = vus.get(c); if (!o.role.includes(role)) o.role += ' + ' + role; if (!o.tel && x.tel) o.tel = ligne(x.tel, 40); if (!o.email && x.email) o.email = ligne(x.email, 160).toLowerCase(); continue; }
+      const o = { nom, role: ligne(x.fonction || x.metier, 60) || role, tel: ligne(x.tel, 40), email: ligne(x.email, 160).toLowerCase(), envoyer: true };
+      vus.set(c, o); out.push(o);
+    }
+  }
+  return out;
+}
+function nettoyerEquipe(L) {
+  return (Array.isArray(L) ? L : []).slice(0, 40).map(x => ({ nom: nomPropre(ligne(x?.nom, 120)) || ligne(x?.nom, 120), role: ligne(x?.role, 60), tel: ligne(x?.tel, 40), email: ligne(x?.email, 160).toLowerCase(), envoyer: x?.envoyer !== false })).filter(x => x.nom);
+}
+const smsEquipe = (e, p, lien) => `Magnolia Traiteur : ${p.nom.split(' ')[0]}, voici le deroule de la prestation${e.date ? ' du ' + jjmm(e.date) : ''}${e.lieu ? ' (' + e.lieu + ')' : ''}${e.nomClient ? ' pour ' + e.nomClient : ''} : ${lien}`;
+function emailEquipeHtml({ e = {}, p = {}, R = {}, siteUrl = '', lien = '' }) {
+  const M = coordMagnolia(R, siteUrl);
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;background:#efe9dc;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;color:#22312a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9dc;padding:24px 10px"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:6px">
+<tr><td style="padding:24px 30px 14px;border-bottom:3px solid #b08a4f"><img src="${esc(M.logo)}" alt="" width="50" style="vertical-align:middle"> <span style="font-family:Georgia,serif;font-size:22px;color:#1d3b2f;vertical-align:middle">${esc(M.nomM)}</span></td></tr>
+<tr><td style="padding:20px 30px 6px;font-size:15px;line-height:1.6">
+<p style="margin:0 0 12px">Bonjour ${esc(p.nom.split(' ')[0])},</p>
+<p style="margin:0 0 12px">Vous êtes prévu(e)${p.role ? ` comme <b>${esc(p.role.toLowerCase())}</b>` : ''} sur la prestation${e.nomClient ? ` de <b>${esc(e.nomClient)}</b>` : ''}${e.date ? ` le <b>${esc(dateLongue(e.date))}</b>` : ''}${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}.</p>
+<p style="margin:0 0 12px">Voici le déroulé envoyé au client (heure d’arrivée, règles du lieu, ce qui est interdit, fin de soirée…) : merci de le lire avant la prestation. Le lien montre aussi l’équipe prévue.</p>
+<p style="margin:0 0 12px;color:#8a6a2f;font-size:13px">Document interne : ne le transférez pas au client.</p>
+<!--signature--></td></tr>
+<tr><td style="padding:10px 30px 26px" align="center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:15px">📋 Lire le déroulé de la prestation</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 /* ---------- 🚨 changement de régisseur / de personnel (Jean-Luc, 2026-12-14) ----------
    Imprévu de dernière minute : message pré-rédigé au client (SMS et/ou e-mail), on tape seulement le nom et le portable du remplaçant.
    SMS court (1 SMS dans la plupart des cas) avec le lien du site ; e-mail plus rassurant. Envoyé seulement après le clic de l'équipe. */
@@ -371,17 +408,21 @@ function pageAcces({ e = {}, R = {}, siteUrl = '' }) {
 <meta property="og:title" content="Comment venir${e.lieu ? ' · ' + esc(e.lieu) : ''}"><meta property="og:description" content="${esc([dateLongue(e.date), e.adresse].filter(Boolean).join(' · '))}">
 <style>*{box-sizing:border-box}body{margin:0;background:#f4eee2;font-family:Jost,Poppins,-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#22312a;font-size:16px;line-height:1.55}
 main{max-width:640px;margin:0 auto;padding:18px 14px 50px}.hd{background:#1d3b2f;color:#fff;border-radius:16px;padding:22px 24px}.hd h1{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:0}.hd p{margin:6px 0 0;color:#e8d6a8}
-.c{background:#fff;border:1px solid #e6dcc6;border-radius:14px;padding:18px 20px;margin-top:14px}.c h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f;margin:0 0 12px}.mu{color:#6d736c;font-size:14px;text-align:center;margin-top:22px}
+.c{background:#fff;border:1px solid #e6dcc6;border-radius:14px;padding:18px 20px;margin-top:14px}.eq{margin:0;padding-left:18px}.eq li{margin:4px 0}.c h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f;margin:0 0 12px}.mu{color:#6d736c;font-size:14px;text-align:center;margin-top:22px}
 ${ACCES_CSS}</style></head><body><main>
 <header class="hd"><h1>${esc(e.lieu || 'Comment venir')}</h1><p>${esc([dateLongue(e.date), e.nature ? e.nature.charAt(0).toUpperCase() + e.nature.slice(1) : ''].filter(Boolean).join(' · '))}</p></header>
 ${accesHtml(e, siteUrl, { invites: true }) || '<section class="c"><p>L’adresse n’est pas encore indiquée.</p></section>'}
 <p class="mu">Réception organisée par ${esc(M.nomM)}</p></main></body></html>`;
 }
 
-function pageHtml({ e = {}, R = {}, token = '', siteUrl = '', equipe = false }) {
-  const M = coordMagnolia(R, siteUrl), r = e.reponse || null, lecture = !!r, annule = e.statut === 'annule';
+function pageHtml({ e = {}, R = {}, token = '', siteUrl = '', equipe = false, interne = false }) {
+  const M = coordMagnolia(R, siteUrl), r = e.reponse || null, lecture = !interne && !!r, annule = e.statut === 'annule';
   const infos = [['📅 Date', dateLongue(e.date)], ['📍 Lieu', [e.lieu, e.adresse].filter(Boolean).join(' · ')], ['🕐 Arrivée', e.heureArrivee ? heureJolie(e.heureArrivee) : ''], ['🕛 Fin', e.heureFin ? heureJolie(e.heureFin) : ''], ['👥 Invités', e.invites ? e.invites + ' personnes' : ''], ['🔐 Caution', e.cautionCents ? euros(e.cautionCents) : '']].filter(x => x[1]);
-  const signe = lecture
+  /* version interne (Jean-Luc, 2026-12-14) : l'équipe de la prestation voit le déroulé du client + la liste de l'équipe, jamais le client */
+  const eqListe = (e.equipe || []).filter(p => p.nom);
+  const signe = interne
+    ? `<section class="c"><h2>👥 Équipe de la prestation</h2><p class="mu">Version interne Magnolia : le client ne voit pas cette partie.${r ? ` Déroulé accepté par le client (${esc(r.nom)}).` : ' Le client n’a pas encore accepté le déroulé.'}</p>${eqListe.length ? `<ul class="eq">${eqListe.map(p => `<li><b>${esc(p.nom)}</b>${p.role ? ` · ${esc(p.role)}` : ''}${p.tel ? ` · <a href="tel:${esc(String(p.tel).replace(/[^\d+]/g, ''))}">${esc(p.tel)}</a>` : ''}</li>`).join('')}</ul>` : ''}</section>`
+    : lecture
     ? `<section class="c ok-c"><h2>✅ Déroulé accepté</h2><p>Lu et accepté par <b>${esc(r.nom)}</b> le ${esc(new Date(e.accepteLe || Date.now()).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }))}${equipe && e.accepteIp ? ` <small class="mu">(adresse IP ${esc(e.accepteIp)})</small>` : ''}.</p>${r.signature ? `<img class="sig" src="${esc(r.signature)}" alt="Signature">` : ''}${r.commentaire ? `<p class="mu">Remarque du client : « ${esc(r.commentaire)} »</p>` : ''}</section>`
     : annule ? '' : `<form id="fm" class="c" novalidate><h2>✍️ Votre accord</h2>
       <label class="ck"><input type="checkbox" name="accepte" required> J’ai lu ce déroulé et je m’engage à le respecter, et à le faire respecter par mes invités${e.cautionCents ? `, y compris la caution de ${esc(euros(e.cautionCents))}` : ''}.</label>
@@ -461,7 +502,7 @@ function rappelDu(e, aujourdhui, maintenant = Date.now()) {
 }
 
 /* ---------- routes ---------- */
-function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, log = console }) {
+function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes = async () => [], log = console }) {
   const listeM = async () => (await store.list('deroules')).map(x => x.data).filter(Boolean).sort((a, b) => (b.standard - a.standard) || String(a.titre).localeCompare(String(b.titre), 'fr'));
   const listeE = async () => (await store.list('deroulesEnvois')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const parToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await listeE()).find(e => e.token === t) || null : null;
@@ -618,6 +659,13 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       if (bon.caution?.oui && bon.caution.montantCents) envoi.cautionCents = bon.caution.montantCents;
     }
     envoi.source = source;
+    /* 👥 équipe de la prestation : participants du bon de commande ; portable ou e-mail manquant cherché dans le fichier (équipe, prestataires, contacts) */
+    envoi.equipe = equipeDuBon(bon);
+    for (const p of envoi.equipe) {
+      if (p.tel && p.email) continue;
+      const t = (await chercherPersonnes(p.nom).catch(() => [])).find(x => cleP(x.nom) === cleP(p.nom));
+      if (t) { if (!p.tel && t.tel) { p.tel = t.tel; p.trouve = true; } if (!p.email && t.email) { p.email = String(t.email).toLowerCase(); p.trouve = true; } }
+    }
     const deja = d ? (await listeE()).filter(e => e.devisId === d.id).map(pub) : [];
     res.set('Cache-Control', 'no-store').json({ envoi, source, bonTrouve: !!bon, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
   }));
@@ -634,7 +682,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), ...('rue' in b || 'cp' in b || 'ville' in b ? { rue: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80), adresse: adresseDe({ adresse: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80) }) } : { adresse: ligne(b.adresse, 300) }), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
-      regisseur: ligne(b.regisseur, 200), telRegisseur: ligne(b.telRegisseur, 120), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000),
+      regisseur: ligne(b.regisseur, 200), telRegisseur: ligne(b.telRegisseur, 120), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000), equipe: nettoyerEquipe(b.equipe),
     };
   }
   async function envoyer(e, ctx, { rappel = false } = {}) {
@@ -678,13 +726,25 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const envoi = await envoyer(x, req.ctx);
     if (!envoi.emailOk && !envoi.smsOk) return res.status(502).json({ error: 'Le déroulé n’est pas parti : ' + (envoi.erreur || 'erreur d’envoi') + '.' });
     x.envois.push(envoi);
+    /* 👥 puis chaque participant de la prestation, séparément (jamais en copie du client) */
+    x.tokenEquipe = rid(20).replace(/[^\w-]/g, 'x');
+    const lienEq = SITE + '/deroule-equipe/' + x.tokenEquipe, Rg = (await cat.get()).reglages || {};
+    x.envoisEquipe = [];
+    for (const p of x.equipe.filter(p => p.envoyer)) {
+      const o = { nom: p.nom, role: p.role, at: new Date().toISOString() };
+      if (isEmail(p.email)) { const html = emailEquipeHtml({ e: x, p, R: Rg, siteUrl: SITE, lien: lienEq }); const r = await brevo.sendEmail({ signature: req.ctx, to: p.email, name: p.nom, replyTo: req.ctx.email || undefined, subject: `Déroulé de la prestation${x.date ? ' du ' + jjmm(x.date) : ''}${x.lieu ? ' · ' + x.lieu : ''}`, html: signer ? await signer(html, { signature: req.ctx }) : html, text: `Bonjour, voici le déroulé de la prestation : ${lienEq}` }).catch(er => ({ error: er.message })); o.emailOk = !r?.error && !r?.skipped; }
+      if (p.tel) { const r = await brevo.sendSms({ to: p.tel, content: smsEquipe(x, p, lienEq) }).catch(er => ({ error: er.message })); o.smsOk = !r?.error && !r?.skipped; }
+      x.envoisEquipe.push(o);
+    }
     /* un nouvel envoi pour le même devis remplace l'ancien non accepté */
     for (const o of (await listeE()).filter(o => o.devisId && o.devisId === x.devisId && !o.reponse && o.statut !== 'annule')) await store.set('deroulesEnvois/' + o.id, { ...o, statut: 'annule', annuleLe: x.createdAt, remplacePar: x.id });
     await store.set('deroulesEnvois/' + x.id, x);
     if (b.brouillonId) await store.delete('deroulesBrouillons/' + ligne(b.brouillonId, 60)).catch(() => {}); /* envoyé : le brouillon disparaît */
     await noterClient(x.clientId, `📋 Déroulé envoyé${x.lieu ? ' (' + x.lieu + ')' : ''} par ${[envoi.emailOk && 'e-mail', envoi.smsOk && 'SMS'].filter(Boolean).join(' et ')}${x.cautionCents ? ' · caution ' + euros(x.cautionCents) : ''}`, req.ctx.name);
     audit(req.ctx, 'déroulé envoyé', 'deroulesEnvois/' + x.id, `${x.nomClient} · ${x.lieu} · ${x.date}`);
-    res.json({ ok: true, envoi: pub(x), resultat: envoi, brevo: !!brevo.live });
+    const eqOk = x.envoisEquipe.filter(o => o.emailOk || o.smsOk);
+    if (eqOk.length) await noterClient(x.clientId, `👥 Déroulé envoyé à l’équipe de la prestation (interne) : ${eqOk.map(o => o.nom).join(', ')}`, req.ctx.name);
+    res.json({ ok: true, envoi: pub(x), resultat: envoi, equipe: x.envoisEquipe, brevo: !!brevo.live });
   }));
   A.post('/deroules/envois/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
     const x = await store.get('deroulesEnvois/' + req.params.id);
@@ -746,6 +806,12 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     if (!isTeam(req) && !e.reponse && e.statut === 'envoye') await store.set('deroulesEnvois/' + e.id, { ...e, statut: 'vu', vuLe: new Date().toISOString() });
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(pageHtml({ e, R, token: e.token, siteUrl: SITE, equipe: isTeam(req) }));
   }));
+  app.get('/deroule-equipe/:token', wrap(async (req, res, next) => {
+    const t = req.params.token; if (!/^[\w-]{16,40}$/.test(t)) return next();
+    const e = (await listeE()).find(x => x.tokenEquipe === t);
+    if (!e) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(pageHtml({ e, R: (await cat.get()).reglages || {}, token: e.token, siteUrl: SITE, interne: true }));
+  }));
   app.get('/acces/:token', wrap(async (req, res, next) => {
     const e = await parToken(req.params.token);
     if (!e || e.statut === 'annule') return next();
@@ -792,4 +858,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { smsChangement, emailChangement, emailChangementHtml, remplacerDansTexte, ROLES_CHANGEMENT, lignesEnBlocs, accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { equipeDuBon, nettoyerEquipe, smsEquipe, emailEquipeHtml, smsChangement, emailChangement, emailChangementHtml, remplacerDansTexte, ROLES_CHANGEMENT, lignesEnBlocs, accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
