@@ -533,11 +533,11 @@
 
   /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
      Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
-  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, edit: '', faits: false };
+  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false };
   const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
   const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
   async function taches() {
-    [TC.d, TC.eq, TC.conf] = await Promise.all([api(A + '/taches'), api(A + '/taches/equipe').then(r => r.equipe).catch(() => []), api(A + '/taches/confiees').then(r => r.taches).catch(() => [])]);
+    [TC.d, TC.eq, TC.conf, TC.td] = await Promise.all([api(A + '/taches'), api(A + '/taches/equipe').then(r => r.equipe).catch(() => []), api(A + '/taches/confiees').then(r => r.taches).catch(() => []), api(A + '/taches/todoist').catch(() => ({ relie: false }))]);
     const auj = TC.d.aujourdhui;
     TC.g = TC.d.google.relie ? await api(A + '/taches/google?du=' + auj + '&au=' + new Date(new Date(auj + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10)).catch(e => ({ erreur: e.message, evenements: [] })) : null;
     return tachesHtml();
@@ -559,8 +559,14 @@
     const gbox = TC.voirGoogle ? `<section class="box hl tc-gbox"><h2>📅 Relier mon Google Agenda</h2>
       <ol class="sm"><li>Sur un ordinateur, ouvrez <b>Google Agenda</b> › ⚙️ <b>Paramètres</b>.</li><li>À gauche, sous « Paramètres de mes agendas », cliquez sur <b>votre agenda</b> (votre nom).</li><li>Tout en bas, section <b>« Intégrer l’agenda »</b> : copiez l’<b>adresse secrète au format iCal</b> (elle finit par <code>.ics</code>).</li><li>Collez-la ici. Barbara lira vos rendez-vous (lecture seule, elle n’écrit rien dans Google). Ne donnez cette adresse à personne d’autre.</li></ol>
       <form class="tc-gform" data-tc-gform><input name="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off"><button class="btn">Relier</button>${d.google.relie ? '<button type="button" class="btn ghost" data-tc-gdelier>Délier</button>' : ''}<button type="button" class="btn ghost" data-tc-gfermer>Fermer</button></form>${d.google.relie ? `<p class="muted sm">Relié (adresse finissant par …${esc(d.google.fin)}).</p>` : ''}</section>` : '';
-    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button>`, `
-      ${imp}${gbox}
+    const td = TC.td || { relie: false };
+    /* Todoist relié par jeton (Jean-Luc 2026-12-14) : toutes les tâches d'un coup, sans doublon, rien n'est changé dans Todoist */
+    const tdbox = TC.voirTd ? `<section class="box hl tc-tdbox"><h2>🔗 Importer mes tâches Todoist</h2>
+      ${td.relie ? `<p class="sm">Todoist est relié (jeton finissant par …${esc(td.fin)})${td.dernier ? `, dernière lecture le ${esc(new Date(td.dernier).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} à ${esc(new Date(td.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}` : ''}.</p>${td.erreur ? `<p class="err sm">${esc(td.erreur)}</p>` : ''}`
+      : `<ol class="sm"><li>Ouvrez <b>Todoist</b> (sur ordinateur : app.todoist.com).</li><li>Cliquez sur votre <b>photo/nom</b> en haut à gauche › <b>Paramètres</b> › <b>Intégrations</b> › onglet <b>Développeur</b>.</li><li>Cliquez sur <b>« Copier le jeton d’API »</b>, puis collez-le ci-dessous.</li></ol><p class="muted sm">Toutes vos tâches en cours arrivent ici avec leur jour, leur heure, leur priorité et leur projet. Rien n’est modifié ni effacé dans Todoist. Une tâche déjà présente n’est pas ajoutée deux fois.</p>`}
+      <form class="tc-gform" data-tc-tdform>${td.relie ? '' : '<input name="token" placeholder="Jeton d’API Todoist" autocomplete="off">'}<label class="tc-sms"><input type="checkbox" name="auto"${td.relie ? (td.auto ? ' checked' : '') : ' checked'}> Reprendre aussi mes nouvelles tâches Todoist (toutes les 15 minutes)</label><button class="btn">${td.relie ? '🔄 Importer à nouveau' : '⬇ Importer mes tâches'}</button>${td.relie ? '<button type="button" class="btn ghost" data-tc-tddelier>Délier Todoist</button>' : ''}<button type="button" class="btn ghost" data-tc-tdfermer>Fermer</button></form></section>` : '';
+    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-td>🔗 ${td.relie ? 'Todoist relié' : 'Importer de Todoist'}</button><button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button>`, `
+      ${tdbox}${imp}${gbox}
       <section class="box tc-ajout"><form data-tc-ajout>${tcForm({})}</form>
         <label class="tc-sms"><input type="checkbox" data-tc-sms${d.smsDefaut ? ' checked' : ''}> Me prévenir par SMS à l’heure de la tâche${d.portable ? '' : ' <span class="err">(ajoutez votre portable dans Équipe &amp; activité › votre fiche)</span>'}</label></section>
       ${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
@@ -594,6 +600,9 @@
         if (b.matches('[data-tc-imp-fermer]')) { TC.voirImport = false; return tcRedess(); }
         if (b.matches('[data-tc-imp-annule]')) { TC.imp = null; return tcRedess(); }
         if (b.matches('[data-tc-voir-g]')) { TC.voirGoogle = !TC.voirGoogle; return tcRedess(); }
+        if (b.matches('[data-tc-voir-td]')) { TC.voirTd = !TC.voirTd; return tcRedess(); }
+        if (b.matches('[data-tc-tdfermer]')) { TC.voirTd = false; return tcRedess(); }
+        if (b.matches('[data-tc-tddelier]')) { if (!confirm('Délier Todoist ? Les tâches déjà importées restent ici.')) return; await api(A + '/taches/todoist', { method: 'POST', body: { delier: true } }); toast('Todoist délié.'); TC.voirTd = false; return render(); }
         if (b.matches('[data-tc-gfermer]')) { TC.voirGoogle = false; return tcRedess(); }
         if (b.matches('[data-tc-barbara]')) return window.MGBarbara?.ouvrir();
         if (b.matches('[data-tc-gdelier]')) { await api(A + '/taches/google', { method: 'POST', body: { url: '' } }); toast('Google Agenda délié.'); TC.voirGoogle = false; return render(); }
@@ -611,6 +620,11 @@
       } catch (err) { toast(err.message, true); b.disabled = false; }
     });
     $('[data-tc-sms]', c)?.addEventListener('change', e => api(A + '/taches/reglages', { method: 'POST', body: { sms: e.target.checked } }).catch(() => {}));
+    $('[data-tc-tdform]', c)?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bt = e.target.querySelector('button.btn'); bt.disabled = true; bt.textContent = 'Lecture de Todoist…';
+      try { const r = await api(A + '/taches/todoist', { method: 'POST', body: { token: e.target.token ? e.target.token.value.trim() : '', auto: e.target.auto.checked } }); toast(`${r.n} tâche${r.n > 1 ? 's' : ''} importée${r.n > 1 ? 's' : ''} de Todoist${r.deja ? ` (${r.deja} déjà là)` : ''}.`); TC.voirTd = false; render(); } catch (err) { toast(err.message, true); bt.disabled = false; bt.textContent = '⬇ Importer mes tâches'; }
+    });
     $('[data-tc-gform]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
       try { const r = await api(A + '/taches/google', { method: 'POST', body: { url: e.target.url.value.trim() } }); toast(r.erreur ? 'Relié, mais ' + r.erreur : `Google Agenda relié : ${r.evenements} rendez-vous dans les 7 prochains jours.`, !!r.erreur); TC.voirGoogle = false; render(); } catch (err) { toast(err.message, true); }

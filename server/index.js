@@ -2521,7 +2521,7 @@ async function createApp(opts = {}) {
   }));
 
   /* ---------- « Mes tâches » + Google Agenda (Jean-Luc, 2026-12-11, server/taches.js) ---------- */
-  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE });
+  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE, fetchTodoist: opts.fetchTodoist || null });
   TACHES.routes(A, { sameSite, json, wrap });
   app.locals.taches = TACHES;
   /* ---------- « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12, server/gmail.js) : chacun SA boîte ---------- */
@@ -8260,6 +8260,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
     setInterval(() => TACHES.tour().catch(e => log.error?.('[rappel tâches]', e)), 6e4).unref();
+    setInterval(() => TACHES.tourTodoist().catch(e => log.error?.('[todoist]', e)), 5 * 6e4).unref(); /* nouvelles tâches Todoist (si demandé), au plus toutes les 15 min */
     setInterval(() => GMAIL.tour().catch(e => log.error?.('[gmail]', e)), 5 * 6e4).unref(); /* boîtes Gmail reliées : nouveaux e-mails toutes les 5 min */
     /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
