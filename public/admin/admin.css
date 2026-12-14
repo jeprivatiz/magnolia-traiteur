@@ -6203,3 +6203,36 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .rg-l select, .rg-l input, .rg-nom input, .rg-prive select { background: #141b18; color: #eee; border-color: #44554e; }
   .rg-seg { background: #26312d; border-color: #3a4a43; } .rg-actif { background: #2e2a1c; border-color: #6b5a2b; } .rg-n-res { background: #1f2c27; }
 }
+/* ⏰ Bons de commande à réaliser (J-7) et déroulés à envoyer (J-6), Jean-Luc 2026-12-14 */
+.ech-box { border: 2px solid color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 45%, var(--carte)); }
+.ech-box h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ech-n { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--vert, #1f4d3a); color: #fff; font-size: .95rem; }
+.ech-n-r { background: #c0392b; }
+.ech-rt { color: #c0392b; font-weight: 700; font-size: .85rem; }
+.ech-l { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.ech-r { display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--carte); border: 1.5px solid #d8cfbd; border-left: 8px solid #c9a56b; text-decoration: none; color: inherit; box-shadow: 0 2px 6px rgba(40, 30, 10, .08); }
+.ech-r:hover { border-color: var(--or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--or) 30%, transparent); }
+.ech-r-retard { border-left-color: #c0392b; background: #fff4f2; }
+.ech-r-att { opacity: .85; border-left-color: #9aa3a0; }
+.ech-date { min-width: 64px; }
+.ech-qui { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ech-qui b { font-size: 1.05rem; }
+.ech-qui small { color: var(--gris, #666); }
+.ech-st { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.ech-p { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+.ech-p small { font-weight: 500; }
+.ech-retard { background: #c0392b; color: #fff; white-space: normal; }
+.ech-jour { background: #e67e22; color: #fff; }
+.ech-ok { background: #e6f2ea; color: #1f6b3a; }
+.ech-ok2 { color: #1f6b3a; }
+.ech-vide { margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; background: #e6f2ea; color: #1f6b3a; font-weight: 600; }
+.ech-att { margin-top: 12px; }
+.ech-att summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 760px) {
+  .ech-r { grid-template-columns: auto 1fr; }
+  .ech-st, .ech-r > .btn { grid-column: 1 / -1; }
+  .ech-r > .btn { justify-self: stretch; text-align: center; }
+}
+.ech-r { --bd: #c9a56b; }
+.ech-r-retard { --bd: #c0392b; }
+.ech-r .pc-date { grid-area: auto; }
