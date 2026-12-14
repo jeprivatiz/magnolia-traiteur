@@ -2821,8 +2821,8 @@ ${texteAppel}`;
     if (req.query.format === 'json') return res.json({ ok: true, nom, ...r });
     res.set('Content-Disposition', `attachment; filename="conversions-google-ads-${new Date().toISOString().slice(0, 10)}.csv"`).type('text/csv; charset=utf-8').send(CHL.csv(r.lignes));
   }));
-  A.get('/pages-site', peut('site'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatPagesSite())));
-  A.post('/pages-site', sameSite, json, peut('site'), wrap(async (req, res) => {
+  A.get('/pages-site', peut('admin'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatPagesSite())));
+  A.post('/pages-site', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const chemin = String(req.body?.chemin || ''), actif = req.body?.actif !== false;
     if (PSITE.CHEMINS.has(chemin)) {
       const R = (await store.get('site/reglages')) || {};
@@ -3302,7 +3302,7 @@ ${texteAppel}`;
   /* qui a fait le reportage : prénom NOM + portable (back-office seulement, jamais sur le site) */
   const comptesBlog = async () => (await store.list('_users')).map(d => d.data).filter(u => u && !u.stockSeul).map(u => ({ nom: u.prenom || u.nomFamille ? [u.prenom, u.nomFamille].filter(Boolean).join(' ') : u.name || '', tel: u.portable || '' }));
   const auteurBlog = async (a, comptes) => BLOG.auteurDe(a, { reportage: a.reportageId ? await store.get('photoPresta/' + a.reportageId) : null, comptes });
-  A.get('/blog', peut('site'), wrap(async (req, res) => {
+  A.get('/blog', peut('admin'), wrap(async (req, res) => {
     const l = (await articlesBlog()).sort(BLOG.parDate);
     /* qui a fait le reportage : prénom NOM + portable (back-office seulement, jamais sur le site) */
     const comptes = await comptesBlog();
@@ -3311,7 +3311,7 @@ ${texteAppel}`;
     res.set('Cache-Control', 'no-store').json({ articles: l, rappel: await etatBlog(), reglages: { ...BLOG.reglagesRappel(R), tel: R.blog?.rappel?.tel || '', email: R.blog?.rappel?.email || '', alertesSms: R.alertes?.sms || '', alertesEmails: R.alertes?.emails || '' }, types: BLOG.TYPES, specialites: [...((await store.get('rubriques/saveurs-du-monde'))?.sous || []).filter(x => x.statut !== 'masque').map(x => ({ slug: x.slug, nom: x.nom })), ...(r => r ? [{ slug: r.slug, nom: r.nom }] : [])(await store.get('rubriques/cocktails-buffets'))], ia: ia.actif, equipe: comptes.filter(c => c.nom) });
   }));
   A.get('/blog/etat', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatBlog())));
-  A.put('/blog/reglages', sameSite, json, peut('site'), wrap(async (req, res) => {
+  A.put('/blog/reglages', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const R = (await store.get('site/reglages')) || {};
     const b = req.body || {};
     const rappel = { actif: b.actif !== false, jours: Math.min(30, Math.max(1, parseInt(b.jours, 10) || 3)), heure: Math.min(20, Math.max(7, parseInt(b.heure, 10) || 9)), tel: String(b.tel || '').slice(0, 200), email: String(b.email || '').slice(0, 300) };
@@ -3320,7 +3320,7 @@ ${texteAppel}`;
     audit(req.ctx, 'réglages', 'site/reglages', 'rappel du blog');
     res.json({ ok: true, rappel: await etatBlog() });
   }));
-  A.get('/blog/:id', peut('site'), wrap(async (req, res) => {
+  A.get('/blog/:id', peut('admin'), wrap(async (req, res) => {
     const a = await store.get('blog/' + req.params.id);
     if (!a) return res.status(404).json({ error: 'Reportage introuvable.' });
     res.set('Cache-Control', 'no-store').json({ id: req.params.id, ...a, auteur: await auteurBlog(a, await comptesBlog()) });
@@ -3336,12 +3336,12 @@ ${texteAppel}`;
     cat.invalidate();
     return data;
   }
-  A.post('/blog', sameSite, json, peut('site'), wrap(async (req, res) => {
+  A.post('/blog', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const a = await enregistrerArticle(null, { ...(req.body || {}), statut: 'brouillon' }, req.ctx);
     audit(req.ctx, 'création', 'blog/' + a.id, a.titre || 'reportage');
     res.json({ ok: true, id: a.id, article: a });
   }));
-  A.put('/blog/:id', sameSite, json, peut('site'), wrap(async (req, res) => {
+  A.put('/blog/:id', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const before = await store.get('blog/' + req.params.id);
     if (!before) return res.status(404).json({ error: 'Reportage introuvable.' });
     const body = { ...(req.body || {}) };
@@ -3353,7 +3353,7 @@ ${texteAppel}`;
     audit(req.ctx, before.statut !== a.statut ? (a.statut === 'publie' ? 'publication' : 'dépublication') : 'modification', 'blog/' + a.id, a.titre);
     res.json({ ok: true, id: a.id, article: a });
   }));
-  A.delete('/blog/:id', sameSite, peut('site'), wrap(async (req, res) => {
+  A.delete('/blog/:id', sameSite, peut('admin'), wrap(async (req, res) => {
     const before = await store.get('blog/' + req.params.id);
     if (before) await store.set('_corbeille/blog-' + req.params.id + '-' + Date.now(), { path: 'blog/' + req.params.id, data: before, par: req.ctx.name, at: new Date().toISOString() });
     await store.delete('blog/' + req.params.id);
@@ -3363,7 +3363,7 @@ ${texteAppel}`;
   }));
   /* l'IA rédige (ou réécrit avec une consigne) : photos réduites par le navigateur, envoyées en JPEG pour qu'elle les voie */
   const jsonIaBlog = express.json({ limit: '25mb' });
-  A.post('/ia/blog', sameSite, jsonIaBlog, peut('site'), wrap(async (req, res) => {
+  A.post('/ia/blog', sameSite, jsonIaBlog, peut('admin'), wrap(async (req, res) => {
     if (!ia.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée (clé ANTHROPIC_API_KEY manquante).' });
     const b = req.body || {};
     const before = b.id ? await store.get('blog/' + b.id) : null;
@@ -3404,7 +3404,7 @@ ${texteAppel}`;
     return { sms: tels.length, emails: mails.length };
   }
   app.locals.rappelBlog = rappelBlog;
-  A.post('/blog/rappel-essai', sameSite, peut('site'), wrap(async (req, res) => {
+  A.post('/blog/rappel-essai', sameSite, peut('admin'), wrap(async (req, res) => {
     const r = await rappelBlog(Date.now(), { essai: true });
     if (!r.sms && !r.emails) return res.status(400).json({ error: 'Aucun numéro ni e-mail : remplissez les cases du rappel (ou les alertes de l’équipe).' });
     res.json({ ok: true, ...r });

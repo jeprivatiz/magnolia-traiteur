@@ -152,7 +152,10 @@
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
   const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
-  const voitEcran = r => { if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
+  /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
+     réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
+  const PERSO = ['photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
+  const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
@@ -182,7 +185,7 @@
     ['agenda', 'Agenda'],
     ['deroules', '📋 Déroulés clients'], /* déroulés des lieux envoyés aux clients avant leur prestation (Jean-Luc, 2026-12-12) */
     ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
-    ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par événement = 15 € + bonus 5 € (2026-12-07) */
+    ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par événement = 15 € + bonus 5 € (2026-12-07) ; dans Mon espace perso (2026-12-14) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
     ['alertes', 'Gestion des alertes'], /* messages automatiques aux clients + alertes à l'équipe (Jean-Luc, 2026-12-04) */
     ['-'],
@@ -197,7 +200,7 @@
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
-    ['depenses-ia', '🔒 Mon espace (IA, Barbara)'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
+    ['depenses-ia', 'Dépenses IA & Barbara'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
   document.addEventListener('change', async e => { if (!e.target.matches?.('[data-mebb]')) return; try { await api('/api/admin/moi/barbara', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Barbara est activée.' : 'Barbara est désactivée.'); setTimeout(() => location.reload(), 600); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
@@ -205,12 +208,13 @@
   function shell(inner, cur) {
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
+    const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
-      <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => m[0] === '-' || m[0] === 'crm' || voitEcran(m[0])).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && i < l.length - 1)).map(item).join('')}</nav>
+      <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
@@ -261,7 +265,7 @@
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
     if (CRM.includes(route)) mem.set('mg_crm_last', route);
     if (!cache.sources) await chargerSources();
-    if (cache.blogDu == null && peut('site')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
+    if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
@@ -817,7 +821,7 @@
         <p class="iac-vite"><b>Vitesse de Barbara :</b> <label><input type="radio" name="bbvite" value="2" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair !== false ? ' checked' : ''}> 🚀 Fiable et accélérée <small>(recommandé : même Barbara qui vérifie tout, en vitesse rapide d’Anthropic ; ses réponses coûtent 2 fois plus)</small></label> <label><input type="radio" name="bbvite" value="0" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair === false ? ' checked' : ''}> 🧠 Fiable, vitesse normale <small>(moins cher, plus lente)</small></label> <label><input type="radio" name="bbvite" value="1" data-iac-vite${IAC.vite?.rapide === true ? ' checked' : ''}> ⚡ Rapide <small>(le moins cher, mais se trompe plus souvent)</small></label></p>
         <form class="iac-sms" data-iac-sms><label>📱 Portable prévenu quand quelqu’un d’autre que vous sort un produit du stock avec Barbara <input name="tel" type="tel" inputmode="tel" value="${esc(IAC.sms?.tel || '')}" placeholder="${esc(IAC.sms?.defaut || '06 …')}"></label> <button class="btn sm">Enregistrer</button>${!IAC.sms?.tel && IAC.sms?.defaut ? '<small class="muted"> Vide = le portable de votre compte.</small>' : ''}</form>
         <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label></li>`).join('')}</ul></section>`;
-    return page('🔒 Mon espace', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
+    return page('Dépenses IA &amp; Barbara', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
       <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
       <section class="box"><h2>30 derniers jours</h2>${histo}</section>
       <section class="box"><h2>Le détail</h2><label class="iac-per">Période <select data-iac-per>${PER.map(([k, l]) => `<option value="${k}"${k === per ? ' selected' : ''}>${l} (${eurCourt(P[k].total.usd, t)})</option>`).join('')}</select></label>
@@ -2658,7 +2662,7 @@
   const eurosRond = c => c == null ? '—' : Math.round(c / 100).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €';
   async function dashboard() {
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
-    const [s, blogE, rap0] = await Promise.all([api(A + '/stats' + (SV.o ? '?com=' + encodeURIComponent(SV.o) : '')), peut('site') ? api(A + '/blog/etat').catch(() => null) : null, api(A + '/actions/rappels').catch(() => [])]);
+    const [s, blogE, rap0] = await Promise.all([api(A + '/stats' + (SV.o ? '?com=' + encodeURIComponent(SV.o) : '')), peut('admin') ? api(A + '/blog/etat').catch(() => null) : null, api(A + '/actions/rappels').catch(() => [])]);
     const rap = !SV.o ? rap0 : rap0.filter(r => SV.o === '—' ? !r.commercial : r.commercial === SV.o);
     badgeNouvelles(s.nouvellesTous);
     const noms = s.commerciaux || [];

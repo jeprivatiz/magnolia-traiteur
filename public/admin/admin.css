@@ -446,6 +446,8 @@ body { background: var(--bo-bg); }
 .side hr { border-top-color: var(--bo-line); margin: 8px 4px; }
 .side .tabs { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .tabs-lab { margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--bo-gold); padding: 6px 12px 10px; }
+.side .tabs-perso { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--bo-line, #e4ddcc); display: flex; flex-direction: column; gap: 2px; }
+.side .tabs-perso .tabs-lab { padding-top: 4px; }
 .side .tabs .chip { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border-radius: 10px; cursor: pointer;
   font: 500 14px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--bo-ink); transition: background .15s, color .15s; }
 .side .tabs .chip:hover { background: var(--bo-tint); }
