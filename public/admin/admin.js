@@ -1466,14 +1466,112 @@
   /* ---------- Relance anniversaire (Jean-Luc, 2026-11-30) : CRM > Relance anniversaire ----------
      Clients dont l'anniversaire revient (date de naissance, ou date de leur fête d'anniversaire chez nous : ancien CRM, demandes du site),
      e-mail « Bientôt votre anniversaire… » + offre, délais de relance au choix, envoi automatique ou à la main (server/relance-anniv.js). */
+  /* ---------- Relance « Un an après » (Jean-Luc, 2026-12-14) : onglet de Relance anniversaire ----------
+     Personnes qui nous ont DEMANDÉ un anniversaire un mois donné (janvier 2025, puis février 2025…), clients signés d'abord,
+     e-mail « nous avons maintenant beaucoup plus de propositions » + champagne offert dès 300 € ; envoi à la main seulement (server/relance-un-an.js). */
+  const UA = { data: null, mois: '', coches: new Set(), vue: 'client', garder: false, essaiMail: '' };
+  async function unAnApres() {
+    const d = UA.garder && UA.data ? UA.data : (UA.data = await api(A + '/relance-un-an' + (UA.mois ? '?mois=' + UA.mois : ''))); UA.garder = false;
+    UA.mois = d.mois;
+    const ecrit = peut('diffusion'), R = d.reglages;
+    const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab on" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
+    const intro = `<section class="box hl rk-etat"><div><p class="rk-eye">Un an après</p><h2>« Vous nous aviez interrogés pour votre anniversaire… »</h2>
+      <p class="muted sm">Un e-mail aux personnes qui nous ont demandé une fête d’anniversaire un mois donné, <b>selon la date de leur demande</b> (pas celle de la fête), avec <b>${esc(R.offre.cadeau)}</b> pour toute commande à partir de ${euros(R.offre.minCents)} sur le site. Rien ne part tout seul : choisissez le mois, vérifiez l’e-mail, cochez, puis « Envoyer ».${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div></section>`;
+    const st = d.stats;
+    const kpis = `<div class="kpis qk rk-kpis"><div><b>${st.envoyes}</b><span>e-mails « Un an après » envoyés</span></div><div><b>${st.clics}</b><span>ont ouvert leur lien</span></div><div><b>${st.demandes}</b><span>demandes reçues avec l’offre</span></div><div class="rk-or"><b>${st.signes}</b><span>devis signés avec l’offre</span></div></div>`;
+    const tab = `<section class="box ua-mois"><h2>📅 Combien de personnes, mois par mois</h2><p class="muted sm">Mois de la demande d’anniversaire. « Clients » = ils ont signé ; « Demandes seules » = ils ont demandé sans signer. « À envoyer » = e-mail valable, pas désinscrit, pas « ne pas contacter », pas déjà en contact, pas encore envoyé. Cliquez sur un mois pour voir les personnes.</p>
+      <div class="ua-t"><table><thead><tr><th>Mois de la demande</th><th>Clients</th><th>Demandes seules</th><th>À envoyer</th><th>Déjà envoyé</th></tr></thead><tbody>${d.resume.map(m => `<tr class="${m.mois === d.mois ? 'on' : ''}"><td><button type="button" class="ua-m" data-ua-mois="${esc(m.mois)}">${m.mois === d.mois ? '▸ ' : ''}${esc(m.texte.replace(/^./, c => c.toUpperCase()))}</button></td><td>${m.clients}</td><td>${m.demandesSeules}</td><td><b>${m.envoyables}</b></td><td>${m.envoyes ? '✓ ' + m.envoyes : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const P = d.personnes, ok = P.filter(x => !x.bloque && !x.envoye?.emailAt);
+    const ligne = x => {
+      const peutCocher = ecrit && !x.bloque && !x.envoye?.emailAt, coche = UA.coches.has(x.id);
+      return `<article class="rk-p ra-p${x.bloque ? ' ra-off' : ''}" data-ua="${esc(x.id)}">
+        <div class="rk-p-h">${peutCocher ? `<label class="ra-ck"><input type="checkbox" data-ua-ck${coche ? ' checked' : ''} aria-label="Cocher ${esc(x.nom)}"></label>` : '<span class="ra-ck"></span>'}
+          <div class="rk-p-n"><b>${esc(x.nom || 'Sans nom')}</b>${x.societe ? `<small>${esc(x.societe)}</small>` : ''}<span class="rk-p-c">${x.email ? esc(x.email) : '<i>pas d’e-mail</i>'}${x.tel ? ' · ' + esc(x.tel) : ''}</span></div>
+          <div class="rk-p-m"><span class="pill ${x.signe ? 'd-accepte' : 'd-envoye'}">${x.signe ? '✓ Client' : 'Demande seule'}</span></div></div>
+        <p class="rk-p-i">Demande du ${esc(dateFr(x.jourDemande))}${x.dateFete ? ` · fête le ${esc(dateFr(x.dateFete))}` : ''}${x.montantHtCents ? ` · ${euros(x.montantHtCents)} HT` : ''} · ${esc(x.source === 'Demande du site' ? 'demande du site' : 'ancien CRM Teamleader')}${x.recommande ? ' · <b>a recommandé depuis</b>' : ''}</p>
+        <p class="rk-p-r">${x.envoye?.emailAt ? `<span class="rk-env ok">✓ E-mail envoyé le ${esc(dateH(x.envoye.emailAt))}${x.envoye.par ? ' par ' + esc(x.envoye.par) : ''}</span>` : ''}${x.bloque ? `<span class="rk-env ra-bloque">⛔ ${esc(x.bloque)}</span>` : ''}</p>
+        ${/^e:/.test(x.id) ? '' : `<div class="rk-p-a"><a class="btn sm ghost" href="#/clients/${esc(x.id)}">👤 Fiche client</a></div>`}</article>`;
+    };
+    const nbC = ok.filter(x => UA.coches.has(x.id)).length;
+    const liste = `<section class="box"><div class="rk-bar ra-bar"><h2 style="margin:0">${esc(d.moisTexte.replace(/^./, c => c.toUpperCase()))} : ${P.length} personne${P.length > 1 ? 's' : ''}</h2><span class="muted sm">${P.filter(x => x.signe).length} client${P.filter(x => x.signe).length > 1 ? 's' : ''} · ${P.filter(x => !x.signe).length} demande${P.filter(x => !x.signe).length > 1 ? 's' : ''} seule${P.filter(x => !x.signe).length > 1 ? 's' : ''} · <b>${ok.length} à envoyer</b></span></div>
+      ${ecrit && ok.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ua-tout${nbC && nbC === ok.length ? ' checked' : ''}> Tout cocher</label><button type="button" class="btn or" data-ua-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer l’e-mail à ${nbC} personne${nbC > 1 ? 's' : ''}</button></div>` : ''}
+      ${P.length ? `<div class="rk-liste ra-liste ua-liste">${P.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Personne n’a demandé d’anniversaire ce mois-là.</p><p class="muted sm">La liste vient de l’historique commercial (Contacts › « 📜 Importer l’historique commercial ») et des demandes du site. Pour voir aussi les personnes qui n’ont pas signé, importez l’export Teamleader de toutes les affaires (perdues et en cours comprises).</p></div>`}</section>`;
+    const o = R.offre;
+    const form = `<div class="rk-grid"><section class="box rk-form"><form id="uaf" ${ecrit ? '' : 'inert'}>
+        <fieldset class="df-fs"><legend>🍾 Offre</legend><div class="rk-f3 rk-offre">
+          <label>Cadeau<input data-o="cadeau" value="${esc(o.cadeau)}" maxlength="120"></label>
+          <label>Pour toute commande à partir de<select data-o="minCents">${rkOpts(d.listes.MINS.map(x => [x * 100, x ? x + ' € TTC' : 'Sans minimum']), o.minCents)}</select></label>
+          <label>Valable<select data-o="jours">${rkOpts(d.listes.VALIDITES.map(x => [x, x + ' jours après l’envoi']), o.jours)}</select></label></div>
+          <p class="muted sm">Chaque personne reçoit un lien personnel vers le site. Quand elle envoie sa demande (à partir de ${euros(o.minCents)}), le cadeau est noté sur la demande et apparaît sur le devis en ligne « 🍾 … » à 0 €.</p></fieldset>
+        <fieldset class="df-fs"><legend>✉ E-mail</legend>
+          <label>Objet<input data-k="objet" value="${esc(R.objet)}" maxlength="300"></label>
+          <label>Titre<input data-k="titre" value="${esc(R.titre)}" maxlength="300"></label>
+          <label>Phrase pour un client (il a signé)<input data-k="souvenirClient" value="${esc(R.souvenirClient)}" maxlength="300"></label>
+          <label>Phrase pour une demande seule<input data-k="souvenirDemande" value="${esc(R.souvenirDemande)}" maxlength="300"></label>
+          <label>Texte<textarea data-k="corps" rows="12" maxlength="4000">${esc(R.corps)}</textarea></label>
+          <label>Texte du bouton<input data-k="bouton" value="${esc(R.bouton)}" maxlength="40"></label>
+          <p class="muted sm">Mots remplacés tout seuls : <code>{prenom}</code> <code>{souvenir}</code> (la phrase client ou demande seule) <code>{mois_demande}</code> <code>{offre}</code> <code>{date_fin}</code>. Mettez un mot entre ** et ** pour l’écrire en gras. Le lien « Se désinscrire » est ajouté tout seul.</p></fieldset>
+        ${ecrit ? `<div class="row rk-save"><button type="button" class="btn or" data-ua-save>💾 Enregistrer le texte</button><span class="muted sm">${R.majLe ? `Enregistré le ${esc(dateH(R.majLe))}${R.majPar ? ' par ' + esc(R.majPar) : ''}` : 'Texte proposé par défaut, pas encore enregistré.'}</span></div>
+        <fieldset class="df-fs rk-essai"><legend>Recevoir un essai</legend><div class="rk-f2"><label>Votre e-mail<input data-essai="email" type="email" value="${esc(UA.essaiMail || d.moi.email)}"></label></div><button type="button" class="btn sm ghost" data-ua-essai>📨 M’envoyer l’essai</button><p class="muted sm">L’essai part seulement à vous, avec l’exemple d’Alexandra.</p></fieldset>` : ''}
+      </form></section>
+      <aside class="rk-side"><section class="box rk-prev"><div class="rk-ph"><h2>L’e-mail reçu</h2><span class="pr-dev"><button type="button" class="${UA.vue === 'client' ? 'on' : ''}" data-ua-vue="client">✓ Client</button><button type="button" class="${UA.vue === 'demande' ? 'on' : ''}" data-ua-vue="demande">Demande seule</button></span></div>
+        <div class="df-tel rk-tel"><div class="df-ile"></div><div class="df-st"><b>${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b><span>▂▄▆ 5G ▭</span></div><div class="rk-ecran" data-ua-ecran><p class="muted sm" style="padding:20px">Chargement…</p></div></div>
+        <p class="muted sm center">Exemple : Alexandra, demande de ${esc(d.moisTexte)}.</p></section></aside></div>`;
+    return page('🎂 Relance anniversaire', '', intro + kpis + tabs + tab + liste + form);
+  }
+  unAnApres.after = () => {
+    const d = UA.data, R = d.reglages;
+    const re = async () => { UA.garder = true; const y = scrollY; await render(); scrollTo(0, y); };
+    $$('[data-ua-mois]').forEach(b => b.addEventListener('click', async () => { UA.mois = b.dataset.uaMois; UA.coches.clear(); UA.data = null; const y = scrollY; await render(); scrollTo(0, y); }));
+    $('[data-ua-tout]')?.addEventListener('change', e => { d.personnes.filter(x => !x.bloque && !x.envoye?.emailAt).forEach(x => e.target.checked ? UA.coches.add(x.id) : UA.coches.delete(x.id)); re(); });
+    $('.ua-liste')?.addEventListener('change', e => {
+      const c = e.target.closest('[data-ua-ck]'); if (!c) return;
+      const id = c.closest('[data-ua]').dataset.ua; if (c.checked) UA.coches.add(id); else UA.coches.delete(id);
+      const n = $$('[data-ua-ck]').filter(x => x.checked).length, b = $('[data-ua-envoyer]');
+      if (b) { b.disabled = !n; b.textContent = `✉ Envoyer l’e-mail à ${n} personne${n > 1 ? 's' : ''}`; }
+    });
+    $('[data-ua-envoyer]')?.addEventListener('click', async ev => {
+      const ids = $$('[data-ua-ck]').filter(x => x.checked).map(x => x.closest('[data-ua]').dataset.ua);
+      if (!ids.length) return;
+      if (!(await confirmer(`<h2>Envoyer l’e-mail à ${ids.length} personne${ids.length > 1 ? 's' : ''} ?</h2><p>« ${esc(R.objet.replace(/\{prenom\}/gi, 'Prénom'))} » part <b>tout de suite</b>, à de vraies personnes (demandes d’anniversaire de ${esc(d.moisTexte)}), avec ${esc(R.offre.cadeau)} dès ${euros(R.offre.minCents)}. Chaque envoi est noté sur la fiche client.</p>`, '✉ Envoyer'))) return;
+      ev.target.disabled = true;
+      try {
+        const r = await api(A + '/relance-un-an/envoyer', { method: 'POST', body: { mois: d.mois, ids } });
+        toast(`${r.envoyes} e-mail${r.envoyes > 1 ? 's' : ''} envoyé${r.envoyes > 1 ? 's' : ''}${r.ignores.length ? ` · ${r.ignores.length} non envoyé${r.ignores.length > 1 ? 's' : ''}` : ''}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`);
+        UA.coches.clear(); UA.data = null; render();
+      } catch (err) { toast(err.message, true); ev.target.disabled = false; }
+    });
+    const f = $('#uaf'); if (!f) return;
+    const lire = () => { for (const el of $$('[data-k]', f)) R[el.dataset.k] = el.value; for (const el of $$('[data-o]', f)) R.offre[el.dataset.o] = el.dataset.o === 'cadeau' ? el.value : +el.value; };
+    let n = 0, t = 0;
+    const apercu = async () => {
+      const k = ++n;
+      try {
+        const r = await api(A + '/relance-un-an/apercu', { method: 'POST', body: { reglages: R, mois: d.mois, signe: UA.vue === 'client' } }); if (k !== n) return;
+        const ec = $('[data-ua-ecran]'); if (!ec) return;
+        ec.innerHTML = `<div class="rk-mh"><b>Magnolia Traiteur</b><span>${esc(r.objet)}</span></div><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe>`;
+        $('iframe', ec).srcdoc = r.html;
+      } catch (err) { toast(err.message, true); }
+    };
+    f.addEventListener('input', ev => { if (ev.target.matches('[data-essai]')) { UA.essaiMail = ev.target.value; return; } lire(); clearTimeout(t); t = setTimeout(apercu, 400); });
+    $$('[data-ua-vue]').forEach(b => b.addEventListener('click', () => { UA.vue = b.dataset.uaVue; $$('[data-ua-vue]').forEach(x => x.classList.toggle('on', x === b)); apercu(); }));
+    $('[data-ua-save]')?.addEventListener('click', async () => { lire(); try { const r = await api(A + '/relance-un-an/reglages', { method: 'PUT', body: R }); d.reglages = r.reglages; toast('Texte enregistré.'); re(); } catch (err) { toast(err.message, true); } });
+    $('[data-ua-essai]')?.addEventListener('click', async ev => {
+      lire(); const email = $('[data-essai=email]', f).value.trim(); ev.target.disabled = true;
+      try { const r = await api(A + '/relance-un-an/essai', { method: 'POST', body: { reglages: R, mois: d.mois, email, signe: UA.vue === 'client' } }); toast(r.email === 'envoyé' ? `Essai envoyé à ${email}${r.brevo ? '' : ' (mode test)'}` : 'Essai non parti : ' + r.email, r.email !== 'envoyé'); }
+      catch (err) { toast(err.message, true); } finally { ev.target.disabled = false; }
+    });
+    apercu();
+  };
   const RA = { data: null, periode: 'j60', exclus: false, vue: 'email', etape: 0, coches: new Set(), max: 200, envEtape: 0 };
   const MOIS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const raJour = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   async function anniversaires(onglet) {
+    if (onglet === 'un-an') return unAnApres();
     const d = RA.garder && RA.data ? RA.data : (RA.data = await api(A + '/relance-anniv')); RA.garder = false;
     const ecrit = peut('diffusion'), R = d.reglages, st = d.stats, L = d.listes;
     const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
-    const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/anniversaires/rgpd">🔒 Règles</a></nav>`;
+    const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
     const delaisTxt = R.etapes.filter(e => e.actif).map(e => (L.DELAIS.find(x => x[0] === e.delaiJ) || [, ''])[1]).join(' puis ') || 'aucune relance activée';
     const offreTxt = R.offre.type === 'pct' ? `−${R.offre.valeur} %` : R.offre.type === 'eur' ? `${euros(R.offre.valeur)} offerts` : R.offre.type === 'livraison' ? 'livraison offerte' : 'sans offre';
     const etat = `<section class="box hl rk-etat"><div><p class="rk-eye">Envoi automatique</p><h2>${R.actif ? '✅ En marche' : '⏸ Arrêté'}</h2>
@@ -1572,6 +1670,7 @@
     return page('🎂 Relance anniversaire', '', etat + kpis + tabs + corps);
   }
   anniversaires.after = () => {
+    if (/^#\/anniversaires\/un-an/.test(location.hash)) return unAnApres.after();
     const d = RA.data, R = d.reglages;
     const rerenderA = async () => { RA.garder = true; const y = scrollY; await render(); scrollTo(0, y); };
     const sauver = async msg => { const r = await api(A + '/relance-anniv/reglages', { method: 'PUT', body: R }); d.reglages = r.reglages; toast(msg || 'Réglages enregistrés.'); };

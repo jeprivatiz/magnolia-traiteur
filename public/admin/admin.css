@@ -6134,3 +6134,12 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .rp-bulles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 10px 0; }
 .rp-bul small { display: block; font-weight: 600; color: var(--vert, #1d3b2f); margin-bottom: 6px; }
 .rp-bul p { margin: 0; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #e9e9ee; color: #111; font-size: .95rem; line-height: 1.4; white-space: pre-wrap; }
+/* Relance « Un an après » (2026-12-14) : tableau mois par mois */
+.ua-t { overflow-x: auto; }
+.ua-t table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+.ua-t th { text-align: left; font-weight: 600; color: #1d3b2f; background: #f3ede2; padding: 8px 10px; }
+.ua-t td { padding: 7px 10px; border-top: 1px solid #ebe4d8; }
+.ua-t tr.on td { background: #fbf6ea; }
+.ua-t td:not(:first-child), .ua-t th:not(:first-child) { text-align: center; }
+.ua-m { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #1d3b2f; cursor: pointer; text-decoration: underline; text-decoration-color: #b08a4f; text-underline-offset: 3px; text-align: left; }
+.ua-t tr.on .ua-m { color: #b08a4f; }

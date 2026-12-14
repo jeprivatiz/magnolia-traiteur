@@ -67,7 +67,7 @@
       if (!o || !o.anniversaire || Date.parse(o.jusquau) < Date.now() || store.get('mg_offre_vue', '') === r.code || /^\/ma-selection/.test(location.pathname)) return;
       const b = document.createElement('div');
       b.className = 'offre-anniv'; b.setAttribute('role', 'status');
-      b.innerHTML = `<span class="oa-ic" aria-hidden="true">🎂</span><p><b>Votre offre anniversaire : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : la remise s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      b.innerHTML = `<span class="oa-ic" aria-hidden="true">🎂</span><p><b>Votre offre anniversaire : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : ${o.type === 'cadeau' ? 'l’offre' : 'la remise'} s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
       document.body.append(b);
       $('.oa-x', b).addEventListener('click', () => { store.set('mg_offre_vue', r.code); b.remove(); });
     };

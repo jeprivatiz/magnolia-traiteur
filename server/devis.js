@@ -218,6 +218,8 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
   for (const m of demande.promoMontants || []) {
     if (m.cents > 0) out.push({ designation: 'Offre promo : ' + m.nom, detail: 'Remise appliquée automatiquement à la commande sur le site', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom } });
   }
+  /* cadeau d'une relance (« Un an après » : bouteille de champagne offerte dès 300 €) : ligne à 0 €, pour que l'équipe le prévoie */
+  if (demande.cadeau?.nom) out.push({ designation: '🍾 ' + demande.cadeau.nom, detail: 'Cadeau offert avec la commande (offre reçue par e-mail)', qte: 1, unite: 'cadeau', puCents: 0, coutCents: null, tva: 20, cadeau: true });
   if (demande.livraison?.km) {
     /* prix du km du palier de la commande (Jean-Luc, 2026-11-25) : celui enregistré avec la demande, sinon recalculé */
     if (demande.livraison.horsZone || LIVR.horsZone(demande.evenement?.cp)) {

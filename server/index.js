@@ -1520,7 +1520,7 @@ async function createApp(opts = {}) {
   /* Filet du journal (Jean-Luc, 2026-12-06 : « tout ce qui sera fait, je veux absolument savoir ce que chacun a fait ») :
      chaque ajout / modification / suppression réussi dans le back-office ou l'appli Stock est noté, même si sa route
      n'écrit pas elle-même dans le journal. Les simples signes de vie et la voix lue ne sont pas notés. */
-  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Prépa de commande', 'prepa-kits': 'Prépa de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
+  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Prépa de commande', 'prepa-kits': 'Prépa de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', 'relance-un-an': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
   const SANS_FILET = /^\/api\/admin\/(actions\/presence|voix$|voix\/etat|stocks\/voix)/;
   app.use((req, res, next) => {
     if (!/^(POST|PUT|PATCH|DELETE)$/.test(req.method) || !req.path.startsWith('/api/admin/') || SANS_FILET.test(req.path)) return next();
@@ -1829,11 +1829,13 @@ async function createApp(opts = {}) {
     /* offre du remarketing (lien « /r/<code> » d'une relance, Back-office > CRM > Remarketing) : montant offert ou livraison offerte */
     const offreR = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
     let remiseR = 0;
-    if (offreR && offreR.type !== 'livraison') {
+    if (offreR && offreR.type !== 'livraison' && offreR.type !== 'cadeau') {
       const base = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
       remiseR = base >= (offreR.minCents || 0) ? Math.min(base, offreR.type === 'pct' ? Math.round(base * offreR.valeur / 100) : offreR.valeur) : 0;
       if (remiseR > 0) promoMontants.push({ id: 'relance', nom: offreR.nom, cents: remiseR, relance: true });
     }
+    /* cadeau (relance « Un an après » : bouteille de champagne dès 300 €) : rien n'est retiré du prix, une ligne « offert » sur le devis */
+    const cadeauR = offreR?.type === 'cadeau' && lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0) >= (offreR.minCents || 0) ? { nom: offreR.nom, texte: offreR.cadeau || '' } : null;
     const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
@@ -1874,7 +1876,8 @@ async function createApp(opts = {}) {
         : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + livC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
-      ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
+      ...(cadeauR ? { cadeau: cadeauR } : {}),
+      ...(offreR && (remiseR || livR || cadeauR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
       ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
@@ -1919,7 +1922,7 @@ async function createApp(opts = {}) {
     if (auto?.envoye) return res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
     /* Gestion des alertes : si la règle qui correspond a un e-mail pour le client, il remplace cet accusé de réception */
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
-    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
+    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('') + (demande.cadeau ? `<li>🍾 ${esc(demande.cadeau.nom)} (offre envoyée par e-mail, à prévoir avec la commande)</li>` : '');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
@@ -2901,6 +2904,10 @@ ${texteAppel}`;
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Relance « Un an après » (Jean-Luc, 2026-12-14) : e-mail aux personnes qui nous ont demandé un anniversaire le même mois d'une année passée, champagne offert dès 300 € (server/relance-un-an.js) ; envoi à la main seulement */
+  const UNAN = require('./relance-un-an').creerRelanceUnAn({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
+    affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
+  UNAN.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
