@@ -196,7 +196,7 @@ function netteListe(L) {
   /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
   const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
     .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), famille: familleDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...allergenesDe(x), ...(x?.archive ? { archive: true } : {}) }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), famille: familleDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...allergenesDe(x), ...(x?.archive ? { archive: true } : {}), ...(centimes(x?.venteCents) != null ? { venteCents: centimes(x.venteCents) } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -324,4 +324,50 @@ function choixAnimations(choix = {}, grilles = {}) {
 const piecesTexte = f => { if (!f?.retenu) return ''; const n = v => v.toLocaleString('fr-FR'); return `${n(f.retenu)} pièces : ${n(f.salees)} salées + ${n(f.sucrees)} sucrées${f.reduction ? ` (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes, au lieu de ${n(f.normal)})` : ''}`; };
 /* colonne « Quantité à préparer » (Jean-Luc, 2026-12-09) : le total et la répartition ; la remise de quantité part dans la remarque */
 const piecesQte = f => { if (!f?.retenu) return null; const n = v => v.toLocaleString('fr-FR'); return { lignes: [`${n(f.retenu)} pièces`, `${n(f.salees)} salées`, `${n(f.sucrees)} sucrées`], remise: f.reduction ? `Quantité réduite de ${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes (${n(f.retenu)} pièces au lieu de ${n(f.normal)}).` : '' }; };
-module.exports = { allergenesRecette, remplirAllergenesTous, piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+/* PRIX DE VENTE CLIENT d'un plateau acheté (Jean-Luc, 2026-12-14 : « on a bien les prix hors taxes pour les plateaux, mais aucun prix TTC
+   pour le client », Barbara ne pouvait pas chiffrer un devis avec des plateaux). Les prix de « Gestion des plateaux » sont des prix
+   d'ACHAT HT. Prix client TTC, dans l'ordre :
+   1. le prix de vente TTC tapé sur le plateau (champ venteCents, « Prix client TTC » dans Gestion des plateaux) ;
+   2. sinon une ESTIMATION tirée des prix du site, jamais d'une marge inventée : prix TTC à la pièce des formules cocktail qui
+      utilisent ce plateau (prix TTC par personne ÷ pièces par personne), médiane, × pièces du plateau, arrondi aux 10 c ;
+      faute de formule qui le coche, la médiane de toutes les formules. Seulement pour ce qui se compte en pièces (plateaux,
+      pièces cocktail, verrines), pas pour une salade ou un cake (portions). */
+const TVA_PLATEAUX = 10; /* même taux que les formules cocktail et buffets du catalogue (p.tva ?? 10) */
+const FAM_PIECES = ['plateau', 'pieces', 'verrine'];
+function prixPieceFormules(formules = []) {
+  const M = [];
+  for (const f of formules || []) {
+    const pp = nombre(f?.compo?.piecesParPers ?? f?.piecesTitre);
+    if (f?.prixCents == null || !pp || f.compo?.masque || f.statut === 'masque') continue;
+    if (f.unite && !/pers/i.test(f.unite)) continue;
+    M.push({ slug: f.slug, titre: titreNet(f.titre), parPieceCents: f.prixCents / pp, ids: new Set((f.compo?.plateaux || []).map(c => c.id)) });
+  }
+  return M;
+}
+const mediane = L => { const v = L.slice().sort((a, b) => a - b), m = v.length >> 1; return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : null; };
+function prixClient(x, formules = [], M = prixPieceFormules(formules)) {
+  if (!x) return null;
+  if (x.venteCents != null) return { venteCents: x.venteCents, source: 'saisi', tva: TVA_PLATEAUX };
+  const o = offreRetenue(x), pieces = piecesOffre(x, o);
+  if (!pieces || !FAM_PIECES.includes(familleDe(x))) return null;
+  const siens = M.filter(f => f.ids.has(x.id)), base = siens.length ? siens : M;
+  const pp = mediane(base.map(f => f.parPieceCents)); if (pp == null) return null;
+  return { venteCents: Math.round(pieces * pp / 10) * 10, source: siens.length ? 'formules' : 'toutes', parPieceCents: Math.round(pp), pieces, formules: base.slice(0, 6).map(f => f.titre), tva: TVA_PLATEAUX };
+}
+const estimations = (liste = [], formules = []) => { const M = prixPieceFormules(formules), out = {}; for (const x of liste || []) { const e = prixClient(x, formules, M); if (e) out[x.id] = e; } return out; };
+
+/* mise à jour PARTIELLE d'un plateau (Barbara, Jean-Luc 2026-12-14) : seulement les cases données ; prix d'achat = offre retenue */
+function majPlateau(x, champs = {}) {
+  const y = { ...x, offres: (x.offres || []).map(o => ({ ...o })) };
+  if (champs.nom != null && texte(champs.nom)) y.nom = texte(champs.nom);
+  if (champs.pieces != null) y.pieces = nombre(champs.pieces);
+  if ('venteCents' in champs) { const v = champs.venteCents == null || champs.venteCents === '' ? null : Math.round(+champs.venteCents); if (v == null) delete y.venteCents; else if (Number.isFinite(v) && v >= 0) y.venteCents = v; }
+  if (champs.achatCents != null && Number.isFinite(+champs.achatCents) && +champs.achatCents >= 0) {
+    const o = offreRetenue(y);
+    if (o) y.offres[o.index].prixCents = Math.round(+champs.achatCents); else y.offres.push({ fournisseur: texte(champs.fournisseur, 60) || 'Metro', prixCents: Math.round(+champs.achatCents), pieces: null });
+  }
+  if (champs.archive != null) { if (champs.archive) y.archive = true; else delete y.archive; }
+  if (champs.aVerifier != null) y.aVerifier = !!champs.aVerifier;
+  return y;
+}
+module.exports = { TVA_PLATEAUX, prixClient, prixPieceFormules, estimations, majPlateau, allergenesRecette, remplirAllergenesTous, piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
