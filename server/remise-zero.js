@@ -2,7 +2,7 @@
 /*
  * Outils › « Repartir de zéro » (Jean-Luc, 2026-12-08) : avant le lancement, effacer les demandes de devis,
  * les devis (même signés), les factures de test et ce qui en dépend (bons de préparation, suivi des commandes
- * de plateaux, photos de prestation, paiements carte de test, liens des devis/factures), puis remettre la
+  * de plateaux, paiements carte de test, liens des devis/factures), puis remettre la
  * numérotation à D-AAAA-0001.
  * On GARDE : catalogue, réglages, équipe, lieux, fiches clients et entreprises (import MADER compris),
  * historique Teamleader (affaires / facturesTl), rendez-vous, stock, journal d'activité.
@@ -19,7 +19,6 @@ const EFFACEES = [
   ['prepasEtat', 'Cases cochées des bons de préparation'],
   ['prepasRetires', 'Bons de préparation retirés'],
   ['plateauxCommandes', 'Suivi des commandes de plateaux repas'],
-  ['photoPresta', 'Fiches « Photo prestation » des événements (les photos restent dans la Médiathèque)'],
   ['_stripe', 'Paiements par carte de test'],
   ['_devistoken', 'Liens des devis envoyés'],
   ['_facturetoken', 'Liens des factures envoyées'],
@@ -35,12 +34,34 @@ const GARDEES = [
   ['affaires', 'Historique Teamleader (affaires 2017-2026)'],
   ['facturesTl', 'Historique Teamleader (factures)'],
   ['rdv', 'Appels et visios programmés'],
+  /* vrais reportages photo : plus effacés (Jean-Luc 2026-12-14, « je ne vois plus mes reportages ») ; leur client, date et lieu sont copiés dans la fiche (bonArchive) */
+  ['photoPresta', 'Reportages photo'],
 ];
 /* documents techniques jamais copiés dans la sauvegarde (sessions, liens de connexion à usage unique) */
 const SANS_SAUVEGARDE = /^(_sessions|_csessions|_stsessions|_resets|_clinks)\//;
 
 const compteurDevis = id => /^(devis|demande)-\d{4}$/.test(id);
 const compteurFacture = id => /^(facture|avoir)-\d{4}$/.test(id);
+
+/* client, événement et horaires d'un reportage lié à un bon / devis, lus dans les documents effacés */
+function bonArchive(docs, id) {
+  const get = p => (docs.find(([q]) => q === p) || [])[1];
+  const bon = get('prepas/' + id), dv = get('devis/' + id);
+  if (bon) return { client: { nom: bon.client?.nom || '' }, evenement: { ...(bon.evenement || {}) }, horaires: { ...(bon.horaires || {}) } };
+  if (dv) return { client: { nom: dv.clientNom || '' }, evenement: { ...(dv.evenement || {}) }, horaires: {} };
+  return null;
+}
+
+/* reportages photo effacés par une ancienne remise à zéro et pas encore remis (écran Reportage photo) */
+async function reportagesEffaces(store) {
+  const L = [];
+  for (const { data: d } of await store.list('_remiseAZero')) {
+    if (!d?.docs || d.statut !== 'effacé' || d.reportagesRemis) continue;
+    let n = 0; for (const [p] of d.docs) if (p.startsWith('photoPresta/') && !(await store.get(p))) n++;
+    if (n) L.push({ lot: d.id, at: d.at, n });
+  }
+  return L;
+}
 
 function routes(app, A, { store, wrap, json, sameSite, audit, peut, rid }) {
   const fiches = async coll => (await store.list(coll)).filter(d => d && d.data);
@@ -90,6 +111,12 @@ function routes(app, A, { store, wrap, json, sameSite, audit, peut, rid }) {
     }
     const compteurs = (await fiches('compteurs')).filter(d => compteurDevis(d.id) || (factures && compteurFacture(d.id)));
     for (const d of compteurs) docs.push(['compteurs/' + d.id, d.data]);
+    /* reportages photo gardés : on leur copie client, date, lieu et horaires du bon ou du devis qui va être effacé */
+    for (const r of await fiches('photoPresta')) {
+      if (r.data.libre || r.data.bonArchive) continue;
+      const a = bonArchive(docs, r.id);
+      if (a) await store.set('photoPresta/' + r.id, { ...r.data, bonArchive: a });
+    }
     /* la copie d'abord : si quelque chose coupe pendant l'effacement, rien n'est perdu */
     await store.set('_remiseAZero/' + lot, { id: lot, at, par, nb, compteurs: compteurs.map(d => ({ id: d.id, n: d.data.n || 0 })), numerosFactures: factures, statut: 'effacé', docs });
     for (const [p] of docs) await store.delete(p);
@@ -97,6 +124,23 @@ function routes(app, A, { store, wrap, json, sameSite, audit, peut, rid }) {
     audit(req.ctx, 'repartir de zéro', '_remiseAZero/' + lot, Object.entries(nb).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') + (factures ? ' · numéros factures remis à 1' : ''));
     res.json({ ok: true, lot, nb, ...(await apercu()) });
   }));
+
+  /* remettre SEULEMENT les reportages photo d'un lot (Jean-Luc 2026-12-14) : les devis de test restent effacés */
+  A.post('/remise-a-zero/:lot/remettre-reportages', sameSite, json, peut('admin'), wrap(async (req, res) => res.json(await remettreReportages(String(req.params.lot), req.ctx))));
+  async function remettreReportages(lot, ctx) {
+    const doc = await store.get('_remiseAZero/' + lot);
+    if (!doc?.docs || doc.statut !== 'effacé') return { ok: true, remis: 0 };
+    let remis = 0;
+    for (const [p, data] of doc.docs) {
+      if (!p.startsWith('photoPresta/') || await store.get(p)) continue;
+      const id = p.slice('photoPresta/'.length);
+      const a = data.libre || data.bonArchive ? null : bonArchive(doc.docs, id);
+      await store.set(p, a ? { ...data, bonArchive: a } : data); remis++;
+    }
+    await store.set('_remiseAZero/' + lot, { ...doc, reportagesRemis: new Date().toISOString() });
+    if (remis) audit(ctx, 'reportages photo remis', '_remiseAZero/' + lot, `${remis} reportage(s)`);
+    return { ok: true, remis };
+  }
 
   /* tout remettre comme avant (n'écrase pas ce qui a été créé depuis sous le même chemin) */
   A.post('/remise-a-zero/:lot/remettre', sameSite, json, peut('admin'), wrap(async (req, res) => {
@@ -115,4 +159,4 @@ function routes(app, A, { store, wrap, json, sameSite, audit, peut, rid }) {
   }));
 }
 
-module.exports = { routes, EFFACEES, GARDEES };
+module.exports = { routes, EFFACEES, GARDEES, bonArchive, reportagesEffaces };
