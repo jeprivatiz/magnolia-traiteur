@@ -185,7 +185,7 @@
     ['agenda', 'Agenda'],
     ['deroules', '📋 Déroulés clients'], /* déroulés des lieux envoyés aux clients avant leur prestation (Jean-Luc, 2026-12-12) */
     ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
-    ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par événement = 15 € + bonus 5 € (2026-12-07) ; dans Mon espace perso (2026-12-14) */
+    ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 8 photos par événement = 15 € + bonus 5 € (2026-12-14) ; dans Mon espace perso (2026-12-14) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
     ['alertes', 'Gestion des alertes'], /* messages automatiques aux clients + alertes à l'équipe (Jean-Luc, 2026-12-04) */
     ['-'],
@@ -4024,7 +4024,7 @@
       <details class="pp-sms"><summary>Voir ou modifier le SMS</summary><textarea data-ppsms rows="4">${esc(d.sms || '')}</textarea><small class="muted">{prénom} et {lien} sont remplacés à l’envoi. Gardez {lien}.</small></details>
       <div class="row"><button type="button" class="btn vt-or" data-ppenv>📲 Envoyer le SMS avec le lien</button><button type="button" class="btn" data-ppenv="sans" title="Pour un reportage déjà fait : la personne est notée, aucun SMS ne part">💾 Enregistrer sans envoyer de SMS</button>${p ? '<button type="button" class="btn ghost" data-ppann>Annuler</button>' : ''}<span class="muted sm">Pas besoin de compte : un régisseur, un serveur ou un intervenant extérieur peut le faire.</span></div></div>`;
     const h = d.horaires || {};
-    const intro = `<p class="muted sm">La personne choisie reçoit un SMS avec un lien : elle a une liste de <b>9 photos</b> axées sur <b>le buffet</b> (2 avant, 2 pendant la mise en place, 2 du buffet terminé, 2 au choix, 1 d’ambiance avec les invités, de loin), toutes à la verticale <b>sauf les 2 du buffet terminé à l’horizontale</b> (bandeaux du blog) <b>+ une photo bonus</b> : <b>toute l’équipe en tablier devant le buffet, avant l’arrivée des invités</b>. Elle les envoie <b>une par une</b> depuis son téléphone. Chaque photo arrive ici et sur votre portable. <b>Prime de 15 €</b> si les 9 photos arrivent au fil de l’événement, <b>+ 5 € de bonus</b> pour la photo de l’équipe : <b>20 € en tout</b>. L’IA regarde chaque photo : si elle ne correspond pas à ce qui est demandé, la personne est invitée à la refaire et elle ne compte pas pour la prime (sauf si vous l’acceptez).</p>`;
+    const intro = `<p class="muted sm">La personne choisie reçoit un SMS avec un lien : elle a une liste de <b>8 photos</b> axées sur <b>le buffet</b> (2 avant, 2 pendant la mise en place, 1 du buffet terminé, 1 au choix, 2 d’ambiance avec les invités, de loin ou de dos), toutes à la verticale <b>sauf celle du buffet terminé à l’horizontale</b> (bandeaux du blog) <b>+ une photo bonus</b> : <b>toute l’équipe en tablier devant le buffet, avant l’arrivée des invités</b>. Elle les envoie <b>une par une</b> depuis son téléphone. Chaque photo arrive ici et sur votre portable. <b>Prime de 15 €</b> si les 8 photos arrivent au fil de l’événement, <b>+ 5 € de bonus</b> pour la photo de l’équipe : <b>20 € en tout</b>. L’IA regarde chaque photo : si elle ne correspond pas à ce qui est demandé, la personne est invitée à la refaire et elle ne compte pas pour la prime (sauf si vous l’acceptez).</p>`;
     if (!p) return intro + choix + ppRegles(h);
     const ph = p.photos || {};
     const ok = (b, t) => `<li class="${b ? 'ok' : ''}">${b ? '✓' : '○'} ${t}</li>`;
@@ -4032,7 +4032,7 @@
       <div class="pp-tete"><div><b>📲 ${esc(p.personne?.nom || '')}</b> <span class="muted">${esc(p.personne?.tel || '')}</span><br><small class="muted">${p.envoyeLe ? `Lien envoyé le ${esc(dateH(p.envoyeLe))}${p.envoyePar ? ' par ' + esc(p.envoyePar) : ''}` : 'Enregistré sans SMS : aucun lien envoyé, aucun rappel'}${p.notifier?.tel ? ` · chaque photo arrive sur le ${esc(p.notifier.tel)}` : ' · aucune alerte SMS pour les photos'}</small></div>
         <div class="pp-act"><button type="button" class="btn sm" data-ppre>📲 ${p.envoyeLe ? 'Renvoyer' : 'Envoyer'} le SMS</button><button type="button" class="btn ghost sm" data-ppchg>👤 Changer de personne</button><a class="btn ghost sm" href="${esc(p.galerie)}" target="_blank" rel="noopener">🖼 Galerie (comme sur votre portable)</a><a class="btn ghost sm" href="${esc(p.lien)}" target="_blank" rel="noopener">📱 Voir l’appli de la personne</a><button type="button" class="btn ghost sm" data-ppcopie="${esc(p.lien)}">📋 Copier le lien (WhatsApp…)</button><button type="button" class="btn ghost sm" data-ppcoupe="${p.coupe ? 0 : 1}">${p.coupe ? '↺ Rouvrir le lien' : '⛔ Couper le lien'}</button></div></div>
       ${PP.form ? choix : ''}
-      <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/${B.total || 9}</small>${B.bonusPhoto ? '<small class="pp-pmb">+ ⭐</small>' : ''}</div><div class="pp-pt">${ppEtat(B)}
+      <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/${B.total || 8}</small>${B.bonusPhoto ? '<small class="pp-pmb">+ ⭐</small>' : ''}</div><div class="pp-pt">${ppEtat(B)}
         <ul class="pp-cr">${ok(B.faites === B.total, `les ${B.total} photos de l’événement faites (${B.faites}/${B.total})`)}${ok(B.faites && !B.retards, `chaque photo envoyée moins de 30 min après avoir été prise${B.retards ? ` : <b>${B.retards} en retard</b>` : ''}`)}${ok(B.faites > 1 && B.ecartMin >= B.requisMin, `photos étalées sur l’événement : ${ppDuree(B.ecartMin)} entre la 1re et la dernière (il faut ${ppDuree(B.requisMin)})`)}<li class="${B.bonus ? 'ok' : ''}">${B.bonus ? '⭐' : '○'} <b>bonus de 5 €</b> : ${esc((d.photos.find(x => x.bonus)?.titre || 'la photo bonus').replace(/^./, c => c.toLowerCase()))}${B.bonusRetard ? ' : <b>envoyée trop tard</b>' : ''}</li></ul>
         <div class="pp-dec"><label>Décision<select data-ppdec><option value="">Calcul automatique</option><option value="accordee"${B.decision === 'accordee' ? ' selected' : ''}>Accorder la prime de 15 € quand même</option><option value="refusee"${B.decision === 'refusee' ? ' selected' : ''}>Refuser la prime</option></select></label>
         <label class="pc-ck"><input type="checkbox" data-pppaye${B.payee ? ' checked' : ''}${B.montantCents ? '' : ' disabled'}> 💶 Prime payée${B.montantCents ? ` (${fromCents(B.montantCents).replace(',00', '')} €)` : ''}${B.payeeLe ? ' le ' + esc(dateFr(B.payeeLe)) : ''}</label></div></div></div>
@@ -4055,7 +4055,7 @@
     let d;
     try { d = await api(A + '/photo-prestation/' + encodeURIComponent(id)); } catch (e) { z.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     PP.d = d; PP.id = id;
-    const dessiner = () => { z.innerHTML = ppHtml(PP.d); const nb = $('[data-ppnb]'); if (nb) nb.textContent = PP.d.photo ? `${PP.d.photo.bilan.recues}/10 photos` : ''; };
+    const dessiner = () => { z.innerHTML = ppHtml(PP.d); const nb = $('[data-ppnb]'); if (nb) nb.textContent = PP.d.photo ? `${PP.d.photo.bilan.recues}/${PP.d.photo.bilan.total + 1} photos` : ''; };
     dessiner();
     if (!z.dataset.lie) {
       z.dataset.lie = '1';
@@ -4133,7 +4133,7 @@
       ${rpListe('⏳ Reportages en cours', 'rp-cours', L.filter(x => x.enCours), 'Aucun reportage en cours.', 'à venir compris')}
       ${rpListe('🕘 Historique des reportages', 'rp-hist', L.filter(x => !x.enCours), 'Aucun reportage terminé pour l’instant.')}
       <section class="box rp-tous"><h2>📲 Reçoivent toutes les photos à la fin de chaque reportage</h2>
-        <p class="muted sm">À la fin de chaque reportage (les 10 photos reçues, ou 30 min après la fin prévue), ces personnes reçoivent <b>un SMS avec le lien de toutes les photos</b>.</p>
+        <p class="muted sm">À la fin de chaque reportage (toutes les photos reçues, ou 30 min après la fin prévue), ces personnes reçoivent <b>un SMS avec le lien de toutes les photos</b>.</p>
         <div data-rptous>${(r.smsTous || []).map(g => rpTousLigne(g)).join('')}</div>
         <div class="row"><button type="button" class="btn ghost sm" data-rptousadd>➕ Ajouter une personne</button><button type="button" class="btn" data-rptoussave>💾 Enregistrer</button></div></section>
       ${r.apercuSms ? (x => `<section class="box rp-smsap"><h2>💬 Les SMS que reçoit la personne qui fait le reportage</h2>
@@ -4141,7 +4141,7 @@
         <div class="rp-bulles">${x.personne.map(b => `<div class="rp-bul"><small>${esc(b.quand)}</small><p>${esc(b.texte)}</p></div>`).join('')}</div>
         <h3 class="sub">Et à la fin, pour les personnes ci-dessus (Hermine…)</h3><div class="rp-bulles"><div class="rp-bul"><small>${esc(x.fin.quand)}</small><p>${esc(x.fin.texte)}</p></div></div></section>`)(r.apercuSms) : ''}
       <section class="box pp-sum"><div><b>${L.length}</b><small>reportage${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
-      <section class="box"><h2>Les photos demandées : 9 + 1 bonus</h2><ol class="pp-ol">${r.photos.map((p, i, t) => `<li${p.bonus ? ' class="pp-olb"' : ` value="${t.slice(0, i).filter(y => !y.bonus).length + 1}"`}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b>${p.sens === 'paysage' ? ' <span class="pp-pay">↔ paysage</span>' : ''} <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
+      <section class="box"><h2>Les photos demandées : ${r.photos.filter(p => !p.bonus).length} + 1 bonus</h2><ol class="pp-ol">${r.photos.map((p, i, t) => `<li${p.bonus ? ' class="pp-olb"' : ` value="${t.slice(0, i).filter(y => !y.bonus).length + 1}"`}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b>${p.sens === 'paysage' ? ' <span class="pp-pay">↔ paysage</span>' : ''} <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
   }
   async function rpFiche(id) {
     const d = await api(A + '/photo-prestation/' + encodeURIComponent(id));
