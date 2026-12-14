@@ -5927,6 +5927,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
    avec la fiche « … en préparation » qui se remplit au fil de la conversation */
 @media (min-width: 1100px) {
   body.bb-cote .bo { margin-right: 484px; }
+  body.bb-cote .modal { padding-right: 484px; } /* les fenêtres restent dans la partie gauche, Barbara visible à droite (2026-12-14) */
   body.bb-cote .bb-pan, body.bb-cote .bb-pan.bb-avec-scene { top: 16px; bottom: 16px; right: 16px; height: auto; width: 452px; }
 }
 .bb-dossier { margin: 14px 22px 6px; padding: 14px 16px 10px; border-radius: 14px; background: #fffaf0; border: 2px solid #c9a45c; box-shadow: 0 10px 26px -16px rgba(31, 42, 36, .55); color: #1f2a24; }
@@ -6269,3 +6270,90 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (max-width: 700px) { .mms-d { font-size: .8rem; -webkit-line-clamp: 3; } }
 .mms-badge { white-space: normal; }
 @media (max-width: 700px) { .mms-sem { flex-wrap: nowrap; } .mms-sem b { flex: 1; text-align: center; } }
+/* ⏰ Bons de commande à réaliser (J-7) et déroulés à envoyer (J-6), Jean-Luc 2026-12-14 */
+.ech-box { border: 2px solid color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 45%, var(--carte)); }
+.ech-box h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ech-n { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--vert, #1f4d3a); color: #fff; font-size: .95rem; }
+.ech-n-r { background: #c0392b; }
+.ech-rt { color: #c0392b; font-weight: 700; font-size: .85rem; }
+.ech-l { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.ech-r { display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--carte); border: 1.5px solid #d8cfbd; border-left: 8px solid #c9a56b; text-decoration: none; color: inherit; box-shadow: 0 2px 6px rgba(40, 30, 10, .08); }
+.ech-r:hover { border-color: var(--or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--or) 30%, transparent); }
+.ech-r-retard { border-left-color: #c0392b; background: #fff4f2; }
+.ech-r-att { opacity: .85; border-left-color: #9aa3a0; }
+.ech-date { min-width: 64px; }
+.ech-qui { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ech-qui b { font-size: 1.05rem; }
+.ech-qui small { color: var(--gris, #666); }
+.ech-st { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.ech-p { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+.ech-p small { font-weight: 500; }
+.ech-retard { background: #c0392b; color: #fff; white-space: normal; }
+.ech-jour { background: #e67e22; color: #fff; }
+.ech-ok { background: #e6f2ea; color: #1f6b3a; }
+.ech-ok2 { color: #1f6b3a; }
+.ech-vide { margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; background: #e6f2ea; color: #1f6b3a; font-weight: 600; }
+.ech-att { margin-top: 12px; }
+.ech-att summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 760px) {
+  .ech-r { grid-template-columns: auto 1fr; }
+  .ech-st, .ech-r > .btn { grid-column: 1 / -1; }
+  .ech-r > .btn { justify-self: stretch; text-align: center; }
+}
+.ech-r { --bd: #c9a56b; }
+.ech-r-retard { --bd: #c0392b; }
+.ech-r .pc-date { grid-area: auto; }
+/* 🚨 Changement de régisseur / de personnel sur un déroulé envoyé (Jean-Luc, 2026-12-14) */
+.btn.dr-urg { background: #c0392b; border-color: #c0392b; color: #fff; }
+.btn.dr-urg:hover { background: #a93226; }
+.dr-chg { color: #a93226; }
+.dr-chgm { max-width: 640px; display: flex; flex-direction: column; gap: 10px; }
+.dr-chgm h2 { color: #a93226; }
+.dr-chgm input:not([type=checkbox]), .dr-chgm select, .dr-chgm textarea { background: color-mix(in srgb, var(--doux) 55%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
+/* 👥 Équipe de la prestation dans l'envoi du déroulé (Jean-Luc, 2026-12-14) */
+.dr-eq { border: 2px dashed color-mix(in srgb, var(--or) 55%, var(--ligne)); }
+.dr-eqint { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #1d3b2f; color: #fff; font-size: .75rem; font-weight: 600; vertical-align: middle; }
+.dr-eqh, .dr-eqr { display: grid; grid-template-columns: 56px 1.2fr 1fr 1.3fr 1fr 32px; gap: 8px; align-items: center; }
+.dr-eqh { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gris, #666); padding: 0 2px 4px; }
+.dr-eqr { padding: 6px 0; border-top: 1px solid var(--ligne); }
+.dr-eqr .chk { justify-content: center; }
+.dr-eqr input:not([type=checkbox]), .dr-eqadd input { background: color-mix(in srgb, var(--doux) 55%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
+.dr-eqf { grid-column: 2 / -1; color: #1f6b3a; }
+.dr-eqadd { margin-top: 10px; position: relative; }
+.dr-eqsug { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.dr-eqs { text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--ligne); background: var(--carte); cursor: pointer; }
+.dr-eqs:hover { border-color: var(--or); }
+@media (max-width: 760px) { .dr-eqh { display: none; } .dr-eqr { grid-template-columns: 40px 1fr 32px; } .dr-eqr [data-eq="role"], .dr-eqr [data-eq="email"], .dr-eqr [data-eq="tel"] { grid-column: 2 / 3; } }
+.btn.pc-envreg { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
+.btn.pc-envreg:hover { background: #2a5443; }
+/* ⚠ bon incomplet (clignote) / ✓ bon terminé (Jean-Luc, 2026-12-14) */
+@keyframes pcClign { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.pc-inc { display: inline-block; margin-top: 6px; color: #b3261e; font-weight: 700; font-size: .85rem; }
+.pc-inc summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; background: #fdecea; border: 1.5px solid #e4a59f; }
+.pc-inc summary::-webkit-details-marker { display: none; }
+.pc-inc small { font-weight: 500; }
+.pc-incb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #d93025; color: #fff; font-size: .8rem; animation: pcClign 1.1s ease-in-out infinite; }
+.pc-inc ul { margin: 6px 0 0; padding: 8px 12px 8px 26px; background: #fff; border: 1px solid #e4a59f; border-radius: 10px; font-weight: 500; color: #7a1d16; }
+.pc-inc-n { padding: 4px 10px; border-radius: 999px; background: #fdecea; border: 1.5px solid #e4a59f; }
+.pc-ok2 { display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 999px; background: #1f8a4c; color: #fff; font-weight: 700; font-size: .85rem; }
+.pc-manq { margin: 4px 0 12px; }
+.pc-inc-g, .pc-inc-g summary, .pc-ok2.pc-inc-g { font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .pc-incb { animation: none; } }
+.pc-st { min-width: 0; }
+.pc-inc { max-width: 100%; }
+.pc-inc ul { max-width: 360px; overflow-wrap: anywhere; }
+/* 🚨 urgent à J-3 : bandeau rouge qui clignote en haut de Bon de commande / Déroulé client + pastille du menu (Jean-Luc, 2026-12-14) */
+@keyframes urgClign { 0%, 100% { background: #c0392b; box-shadow: 0 0 0 0 rgba(192, 57, 43, .55); } 50% { background: #e74c3c; box-shadow: 0 0 0 8px rgba(192, 57, 43, 0); } }
+@keyframes urgTxt { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.urg-box { margin: 0 0 16px; padding: 16px 18px; border-radius: 14px; color: #fff; animation: urgClign 1.2s ease-in-out infinite; }
+.urg-box h2 { margin: 0 0 4px; color: #fff; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.urg-ico { animation: urgTxt 1s steps(2) infinite; font-size: 1.4rem; }
+.urg-box > p { margin: 0 0 10px; color: #fff; }
+.urg-r { display: grid; grid-template-columns: minmax(140px, auto) 1fr auto; gap: 12px; align-items: center; padding: 9px 12px; margin-top: 6px; border-radius: 10px; background: #fff; color: #7a1d16; text-decoration: none; }
+.urg-r .btn { background: #c0392b; border-color: #c0392b; color: #fff; }
+.ech-r-urg { animation: urgBord 1.2s ease-in-out infinite; }
+@keyframes urgBord { 0%, 100% { border-color: #c0392b; box-shadow: 0 0 0 0 rgba(192, 57, 43, .5); } 50% { border-color: #e74c3c; box-shadow: 0 0 0 5px rgba(192, 57, 43, .15); } }
+#side .chip .urg-badge:empty { display: none; }
+#side .chip .urg-badge { background: #d93025 !important; color: #fff !important; animation: urgTxt 1.2s ease-in-out infinite; }
+@media (max-width: 760px) { .urg-r { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .urg-box, .urg-ico, .ech-r-urg, #side .chip .urg-badge { animation: none; } .urg-box { background: #c0392b; } }
