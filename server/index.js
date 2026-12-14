@@ -5318,9 +5318,29 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const items = [
       ...dem.map(d => d.data).filter(d => !vis || vis.demandes.has(d.id)).filter(d => d.evenement?.date && d.type !== 'contact' && d.statut !== 'refuse').map(d => ({ id: d.id, type: 'evenement', date: d.evenement.date, titre: `${d.contact?.nom || ''} · ${d.evenement.type || ''}`, detail: `${d.evenement.invites || ''} pers. · ${d.evenement.ville || ''} · ${d.evenement.horaire || ''}`, statut: d.statut, commercial: d.commercial || '', lien: '#/demandes/' + d.id })),
       ...rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id })), /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
+      /* devis signés : la prestation apparaît dans le Planning dès la signature (Jean-Luc, 2026-12-14), server/planning-signes.js */
+      ...await (async () => { try { const [dv, bons, fa] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures')]), bySlugS = (await cat.get()).bySlug;
+        return require('./planning-signes').prestationsSignees({ devis: dv.filter(x => !vis || vis.devis.has(x.data?.id || x.id)), bons, demandes: dem, factures: fa, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } }); } catch (e) { console.error('[planning] devis signés', e.message); return []; } })(),
       ...(await anniversaires(400)).map(a => ({ id: 'anniv-' + a.id, type: 'anniversaire', date: a.date, titre: '🎂 ' + a.nom, detail: `Anniversaire (${a.age} ans)`, statut: 'anniv', lien: '#/clients/' + a.id })),
     ];
+    /* livreur de chaque ligne du Planning (Jean-Luc, 2026-12-14) : celui tapé dans le Planning, sinon le 1er livreur du bon de commande */
+    const livs = new Map((await store.list('planningLivreurs')).map(x => [x.id, x.data]));
+    for (const it of items) { const l = livs.get(it.id); if (l?.nom) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
     res.json(items.sort((a, b) => String(a.date).localeCompare(String(b.date))));
+  }));
+  /* « Ajouter le livreur » depuis le Planning des prestations : nom + téléphone ; aussi recopié sur le bon de commande s'il existe */
+  A.post('/planning/livreur', sameSite, json, wrap(async (req, res) => {
+    const id = String(req.body?.id || '').slice(0, 120), nom = nomPropre(s(req.body?.nom, 80)), tel = s(req.body?.tel, 30);
+    if (!/^[\w-]+$/.test(id)) return res.status(400).json({ error: 'Prestation inconnue.' });
+    if (nom && !tel) return res.status(400).json({ error: 'Le téléphone du livreur est demandé.' });
+    if (nom) await store.set('planningLivreurs/' + id, { nom, tel, par: req.ctx.name || '', at: new Date().toISOString() }); else await store.delete('planningLivreurs/' + id);
+    const devisId = id.startsWith('devis-') ? id.slice(6) : '', bon = devisId ? await store.get('prepas/' + devisId) : null;
+    if (bon) {
+      const autres = (bon.livreurs || []).filter(p => nomCle(p?.nom) !== nomCle(nom) && nomCle(p?.nom) !== nomCle(bon.livreurPlanning || ''));
+      await store.set('prepas/' + devisId, { ...bon, livreurs: nom ? [{ nom, tel, email: '' }, ...autres] : autres, livreurPlanning: nom || '', updatedAt: new Date().toISOString(), majPar: req.ctx.name || '' });
+    }
+    audit(req.ctx, nom ? 'livreur ajouté au planning' : 'livreur retiré du planning', 'planning/' + id, nom ? `${nom} · ${tel}` : '');
+    res.json({ ok: true });
   }));
 
   /* équipe */

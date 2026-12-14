@@ -1266,7 +1266,10 @@
   }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-bptout]');
-    if (t) { const ferme = t.dataset.bptout === '1'; bpCadres().forEach(b => bpMettre(b, ferme)); return; }
+    if (t) { const ferme = t.dataset.bptout === '1'; bpCadres().forEach(b => bpMettre(b, ferme));
+      /* cadres qui ont leur propre flèche (Équipe › Journal, Rémunération, E-mails et SMS envoyés…) : ils suivent aussi (Jean-Luc, 2026-12-14) */
+      $$('.content .box.pli[data-pli]').forEach(sec => { sec.classList.toggle('ferme', ferme); $('[data-plibtn]', sec)?.setAttribute('aria-expanded', String(!ferme)); mem.set('mg_pli_' + sec.dataset.pli, ferme ? '1' : '0'); });
+      return; }
     const h2 = e.target.closest('h2.bp-h'); if (!h2 || (e.target.closest('button, a, input, select, textarea, label') && !e.target.closest('.bp-chev'))) return;
     bpMettre(h2.parentElement, !h2.parentElement.classList.contains('bp-plie'));
   });
@@ -2686,6 +2689,8 @@
     if (onglet === 'sepa') plSepaBrancher();
     if (onglet === 'prets') plPretsBrancher();
     $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
+    /* onglet sans cadre repliable (ex. Fiches techniques) : les boutons ne servaient à rien, on les cache (Jean-Luc, 2026-12-14) */
+    if (!$$('.content [data-plx]').length && !$$('[data-pdjj]').length && onglet !== 'prevenir') $$('.plx-tout').forEach(el => { el.hidden = true; });
     $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
     $$('[data-plfac]').forEach(sel => sel.addEventListener('change', async () => {
       const v = sel.value; if (!v) return;
@@ -7724,10 +7729,11 @@
   /* Planning des prestations « Matin · Midi · Soir » (Jean-Luc, 2026-12-14) : une semaine, une colonne par jour, trois créneaux ;
      les prestations qui se chevauchent sont signalées (orange), en rouge si une même personne est sur les deux.
      Sur iPhone : un jour sous l'autre, chaque jour avec ses trois créneaux. Règles dans public/js/planning-creneaux.js */
+  const estCC = x => { const t = String(x.motif || x.titre || '').split('\n')[0], avant = t.split('//')[0]; return /(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*(&|and|et)?\s*collect/i.test(t); };
   function plMms(items, lundi, today) {
     const MC = window.MGCreneaux, jours = Array.from({ length: 7 }, (_, i) => decaleJ(lundi, i)), dim = jours[6];
     const L = items.filter(x => x.date >= lundi && x.date <= dim);
-    const chev = MC.chevauchements(L, genrePlanning), conflit = new Map();
+    const chev = MC.chevauchements(L.filter(x => !(genrePlanning(x) === 'retrait' && estCC(x))), genrePlanning), conflit = new Map();
     chev.forEach((c, i) => [c.a, c.b].forEach(x => { const o = conflit.get(x) || { n: 0, grave: false, avec: [] }; o.n++; o.grave = o.grave || c.grave; o.avec.push(i); conflit.set(x, o); }));
     const tPur = x => String(x.motif || x.titre || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, '').trim();
     const hc = h => String(h || '').replace(/^0(\d)/, '$1').replace(/:00$/, ' h').replace(':', ' h ');
@@ -7738,7 +7744,11 @@
     for (const x of L) { const cr = MC.creneauxDe(x, genrePlanning(x)); (cr.length ? cr : ['sans']).forEach((k, i) => { (cases[x.date + '|' + k] ||= []).push({ x, suite: i > 0 }); }); }
     Object.values(cases).forEach(v => v.sort((a, b) => (a.x.heure || '').localeCompare(b.x.heure || '')));
     const carte = ({ x, suite }) => { const c = conflit.get(x), g = genrePlanning(x);
-      return `<a href="${x.lien}" class="mms-e pl-${g}${c ? (c.grave ? ' grave' : ' chev') : ''}${suite ? ' suite' : ''}" title="${esc(tPur(x))}">${heures(x) ? `<b class="mms-h">${suite ? '↳ suite · ' : ''}${esc(heures(x))}</b>` : ''}${(() => { const o = morceaux(x); return `<span class="mms-t">${esc(o.client)}</span>${o.code || o.suite ? `<span class="mms-d">${esc([o.code, o.suite].filter(Boolean).join(' · '))}</span>` : ''}`; })()}${x.lieu ? `<small>📍 ${esc(x.lieu)}</small>` : ''}${(x.participants || []).length ? `<small>👥 ${esc(x.participants.join(', '))}</small>` : ''}${c ? `<em class="mms-badge">⚠ chevauchement${c.grave ? ' · même équipe' : ''}</em>` : ''}</a>`; };
+      /* livreur sur chaque case (Jean-Luc, 2026-12-14) : nom + téléphone, sinon « inconnu » ; un clic pour l'ajouter ou le changer */
+      /* Click & Collect (Jean-Luc, 2026-12-14) : reconnaissable d'un coup d'œil, fond lavande + 🛍, pas de livreur ; une récupération de matériel reste un retrait avec livreur */
+      const cc = g === 'retrait' && estCC(x);
+      const lv = x.livreur || {}, livH = g === 'tache' || cc ? '' : `<span class="mms-liv${lv.nom ? '' : ' inconnu'}"><button type="button" data-plliv="${esc(x.id)}" title="${lv.nom ? 'Changer le livreur' : 'Ajouter le livreur'}">🚚 Livreur : <b>${esc(lv.nom || 'inconnu')}</b>${lv.nom ? '' : ' <i>+ ajouter</i>'}</button>${lv.tel ? ` <a href="tel:${esc(String(lv.tel).replace(/[^\d+]/g, ''))}">📞 ${esc(lv.tel)}</a>` : lv.nom ? ' <i class="mms-sanstel">pas de téléphone</i>' : ''}</span>`;
+      return `<div role="link" tabindex="0" data-href="${x.lien}" class="mms-e pl-${g}${cc ? ' cc' : ''}${c ? (c.grave ? ' grave' : ' chev') : ''}${suite ? ' suite' : ''}" title="${esc(tPur(x))}">${cc ? '<span class="mms-cc">🛍 Click &amp; Collect</span>' : g === 'retrait' ? '<span class="mms-recup">♻ Récupération</span>' : ''}${heures(x) ? `<b class="mms-h">${suite ? '↳ suite · ' : ''}${esc(heures(x))}</b>` : ''}${(() => { const o = morceaux(x); return `<span class="mms-t">${esc(o.client)}</span>${o.code || o.suite ? `<span class="mms-d">${esc([o.code, o.suite].filter(Boolean).join(' · '))}</span>` : ''}`; })()}${x.lieu ? `<small>📍 ${esc(x.lieu)}</small>` : ''}${(x.participants || []).length ? `<small>👥 ${esc(x.participants.join(', '))}</small>` : ''}${livH}${c ? `<em class="mms-badge">⚠ chevauchement${c.grave ? ' · même équipe' : ''}</em>` : ''}</div>`; };
     const cellule = (j, k) => { const v = cases[j + '|' + k] || [], n = v.length, nc = v.filter(o => conflit.has(o.x)).length;
       return `<div class="mms-c n${Math.min(n, 3)}${nc ? ' chev' : ''}${j === today ? ' today' : ''}">${n ? v.map(carte).join('') : '<span class="mms-vide">—</span>'}</div>`; };
     const sans = jours.some(j => cases[j + '|sans']), CR = [...MC.CRENEAUX, ...(sans ? [{ k: 'sans', lab: 'Heure ?', ico: '❔', aide: 'heure non précisée' }] : [])];
@@ -7746,8 +7756,8 @@
     const lj = (j, f) => dateFr(j, f);
     /* récapitulatif de la semaine : charge par créneau + liste des chevauchements */
     const charge = MC.CRENEAUX.map(c => `<span class="mms-ch">${c.ico} ${c.lab} <b>${jours.reduce((s, j) => s + (cases[j + '|' + c.k] || []).filter(o => !o.suite).length, 0)}</b></span>`).join('');
-    const recap = `<section class="box mms-recap${chev.length ? ' alerte' : ''}">
-      <p class="mms-sem"><a class="btn ghost sm" href="#" data-plsem="-7" aria-label="Semaine précédente">←</a> <b>Semaine du ${esc(lj(lundi, { day: 'numeric', month: 'long' }))} au ${esc(lj(dim, { day: 'numeric', month: 'long', year: 'numeric' }))}</b> <a class="btn ghost sm" href="#" data-plsem="7" aria-label="Semaine suivante">→</a>${lundi !== MC.lundiDe(today) ? ' <a class="btn ghost sm" href="#" data-plsem="0">Cette semaine</a>' : ''}</p>
+    const nav = `<p class="mms-sem"><a class="btn ghost sm" href="#" data-plsem="-7" aria-label="Semaine précédente">←</a> <b>Semaine du ${esc(lj(lundi, { day: 'numeric', month: 'long' }))} au ${esc(lj(dim, { day: 'numeric', month: 'long', year: 'numeric' }))}</b> <a class="btn ghost sm" href="#" data-plsem="7" aria-label="Semaine suivante">→</a>${lundi !== MC.lundiDe(today) ? ' <a class="btn ghost sm" href="#" data-plsem="0">Cette semaine</a>' : ''}</p>`;
+    const recap = `<section class="box mms-recap${chev.length ? ' alerte' : ''}"><h2>${chev.length ? '⚠' : '✓'} Chevauchements et charge de la semaine</h2>
       <p class="mms-charge"><span class="mms-ch tot">📋 <b>${L.length}</b> ligne${L.length > 1 ? 's' : ''}</span>${charge}</p>
       ${chev.length ? `<div class="mms-liste"><p class="mms-titre">⚠ <b>${chev.length} chevauchement${chev.length > 1 ? 's' : ''}</b> cette semaine${chev.some(c => c.grave) ? ` dont <b class="rouge">${chev.filter(c => c.grave).length} avec la même personne</b>` : ''} :</p><ul>${chev.map(c => `<li class="${c.grave ? 'grave' : ''}"><b>${esc(lj(c.date, { weekday: 'long', day: 'numeric', month: 'short' }))}</b>, vers ${esc(MC.hhmm(c.de))} : <a href="${c.a.lien}">${esc(morceaux(c.a).client)}</a> <span class="muted">(${esc(heures(c.a))})</span> ↔ <a href="${c.b.lien}">${esc(morceaux(c.b).client)}</a> <span class="muted">(${esc(heures(c.b))})</span>${c.grave ? ` — <b>même équipe : ${esc(c.personnes.join(', '))}</b>` : ''}${c.estimee ? ' <small class="muted">(heure de fin non précisée, estimée)</small>' : ''}</li>`).join('')}</ul></div>` : '<p class="mms-ok">✓ Aucun chevauchement cette semaine.</p>'}
       <p class="muted sm">Matin = avant 11 h 30 · Midi = 11 h 30 – 16 h · Soir = à partir de 16 h. Une prestation qui couvre deux créneaux apparaît dans les deux (« ↳ suite »). Sans heure de fin, on compte 4 h pour une prestation, 1 h pour une livraison ou un retrait. Les tâches internes ne comptent pas dans les chevauchements.</p></section>`;
@@ -7755,7 +7765,29 @@
     const grille = `<div class="mms mms-ordi"><div class="mms-g"><div class="mms-coin"></div>${jours.map(tete).join('')}${CR.map(c => `<div class="mms-cr cr-${c.k}"><b>${c.ico} ${c.lab}</b><small>${esc(c.aide)}</small></div>${jours.map(j => cellule(j, c.k)).join('')}`).join('')}</div></div>`;
     /* iPhone : un jour par carte, ses 3 créneaux dessous (jours vides repliés en une ligne) */
     const tel = `<div class="mms mms-tel">${jours.map(j => nbJour(j) ? `<section class="mms-jour${j === today ? ' today' : ''}${nbChevJour(j) ? ' chev' : ''}">${tete(j)}${CR.filter(c => (cases[j + '|' + c.k] || []).length).map(c => `<div class="mms-ligne cr-${c.k}"><div class="mms-cr"><b>${c.ico} ${c.lab}</b></div>${cellule(j, c.k)}</div>`).join('')}</section>` : `<p class="mms-libre${j === today ? ' today' : ''}">${esc(lj(j, { weekday: 'long', day: 'numeric', month: 'short' }))} : libre</p>`).join('')}</div>`;
-    return recap + grille + tel;
+    /* la grille d'abord, le récapitulatif dessous (Jean-Luc, 2026-12-14 : « tu inverses les deux ») ; chaque bloc se replie */
+    return `<section class="box mms-box"><h2>🕒 Semaine Matin · Midi · Soir</h2>${nav}${chev.length ? `<p class="mms-alerte">⚠ <b>${chev.length} chevauchement${chev.length > 1 ? 's' : ''}</b> cette semaine : le détail est sous la grille.</p>` : ''}${grille}${tel}</section>` + recap;
+  }
+  /* fenêtre « Ajouter le livreur » du Planning (Jean-Luc, 2026-12-14) : nom + portable, ou une personne de l'équipe ;
+     enregistré sur le rendez-vous du planning, ou sur le bon de commande pour un devis signé */
+  async function plLivreur(id) {
+    const tous = await api(A + '/actions/agenda'), x = tous.find(y => y.id === id); if (!x) return toast('Prestation introuvable.', true);
+    const lv = x.livreur || {}, eq = (cache.equipe || []).filter(u => u.portable || u.nom);
+    const fond = document.createElement('div'); fond.className = 'ag-fond'; fond.dataset.plf = '1';
+    const box = document.createElement('section'); box.className = 'box hl ag-pop pl-livpop'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.innerHTML = `<div class="ag-rdv-h"><div><p class="aq-eye">🚚 Livreur</p><h2>${lv.nom ? 'Changer le livreur' : 'Ajouter le livreur'}</h2><p class="ag-rdv-q">${esc(dateFr(x.date, { weekday: 'long', day: 'numeric', month: 'long' }))}${x.heure ? ' · ' + esc(x.heure.replace(':', ' h ')) : ''} · ${esc(String(x.motif || x.titre || '').split('\n')[0].replace(/^.*?\/\/(.+?)\/\/.*$/, '$1').replace(/^\*+/, ''))}</p></div><button type="button" class="x" data-plfx aria-label="Fermer">×</button></div>
+      <form data-plform>${eq.length ? `<label>Choisir dans l’équipe<select data-plchoix><option value="">— Choisir —</option>${eq.map((u, i) => `<option value="${i}">${esc(u.nom)}${u.portable ? ' · ' + esc(u.portable) : ''}</option>`).join('')}</select></label>` : ''}
+      <label>Nom du livreur<input name="nom" value="${esc(lv.nom || '')}" required autocomplete="off" placeholder="Prénom NOM"></label>
+      <label>Téléphone du livreur<input name="tel" type="tel" value="${esc(lv.tel || '')}" required placeholder="06 12 34 56 78" inputmode="tel"></label>
+      <div class="row"><button class="btn">Enregistrer</button>${lv.nom ? '<button type="button" class="btn ghost err" data-plvide>Retirer le livreur</button>' : ''}<button type="button" class="btn ghost" data-plfx>Annuler</button></div></form>`;
+    document.body.append(fond, box);
+    const fermer = () => { fond.remove(); box.remove(); };
+    fond.addEventListener('click', fermer); box.querySelectorAll('[data-plfx]').forEach(b => b.addEventListener('click', fermer));
+    box.querySelector('[data-plchoix]')?.addEventListener('change', e => { const u = eq[+e.target.value]; if (!u) return; box.querySelector('[name=nom]').value = u.nom || ''; box.querySelector('[name=tel]').value = u.portable || ''; });
+    const envoyer = async (nom, tel) => { try { await api(A + '/planning/livreur', { method: 'POST', body: { id, nom, tel } }); toast(nom ? 'Livreur enregistré.' : 'Livreur retiré.'); fermer(); try { sessionStorage.setItem('mg_agscroll', String(scrollY)); } catch { /* */ } render(); } catch (err) { toast(err.message, true); } };
+    box.querySelector('[data-plform]').addEventListener('submit', e => { e.preventDefault(); envoyer(e.target.nom.value.trim(), e.target.tel.value.trim()); });
+    box.querySelector('[data-plvide]')?.addEventListener('click', () => envoyer('', ''));
+    box.querySelector('[name=nom]').focus();
   }
   const estSemaine = (du, au) => !!(du && au) && new Date(du + 'T12:00').getDay() === 1 && Math.round((new Date(au + 'T12:00') - new Date(du + 'T12:00')) / 864e5) === 6;
   const jLoc = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -7933,6 +7965,13 @@
     /* Mois / Liste = le mois affiché (la période est retirée) ; Semaine = cette semaine en colonnes */
     document.querySelectorAll('[data-agvue]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.agvue, c0 = memJ(CKa, {}); sessionStorage.removeItem('mg_agperliste');
       if (v === 'semaine') { const [du, au] = periodeAg('semaine'); mem.set(CKa, JSON.stringify({ ...c0, du, au })); } else { if (enPlA) mem.set('mg_plvue', v); if (v !== 'mms') mem.set('mg_agvue', v); mem.set(CKa, JSON.stringify({ ...c0, du: '', au: '' })); } render(); }));
+    /* Matin · Midi · Soir : la case ouvre la prestation ; le livreur s'ajoute dans une petite fenêtre (nom + portable) */
+    document.querySelectorAll('.mms-e[data-href]').forEach(el => {
+      const ouvrir = () => { try { sessionStorage.setItem('mg_agscroll', String(scrollY)); } catch { /* */ } location.hash = el.dataset.href; };
+      el.addEventListener('click', e => { if (e.target.closest('[data-plliv], a')) return; ouvrir(); });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === el) ouvrir(); });
+    });
+    document.querySelectorAll('[data-plliv]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); plLivreur(b.dataset.plliv); }));
     /* Matin · Midi · Soir : semaine précédente / suivante / cette semaine (l'adresse suit le mois de la semaine) */
     document.querySelectorAll('[data-plsem]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const n = +b.dataset.plsem, MC = window.MGCreneaux;
       const l = n ? decaleJ(mem.get('mg_plsem') || MC.lundiDe(jLoc(new Date())), n) : MC.lundiDe(jLoc(new Date())), mo = decaleJ(l, 3).slice(0, 7);

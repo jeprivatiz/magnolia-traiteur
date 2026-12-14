@@ -53,3 +53,18 @@ test('back-office : vue Matin · Midi · Soir branchée sur le Planning, script 
   assert.match(js, /data-agvue="mms"/);
   assert.match(js, /mem\.get\('mg_plvue'\) \|\| 'mms'/);
 });
+
+test('devis signés dans le Planning dès la signature, jamais refusés/annulés ; heures et livreur du bon', () => {
+  const PS = require('../server/planning-signes.js');
+  const devis = [
+    { id: 'a', data: { id: 'a', numero: 'D-1', statut: 'accepte', clientNom: 'Sophie DURAND', evenement: { date: '2027-06-12', type: 'Mariage', invites: 120, horaire: '19h' } } },
+    { id: 'b', data: { id: 'b', numero: 'D-2', statut: 'envoye', demandeId: 'q', evenement: { date: '2027-01-10' } } }, /* demande réservée : confirmé */
+    { id: 'c', data: { id: 'c', numero: 'D-3', statut: 'refuse', evenement: { date: '2027-01-10' } } },
+    { id: 'd', data: { id: 'd', numero: 'D-4', statut: 'envoye', evenement: { date: '2027-01-10' } } }, /* pas signé */
+  ];
+  const L = PS.prestationsSignees({ devis, bons: [{ id: 'b', data: { horaires: { debut: '12 h 30', fin: '15 h' }, livreurs: [{ nom: 'Karim BEN', tel: '0611223344' }], client: { nom: 'Mairie de Massy' } } }], demandes: [{ id: 'q', data: { id: 'q', statut: 'reserve' } }], factures: [] });
+  assert.deepStrictEqual(L.map(x => x.devisId).sort(), ['a', 'b']);
+  const a = L.find(x => x.devisId === 'a'), b = L.find(x => x.devisId === 'b');
+  assert.strictEqual(a.date, '2027-06-12'); assert.strictEqual(a.heure, '19:00'); assert.match(a.calendrier, /prestation/i); assert.match(a.motif, /\/\/Sophie DURAND\/\//);
+  assert.strictEqual(b.heure, '12:30'); assert.strictEqual(b.heureFin, '15:00'); assert.deepStrictEqual(b.livreurBon, { nom: 'Karim BEN', tel: '0611223344' });
+});
