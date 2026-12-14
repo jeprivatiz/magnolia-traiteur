@@ -5818,7 +5818,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* ---------- Prépa de commande (Jean-Luc, 2026-11-27) : bon de préparation pour la cuisine, depuis un devis signé / une facture ----------
      Collection `prepas` (id = id du devis). Jamais de prix. Lien sans connexion /preparation/:token pour la personne qui prépare. */
-  const PREP = require('./prepa');
+  const PREP = require('./prepa'), ECH = require('./echeances');
   const txt = (v, n = 3000) => String(v ?? '').replace(/\r/g, '').trim().slice(0, n);
   const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   async function contextePrepa(devisId) {
@@ -7242,7 +7242,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.json({ ok: true });
   }));
   A.get('/prepa', wrap(async (req, res) => {
-    const [dv, fa, dem, bons, vis, ret] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes'), store.list('prepas'), visibles(req), store.list('prepasRetires')]);
+    const [dv, fa, dem, bons, vis, ret, drE] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes'), store.list('prepas'), visibles(req), store.list('prepasRetires'), store.list('deroulesEnvois')]);
+    /* dernier déroulé envoyé pour chaque devis (écran Déroulé client › À envoyer, Jean-Luc 2026-12-14) */
+    const drDe = new Map(); for (const e of drE.map(x => x.data).filter(e => e?.devisId).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) if (e.statut !== 'annule' || !drDe.has(e.devisId)) drDe.set(e.devisId, e);
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
     const cautions = new Map((await store.list('prepasCaution')).map(x => [x.id, x.data || {}]));
     const facDe = new Map(), regDe = new Map(), payeeDe = new Set(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) { facDe.set(f.devisId, f.numero); const e = FAC.etat(f); regDe.set(f.devisId, (regDe.get(f.devisId) || 0) + (e.regleCents || 0)); if (e.payee && f.type !== 'acompte') payeeDe.add(f.devisId); }
@@ -7260,9 +7262,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, commercial: d.commercial?.nom || (typeof d.commercial === 'string' ? d.commercial : ''), echeanceBon: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_BON), echeanceDeroule: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_DEROULE), deroule: drDe.has(d.id) ? { statut: drDe.get(d.id).statut, at: drDe.get(d.id).createdAt, par: drDe.get(d.id).par || '' } : null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
+    /* « À réaliser » (J-7) et « À envoyer » (déroulés, J-6) : listes d'identifiants, triées par date de l'événement */
+    const E = ECH.echeances(L, aujourdhui()), ids = l => l.map(d => d.devisId);
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), joursBon: ECH.JOURS_BON, joursDeroule: ECH.JOURS_DEROULE, aRealiser: ids(E.aRealiser), aEnvoyer: ids(E.aEnvoyer), attenteBon: ids(E.attenteBon), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
   }));
   A.get('/prepa/:id', wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
