@@ -190,6 +190,20 @@ function periodesAnnees(type, ref, { hier, premier = DEBUT_HISTO } = {}) {
     }
     return { type, titre: `Semaine ${n}`, nbJ, periodes: L };
   }
+  if (type === 'trimestre' || type === 'annee') {
+    /* trimestre « 2026-T4 » ou année « 2026 » ; en cours : coupé au même jour de l'année les autres années */
+    const mt = /^(\d{4})(?:-T([1-4]))?$/.exec(ref) || [null, (hier || '2026').slice(0, 4), String(Math.floor((+(hier || '2026-01').slice(5, 7) - 1) / 3) + 1)];
+    const y = +mt[1], t = type === 'annee' ? 0 : +(mt[2] || 1);
+    const m1 = type === 'annee' ? '01' : String((t - 1) * 3 + 1).padStart(2, '0'), m3 = type === 'annee' ? '12' : String(t * 3).padStart(2, '0');
+    const finRef = finMois(`${y}-${m3}-01`);
+    const md = hier && hier < finRef && hier >= `${y}-${m1}-01` ? hier.slice(5) : null;
+    for (let a = y; a >= +premier.slice(0, 4); a--) {
+      const du = `${a}-${m1}-01`, fin = finMois(`${a}-${m3}-01`);
+      const au = md ? (md === '02-29' && a % 4 ? `${a}-02-28` : `${a}-${md}`) : fin;
+      L.push({ annee: a, du, au, titre: (type === 'annee' ? `Année ${a}` : `${t}e trimestre ${a}`.replace(/^1e/, '1er')) + (md ? ` (jusqu’au ${jourCourt(au)})` : ''), partiel: !!md });
+    }
+    return { type, titre: type === 'annee' ? 'L’année entière' : `${t === 1 ? '1er' : t + 'e'} trimestre (${MOIS[+m1 - 1]} → ${MOIS[+m3 - 1]})`, periodes: L };
+  }
   const m = /^(\d{4})-(\d\d)$/.exec(ref) || /^(\d{4})-(\d\d)/.exec(hier || '');
   const y = +m[1], mo = m[2];
   const finRef = finMois(`${y}-${mo}-01`);
@@ -200,6 +214,14 @@ function periodesAnnees(type, ref, { hier, premier = DEBUT_HISTO } = {}) {
     L.push({ annee: a, du, au, titre: `${nomMois(du)}${jMax ? ` (1 → ${jMax})` : ''}`, partiel: !!jMax });
   }
   return { type: 'mois', titre: MOIS[+mo - 1], jMax, periodes: L };
+}
+/* référence propre à chaque choix (sinon : la période en cours) */
+function refAnnees(type, ref, hier) {
+  ref = String(ref || '');
+  if (type === 'semaine') return estJour(ref) ? ref : hier;
+  if (type === 'annee') return /^\d{4}$/.test(ref) ? ref : hier.slice(0, 4);
+  if (type === 'trimestre') return /^\d{4}-T[1-4]$/.test(ref) ? ref : `${hier.slice(0, 4)}-T${Math.floor((+hier.slice(5, 7) - 1) / 3) + 1}`;
+  return /^\d{4}-\d\d$/.test(ref) ? ref : hier.slice(0, 7);
 }
 function comparatifAnnees(toutes, type, ref, { hier } = {}) {
   const premier = toutes[0]?.d || DEBUT_HISTO;
@@ -396,6 +418,44 @@ ${JSON.stringify(donnees)}
 Ne mets ni titre, ni liste à puces, ni astérisques. N'invente aucun chiffre : utilise seulement ceux fournis. Arrondis les euros à l'unité.`;
 }
 
+/* ---------- l'avis de Claude sur les statistiques (Jean-Luc, 2026-12-14) ----------
+   « une case où tu me donnes ton avis : quelle est la meilleure année, est-ce qu'il y a eu une évolution, tu compares
+   toujours l'année en cours pour me dire si c'est la meilleure année ou si on est moins bien que 2023 pour telle raison ». */
+/* chaque année : l'année entière, et du 1er janvier au même jour que « hier » (pour comparer l'année en cours à égalité) */
+function anneesEnContexte(toutes, hier) {
+  if (!toutes.length) return [];
+  const y0 = +toutes[0].d.slice(0, 4), yN = +hier.slice(0, 4), md = hier.slice(5);
+  const L = [];
+  for (let a = yN; a >= y0; a--) {
+    const fin = md === '02-29' && a % 4 ? `${a}-02-28` : `${a}-${md}`;
+    const entier = total(entre(toutes, `${a}-01-01`, `${a}-12-31`)), memeDate = total(entre(toutes, `${a}-01-01`, fin));
+    L.push({ annee: a, anneeEntiere: a === yN ? 'en cours' : court(entier), du1erJanvierAu: jourLong(fin), aLaMemeDate: court(memeDate) });
+  }
+  return L;
+}
+const court = x => x && { depenseHT: x.sp, demandes: x.cv, coutParDemande: x.cpa, clics: x.cl, tauxDeClic: x.ctr };
+function promptAvis({ onglet, donnees, hier }) {
+  return `Tu es le conseiller publicité de Jean-Luc, patron de Magnolia Traiteur (traiteur événementiel en Île-de-France). Sa campagne Google Ads est gérée par un indépendant, Grégoire (agence KLEEK), depuis 2026. Jean-Luc n'est pas un spécialiste et veut ton avis franc sur ses statistiques. Nous sommes le ${jourLong(ajJ(hier, 1))} : l'année ${hier.slice(0, 4)} est l'année en cours.
+
+Ce qu'il regarde : ${onglet === 'annees' ? 'la même période (mois ou semaine) comparée d’une année sur l’autre' : 'une période de date à date, comparée à la période de même durée juste avant'}.
+Chiffres Google Ads (euros HT ; « demandes » = conversions comptées par Google, surtout des demandes de devis ; attention : avant juin 2026 Google comptait surtout « generate_lead », la façon de compter a changé, et de mi-2026 au 10 décembre 2026 certaines demandes étaient comptées deux fois) :
+${JSON.stringify(donnees)}
+
+Écris « L'avis de Claude » en français simple, sans jargon, en 5 à 8 phrases courtes, en 2 ou 3 petits paragraphes :
+1. Ce que montre la période regardée : la meilleure année (ou la meilleure partie de la période) et pourquoi, avec 2 ou 3 chiffres.
+2. TOUJOURS : l'année en cours comparée aux autres années (avec « aLaMemeDate » pour comparer à égalité) : est-ce la meilleure année, ou moins bien que telle année, et pour quelle raison (plus de dépense, coût par demande plus cher, moins de demandes, campagnes différentes…).
+3. Une conclusion claire : ça progresse ou ça recule, et une chose concrète à surveiller ou à demander à Grégoire.
+Ne mets ni titre, ni liste à puces, ni astérisques. N'invente aucun chiffre : utilise seulement ceux fournis. Arrondis les euros à l'unité. Si une année a peu de données, dis-le plutôt que d'en tirer une conclusion.`;
+}
+function donneesAvis(toutes, onglet, q, hier) {
+  if (onglet === 'annees') {
+    const r = comparatifAnnees(toutes, q.type, q.ref, { hier });
+    return { periodeRegardee: r.titre, enCoursCoupee: r.partiel, parAnnee: r.periodes.filter(p => p.actif).map(p => ({ annee: p.annee, du: p.du, au: p.au, ...court(p), parSpecialite: p.familles.slice(0, 8).map(f => ({ specialite: f.famille, depenseHT: f.sp, demandes: f.cv, coutParDemande: f.cpa })) })), anneesEntieres: anneesEnContexte(toutes, hier) };
+  }
+  const r = rapportPeriode(toutes, q.du, q.au);
+  return { periode: { du: r.du, au: r.au, jours: r.jours, ...court(r.total) }, periodeDAvant: { ...r.precedente, ...court(r.prev) }, courbe: r.serie.map(s => ({ [r.granularite]: s.k, depenseHT: s.sp, demandes: s.cv, coutParDemande: s.cpa })).slice(-60), parSpecialite: r.familles.map(f => ({ specialite: f.famille, ...court(f), avant: court(f.prev) })), campagnes: r.campagnes.slice(0, 15).map(c => ({ nom: c.nom, statut: c.statut, ...court(c) })), anneesEntieres: anneesEnContexte(toutes, hier) };
+}
+
 /* ---------- routes et tâche du lundi ---------- */
 function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env = process.env, log = console, fetchImpl, maintenant = () => Date.now() }) {
   const windsor = creerWindsor({ env, fetchImpl, log });
@@ -487,10 +547,30 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
   A.get('/google-ads/annees', peut('admin'), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const hier = ajJ(jourParis(maintenant()), -1);
-    const type = req.query.type === 'semaine' ? 'semaine' : 'mois';
-    const ref = type === 'semaine' ? (estJour(req.query.ref) ? req.query.ref : hier) : (/^\d{4}-\d\d$/.test(req.query.ref || '') ? req.query.ref : hier.slice(0, 7));
+    const type = ['semaine', 'trimestre', 'annee'].includes(req.query.type) ? req.query.type : 'mois';
+    const ref = refAnnees(type, req.query.ref, hier);
     try { res.json({ ...comparatifAnnees(await cache.lignes(), type, ref, { hier }), ref, hier }); }
     catch (e) { erreur(res, e); }
+  }));
+  /* l'avis de Claude : gardé pour la journée (mêmes réglages = même avis, pas de coût en double), « refaire » le recalcule */
+  A.post('/google-ads/avis', sameSite, json, peut('admin'), wrap(async (req, res) => {
+    const b = req.body || {}, hier = ajJ(jourParis(maintenant()), -1);
+    const onglet = b.onglet === 'annees' ? 'annees' : 'periode';
+    const tA = ['semaine', 'trimestre', 'annee'].includes(b.type) ? b.type : 'mois';
+    const q = onglet === 'annees' ? { type: tA, ref: refAnnees(tA, b.ref, hier) } : { du: estJour(b.du) ? (b.du < DEBUT_HISTO ? DEBUT_HISTO : b.du) : '2026-01-01', au: estJour(b.au) ? b.au : hier };
+    if (onglet === 'periode' && q.du > q.au) [q.du, q.au] = [q.au, q.du];
+    const cle = 'avis-' + hier + '-' + onglet + '-' + Object.values(q).join('-');
+    const garde = await store.get('_bilanAds/' + cle);
+    if (garde && !b.refaire) return res.json(garde);
+    if (!ia?.actif) return res.status(409).json({ error: 'L’IA n’est pas branchée (clé ANTHROPIC_API_KEY dans Railway).' });
+    let toutes;
+    try { toutes = await cache.lignes(); } catch (e) { return erreur(res, e); }
+    try {
+      const texte = String(await ia.demander(promptAvis({ onglet, donnees: donneesAvis(toutes, onglet, q, hier), hier }), { effort: 'low', maxTokens: 1500, usage: 'Bilan Google Ads (avis)' })).trim();
+      const r = { texte, at: new Date(maintenant()).toISOString() };
+      await store.set('_bilanAds/' + cle, r);
+      res.json(r);
+    } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu. Réessayez dans un instant.' }); }
   }));
   A.post('/google-ads/bilan/reglages', sameSite, json, peut('admin'), wrap(async (req, res) => {
     const b = req.body || {};
@@ -502,4 +582,4 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
   return { tour, faireBilan, cache, windsor };
 }
 
-module.exports = { routes, comparatifAnnees, periodesAnnees, numSemaine, construireBilan, rapportPeriode, modifications, traduire, quiFait, vigilance, famille, promptCommentaire, creerWindsor, creerCache, granularite, seaux, lundiDe, moisAvant, ajJ, ligneJour, ligneGeo, departementDe, DEBUT_HISTO };
+module.exports = { routes, refAnnees, promptAvis, donneesAvis, anneesEnContexte, comparatifAnnees, periodesAnnees, numSemaine, construireBilan, rapportPeriode, modifications, traduire, quiFait, vigilance, famille, promptCommentaire, creerWindsor, creerCache, granularite, seaux, lundiDe, moisAvant, ajJ, ligneJour, ligneGeo, departementDe, DEBUT_HISTO };

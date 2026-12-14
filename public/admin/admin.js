@@ -452,6 +452,7 @@
     return `${form}
       <p class="ba-per">Du <b>${baJour(p.du)}</b> au <b>${baJour(p.au)}</b> (${p.jours} jours) <span class="muted sm">· comparé aux ${p.jours} jours d’avant (${baJourC(p.precedente.du)} → ${baJour(p.precedente.au)}) · un point par ${gr}</span></p>
       ${baTuiles(p.total, p.prev, 'avant')}
+      <section class="box hl ba-ia" data-ba-avis><h2>✨ L’avis de Claude</h2><div data-ba-avis-t><p class="muted">⏳ Claude lit les chiffres et prépare son avis (environ 20 secondes)…</p></div><p class="muted sm"><button type="button" class="lnk" data-ba-avis-refaire hidden>↻ Refaire l’avis</button></p></section>
       <section class="box"><h2>📈 La courbe générale</h2><div class="ba-graphs">
         ${baGraph({ titre: `Demandes de devis par ${gr}`, labels: L, tips: T, series: [{ n: 'Demandes', c: 'var(--ba1)', v: p.serie.map(s => s.cv) }] })}
         ${baGraph({ titre: 'Coût d’une demande (HT)', labels: L, tips: T, series: [{ n: 'Coût par demande', c: 'var(--ba2)', v: p.serie.map(s => s.cpa) }], fmt: baEur })}
@@ -474,16 +475,17 @@
     const hier = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     if (!BA.aType) { BA.aType = 'mois'; BA.aRef = hier.slice(0, 7); }
     let r;
-    try { r = BA.a && BA.a.type === BA.aType && BA.a.ref === BA.aRef ? BA.a : (BA.a = await api(A + `/google-ads/annees?type=${BA.aType}&ref=${BA.aRef}`)); }
+    try { r = BA.a && BA.a.type === BA.aType && (BA.a.ref === BA.aRef || BA.a.demande === BA.aRef) ? BA.a : (BA.a = { ...(await api(A + `/google-ads/annees?type=${BA.aType}&ref=${BA.aRef}`)), demande: BA.aRef }); }
     catch (e) { return e.data?.code === 'sans_cle' ? baSansCle() : `<p class="err">${esc(e.message)}</p>`; }
     const an0 = +String(r.premier || '2019').slice(0, 4), anN = +hier.slice(0, 4);
     const ans = []; for (let a = anN; a >= an0; a--) ans.push(a);
     const MO = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-    const [ry, rm] = BA.aType === 'mois' ? BA.aRef.split('-') : [hier.slice(0, 4), hier.slice(5, 7)];
+    const ry = BA.aType === 'semaine' ? hier.slice(0, 4) : String(r.ref || BA.aRef).slice(0, 4), rm = BA.aType === 'mois' ? String(r.ref || BA.aRef).slice(5, 7) : hier.slice(5, 7);
+    const rt = BA.aType === 'trimestre' ? +String(r.ref || '').slice(6) || 1 : 0;
     const form = `<form class="ba-dates" data-ba-annees>
-      <label>Comparer <select name="type"><option value="mois"${BA.aType === 'mois' ? ' selected' : ''}>un mois</option><option value="semaine"${BA.aType === 'semaine' ? ' selected' : ''}>une semaine</option></select></label>
-      ${BA.aType === 'mois' ? `<label>Mois <select name="m">${MO.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}"${+rm === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></label><label>Année <select name="y">${ans.map(a => `<option${+ry === a ? ' selected' : ''}>${a}</option>`).join('')}</select></label>`
-        : `<label>Un jour de la semaine <input type="date" name="d" value="${esc(BA.aRef)}" max="${hier}"></label>`}
+      <label>Comparer <select name="type">${[['semaine', 'une semaine'], ['mois', 'un mois'], ['trimestre', 'un trimestre'], ['annee', 'une année']].map(([v, l]) => `<option value="${v}"${BA.aType === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${BA.aType === 'semaine' ? `<label>Un jour de la semaine <input type="date" name="d" value="${esc(BA.aRef)}" max="${hier}"></label>`
+        : `${BA.aType === 'mois' ? `<label>Mois <select name="m">${MO.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}"${+rm === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}${BA.aType === 'trimestre' ? `<label>Trimestre <select name="t">${['1er (janv. → mars)', '2e (avril → juin)', '3e (juil. → sept.)', '4e (oct. → déc.)'].map((l, i) => `<option value="${i + 1}"${rt === i + 1 ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>Année <select name="y">${ans.map(a => `<option${+ry === a ? ' selected' : ''}>${a}</option>`).join('')}</select></label>`}
       <button class="btn sm">Afficher</button></form>`;
     const P = r.periodes || [];
     if (!P.length) return form + '<p class="muted">Pas de chiffres pour cette période.</p>';
@@ -491,20 +493,22 @@
     const nomP = p => String(p.annee);
     const tab = `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Année</th><th>Période</th><th>Dépense</th><th>Demandes</th><th>Coût / demande</th><th>Clics</th><th>Taux de clic</th></tr></thead><tbody>${P.map((p, i) => { const av = P[i + 1]; return `<tr><td><i class="ba-pastille" style="background:${coul[p.annee]}"></i><b>${p.annee}</b></td><td class="muted">${baJourC(p.du)} → ${baJour(p.au)}</td><td>${p.actif ? baEur(p.sp) : '—'} ${av?.actif && p.actif ? baFleche(p.sp, av.sp, 0) : ''}</td><td><b>${p.actif ? baNb(p.cv) : '—'}</b> ${av?.actif && p.actif ? baFleche(p.cv, av.cv, 1) : ''}</td><td>${baEur(p.cpa)} ${av?.actif && p.actif ? baFleche(p.cpa, av.cpa, -1) : ''}</td><td>${p.actif ? baNb(p.cl) : '—'}</td><td>${baPct(p.ctr)}</td></tr>`; }).join('')}</tbody></table></div><p class="muted sm">Chaque flèche compare à l’année juste en dessous. « — » = pas de publicité cette année-là sur ces dates.</p>`;
     const n = Math.max(...P.map(p => p.jours.length));
-    const labels = Array.from({ length: n }, (_, i) => BA.aType === 'mois' ? String(i + 1) : ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'][i]);
-    const tips = labels.map(l => BA.aType === 'mois' ? `au ${l} ${MO[+P[0].du.slice(5, 7) - 1]}` : `jusqu’à ${l}`);
+    const jourDe = i => new Date(Date.parse(P[0].du + 'T12:00:00Z') + i * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const labels = Array.from({ length: n }, (_, i) => BA.aType === 'mois' ? String(i + 1) : BA.aType === 'semaine' ? ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'][i] : jourDe(i));
+    const tips = labels.map((l, i) => BA.aType === 'mois' ? `au ${l} ${MO[+P[0].du.slice(5, 7) - 1]}` : BA.aType === 'semaine' ? `jusqu’à ${l}` : `au ${jourDe(i)}`);
     const serieA = (k) => P.filter(p => p.actif).slice(0, 8).map(p => ({ n: nomP(p), c: coul[p.annee], v: labels.map((_, i) => p.jours[i] ? p.jours[i][k] : null) }));
     const famNoms = [...new Set(P.flatMap(p => p.familles.map(f => f.famille)))];
     const famT = famNoms.length ? `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Spécialité</th>${P.filter(p => p.actif).map(p => `<th>${p.annee}</th>`).join('')}</tr></thead><tbody>${famNoms.map(f => `<tr><td><b>${esc(f)}</b></td>${P.filter(p => p.actif).map(p => { const x = p.familles.find(y => y.famille === f); return `<td>${x ? `<b>${baNb(x.cv)}</b> dem.<small class="muted"> ${baEur(x.sp)} · ${baEur(x.cpa)}/dem.</small>` : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted sm">Par case : demandes, puis dépense et coût d’une demande.</p>` : '';
     const actifs = P.filter(p => p.actif);
     return `${form}
       <p class="ba-per"><b>${esc(r.titre.charAt(0).toUpperCase() + r.titre.slice(1))}</b> : ${actifs.length} année${actifs.length > 1 ? 's' : ''} de publicité comparée${actifs.length > 1 ? 's' : ''}${r.partiel ? ' <span class="muted sm">· période en cours : seulement les jours déjà passés, et les mêmes jours les autres années</span>' : ''}</p>
+      <section class="box hl ba-ia" data-ba-avis><h2>✨ L’avis de Claude</h2><div data-ba-avis-t><p class="muted">⏳ Claude lit les chiffres et prépare son avis (environ 20 secondes)…</p></div><p class="muted sm"><button type="button" class="lnk" data-ba-avis-refaire hidden>↻ Refaire l’avis</button></p></section>
       <section class="box"><h2>📆 Année par année</h2>${tab}</section>
       <section class="box"><h2>📊 Les courbes</h2><div class="ba-graphs">
         <figure class="ba-fig"><figcaption>Demandes de devis</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.cv })), baNb, coul)}</figure>
         <figure class="ba-fig"><figcaption>Coût d’une demande (HT)</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.cpa })), baEur, coul)}</figure>
         <figure class="ba-fig"><figcaption>Dépense (HT)</figcaption>${baBarresH(actifs.map(p => ({ n: String(p.annee), v: p.sp })), baEur, coul)}</figure>
-        ${baGraph({ titre: `Demandes cumulées, ${BA.aType === 'mois' ? 'jour après jour' : 'du lundi au dimanche'}`, labels, tips, series: serieA('cv') })}
+        ${baGraph({ titre: `Demandes cumulées, ${BA.aType === 'semaine' ? 'du lundi au dimanche' : 'jour après jour'}`, labels, tips, series: serieA('cv') })}
         ${baGraph({ titre: 'Dépense cumulée (HT)', labels, tips, series: serieA('sp'), fmt: baEur })}
       </div><p class="muted sm">Courbes « cumulées » : chaque point additionne tous les jours depuis le début de la période. Une année au-dessus des autres est « en avance ».</p></section>
       ${famT ? `<section class="box"><h2>🍽 Par spécialité</h2>${famT}</section>` : ''}`;
@@ -525,11 +529,27 @@
     });
     const aller = async (du, au) => { BA.du = du; BA.au = au; const c = $('.content'); if (c) { c.innerHTML = '<p class="muted">Calcul en cours…</p>'; c.innerHTML = await bilanAds('periode'); bilanAds.after('periode'); } };
     $('[data-ba-dates]')?.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target); if (f.get('du') && f.get('au')) aller(f.get('du'), f.get('au')); });
+    const avis = $('[data-ba-avis]');
+    if (avis) {
+      const corps = id === 'annees' ? { onglet: 'annees', type: BA.aType, ref: BA.a?.ref || BA.aRef } : { onglet: 'periode', du: BA.du, au: BA.au };
+      const cle = JSON.stringify(corps), t = avis.querySelector('[data-ba-avis-t]'), bt = avis.querySelector('[data-ba-avis-refaire]');
+      const charger = async refaire => {
+        t.innerHTML = '<p class="muted">⏳ Claude lit les chiffres et prépare son avis (environ 20 secondes)…</p>'; bt.hidden = true;
+        try {
+          const r = await api(A + '/google-ads/avis', { method: 'POST', body: { ...corps, refaire: !!refaire } });
+          if (!avis.isConnected || BA.avisCle !== cle) return;
+          t.innerHTML = r.texte.split(/\n\s*\n/).map(x => `<p>${esc(x.trim())}</p>`).join('') + `<p class="muted sm">Avis écrit le ${new Date(r.at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.</p>`;
+        } catch (e) { if (avis.isConnected) t.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+        bt.hidden = false;
+      };
+      BA.avisCle = cle; charger(false);
+      bt.addEventListener('click', () => charger(true));
+    }
     const ann = $('[data-ba-annees]');
     if (ann) {
       const go = async () => { const c = $('.content'); if (c) { c.innerHTML = await bilanAds('annees'); bilanAds.after('annees'); } };
-      ann.type.addEventListener('change', () => { BA.aType = ann.type.value; BA.aRef = ann.type.value === 'mois' ? (BA.a?.hier || '').slice(0, 7) : (BA.a?.hier || ''); go(); });
-      ann.addEventListener('submit', e => { e.preventDefault(); BA.aType = ann.type.value; BA.aRef = BA.aType === 'mois' ? `${ann.y.value}-${ann.m.value}` : ann.d.value; if (BA.aRef) go(); });
+      ann.type.addEventListener('change', () => { BA.aType = ann.type.value; BA.aRef = ''; go(); }); /* vide = la période en cours */
+      ann.addEventListener('submit', e => { e.preventDefault(); BA.aType = ann.type.value; BA.aRef = BA.aType === 'semaine' ? ann.d.value : BA.aType === 'mois' ? `${ann.y.value}-${ann.m.value}` : BA.aType === 'trimestre' ? `${ann.y.value}-T${ann.t.value}` : ann.y.value; go(); });
     }
     for (const b of document.querySelectorAll('[data-ba-pre]')) b.addEventListener('click', () => { const [du, au] = b.dataset.baPre.split('|'); aller(du, au); });
   };
