@@ -60,6 +60,7 @@ test('Todoist : import par jeton dans SES tâches, sans doublon', async () => {
     const l = (await chef('/api/admin/taches')).j.taches;
     const fl = l.find(t => t.titre === 'Rappeler le fleuriste');
     assert.equal(fl.date, '2026-12-15'); assert.equal(fl.heure, '10:00'); assert.equal(fl.priorite, 1); assert.equal(fl.projet, '');
+    assert.equal(fl.todo, true, 'Todoist = « Ma to-do list »');
     const co = l.find(t => t.titre === 'Compta');
     assert.equal(co.repete, 'semaine'); assert.equal(co.projet, 'Magnolia'); assert.equal(co.priorite, 4);
     assert.ok(!l.some(t => /Déjà faite|Romain/.test(t.titre)));

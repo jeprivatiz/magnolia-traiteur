@@ -871,7 +871,11 @@
 
   /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
      Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
-  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false };
+  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false, filtre: '' };
+  /* une couleur par collègue, pour voir tout de suite qui envoie la tâche (Jean-Luc 2026-12-14) */
+  const TC_COUL = ['#b4572e', '#2f6f9f', '#7a4fa3', '#2e7d5b', '#a8326e', '#8a6d1f'];
+  const tcCoul = uid => { let h = 0; for (const c of String(uid || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TC_COUL[h % TC_COUL.length]; };
+  const tcPrenom = nom => String(nom || '').split(' ')[0];
   const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
   const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
   async function taches() {
@@ -881,9 +885,17 @@
     return tachesHtml();
   }
   function tachesHtml() {
-    const d = TC.d, auj = d.aujourdhui, l = d.taches.filter(t => !t.fait);
-    tcPastille(l.length);
-    const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}" data-tc="${esc(t.id)}"><button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t"><b>${esc(t.titre)}</b>${t.deNom ? `<em class="tc-de">📥 ${esc(t.confiee || 'Confiée par ' + t.deNom)}</em>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span></div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
+    const d = TC.d, auj = d.aujourdhui, tout = d.taches.filter(t => !t.fait);
+    tcPastille(tout.length);
+    /* filtre : qui l'a envoyée / Ma to-do list / les miennes */
+    const envoyeurs = [...new Map(tout.filter(t => t.deNom).map(t => [t.deUid, t.deNom])).entries()];
+    if (TC.filtre.startsWith('de:') && !envoyeurs.some(([u]) => 'de:' + u === TC.filtre)) TC.filtre = '';
+    const garde = t => !TC.filtre || (TC.filtre === 'todo' ? t.todo : TC.filtre === 'moi' ? !t.deNom && !t.todo : 'de:' + t.deUid === TC.filtre);
+    const l = tout.filter(garde);
+    const fb = (k, lib, n, coul = '') => `<button type="button" class="tc-fb${TC.filtre === k ? ' on' : ''}" data-tc-filtre="${esc(k)}"${coul ? ` style="--tc-c:${coul}"` : ''}>${lib} <small>${n}</small></button>`;
+    const nTodo = tout.filter(t => t.todo).length, nMoi = tout.filter(t => !t.deNom && !t.todo).length;
+    const filtres = envoyeurs.length || nTodo ? `<nav class="tc-filtres">${fb('', 'Toutes', tout.length)}${envoyeurs.map(([u, nom]) => fb('de:' + u, '📥 Envoyées par ' + esc(tcPrenom(nom)), tout.filter(t => t.deUid === u).length, tcCoul(u))).join('')}${nTodo ? fb('todo', '📝 Ma to-do list', nTodo) : ''}${fb('moi', '✍️ Les autres', nMoi)}</nav>` : '';
+    const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}${t.deNom ? ' tc-recue' : ''}" data-tc="${esc(t.id)}"${t.deNom ? ` style="--tc-c:${tcCoul(t.deUid)}"` : ''}><button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t">${t.deNom ? `<span class="tc-par">📥 Envoyée par ${esc(tcPrenom(t.deNom))}</span>` : ''}${t.todo ? '<span class="tc-todo">📝 Ma to-do list</span>' : ''}<b>${esc(t.titre)}</b>${t.deNom ? `<em class="tc-de">${esc(t.confiee || 'Confiée par ' + t.deNom)}</em>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span></div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
     const groupe = (titre, liste, cls = '') => liste.length ? `<section class="box tc-g ${cls}"><h2>${titre} <small>${liste.length}</small></h2><ul class="tc-liste">${liste.map(ligne).join('')}</ul></section>` : '';
     const retard = l.filter(t => t.date && t.date < auj), ajd = l.filter(t => t.date === auj), plus = l.filter(t => t.date > auj), sans = l.filter(t => !t.date);
     const faits = d.taches.filter(t => t.fait).sort((a, b) => String(b.faitLe).localeCompare(String(a.faitLe))).slice(0, 30);
@@ -908,21 +920,21 @@
       ${tdbox}${imp}${gbox}
       <section class="box tc-ajout"><form data-tc-ajout>${tcForm({})}</form>
         <label class="tc-sms"><input type="checkbox" data-tc-sms${d.smsDefaut ? ' checked' : ''}> Me prévenir par SMS à l’heure de la tâche${d.portable ? '' : ' <span class="err">(ajoutez votre portable dans Équipe &amp; activité › votre fiche)</span>'}</label></section>
-      ${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
-      ${!l.length ? '<section class="box"><p class="muted">Aucune tâche. Ajoutez-en une ci-dessus, collez votre liste Todoist, ou dites à Barbara « ajoute une tâche… ».</p></section>' : ''}
+      ${filtres}${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
+      ${!l.length && TC.filtre ? '<section class="box"><p class="muted">Aucune tâche dans ce tri.</p></section>' : ''}${!tout.length ? '<section class="box"><p class="muted">Aucune tâche. Ajoutez-en une ci-dessus, collez votre liste Todoist, ou dites à Barbara « ajoute une tâche… ».</p></section>' : ''}
       ${confiees}
       <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button>${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait"><button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span></div></li>`).join('')}</ul>` : ''}</section>`);
   }
   function tcForm(t) {
-    return `<div class="tc-f"><input name="titre" placeholder="Nouvelle tâche…" value="${esc(t.titre || '')}" required><input type="date" name="date" value="${esc(t.date || '')}" aria-label="Jour"><input type="time" name="heure" value="${esc(t.heure || '')}" aria-label="Heure"><select name="repete" aria-label="Répétition">${TC_REP.map(([k, l]) => `<option value="${k}"${(t.repete || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select name="priorite" aria-label="Priorité">${[[4, 'Normale'], [3, 'Moyenne'], [2, 'Haute'], [1, 'Urgente']].map(([k, l]) => `<option value="${k}"${+(t.priorite || 4) === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${!t.id && (TC.eq || []).length ? `<select name="pour" aria-label="Pour qui">${[['', 'Pour moi'], ...TC.eq.map(u => [u.id, 'Pour ' + u.nom])].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select><label class="tc-smspour"><input type="checkbox" name="smsPour" value="1"> 📱 SMS à la personne</label>` : ''}${t.id ? `<button type="button" class="btn sm" data-tc-sauve="${esc(t.id)}">Enregistrer</button><button type="button" class="lnk" data-tc-annule>Annuler</button><button type="button" class="lnk err" data-tc-efface="${esc(t.id)}">🗑 Effacer</button>` : '<button class="btn">＋ Ajouter</button>'}</div>${t.id ? `<input name="note" placeholder="Précision (facultatif)" value="${esc(t.note || '')}">` : ''}`;
+    return `<div class="tc-f"><input name="titre" placeholder="Nouvelle tâche…" value="${esc(t.titre || '')}" required><input type="date" name="date" value="${esc(t.date || '')}" aria-label="Jour"><input type="time" name="heure" value="${esc(t.heure || '')}" aria-label="Heure"><select name="repete" aria-label="Répétition">${TC_REP.map(([k, l]) => `<option value="${k}"${(t.repete || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select name="priorite" aria-label="Priorité">${[[4, 'Normale'], [3, 'Moyenne'], [2, 'Haute'], [1, 'Urgente']].map(([k, l]) => `<option value="${k}"${+(t.priorite || 4) === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${!t.id && (TC.eq || []).length ? `<select name="pour" aria-label="Pour qui">${[['', 'Pour moi'], ...TC.eq.map(u => [u.id, 'Pour ' + u.nom])].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select><label class="tc-smspour"><input type="checkbox" name="smsPour" value="1"> 📱 SMS à la personne</label>` : ''}<label class="tc-smspour"><input type="checkbox" name="todo"${t.id ? (t.todo ? ' checked' : '') : TC.filtre === 'todo' ? ' checked' : ''}> 📝 Ma to-do list</label>${t.id ? `<button type="button" class="btn sm" data-tc-sauve="${esc(t.id)}">Enregistrer</button><button type="button" class="lnk" data-tc-annule>Annuler</button><button type="button" class="lnk err" data-tc-efface="${esc(t.id)}">🗑 Effacer</button>` : '<button class="btn">＋ Ajouter</button>'}</div>${t.id ? `<input name="note" placeholder="Précision (facultatif)" value="${esc(t.note || '')}">` : ''}`;
   }
-  const tcLire = box => { const o = {}; box.querySelectorAll('[name]').forEach(el => { o[el.name] = el.value; }); return o; };
+  const tcLire = box => { const o = {}; box.querySelectorAll('[name]').forEach(el => { o[el.name] = el.type === 'checkbox' ? el.checked : el.value; }); return o; };
   const tcRedess = () => { $('.content').innerHTML = tachesHtml(); taches.after(); };
   taches.after = () => {
     const c = $('.content');
     $('[data-tc-ajout]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
-      try { const o = tcLire(e.target); const smsPour = !!e.target.querySelector('[name=smsPour]')?.checked; delete o.smsPour; const r = await api(A + '/taches', { method: 'POST', body: { ...o, sms: o.pour ? smsPour : $('[data-tc-sms]').checked } }); toast(o.pour ? `Tâche envoyée à ${r.pour?.nom || ''}${r.smsEnvoye || r.mailEnvoye ? ', prévenu(e) par ' + [r.smsEnvoye && 'SMS', r.mailEnvoye && 'e-mail'].filter(Boolean).join(' et ') : ''}.` : 'Tâche ajoutée.'); render(); } catch (err) { toast(err.message, true); }
+      try { const o = tcLire(e.target); const smsPour = !!e.target.querySelector('[name=smsPour]')?.checked; delete o.smsPour; if (o.pour) delete o.todo; const r = await api(A + '/taches', { method: 'POST', body: { ...o, sms: o.pour ? smsPour : $('[data-tc-sms]').checked } }); toast(o.pour ? `Tâche envoyée à ${r.pour?.nom || ''}${r.smsEnvoye || r.mailEnvoye ? ', prévenu(e) par ' + [r.smsEnvoye && 'SMS', r.mailEnvoye && 'e-mail'].filter(Boolean).join(' et ') : ''}.` : 'Tâche ajoutée.'); render(); } catch (err) { toast(err.message, true); }
     });
     c.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -934,6 +946,7 @@
         if (b.dataset.tcSauve) { await api(A + '/taches/' + b.dataset.tcSauve, { method: 'PUT', body: tcLire(b.closest('.tc-l')) }); TC.edit = ''; toast('Enregistré.'); return render(); }
         if (b.dataset.tcEfface) { if (!confirm('Effacer cette tâche ?')) return; await api(A + '/taches/' + b.dataset.tcEfface + '/effacer', { method: 'POST', body: {} }); TC.edit = ''; return render(); }
         if (b.dataset.tcRetirer) { if (!confirm('Retirer cette tâche ? Elle disparaît aussi de la liste de la personne.')) return; await api(A + '/taches/' + b.dataset.tcRetirer + '/effacer', { method: 'POST', body: {} }); toast('Tâche retirée.'); return render(); }
+        if (b.dataset.tcFiltre != null) { TC.filtre = b.dataset.tcFiltre; return tcRedess(); }
         if (b.matches('[data-tc-faits]')) { TC.faits = !TC.faits; return tcRedess(); }
         if (b.matches('[data-tc-voir-imp]')) { TC.voirImport = !TC.voirImport; TC.imp = null; return tcRedess(); }
         if (b.matches('[data-tc-imp-fermer]')) { TC.voirImport = false; return tcRedess(); }
@@ -953,7 +966,7 @@
         }
         if (b.matches('[data-tc-imp-ok]')) {
           const choisies = TC.imp.filter((t, i) => $(`[data-tc-imp="${i}"]`)?.checked);
-          const r = await api(A + '/taches', { method: 'POST', body: { taches: choisies.map(t => ({ ...t, sms: $('[data-tc-sms]')?.checked !== false })) } });
+          const r = await api(A + '/taches', { method: 'POST', body: { taches: choisies.map(t => ({ ...t, todo: true, sms: $('[data-tc-sms]')?.checked !== false })) } });
           toast(`${r.n} tâche${r.n > 1 ? 's' : ''} ajoutée${r.n > 1 ? 's' : ''}.`); TC.imp = null; TC.voirImport = false; return render();
         }
       } catch (err) { toast(err.message, true); b.disabled = false; }

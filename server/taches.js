@@ -57,11 +57,15 @@ function propre(b = {}, avant = {}) {
   if ('priorite' in b) t.priorite = [1, 2, 3, 4].includes(+b.priorite) ? +b.priorite : 4;
   if ('projet' in b) t.projet = str(b.projet, 80);
   if ('sms' in b) t.sms = b.sms !== false;
+  if ('todo' in b) t.todo = b.todo === true || b.todo === 'true' || b.todo === 1; /* « 📝 Ma to-do list » (Jean-Luc 2026-12-14) */
   if (!t.date) t.heure = '';
   return t;
 }
 
 /* ---------- Google Agenda (iCal) : lecture simple, avec les répétitions courantes ---------- */
+/* « 📝 Ma to-do list » : cochée à la main, par Barbara (« mets-la dans ma to-do list ») ou venue de Todoist */
+const estTodo = t => (typeof t.todo === 'boolean' ? t.todo : !!(t.todoistId || t.par === 'Todoist'));
+
 function deplier(txt) { return String(txt || '').replace(/\r?\n[ \t]/g, ''); }
 const icsTexte = v => String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
 /* DTSTART;TZID=Europe/Paris:20261211T090000 | DTSTART:20261211T080000Z | DTSTART;VALUE=DATE:20261211 → { ms, jour, heure, journee } */
@@ -279,7 +283,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       if (!t.titre) continue;
       const cle = cleTitre(t.titre) + '|' + (t.date || '');
       if (ids.has(String(it.id)) || vus.has(cle)) { deja++; continue; }
-      Object.assign(t, { id: 't_' + rid(8), uid, todoistId: String(it.id), sms: regl?.sms !== false, fait: false, createdAt: new Date().toISOString(), par: 'Todoist' });
+      Object.assign(t, { id: 't_' + rid(8), uid, todoistId: String(it.id), todo: true, sms: regl?.sms !== false, fait: false, createdAt: new Date().toISOString(), par: 'Todoist' });
       await store.set('taches/' + t.id, t);
       ids.add(t.todoistId); vus.add(cle); crees.push(t);
     }
@@ -310,7 +314,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);
       const u = await store.get('_users/' + req.ctx.uid);
-      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => (t.deNom ? { ...t, confiee: phraseConfiee(t) } : t)).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => ({ ...t, todo: estTodo(t), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
     /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
     A.get('/taches/equipe', wrap(async (req, res) => {
@@ -441,4 +445,4 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
   return { routes, tour, tourTodoist, importerTodoist, mes, google, equipe, confier, lireIcs, parisMs, jourParis };
 }
 
-module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs, phraseConfiee, quandParis, depuisTodoist, repeteTodoist, dueTodoist };
+module.exports = { estTodo, createTaches, lireIcs, promptImport, suivante, parisMs, phraseConfiee, quandParis, depuisTodoist, repeteTodoist, dueTodoist };
