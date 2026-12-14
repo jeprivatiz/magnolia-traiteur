@@ -85,7 +85,7 @@
   }
   /* couleurs du planning (Jean-Luc et Stéphanie, 2026-12-14), modifiables dans le planning (« 🎨 Couleurs ») */
   const COULEURS = [
-    ['livraison', '🚚 Livraison', '#e07b00'],
+    ['livraison', '🚚 Livraison', '#1e7d45'],
     ['retrait', '♻ Récupération', '#c0281c'],
     ['prestation', '🍽 Prestation', '#2b5d95'],
     ['cc', '🛍 Click & Collect', '#7b3fb5'],

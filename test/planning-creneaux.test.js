@@ -75,5 +75,5 @@ test('heure par heure : prestations simultanées côte à côte, passage de minu
   assert.deepStrictEqual(o, { a: [0, 2], b: [1, 2], c: [1, 2], d: [0, 1] });
   const M = MC.morceauxJour({ date: '2026-12-31', heure: '20:00', heureFin: '02:30' }, 'prestation');
   assert.deepStrictEqual(M.map(m => [m.date, m.d, m.f, m.suite]), [['2026-12-31', 1200, 1440, false], ['2027-01-01', 0, 150, true]]);
-  assert.strictEqual(MC.COULEURS.find(c => c[0] === 'livraison')[2], '#e07b00');
+  assert.strictEqual(MC.COULEURS.find(c => c[0] === 'livraison')[2], '#1e7d45');
 });
