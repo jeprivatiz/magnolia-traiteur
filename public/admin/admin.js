@@ -3925,6 +3925,7 @@
         ${rpForm()}
         ${rpQui(r)}
         <div class="row"><button type="button" class="btn vt-or" data-rpnew="1">📲 Créer et envoyer le lien par SMS</button><button type="button" class="btn ghost" data-rpnew="0">💾 Créer sans envoyer de SMS</button><span class="muted sm">Pas besoin de compte : un serveur, un régisseur ou un intervenant extérieur peut le faire.</span></div></section>
+      ${(r.effaces || []).map(x => `<section class="box rp-remet"><h2>♻️ ${x.n} reportage${x.n > 1 ? 's' : ''} photo effacé${x.n > 1 ? 's' : ''} par « Repartir de zéro » le ${esc(dateFr(x.at.slice(0, 10)))}</h2><p class="muted sm">Ils peuvent être remis tels quels, avec leurs photos. Les devis et demandes de test restent effacés. Désormais, « Repartir de zéro » ne touche plus aux reportages photo.</p><div class="row"><button type="button" class="btn vt-or" data-rpremet="${esc(x.lot)}">♻️ Remettre ${x.n > 1 ? 'ces ' + x.n + ' reportages' : 'ce reportage'}</button></div></section>`).join('')}
       ${rpListe('⏳ Reportages en cours', 'rp-cours', L.filter(x => x.enCours), 'Aucun reportage en cours.', 'à venir compris')}
       ${rpListe('🕘 Historique des reportages', 'rp-hist', L.filter(x => !x.enCours), 'Aucun reportage terminé pour l’instant.')}
       <section class="box rp-tous"><h2>📲 Reçoivent toutes les photos à la fin de chaque reportage</h2>
@@ -3956,6 +3957,8 @@
     const rpCoches = () => $$('[data-rpck]:checked').map(c => c.dataset.rpck);
     const rpMajDel = () => { const n = rpCoches().length; $$('[data-rpdelck]').forEach(b => { b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n > 1 ? 'les ' + n + ' reportages cochés' : 'le reportage coché'}` : '🗑 Effacer les reportages cochés'; b.classList.toggle('rp-delon', !!n); }); };
     $$('[data-rpck]').forEach(c => c.addEventListener('change', rpMajDel));
+    /* remettre les reportages effacés par « Repartir de zéro » (Jean-Luc, 2026-12-14) */
+    $$('[data-rpremet]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(`${A}/remise-a-zero/${encodeURIComponent(b.dataset.rpremet)}/remettre-reportages`, { method: 'POST' }); toast(`${x.remis} reportage${x.remis > 1 ? 's' : ''} remis.`); render(); } catch (err) { b.disabled = false; toast(err.message, true); } }));
     $$('[data-rpdelck]').forEach(b => b.addEventListener('click', async () => {
       const ids = rpCoches(); if (!ids.length) return;
       if (!confirm(`Effacer ${ids.length > 1 ? 'ces ' + ids.length + ' reportages' : 'ce reportage'} ? Les photos reçues restent dans la Médiathèque. Les bons de commande ne sont pas touchés.`)) return;

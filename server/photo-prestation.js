@@ -325,7 +325,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const [rec, bon, dv] = await Promise.all([store.get(COL + '/' + id), store.get('prepas/' + id), store.get('devis/' + id)]);
     /* reportage photo SANS bon de commande (Jean-Luc, 2026-12-09 : prestation de dernière minute, visite d'un client ou d'un traiteur) :
        les infos tapées dans l'écran Reportage photo (rec.libre) tiennent lieu de bon */
-    const b = bon || (rec?.libre ? bonLibre(rec.libre) : { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} });
+    const b = bon || (rec?.libre ? bonLibre(rec.libre) : !dv && rec?.bonArchive ? rec.bonArchive /* bon et devis effacés par « Repartir de zéro » (2026-12-14) */ : { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} });
     return { rec, bon: b, devis: dv };
   }
   const equipe = async () => { const L = []; for (const { data: u } of await store.list('_users')) { const n = u?.name || [u?.prenom, u?.nomFamille].filter(Boolean).join(' '); if (u && n && u.portable && !u.stockSeul && !L.some(g => g.nom === n)) L.push({ nom: n, tel: u.portable, role: 'Équipe' }); } return L; };
@@ -463,7 +463,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     /* historique (Jean-Luc, 2026-12-10) : le plus récent en haut, le même jour par heure */
     L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (minutesHeure(b.heure) ?? -1) - (minutesHeure(a.heure) ?? -1));
     const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
-    noStore(res).json({ liste: L, smsTous: await smsTous(), photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
+    noStore(res).json({ liste: L, effaces: req.ctx.droits?.admin ? await require('./remise-zero').reportagesEffaces(store) : [], smsTous: await smsTous(), photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
   }));
 
   /* nouveau reportage photo sans bon de commande ni devis : id « rp-… » */
