@@ -61,6 +61,12 @@ test('Mes tâches : ajout, chacun les siennes, répétition, import, rappel SMS'
     const romain = session();
     await romain('/api/auth/login', { method: 'POST', body: { email: 'romain@magnolia.test', password: 'mot-de-passe-3-essai' } });
     assert.equal((await romain('/api/admin/taches')).j.taches.length, 0);
+    /* pastille du menu : nombre de tâches pas faites, chacun les siennes */
+    assert.equal((await chef('/api/admin/taches/compte')).j.aFaire, 4);
+    assert.equal((await romain('/api/admin/taches/compte')).j.aFaire, 0);
+    await chef('/api/admin/taches/' + a.j.taches.find(t => t.titre === 'Rappeler Martine').id + '/fait', { method: 'POST', body: { fait: true } });
+    assert.equal((await chef('/api/admin/taches/compte')).j.aFaire, 3);
+    await chef('/api/admin/taches/' + a.j.taches.find(t => t.titre === 'Rappeler Martine').id + '/fait', { method: 'POST', body: { fait: false } });
     assert.equal((await romain('/api/admin/taches/' + a.j.taches[0].id + '/fait', { method: 'POST', body: {} })).status, 404);
     /* rappel SMS à l'heure dite, une seule fois */
     const n = await app.locals.taches.tour(T.parisMs('2026-12-11', '09:05'));

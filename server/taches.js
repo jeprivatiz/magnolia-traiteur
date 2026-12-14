@@ -301,6 +301,11 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
   }
 
   function routes(A, { sameSite, json, wrap }) {
+    /* pastille du menu « Mes tâches » : nombre de tâches pas encore faites (Jean-Luc 2026-12-14) */
+    A.get('/taches/compte', wrap(async (req, res) => {
+      const l = await mes(req.ctx.uid);
+      res.set('Cache-Control', 'no-store').json({ aFaire: l.filter(t => !t.fait).length });
+    }));
     A.get('/taches', wrap(async (req, res) => {
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);

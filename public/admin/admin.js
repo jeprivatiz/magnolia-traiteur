@@ -212,7 +212,7 @@
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -268,6 +268,7 @@
     if (!cache.sources) await chargerSources();
     if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
+    tcCompteur(); /* pastille « Mes tâches », remise à jour à chaque écran */
     if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
@@ -881,6 +882,7 @@
   }
   function tachesHtml() {
     const d = TC.d, auj = d.aujourdhui, l = d.taches.filter(t => !t.fait);
+    tcPastille(l.length);
     const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}" data-tc="${esc(t.id)}"><button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t"><b>${esc(t.titre)}</b>${t.deNom ? `<em class="tc-de">📥 ${esc(t.confiee || 'Confiée par ' + t.deNom)}</em>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span></div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
     const groupe = (titre, liste, cls = '') => liste.length ? `<section class="box tc-g ${cls}"><h2>${titre} <small>${liste.length}</small></h2><ul class="tc-liste">${liste.map(ligne).join('')}</ul></section>` : '';
     const retard = l.filter(t => t.date && t.date < auj), ajd = l.filter(t => t.date === auj), plus = l.filter(t => t.date > auj), sans = l.filter(t => !t.date);
@@ -3966,6 +3968,8 @@
   const bxStatut = (t, S) => `<span class="pill" style="${BX_ST_C[t.statut] || ''}">${esc((S || {})[t.statut] || t.statut || '')}</span>`;
   const bxExcl = t => t.suspens ? `<span class="bx-excl" title="${esc(t.raison || 'En suspens : personne n’a encore répondu')}">!</span>` : '';
   const bxTaille = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((n || 0) / 1024)) + ' Ko';
+  function tcPastille(n) { cache.tachesNb = n; $$('#side .chip[data-tab=taches] span').forEach(x => { x.textContent = n || ''; }); }
+  async function tcCompteur() { try { tcPastille((await api(A + '/taches/compte')).aFaire); } catch { /* */ } }
   async function bxCompteur() { try { const c = await api(A + '/boite/compte'); cache.boiteSuspens = c.suspens; $$('#side .chip[data-tab=boite] span').forEach(x => { x.textContent = c.suspens || ''; }); } catch { /* */ } }
   async function bxEquipe() { if (!cache.equipe) cache.equipe = (await api(A + '/actions/equipe').catch(() => [])).filter(u => !u.desactive); return commerciaux(); }
   const bxPeriode = () => {
