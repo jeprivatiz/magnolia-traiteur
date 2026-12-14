@@ -7604,7 +7604,44 @@
     }
     return `<div class="cal per${sem ? ' sem' : ''}"><div class="per-in"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div></div>`;
   }
+  /* Planning des prestations « Matin · Midi · Soir » (Jean-Luc, 2026-12-14) : une semaine, une colonne par jour, trois créneaux ;
+     les prestations qui se chevauchent sont signalées (orange), en rouge si une même personne est sur les deux.
+     Sur iPhone : un jour sous l'autre, chaque jour avec ses trois créneaux. Règles dans public/js/planning-creneaux.js */
+  function plMms(items, lundi, today) {
+    const MC = window.MGCreneaux, jours = Array.from({ length: 7 }, (_, i) => decaleJ(lundi, i)), dim = jours[6];
+    const L = items.filter(x => x.date >= lundi && x.date <= dim);
+    const chev = MC.chevauchements(L, genrePlanning), conflit = new Map();
+    chev.forEach((c, i) => [c.a, c.b].forEach(x => { const o = conflit.get(x) || { n: 0, grave: false, avec: [] }; o.n++; o.grave = o.grave || c.grave; o.avec.push(i); conflit.set(x, o); }));
+    const tPur = x => String(x.motif || x.titre || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, '').trim();
+    const hc = h => String(h || '').replace(/^0(\d)/, '$1').replace(/:00$/, ' h').replace(':', ' h ');
+    const heures = x => x.heure ? `${hc(x.heure)}${x.heureFin ? ' – ' + hc(x.heureFin) : ''}` : '';
+    /* titre Teamleader « **REGI + 3 SERV //CLIENT// détail » : le client en gras, l'équipe et le détail dessous */
+    const morceaux = x => { const t = tPur(x).replace(/^\*+\s*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t); return m ? { client: m[2].trim(), code: m[1].trim(), suite: m[3].trim() } : { client: t, code: '', suite: '' }; };
+    const cases = {}; /* date|créneau → lignes */
+    for (const x of L) { const cr = MC.creneauxDe(x, genrePlanning(x)); (cr.length ? cr : ['sans']).forEach((k, i) => { (cases[x.date + '|' + k] ||= []).push({ x, suite: i > 0 }); }); }
+    Object.values(cases).forEach(v => v.sort((a, b) => (a.x.heure || '').localeCompare(b.x.heure || '')));
+    const carte = ({ x, suite }) => { const c = conflit.get(x), g = genrePlanning(x);
+      return `<a href="${x.lien}" class="mms-e pl-${g}${c ? (c.grave ? ' grave' : ' chev') : ''}${suite ? ' suite' : ''}" title="${esc(tPur(x))}">${heures(x) ? `<b class="mms-h">${suite ? '↳ suite · ' : ''}${esc(heures(x))}</b>` : ''}${(() => { const o = morceaux(x); return `<span class="mms-t">${esc(o.client)}</span>${o.code || o.suite ? `<span class="mms-d">${esc([o.code, o.suite].filter(Boolean).join(' · '))}</span>` : ''}`; })()}${x.lieu ? `<small>📍 ${esc(x.lieu)}</small>` : ''}${(x.participants || []).length ? `<small>👥 ${esc(x.participants.join(', '))}</small>` : ''}${c ? `<em class="mms-badge">⚠ chevauchement${c.grave ? ' · même équipe' : ''}</em>` : ''}</a>`; };
+    const cellule = (j, k) => { const v = cases[j + '|' + k] || [], n = v.length, nc = v.filter(o => conflit.has(o.x)).length;
+      return `<div class="mms-c n${Math.min(n, 3)}${nc ? ' chev' : ''}${j === today ? ' today' : ''}">${n ? v.map(carte).join('') : '<span class="mms-vide">—</span>'}</div>`; };
+    const sans = jours.some(j => cases[j + '|sans']), CR = [...MC.CRENEAUX, ...(sans ? [{ k: 'sans', lab: 'Heure ?', ico: '❔', aide: 'heure non précisée' }] : [])];
+    const nbJour = j => L.filter(x => x.date === j).length, nbChevJour = j => chev.filter(c => c.date === j).length;
+    const lj = (j, f) => dateFr(j, f);
+    /* récapitulatif de la semaine : charge par créneau + liste des chevauchements */
+    const charge = MC.CRENEAUX.map(c => `<span class="mms-ch">${c.ico} ${c.lab} <b>${jours.reduce((s, j) => s + (cases[j + '|' + c.k] || []).filter(o => !o.suite).length, 0)}</b></span>`).join('');
+    const recap = `<section class="box mms-recap${chev.length ? ' alerte' : ''}">
+      <p class="mms-sem"><a class="btn ghost sm" href="#" data-plsem="-7" aria-label="Semaine précédente">←</a> <b>Semaine du ${esc(lj(lundi, { day: 'numeric', month: 'long' }))} au ${esc(lj(dim, { day: 'numeric', month: 'long', year: 'numeric' }))}</b> <a class="btn ghost sm" href="#" data-plsem="7" aria-label="Semaine suivante">→</a>${lundi !== MC.lundiDe(today) ? ' <a class="btn ghost sm" href="#" data-plsem="0">Cette semaine</a>' : ''}</p>
+      <p class="mms-charge"><span class="mms-ch tot">📋 <b>${L.length}</b> ligne${L.length > 1 ? 's' : ''}</span>${charge}</p>
+      ${chev.length ? `<div class="mms-liste"><p class="mms-titre">⚠ <b>${chev.length} chevauchement${chev.length > 1 ? 's' : ''}</b> cette semaine${chev.some(c => c.grave) ? ` dont <b class="rouge">${chev.filter(c => c.grave).length} avec la même personne</b>` : ''} :</p><ul>${chev.map(c => `<li class="${c.grave ? 'grave' : ''}"><b>${esc(lj(c.date, { weekday: 'long', day: 'numeric', month: 'short' }))}</b>, vers ${esc(MC.hhmm(c.de))} : <a href="${c.a.lien}">${esc(morceaux(c.a).client)}</a> <span class="muted">(${esc(heures(c.a))})</span> ↔ <a href="${c.b.lien}">${esc(morceaux(c.b).client)}</a> <span class="muted">(${esc(heures(c.b))})</span>${c.grave ? ` — <b>même équipe : ${esc(c.personnes.join(', '))}</b>` : ''}${c.estimee ? ' <small class="muted">(heure de fin non précisée, estimée)</small>' : ''}</li>`).join('')}</ul></div>` : '<p class="mms-ok">✓ Aucun chevauchement cette semaine.</p>'}
+      <p class="muted sm">Matin = avant 11 h 30 · Midi = 11 h 30 – 16 h · Soir = à partir de 16 h. Une prestation qui couvre deux créneaux apparaît dans les deux (« ↳ suite »). Sans heure de fin, on compte 4 h pour une prestation, 1 h pour une livraison ou un retrait. Les tâches internes ne comptent pas dans les chevauchements.</p></section>`;
+    const tete = j => `<div class="mms-j${j === today ? ' today' : ''}${nbChevJour(j) ? ' chev' : ''}"><b>${esc(lj(j, { weekday: 'short' }).replace('.', ''))}</b> ${esc(lj(j, { day: 'numeric', month: 'short' }))}<small>${nbJour(j) ? nbJour(j) + ' ligne' + (nbJour(j) > 1 ? 's' : '') : 'libre'}${nbChevJour(j) ? ` · ⚠ ${nbChevJour(j)}` : ''}</small></div>`;
+    const grille = `<div class="mms mms-ordi"><div class="mms-g"><div class="mms-coin"></div>${jours.map(tete).join('')}${CR.map(c => `<div class="mms-cr cr-${c.k}"><b>${c.ico} ${c.lab}</b><small>${esc(c.aide)}</small></div>${jours.map(j => cellule(j, c.k)).join('')}`).join('')}</div></div>`;
+    /* iPhone : un jour par carte, ses 3 créneaux dessous (jours vides repliés en une ligne) */
+    const tel = `<div class="mms mms-tel">${jours.map(j => nbJour(j) ? `<section class="mms-jour${j === today ? ' today' : ''}${nbChevJour(j) ? ' chev' : ''}">${tete(j)}${CR.filter(c => (cases[j + '|' + c.k] || []).length).map(c => `<div class="mms-ligne cr-${c.k}"><div class="mms-cr"><b>${c.ico} ${c.lab}</b></div>${cellule(j, c.k)}</div>`).join('')}</section>` : `<p class="mms-libre${j === today ? ' today' : ''}">${esc(lj(j, { weekday: 'long', day: 'numeric', month: 'short' }))} : libre</p>`).join('')}</div>`;
+    return recap + grille + tel;
+  }
   const estSemaine = (du, au) => !!(du && au) && new Date(du + 'T12:00').getDay() === 1 && Math.round((new Date(au + 'T12:00') - new Date(du + 'T12:00')) / 864e5) === 6;
+  const jLoc = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const decaleJ = (j, n) => { const d = new Date(j + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   async function agenda(id, rdvId) {
     /* lien ouvert par Barbara (« montre-moi ma semaine ») : #/agenda/p/2026-12-07_2026-12-13 → période choisie, affichée en grille */
@@ -7620,7 +7657,7 @@
     const qui = mem.get('mg_commercial') || '', noms = commerciaux();
     /* Planning des prestations (Jean-Luc, 2026-12-11 : comme le calendrier commun de Teamleader) = page #/planning ; l'Agenda garde tout, avec un filtre */
     const enPl = /^#\/planning/.test(location.hash), AG = enPl ? '#/planning/' : '#/agenda/';
-    const cal = enPl ? 'planning' : '', vue = mem.get('mg_agvue') || (matchMedia('(max-width: 700px)').matches ? 'liste' : 'mois'); /* sur téléphone, la liste se lit mieux que la grille */
+    const cal = enPl ? 'planning' : '', vue = (enPl ? mem.get('mg_plvue') || 'mms' : '') || mem.get('mg_agvue') || (matchMedia('(max-width: 700px)').matches ? 'liste' : 'mois'); /* Planning : Matin · Midi · Soir par défaut (Jean-Luc, 2026-12-14) */ /* sur téléphone, la liste se lit mieux que la grille */
     if (enPl) tous.forEach(x => { if (x.lien) x.lien = x.lien.replace('#/agenda/', '#/planning/'); });
     const CK = enPl ? 'mg_plcrit' : 'mg_agcrit', RK = enPl ? 'mg_plrub' : 'mg_agrub', crit = memJ(CK, {}), rubs = memJ(RK, []), rubsDispo = RUB_AG.filter(([k]) => !enPl || GENRES_PL.some(([g]) => g === k));
     const periode = !!(crit.du || crit.au), perListe = sessionStorage.getItem('mg_agperliste') === '1', grilleP = !!(crit.du && crit.au && crit.du !== crit.au) && !perListe && new Date(crit.au) - new Date(crit.du) <= 400 * 864e5, semP = estSemaine(crit.du, crit.au), dansPer = x => (!crit.du || x.date >= crit.du) && (!crit.au || x.date <= crit.au);
@@ -7628,6 +7665,13 @@
     const items = tous.filter(x => !cal || (cal === 'planning' ? estPlanning(x) : !estPlanning(x))).filter(critOk).filter(x => !qui || (qui === '—' ? !(x.commerciaux?.length || x.commercial) : x.commerciaux ? !x.commerciaux.length || x.commerciaux.includes(qui) : x.type === 'evenement' ? !x.commercial || x.commercial === qui : true));
     const base = id ? new Date(id + '-01T12:00') : new Date();
     const y = base.getFullYear(), m = base.getMonth();
+    /* semaine affichée en Matin · Midi · Soir : gardée en mémoire ; changer de mois (← →, liste des mois) va à la 1re semaine de ce mois */
+    const mms = enPl && vue === 'mms' && !periode;
+    let lundiP = mem.get('mg_plsem') || '';
+    if (mms) { const jA = jLoc(new Date()), LD = window.MGCreneaux.lundiDe;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(lundiP)) lundiP = LD(jA);
+      if (id && lundiP.slice(0, 7) !== id && decaleJ(lundiP, 6).slice(0, 7) !== id) lundiP = LD(id === jA.slice(0, 7) ? jA : id + '-01');
+      mem.set('mg_plsem', lundiP); }
     const first = new Date(y, m, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
     const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const ym = (yy, mm) => { const d = new Date(yy, mm, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -7660,10 +7704,10 @@
         <div class="ag-filtres">${PL_CRIT.map(c => `<label>${esc(c.lab)}<input data-plcrit="${c.k}" value="${esc(crit[c.k] || '')}" placeholder="client, lieu, serveur…"></label>`).join('')}<label>Du<input type="date" data-plcrit="du" value="${esc(crit.du || '')}"></label><label>Au<input type="date" data-plcrit="au" value="${esc(crit.au || '')}"${crit.du ? ` min="${esc(crit.du)}"` : ''}></label></div>
         <div class="ag-raccs">${PERIODES_AG.map(([k, l]) => { const [d, f] = k ? periodeAg(k) : ['', '']; return `<button type="button" class="ag-racc${(crit.du || '') === d && (crit.au || '') === f ? ' on' : ''}" data-agper="${k}">${l}</button>`; }).join('')}</div>
         <div class="ag-filtres">
-        <label>Affichage<span class="ag-seg"><button type="button" class="btn sm${!periode && vue === 'mois' ? '' : ' ghost'}" data-agvue="mois">📅 Mois</button><button type="button" class="btn sm${semP ? '' : ' ghost'}" data-agvue="semaine">🗓 Semaine</button><button type="button" class="btn sm${!periode && vue === 'liste' ? '' : ' ghost'}" data-agvue="liste">☰ Liste</button></span></label>${Object.values(crit).some(Boolean) || rubs.length ? '<button type="button" class="btn ghost sm" data-plraz>✕ Tout afficher</button>' : ''}</div>
+        <label>Affichage<span class="ag-seg">${enPl ? `<button type="button" class="btn sm${mms ? '' : ' ghost'}" data-agvue="mms">🕒 Matin · Midi · Soir</button>` : ''}<button type="button" class="btn sm${!periode && vue === 'mois' ? '' : ' ghost'}" data-agvue="mois">📅 Mois</button><button type="button" class="btn sm${semP ? '' : ' ghost'}" data-agvue="semaine">🗓 Semaine</button><button type="button" class="btn sm${!periode && vue === 'liste' ? '' : ' ghost'}" data-agvue="liste">☰ Liste</button></span></label>${Object.values(crit).some(Boolean) || rubs.length ? '<button type="button" class="btn ghost sm" data-plraz>✕ Tout afficher</button>' : ''}</div>
         <p class="muted sm ag-compte">${periode ? (grilleP ? 'Période choisie : une colonne par jour ci-dessous.' : 'Période choisie : résultat en liste ci-dessous.') : items.filter(x => String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`).length + ' ligne(s) en ' + first.toLocaleDateString('fr-FR', { month: 'long' })}${enPl ? ` · ${items.filter(x => x.date >= today).length} à venir au total · <a href="#/agenda">voir tout l’agenda</a>` : ''}</p></div>
       ${agIsole(rubs, items, periode, y, m, first, AG)}
-      ${periode ? `<p class="ag-periode">${semP ? `<a class="btn ghost sm" href="#" data-agsem="-7" aria-label="Semaine précédente">←</a> ` : ''}📆 ${crit.du ? 'Du ' + esc(dateFr(crit.du, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })) : 'Jusqu’'}${crit.au ? (crit.du ? ' au ' : 'au ') + esc(dateFr(crit.au, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })) : ' (sans fin)'} : <b>${items.length}</b> ligne${items.length > 1 ? 's' : ''}${semP ? ` <a class="btn ghost sm" href="#" data-agsem="7" aria-label="Semaine suivante">→</a>` : ''}${grilleP || perListe ? ` <button type="button" class="btn ghost sm" data-agperl>${perListe ? '▦ En colonnes' : '☰ En liste'}</button>` : ''}</p>` + (grilleP ? agGrille(items, crit.du, crit.au, today) : agListe(items, first)) : vue === 'liste' ? agListe(items.filter(x => String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`), first) : `<div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>`}
+      ${periode ? `<p class="ag-periode">${semP ? `<a class="btn ghost sm" href="#" data-agsem="-7" aria-label="Semaine précédente">←</a> ` : ''}📆 ${crit.du ? 'Du ' + esc(dateFr(crit.du, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })) : 'Jusqu’'}${crit.au ? (crit.du ? ' au ' : 'au ') + esc(dateFr(crit.au, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })) : ' (sans fin)'} : <b>${items.length}</b> ligne${items.length > 1 ? 's' : ''}${semP ? ` <a class="btn ghost sm" href="#" data-agsem="7" aria-label="Semaine suivante">→</a>` : ''}${grilleP || perListe ? ` <button type="button" class="btn ghost sm" data-agperl>${perListe ? '▦ En colonnes' : '☰ En liste'}</button>` : ''}</p>` + (grilleP ? agGrille(items, crit.du, crit.au, today) : agListe(items, first)) : mms ? plMms(items, lundiP, today) : vue === 'liste' ? agListe(items.filter(x => String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`), first) : `<div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>`}
       <div class="cols"><section class="box"><h2>À venir</h2>${aVenir.length ? `<ul class="list">${aVenir.map(x => `<li><a href="${x.lien}"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b> ${esc(x.titre)}</a><small class="muted">${esc(x.detail || '')}</small></li>`).join('')}</ul>` : '<p class="muted">Rien de prévu.</p>'}</section>
       <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><label>Lieu<input name="lieu"></label><label class="check"><input type="checkbox" name="planning"${cal === 'planning' ? ' checked' : ''}> Dans le Planning des prestations (toute l’équipe)</label><button class="btn">Ajouter</button></form></section></div>
       ${agImportHtml(noms)}`);
@@ -7771,7 +7815,11 @@
     $('[data-plraz]')?.addEventListener('click', () => { mem.set(CKa, '{}'); mem.set(RKa, '[]'); render(); });
     /* Mois / Liste = le mois affiché (la période est retirée) ; Semaine = cette semaine en colonnes */
     document.querySelectorAll('[data-agvue]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.agvue, c0 = memJ(CKa, {}); sessionStorage.removeItem('mg_agperliste');
-      if (v === 'semaine') { const [du, au] = periodeAg('semaine'); mem.set(CKa, JSON.stringify({ ...c0, du, au })); } else { mem.set('mg_agvue', v); mem.set(CKa, JSON.stringify({ ...c0, du: '', au: '' })); } render(); }));
+      if (v === 'semaine') { const [du, au] = periodeAg('semaine'); mem.set(CKa, JSON.stringify({ ...c0, du, au })); } else { if (enPlA) mem.set('mg_plvue', v); if (v !== 'mms') mem.set('mg_agvue', v); mem.set(CKa, JSON.stringify({ ...c0, du: '', au: '' })); } render(); }));
+    /* Matin · Midi · Soir : semaine précédente / suivante / cette semaine (l'adresse suit le mois de la semaine) */
+    document.querySelectorAll('[data-plsem]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const n = +b.dataset.plsem, MC = window.MGCreneaux;
+      const l = n ? decaleJ(mem.get('mg_plsem') || MC.lundiDe(jLoc(new Date())), n) : MC.lundiDe(jLoc(new Date())), mo = decaleJ(l, 3).slice(0, 7);
+      mem.set('mg_plsem', l); history.replaceState(null, '', '#/planning/' + mo); render(); }));
     document.querySelectorAll('[data-agsem]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const c0 = memJ(CKa, {}), n = +b.dataset.agsem; mem.set(CKa, JSON.stringify({ ...c0, du: decaleJ(c0.du, n), au: decaleJ(c0.au, n) })); render(); }));
     $('[data-agperl]')?.addEventListener('click', () => { if (sessionStorage.getItem('mg_agperliste') === '1') sessionStorage.removeItem('mg_agperliste'); else sessionStorage.setItem('mg_agperliste', '1'); render(); });
     $('#rdv')?.addEventListener('submit', async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const { planning, ...g } = f; await api(A + '/rdv', { method: 'POST', body: { ...g, titre: (f.heure ? f.heure + ' · ' : '') + f.titre, motif: [f.titre, f.detail].filter(Boolean).join('\n'), statut: 'rdv', ...(planning ? { calendrier: 'Planning des PRESTATIONS', commerciaux: [] } : {}) } }); toast('Rendez-vous ajouté.'); render(); });
