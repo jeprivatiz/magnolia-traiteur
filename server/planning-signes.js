@@ -31,7 +31,7 @@ function prestationsSignees({ devis, bons, demandes, factures, estPlateaux = () 
     const motif = `${code} //${client}// ${quoi}`.trim();
     out.push({ id: 'devis-' + d.id, type: 'devisSigne', devisId: d.id, calendrier: 'Planning des PRESTATIONS', date, heure: debut, heureFin: fin,
       titre: (debut ? debut + ' · ' : '') + motif, motif, detail: [quoi, lieu ? '📍 ' + lieu : ''].filter(Boolean).join('\n'), lieu, participants: equipe, typeImport: plat ? 'Livraison' : 'Rendez-vous',
-      statut: 'signe', commerciaux: [], lien: '#/devis/' + d.id, ...((b.livreurs || [])[0]?.nom ? { livreurBon: { nom: s(b.livreurs[0].nom, 80), tel: s(b.livreurs[0].tel, 30) } } : {}) });
+      statut: 'signe', commerciaux: [], personnelBon: [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livreur']].flatMap(([k, r]) => (b[k] || []).filter(p => p?.nom).map(p => ({ role: r, nom: s(p.nom, 80), tel: s(p.tel, 30) }))), lien: '#/devis/' + d.id, ...((b.livreurs || [])[0]?.nom ? { livreurBon: { nom: s(b.livreurs[0].nom, 80), tel: s(b.livreurs[0].tel, 30) } } : {}) });
   }
   return out;
 }

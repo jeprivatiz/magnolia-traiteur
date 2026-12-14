@@ -66,7 +66,7 @@ test('devis signés dans le Planning dès la signature, jamais refusés/annulés
   assert.deepStrictEqual(L.map(x => x.devisId).sort(), ['a', 'b']);
   const a = L.find(x => x.devisId === 'a'), b = L.find(x => x.devisId === 'b');
   assert.strictEqual(a.date, '2027-06-12'); assert.strictEqual(a.heure, '19:00'); assert.match(a.calendrier, /prestation/i); assert.match(a.motif, /\/\/Sophie DURAND\/\//);
-  assert.strictEqual(b.heure, '12:30'); assert.strictEqual(b.heureFin, '15:00'); assert.deepStrictEqual(b.livreurBon, { nom: 'Karim BEN', tel: '0611223344' });
+  assert.strictEqual(b.heure, '12:30'); assert.strictEqual(b.heureFin, '15:00'); assert.deepStrictEqual(b.livreurBon, { nom: 'Karim BEN', tel: '0611223344' }); assert.deepStrictEqual(b.personnelBon, [{ role: 'Livreur', nom: 'Karim BEN', tel: '0611223344' }]); assert.deepStrictEqual(a.personnelBon, []);
 });
 
 test('heure par heure : prestations simultanées côte à côte, passage de minuit', () => {

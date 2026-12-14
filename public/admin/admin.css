@@ -6490,3 +6490,10 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .mms-recap.alerte { border-left-width: 3px; }
 .mms-alerte { border-left-width: 3px; }
 .pl-coulf[hidden] { display: none; }
+/* personnel sur la prestation, dans la fenêtre seulement (Jean-Luc, 2026-12-14) */
+.plh-pers { margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: #eef3f8; }
+.plh-pers.vide { background: #f3efe4; }
+.plh-pers p { margin: 0 0 4px; } .plh-pers ul { margin: 0; padding-left: 1.1em; line-height: 1.7; }
+.plh-pers a { color: #1e7d45; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.plh-role { display: inline-block; font-size: .75rem; font-weight: 700; color: #fff; background: #1d3b2f; border-radius: 999px; padding: 0 8px; }
+.plh-retour { margin: 0 0 8px; }
