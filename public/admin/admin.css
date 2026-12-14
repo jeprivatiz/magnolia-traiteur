@@ -6529,3 +6529,12 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .tc-fb small { opacity: .75; margin-left: 2px; }
 .tc-fb.on { background: var(--tc-c, #1f3d2b); color: #fff; }
 @media (prefers-color-scheme: dark) { .tc-t .tc-todo { background: #23384b; color: #bcd6ee; } .tc-fb { background: transparent; } }
+
+/* boîte d'arrivée de chaque e-mail (Boîte mail partagée, Jean-Luc 2026-12-14) */
+.bx-boite { display: inline-block; margin: 0 0 3px; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; border: 1px solid; }
+.bx-s .bx-boite { display: table; }
+.bx-boite0 { background: #e3f0e8; color: #1d4d35; border-color: #9cc5ad; }
+.bx-boite1 { background: #e4ecf8; color: #1f3f73; border-color: #a2b8de; }
+.bx-boite2 { background: #fbeedd; color: #7a4a10; border-color: #e3c08e; }
+.bx-boite3 { background: #f3e5f3; color: #5d2a5d; border-color: #cfa5cf; }
+.bx-arrive { margin: 4px 0 10px; font-size: .9rem; }
