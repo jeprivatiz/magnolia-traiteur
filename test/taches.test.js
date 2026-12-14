@@ -67,6 +67,17 @@ test('Mes tâches : ajout, chacun les siennes, répétition, import, rappel SMS'
     await chef('/api/admin/taches/' + a.j.taches.find(t => t.titre === 'Rappeler Martine').id + '/fait', { method: 'POST', body: { fait: true } });
     assert.equal((await chef('/api/admin/taches/compte')).j.aFaire, 3);
     await chef('/api/admin/taches/' + a.j.taches.find(t => t.titre === 'Rappeler Martine').id + '/fait', { method: 'POST', body: { fait: false } });
+    /* « 📝 Ma to-do list » : posée à l'ajout (Barbara), retirable, et les anciennes Todoist le sont d'office */
+    const td = await chef('/api/admin/taches', { method: 'POST', body: { titre: 'Commander les nappes', todo: true, par: 'barbara' } });
+    let lt = (await chef('/api/admin/taches')).j.taches;
+    assert.equal(lt.find(t => t.id === td.j.taches[0].id).todo, true);
+    assert.equal(lt.find(t => t.titre === 'Rappeler Martine').todo, false);
+    await chef('/api/admin/taches/' + td.j.taches[0].id, { method: 'PUT', body: { titre: 'Commander les nappes', todo: false } });
+    lt = (await chef('/api/admin/taches')).j.taches;
+    assert.equal(lt.find(t => t.id === td.j.taches[0].id).todo, false);
+    assert.equal(T.estTodo({ par: 'Todoist' }), true);
+    assert.equal(T.estTodo({ todoistId: '9', todo: false }), false);
+    await chef('/api/admin/taches/' + td.j.taches[0].id + '/effacer', { method: 'POST', body: {} });
     assert.equal((await romain('/api/admin/taches/' + a.j.taches[0].id + '/fait', { method: 'POST', body: {} })).status, 404);
     /* rappel SMS à l'heure dite, une seule fois */
     const n = await app.locals.taches.tour(T.parisMs('2026-12-11', '09:05'));

@@ -6520,3 +6520,12 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .plh-b.g-partenaire, .plh-s.g-partenaire { background: var(--pl-partenaire); }
 .plh-type { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .plh-type select { max-width: 100%; }
+/* Mes tâches : qui l'a envoyée, bien visible + « Ma to-do list » + tri (Jean-Luc 2026-12-14) */
+.tc-l.tc-recue { border-left: 5px solid var(--tc-c); padding-left: 10px; background: color-mix(in srgb, var(--tc-c) 6%, transparent); border-radius: 8px; }
+.tc-t .tc-par { display: inline-block; align-self: flex-start; background: var(--tc-c); color: #fff; font-weight: 700; font-size: .85rem; border-radius: 999px; padding: 2px 12px; margin: 0 6px 4px 0; }
+.tc-t .tc-todo { display: inline-block; align-self: flex-start; background: #e6eef6; color: #2b4a66; font-weight: 600; font-size: .8rem; border-radius: 999px; padding: 2px 10px; margin: 0 6px 4px 0; }
+.tc-filtres { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tc-fb { border: 1.5px solid var(--tc-c, #1f3d2b); color: var(--tc-c, #1f3d2b); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; }
+.tc-fb small { opacity: .75; margin-left: 2px; }
+.tc-fb.on { background: var(--tc-c, #1f3d2b); color: #fff; }
+@media (prefers-color-scheme: dark) { .tc-t .tc-todo { background: #23384b; color: #bcd6ee; } .tc-fb { background: transparent; } }
