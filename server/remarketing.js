@@ -98,6 +98,8 @@ function texteOffre(o, sms = false) {
   const min = o.minCents ? ` dès ${euros(o.minCents)} de commande` : '';
   if (o.type === 'pct') return `${moins}${String(o.valeur).replace('.', ',')} % sur votre commande${min}`;
   if (o.type === 'eur') return `${euros(o.valeur)} offerts sur votre commande${min}`;
+  /* cadeau (relance « Un an après », Jean-Luc 2026-12-14) : « une bouteille de champagne offerte pour toute commande à partir de 300 € » */
+  if (o.type === 'cadeau') return `${o.cadeau || 'un cadeau offert'}${o.minCents ? ` pour toute commande à partir de ${euros(o.minCents, { decimales: o.minCents % 100 !== 0 })}` : ''}`;
   return `la livraison offerte${min}`;
 }
 const nomOffre = o => o.type === 'pct' ? `Offre spéciale −${String(o.valeur).replace('.', ',')} %` : o.type === 'eur' ? `Offre spéciale ${euros(o.valeur)} offerts` : 'Livraison offerte (offre spéciale)';

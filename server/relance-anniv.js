@@ -180,7 +180,7 @@ function message(etape, x, { offre, lien, finOffre }) {
     sms: String(etape.sms || '').replace(/\{(prenom|date_anniv|offre|date_fin|lien|souvenir|age)\}/gi, (m, k) => (k.toLowerCase() === 'souvenir' ? '' : vs[k.toLowerCase()] ?? '')).replace(/^\s*,\s*/, '').trim(),
   };
 }
-const nomOffre = o => (o.type === 'pct' ? `Offre anniversaire −${String(o.valeur).replace('.', ',')} %` : o.type === 'eur' ? `Offre anniversaire ${DIF.euros(o.valeur)} offerts` : 'Livraison offerte (offre anniversaire)');
+const nomOffre = o => (o.type === 'cadeau' ? `Cadeau : ${String(o.cadeau || 'cadeau offert').replace(/^une? /, '')}` : o.type === 'pct' ? `Offre anniversaire −${String(o.valeur).replace('.', ',')} %` : o.type === 'eur' ? `Offre anniversaire ${DIF.euros(o.valeur)} offerts` : 'Livraison offerte (offre anniversaire)');
 
 /* ======================================================================== */
 function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscription, affairesToutes, log = console, photo = () => '' }) {
@@ -277,13 +277,13 @@ function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscriptio
     const k = await lireCode(code); if (!k) return null;
     await store.set('_annivcode/' + code, { ...k, clics: (k.clics || 0) + 1, clicLe: new Date().toISOString() });
     const c = await store.get('clients/' + k.clientId);
-    const o = k.offre && k.offre.type !== 'aucune' && Date.parse(k.offre.jusquau) > Date.now() ? { type: k.offre.type, valeur: k.offre.valeur, minCents: k.offre.minCents, texte: RMK.texteOffre(k.offre), jusquau: k.offre.jusquau, fin: RMK.dateLongue(k.offre.jusquau), anniversaire: true } : null;
+    const o = k.offre && k.offre.type !== 'aucune' && Date.parse(k.offre.jusquau) > Date.now() ? { type: k.offre.type, valeur: k.offre.valeur, minCents: k.offre.minCents, ...(k.offre.cadeau ? { cadeau: k.offre.cadeau } : {}), texte: RMK.texteOffre(k.offre), jusquau: k.offre.jusquau, fin: RMK.dateLongue(k.offre.jusquau), anniversaire: true } : null;
     return { lignes: [], contact: c ? { nom: c.nom || '', email: c.email || '', tel: c.tel || '', societe: c.societe || '' } : {}, evenement: { type: 'Anniversaire', date: k.date }, offre: o, cle: '' };
   }
   async function offreValable(code, now = Date.now()) {
     const k = await lireCode(code);
     if (!k || !k.offre || k.offre.type === 'aucune' || Date.parse(k.offre.jusquau) < now) return null;
-    return { ...k.offre, nom: nomOffre(k.offre), panierId: 'anniv:' + k.clientId };
+    return { ...k.offre, nom: nomOffre(k.offre), panierId: (k.unAn ? 'unan:' : 'anniv:') + k.clientId };
   }
 
   /* ---------- statistiques ---------- */
@@ -291,7 +291,7 @@ function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscriptio
     const env = [...D.clients.values()].flatMap(c => Object.values(c.relanceAnniv || {}).map(r => ({ c, r })));
     const envoyes = env.filter(({ r }) => Object.values(r.envois || {}).some(e => e.emailAt || e.smsAt));
     const codes = (await store.list('_annivcode')).map(x => x.data).filter(Boolean);
-    const dem = D.demandes.filter(d => String(d.relance?.panierId || '').startsWith('anniv:'));
+    const dem = D.demandes.filter(d => String(d.relance?.panierId || '').startsWith('anniv:')); /* « unan: » = relance Un an après, comptée à part */
     const ids = new Set(dem.map(d => d.id));
     const signes = D.devis.filter(v => v.statut === 'accepte' && ids.has(v.demandeId));
     return {
@@ -373,4 +373,4 @@ function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscriptio
   return { reglages, candidats, tour, routes, reprise, offreValable, envoyer };
 }
 
-module.exports = { creerRelanceAnniv, calculer, normaliser, message, etapeDue, prochaineRelance, prochaineDate, DEFAUT, DELAIS };
+module.exports = { nomOffre, creerRelanceAnniv, calculer, normaliser, message, etapeDue, prochaineRelance, prochaineDate, DEFAUT, DELAIS };
