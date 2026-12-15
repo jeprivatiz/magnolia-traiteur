@@ -19,6 +19,13 @@ function concerne(an, c) {
   return { budgetEur: budget, seuilEur: k.seuilEur, portail: an.portail, texte: k.texte };
 }
 
+/* budget écrit dans l'e-mail du portail, quand l'IA ne l'a pas repris : « Budget : 600 € », « budget de 750 euros », « Budget max. 1 200€ » */
+function budgetDuTexte(texte) {
+  const m = /budget[^0-9\n]{0,40}?(\d{1,3}(?:[\s  .]\d{3})*|\d+)(?:,\d{1,2})?\s*(?:€|euros?|eur\b)/i.exec(String(texte || ''));
+  const n = m ? +m[1].replace(/[\s  .]/g, '') : 0;
+  return n > 0 ? n : 0;
+}
+
 /* contenu de l'e-mail (dans le cadre Magnolia) : texte, puis bouton « Demander un devis » qui ouvre la fenêtre du site */
 const esc = t => String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const lien = site => String(site || '').replace(/\/$/, '') + '/#demander-un-devis';
@@ -30,4 +37,4 @@ const texteBrut = ({ prenom = '', texte, site }) => `Bonjour${prenom ? ' ' + pre
 
 const nomPortail = p => ({ '1001 salles': '1001 Salles', 'abc salles': 'ABC Salles' })[String(p || '').trim().toLowerCase()] || String(p || '');
 
-module.exports = { nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };
+module.exports = { budgetDuTexte, nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };

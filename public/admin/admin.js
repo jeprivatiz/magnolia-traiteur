@@ -4349,7 +4349,7 @@ function nomPropre(v) {
           ${an.lieu || an.evenement?.date || an.evenement?.invites ? `<p class="sm">${[an.evenement?.type, an.evenement?.date && dateFr(an.evenement.date), an.evenement?.invites && an.evenement.invites + ' invités', an.lieu && '📍 ' + an.lieu, an.prestations && '🍽 ' + an.prestations].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
           ${dv ? `<p class="${dv.envoye ? 'bx-ok' : 'bx-ko'}">${dv.envoye ? `✅ Devis <b>${esc(dv.numero)}</b> (${esc(dv.ttc || '')}) envoyé par l’IA à ${esc(dv.a || '')}` : `📝 ${dv.devisId ? `Devis <b>${esc(dv.numero || '')}</b> préparé en brouillon` : 'Pas de devis'} : ${esc((dv.raisons || []).join(' ; '))}`}</p>` : ''}
           <p class="row">${t.devisDoc ? `<a class="btn sm" href="#/devis/${esc(t.devisDoc.id)}">📄 Ouvrir le devis ${esc(t.devisDoc.numero)}</a><a class="btn ghost sm" href="/devis/${esc(t.devisDoc.token)}" target="_blank" rel="noopener">👁 Voir ce que voit le client</a>` : ''}${t.demande ? `<a class="btn ghost sm" href="#/demandes/${esc(t.demande.id)}">📥 Demande ${esc(t.demande.ref || '')}</a>` : ''}
-          ${!dv && !t.demandeId ? '<button class="btn ghost sm" data-bxa="devis">✨ Construire le devis avec l’IA</button>' : ''}<button class="btn ghost sm" data-bxa="reanalyser">✨ Relire avec l’IA</button></p></section></div>
+          ${!dv && !t.demandeId ? '<button class="btn ghost sm" data-bxa="devis">✨ Construire le devis avec l’IA</button>' : ''}<button class="btn ghost sm" data-bxa="reanalyser">✨ Relire avec l’IA</button>${/^(1001|abc) salles$/i.test(String(t.portail || an.portail || '').trim()) ? '<button class="btn ghost sm" data-bxpb>💶 Voir l’e-mail « petit budget »</button>' : ''}</p></section></div>
       <section class="box bx-act"><h2>Activité</h2>
         <form class="bx-comp" data-type="${cache.bxc.type}"><div class="bx-tabs">${Object.entries(BX_TYPES).map(([k, v]) => `<button type="button" class="bx-tab${k === cache.bxc.type ? ' on' : ''}" data-bxtab="${k}">${v[0]}</button>`).join('')}</div>
           <div class="bx-env"><div class="g2"><label>À<input name="a" value="${esc(cache.bxc.a ?? '')}" placeholder="adresse e-mail (plusieurs : séparées par une virgule)"></label><label>Cc<input name="cc" value="${esc(cache.bxc.cc ?? '')}" placeholder="facultatif"></label></div><label>Objet<input name="sujet" value="${esc(cache.bxc.sujet ?? '')}"></label></div>
@@ -4375,6 +4375,26 @@ function nomPropre(v) {
       catch (e) { toast(e.message, true); if (b) b.disabled = false; }
     };
     $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
+    /* « 💶 Voir l'e-mail petit budget » (Jean-Luc 2026-12-15) : l'e-mail que la règle enverrait à ce client, rien n'est envoyé */
+    $('[data-bxpb]')?.addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const v = await api(A + `/boite/${id}/petit-budget`);
+        const d = document.createElement('dialog'); d.className = 'lt-dlg bx-pbdlg';
+        const bud = v.budgetEur ? `${v.budgetEur} € (${v.source === 'ia' ? 'lu par l’IA' : 'trouvé dans le texte de l’e-mail'})` : 'aucun budget trouvé';
+        d.innerHTML = `<h2>💶 E-mail « petit budget »</h2>
+          <p class="${v.concerne ? 'bx-ok' : 'bx-ko'}">${v.concerne ? `✅ La règle s’applique : ${esc(v.portail)}, budget ${esc(bud)}, moins de ${v.seuilEur} €.` : `ℹ La règle ne s’applique pas : ${esc(v.raison)}.`}${v.deja === 'envoye' ? ' L’e-mail est déjà parti (voir le fil).' : v.deja === 'bloque' ? ` L’e-mail n’est pas parti : ${esc(v.bloque)}.` : v.concerne ? ' Cet e-mail n’a pas encore été envoyé à ce client.' : ''}</p>
+          <p class="sm">Budget : <b>${esc(bud)}</b> · Seuil : <b>${v.seuilEur} €</b> · Client : <b>${esc(v.a || 'adresse inconnue')}</b><br>Objet : <b>${esc(v.sujet)}</b></p>
+          <iframe class="bx-if" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Aperçu de l’e-mail" style="width:100%;height:60vh;border:1px solid #ddd;border-radius:8px;background:#fff"></iframe>
+          <p class="row"><button type="button" class="btn ghost" data-pbessai>✉ M’envoyer un essai</button><button type="button" class="btn" data-pbfermer>Fermer</button></p>
+          <p class="muted sm">Aperçu seulement : rien n’est envoyé au client. Le texte se modifie dans Réglages de la Boîte mail › « 💶 Petit budget ».</p>`;
+        document.body.append(d); $('iframe', d).srcdoc = v.html; d.showModal();
+        $('[data-pbfermer]', d).addEventListener('click', () => d.close());
+        $('[data-pbessai]', d).addEventListener('click', async ev => { ev.target.disabled = true; try { const r = await api(A + `/boite/${id}/petit-budget/essai`, { method: 'POST', body: {} }); toast('Essai envoyé à ' + r.a + '.'); } catch (err) { toast(err.message, true); ev.target.disabled = false; } });
+        d.addEventListener('close', () => d.remove());
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false;
+    });
     /* « Faire le devis » (Jean-Luc 2026-12-09) : devis déjà préparé → on l'ouvre ; client connu → devis vierge à son nom ; sinon l'IA le construit depuis l'e-mail */
     $('[data-bxdevis]')?.addEventListener('click', async e => {
       if (t.devisDoc) { location.hash = '#/devis/' + t.devisDoc.id; return; }

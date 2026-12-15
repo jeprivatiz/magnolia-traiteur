@@ -262,7 +262,7 @@ const ligneListe = t => ({
 });
 
 function routes(app, A, deps) {
-  const { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log = console, express, multer, priveDir, env = {}, sources, clientParEmail, devisDepuisMail, creerClient, nomPropre, prenomDe } = deps;
+  const { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log = console, express, multer, priveDir, env = {}, sources, clientParEmail, devisDepuisMail, creerClient, nomPropre, prenomDe, mailPetitBudget, signer } = deps;
   const pjDir = path.join(priveDir, 'boite');
   fs.mkdirSync(pjDir, { recursive: true });
   const key = env.BREVO_API_KEY || '';
@@ -580,6 +580,43 @@ function routes(app, A, deps) {
     if (t.supprime) return res.set('Cache-Control', 'no-store').json({ ...(await vue(t, req)), supprime: true, supprimePar: t.supprimePar || '', supprimeLe: t.supprimeLe || '' });
     if (t.nonLu) { t = { ...t, nonLu: false, luPar: req.ctx.name || '', luLe: new Date().toISOString() }; await store.set(COL + '/' + t.id, t); }
     res.set('Cache-Control', 'no-store').json(await vue(t, req));
+  }));
+  /* « 💶 Voir l'e-mail petit budget » (Jean-Luc 2026-12-15, ticket de Tori Le Pape) : montre l'e-mail « mairie + partie traiteur »
+     que la règle enverrait à ce client, avec son prénom, et dit si la règle s'applique et pourquoi. Rien n'est envoyé au client. */
+  async function apercuPetitBudget(t) {
+    const PB = require('./petit-budget');
+    const c0 = await config(), k = PB.conf(c0.petitBudget), an = t.ia?.analyse || {}, R = (await cat.get()).reglages || {};
+    const portail = t.portail || an.portail || '';
+    const texte = (t.messages || []).filter(m => m.sens === 'entrant').map(m => m.texte || htmlVersTexte(m.html)).join('\n\n');
+    const budgetIa = Math.round(+an.budget || 0), budgetTxt = budgetIa > 0 ? 0 : PB.budgetDuTexte(texte), budget = budgetIa || budgetTxt;
+    const surPortail = PB.PORTAILS.includes(String(portail).trim().toLowerCase());
+    const raison = !k.actif ? 'la règle « Petit budget » est coupée dans les réglages de la Boîte mail'
+      : !surPortail ? 'cet e-mail ne vient ni de 1001 Salles ni d’ABC Salles'
+      : !(budget > 0) ? 'aucun budget trouvé dans l’e-mail'
+      : budget >= k.seuilEur ? `le budget (${budget} €) n’est pas sous les ${k.seuilEur} €` : '';
+    const cl = t.clientId ? await store.get('clients/' + t.clientId) : null;
+    const prenom = String(cl?.prenom || prenomDe(cl?.nom || '') || an.client?.prenom || prenomDe(t.clientNom || an.client?.nom || t.de?.nom || '') || '').trim();
+    const m = mailPetitBudget({ portail: portail || '1001 salles', prenom, texte: k.texte, R });
+    const a = cl?.email || an.client?.email || t.clientEmail || '';
+    const dv = t.ia?.devis?.petitBudget ? t.ia.devis : null, deja = dv ? (dv.envoye ? 'envoye' : 'bloque') : '', bloque = dv && !dv.envoye ? (dv.raisons || []).join(' ; ') : '';
+    return { concerne: !raison, raison, budgetEur: budget, source: budgetIa ? 'ia' : budgetTxt ? 'texte' : '', seuilEur: k.seuilEur, actif: k.actif,
+      portail: PB.nomPortail(portail), a, deja, bloque, sujet: m.subject, html: await signer(m.html, {}), text: m.text };
+  }
+  A.get('/boite/:id/petit-budget', wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t || (t.supprime && !req.ctx.droits?.admin)) return res.status(404).json({ error: 'Ticket introuvable.' });
+    res.set('Cache-Control', 'no-store').json(await apercuPetitBudget(t));
+  }));
+  /* essai : l'e-mail part UNIQUEMENT à la personne connectée, jamais au client */
+  A.post('/boite/:id/petit-budget/essai', wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
+    const moi = String(req.ctx.email || '').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(moi)) return res.status(400).json({ error: 'Votre compte n’a pas d’adresse e-mail.' });
+    const v = await apercuPetitBudget(t);
+    await brevo.sendEmail({ to: moi, name: req.ctx.name || '', equipe: true, subject: '[ESSAI – non envoyé au client] ' + v.sujet, html: v.html, text: v.text });
+    audit(req.ctx, 'essai e-mail petit budget', COL + '/' + t.id, moi);
+    res.json({ ok: true, a: moi });
   }));
   /* HTML d'origine d'un e-mail, affiché dans un cadre isolé (sandbox, sans script) */
   A.get('/boite/:id/html/:mid', wrap(async (req, res) => {
