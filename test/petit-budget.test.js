@@ -19,6 +19,10 @@ test('outils : qui est concerné', () => {
   const h = PB.contenu({ prenom: 'Léa', texte: 'Un.\n\nDeux.', site: 'https://s.test' });
   assert.match(h, /Bonjour Léa,<\/p><p>Un\.<\/p><p>Deux\.<\/p>.*href="https:\/\/s\.test\/#demander-un-devis".*Demander un devis/);
   assert.match(PB.TEXTE_DEFAUT, /mairie/);
+  assert.equal(PB.budgetDuTexte('Nombre de personnes : 40\nBudget : 600 €'), 600);
+  assert.equal(PB.budgetDuTexte('Budget max. 1 200€ TTC'), 1200);
+  assert.equal(PB.budgetDuTexte('budget de 750 euros environ'), 750);
+  assert.equal(PB.budgetDuTexte('Pas de budget précisé. 40 invités'), 0);
 });
 
 test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur, sans devis ; réponse auto coupée → rien ne part', async () => {
@@ -85,5 +89,21 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
     /* 4) réglage modifiable */
     const r4 = await call('/api/admin/boite/reglages', { method: 'POST', body: { petitBudget: { actif: true, seuilEur: '1000', texte: 'Mon texte.' } } });
     assert.deepEqual([r4.j.petitBudget.seuilEur, r4.j.petitBudget.texte], [1000, 'Mon texte.']);
+
+    /* 5) bouton « 💶 Voir l'e-mail petit budget » du ticket : aperçu avec le prénom, raison, essai envoyé seulement à soi */
+    const v1 = (await call('/api/admin/boite/' + t1.id + '/petit-budget')).j;
+    assert.equal(v1.concerne, true); assert.equal(v1.budgetEur, 600); assert.equal(v1.deja, 'envoye');
+    assert.match(v1.html, /Bonjour Inès,.*Mon texte\..*#demander-un-devis/s);
+    const v3 = (await call('/api/admin/boite/' + t3.id + '/petit-budget')).j;
+    assert.equal(v3.concerne, true, 'seuil passé à 1000 € : 900 € est concerné');
+    await call('/api/admin/boite/reglages', { method: 'POST', body: { petitBudget: { actif: true, seuilEur: 800, texte: '' } } });
+    const v3b = (await call('/api/admin/boite/' + t3.id + '/petit-budget')).j;
+    assert.equal(v3b.concerne, false); assert.match(v3b.raison, /900 €.*800 €/);
+    const avant = (await app.locals.store.list('_outbox')).length;
+    const e = await call('/api/admin/boite/' + t1.id + '/petit-budget/essai', { method: 'POST', body: {} });
+    assert.equal(e.j.a, 'chef@magnolia.test');
+    const sortis = (await app.locals.store.list('_outbox')).map(x => x.data).slice(avant);
+    assert.ok(sortis.length >= 1 && sortis.every(o => !/martin@client/.test(JSON.stringify(o.payload.to))), 'jamais au client');
+    if (process.env.MG_CAPTURE2) fs.writeFileSync(process.env.MG_CAPTURE2, v1.html);
   } finally { srv.close(); }
 });

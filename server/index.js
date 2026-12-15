@@ -4335,6 +4335,9 @@ ${texteAppel}`;
       return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
     } catch { return 0; }
   }
+  /* e-mail « petit budget » (mairie + partie traiteur), le même pour l'envoi automatique et l'aperçu du ticket */
+  const mailPetitBudget = ({ portail, prenom, texte, R }) => ({ subject: `Votre demande sur ${PB.nomPortail(portail)} – Magnolia Traiteur`,
+    html: MRL.cadre({ contenu: PB.contenu({ prenom, texte, site: SITE }), R, siteUrl: SITE }), text: PB.texteBrut({ prenom, texte, site: SITE }) });
   async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false, petitBudget = null }) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const evts = R.evenements || [];
@@ -4350,7 +4353,7 @@ ${texteAppel}`;
     const cl = await store.get('clients/' + clientId);
     /* petit budget sur 1001 Salles / ABC Salles (Jean-Luc 2026-12-15) : pas de devis de lieu, e-mail « mairie + partie traiteur » avec le lien
        « Demander un devis » ; mêmes interrupteurs (réponse automatique, mode essai) ; étiquette dans Nouvelles opportunités */
-    const pb = PB.concerne(an, petitBudget);
+    const pb = PB.concerne({ ...an, budget: +an.budget > 0 ? an.budget : PB.budgetDuTexte(texte) }, petitBudget);
     if (pb) {
       const demande = await demandeCommandeIa({ f, nom: cl?.nom || nom, clientId, canalIa: canal, articles: [], km: 0, texte, ctx: IA_CTX, c, T,
         intro: `Demande reçue par e-mail (${PB.nomPortail(an.portail)}) : `, source: 'E-mail (boîte partagée)' });
@@ -4366,8 +4369,8 @@ ${texteAppel}`;
       const base = { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', petitBudget: trace };
       if (r.length) { await fin({ envoye: false, raisons: r }); return { ...base, envoye: false, raisons: r }; }
       const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim(), a = essaiA || cl.email;
-      await brevo.sendEmail({ to: a, name: cl.nom, demandeId: demande.id, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre demande sur ${PB.nomPortail(an.portail)} – Magnolia Traiteur`,
-        html: MRL.cadre({ contenu: PB.contenu({ prenom, texte: pb.texte, site: SITE }), R, siteUrl: SITE }), text: PB.texteBrut({ prenom, texte: pb.texte, site: SITE }) });
+      const m = mailPetitBudget({ portail: an.portail, prenom, texte: pb.texte, R });
+      await brevo.sendEmail({ to: a, name: cl.nom, demandeId: demande.id, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${m.subject}`, html: m.html, text: m.text });
       audit(IA_CTX, 'e-mail petit budget envoyé (boîte mail)', 'demandes/' + demande.id, `${trace.portail} · ${pb.budgetEur} € < ${pb.seuilEur} €${essaiA ? ' · essai ' + essaiA : ''}`);
       await fin({ envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) });
       return { ...base, envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) };
@@ -4515,7 +4518,7 @@ ${texteAppel}`;
       `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
     return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
-  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe,
+  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, signer,
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
