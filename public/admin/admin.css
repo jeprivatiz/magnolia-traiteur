@@ -5339,6 +5339,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .or-tag small { font-weight: 600; opacity: .95; font-size: 13px; }
 .or-cons { background: #2453a6; }
 .or-est { background: #a8741a; }
+.or-lieu { background: #7a3e8f; }
+.lr-box.on { border: 2px solid #c9a24a; background: #fff8e8; }
 .or-exact { background: #2f7d4f; }
 .qs-card:has(> .or-cons) { outline: 3px solid #2453a6; outline-offset: -1px; }
 .qs-card.rap:has(> .or-cons) { outline-color: #c0392b; }
