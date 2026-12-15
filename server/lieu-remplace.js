@@ -12,7 +12,10 @@
 const texteDefaut = (de, par) => `Nous sommes désolés de ne pouvoir répondre à votre demande pour ${de}, qui est actuellement en travaux. Toutefois, pour essayer de répondre au mieux à votre demande, je vous joins un devis pour un lieu de toute beauté qui pourrait peut-être vous convenir : ${par}.`;
 
 /* texte de Jean-Luc (2026-12-15), légèrement corrigé, posé une fois sur la fiche de l'appartement des Champs-Élysées */
-const TEXTE_TITO = 'Nous sommes désolés de ne pouvoir répondre à votre demande pour l’appartement terrasse des Champs-Élysées, qui est actuellement en travaux. Toutefois, pour essayer de répondre au mieux à votre demande, je vous joins un devis pour un loft de toute beauté qui pourrait peut-être vous convenir : le Loft de Tito.';
+/* 1re version (2026-12-15 matin) : remplacée une fois par TEXTE_TITO si personne ne l'a modifiée */
+const TEXTE_TITO_1 = 'Nous sommes désolés de ne pouvoir répondre à votre demande pour l’appartement terrasse des Champs-Élysées, qui est actuellement en travaux. Toutefois, pour essayer de répondre au mieux à votre demande, je vous joins un devis pour un loft de toute beauté qui pourrait peut-être vous convenir : le Loft de Tito.';
+/* + « plus avantageux financièrement » (Jean-Luc, 2026-12-15) */
+const TEXTE_TITO = TEXTE_TITO_1 + ' De plus, par rapport à l’appartement des Champs-Élysées, le Loft de Tito est plus avantageux financièrement : son tarif est plus doux.';
 
 const sansAccent = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -59,4 +62,13 @@ async function migrer(store) {
   return { fait: !!(champs && tito) };
 }
 
-module.exports = { remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
+/* texte de la fiche mis à jour une fois (s'il n'a pas été retouché au back-office) */
+async function migrer2(store) {
+  if (await store.get('_migr/lieuTito2')) return { fait: false };
+  let n = 0;
+  for (const x of await store.list('lieux')) if (x.data?.texteRemplacement === TEXTE_TITO_1) { await store.set('lieux/' + x.id, { ...x.data, texteRemplacement: TEXTE_TITO }); n++; }
+  await store.set('_migr/lieuTito2', { at: new Date().toISOString(), fiches: n });
+  return { fait: n > 0 };
+}
+
+module.exports = { migrer2, remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
