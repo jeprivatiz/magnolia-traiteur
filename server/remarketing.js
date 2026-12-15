@@ -12,7 +12,7 @@
  */
 const DIF = require('./diffusion');
 const { totaux, lignesDepuisDemande, marge, estimerLigne: estimerDevis } = require('./devis');
-const { rid, sha, esc, euros, nomPropre, titreTexte } = require('./util');
+const { rid, sha, esc, euros, nomPropre, titreTexte, qteUnite } = require('./util');
 const SR = require('./sans-relance'); /* plateaux repas : jamais de relance (Jean-Luc, 2026-12-06) */
 
 const H = 36e5, J = 864e5;
@@ -477,7 +477,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       const rows = e.lignes.filter(l => l.type !== 'titre').map(l => {
         const q = Number(l.qte) || 0, v = Math.round((l.puCents || 0) * q), a = l.coutCents == null ? null : Math.round(l.coutCents * q);
         const mh = a == null ? null : ht(v, l.tva) - ht(a, l.tva), mp = a == null || !ht(v, l.tva) ? null : Math.round(1000 * mh / ht(v, l.tva)) / 10;
-        return `<tr><td>${esc(titreTexte(l.designation))}${l.detail ? `<small>${esc(titreTexte(l.detail))}</small>` : ''}</td><td class="n">${q} ${esc(l.unite || '')}</td><td class="n">${euros(l.puCents || 0)}</td><td class="n"><b>${euros(v)}</b></td><td class="n">${a == null ? '<span class="manq">prix d’achat manquant</span>' : euros(a)}</td><td class="n${mh != null && mh < 0 ? ' neg' : ''}">${mh == null ? '—' : euros(mh) + `<small>${pc(mp)}</small>`}</td></tr>`;
+        return `<tr><td>${esc(titreTexte(l.designation))}${l.detail ? `<small>${esc(titreTexte(l.detail))}</small>` : ''}</td><td class="n">${esc(qteUnite(q, l.unite))}</td><td class="n">${euros(l.puCents || 0)}</td><td class="n"><b>${euros(v)}</b></td><td class="n">${a == null ? '<span class="manq">prix d’achat manquant</span>' : euros(a)}</td><td class="n${mh != null && mh < 0 ? ' neg' : ''}">${mh == null ? '—' : euros(mh) + `<small>${pc(mp)}</small>`}</td></tr>`;
       }).join('');
       const remises = PCTS_LISTE.map(x => margeAvecRemise(m, x));
       const prevues = R.etapes.map((et, i) => ({ i, o: etapeDe(p, i, et, R).offre, actif: et.actif })).filter(x => x.actif);

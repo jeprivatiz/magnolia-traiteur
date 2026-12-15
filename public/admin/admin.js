@@ -79,7 +79,33 @@
   });
   /* « Prénom NOM » (même règle que server/util.js nomPropre) : appliqué dès qu'on quitte la case du nom */
   const majPrenom = w => w.toLocaleLowerCase('fr-FR').replace(/(^|[-'’\s])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('fr-FR'));
-  function nomPropre(v) {
+  /* copie de server/util.js (accord de l'unité avec la quantité) */
+const UNITE_INVARIABLE = /^(km|kg|g|gr|mg|l|cl|ml|dl|m|m2|m²|m3|cm|mm|h|min|mn|s|pers|pers\.|j|kw|w|ht|ttc|x|×)$/i;
+const MOT_LIAISON = /^(de|d’|d'|du|des|à|au|aux|pour|par|en|avec|sans|sur|et|ou|\(.*|-|–|—|·|\/|=)$/i;
+const PLURIEL_IRREGULIER = { bal: 'bals', festival: 'festivals', carnaval: 'carnavals', régal: 'régals', bleu: 'bleus', pneu: 'pneus', landau: 'landaus', sarrau: 'sarraus', oeil: 'yeux', œil: 'yeux', travail: 'travaux', vitrail: 'vitraux', émail: 'émaux' };
+function motPluriel(w) {
+  if (!w || UNITE_INVARIABLE.test(w) || /[^\p{L}’'-]/u.test(w) || /^\p{Lu}{2,}$/u.test(w)) return w;
+  if (/^demi-/i.test(w)) return w.slice(0, 5) + motPluriel(w.slice(5));
+  if (w.includes('-')) return w; /* mots composés (« demi-journée », « tête-à-tête ») : laissés tels quels */
+  const bas = w.toLowerCase();
+  if (PLURIEL_IRREGULIER[bas]) return PLURIEL_IRREGULIER[bas];
+  if (/[sxz]$/i.test(w)) return w;
+  if (/(eau|au|eu)$/i.test(w)) return w + 'x';
+  if (/al$/i.test(w)) return w.slice(0, -2) + 'aux';
+  if (/^(bijou|caillou|chou|genou|hibou|joujou|pou)$/i.test(w)) return w + 'x';
+  return w + 's';
+}
+function accordUnite(q, u) {
+  u = String(u ?? '').trim();
+  const n = Math.abs(+String(q ?? '').replace(',', '.').replace(/\s/g, ''));
+  if (!u || !(n >= 2)) return u;
+  const mots = u.split(/(\s+)/); let fini = false;
+  return mots.map(m => { if (fini || /^\s+$/.test(m) || !m) return m; if (MOT_LIAISON.test(m) || /^\d/.test(m)) { fini = true; return m; } return motPluriel(m); }).join('');
+}
+/* « 100 personnes », « 1,5 kg », « 2 gâteaux » */
+const qteUnite = (q, u) => `${String(q ?? '').replace('.', ',')} ${accordUnite(q, u)}`.trim();
+
+function nomPropre(v) {
     const t = String(v ?? '').replace(/\s+/g, ' ').trim(); if (!t) return '';
     const w = t.split(' '); if (w.length === 1) return /^\p{Lu}[\p{Lu}'’-]+$/u.test(t) ? t : majPrenom(t);
     const tout = x => /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR') && x !== x.toLocaleLowerCase('fr-FR');
@@ -3464,7 +3490,7 @@
   const pcMajRole = k => { const B = PC.x.bon, c = $(`[data-chips="${k}"]`), r = $(`[data-pcrbtn="${k}"]`); if (c) c.innerHTML = pcChips(B, k); if (r) r.innerHTML = pcMsgBtns(B, k); };
   const pcChips = (b, k) => (b[k] || []).length ? b[k].map((p, i) => `<span class="pc-chip"><b>${esc(p.nom)}</b>${p.tel ? ` <small>${esc(p.tel)}</small>` : ''}<button type="button" data-pcrm="${k}:${i}" aria-label="Retirer ${esc(p.nom)}">×</button></span>`).join('') : '<span class="muted sm">Personne pour le moment.</span>';
   /* pluriel de l'unité (même règle que server/prepa.js nomUnite) : « 3 nappes », « 2 plateaux », « 2 lots de 6 » */
-  const pcUnite = (q, u) => { u = String(u ?? '').trim(); if (!u || !(Math.abs(+String(q).replace(',', '.')) >= 2)) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1]; if (/^(km|kg|g|l|cl|ml|m|cm|h|min|lot\b)$/i.test(w) && w !== 'lot') return u; if (/[sxz]$/i.test(w) || /[^\p{L}]/u.test(w)) return u; return (/(eau|au|eu)$/i.test(w) ? w + 'x' : w + 's') + m[2]; };
+  const pcUnite = accordUnite;
   const pcQte = l => l.qteDevis === '' || l.qteDevis == null ? '—' : `${String(l.qteDevis).replace('.', ',')} ${esc(pcUnite(l.qteDevis, l.unite))}`;
   /* détail d'une ligne (Jean-Luc, 2026-11-27) : choix du client (entrées, plats, desserts) avec leur nombre, softs ou matériel en liste déroulante + nombre */
   const PC_LIB = { compo: 'Choix du client · nombre de chaque', softs: 'Softs · nombre de chaque', materiel: 'Matériel · nombre de chaque', nappes: 'Nappes · taille, couleur, extensible ou non, nombre', kit: '🧰 Composants du pack · quantité de chaque (modifiable)' };
@@ -5562,7 +5588,7 @@
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${STATUTS[h.statut] || h.statut}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
       ${d.message ? `<section class="box"><h2>Message du client</h2><p class="pre">${esc(d.message)}</p></section>` : ''}
-      ${(d.lignes || []).length ? `<section class="box"><h2>Sélection du client</h2><div class="table"><table><thead><tr><th>Prestation</th><th>Choix</th><th class="n">Qté</th><th class="n">Estimé</th></tr></thead><tbody>${d.lignes.map(l => `<tr><td><b>${titreHtml(l.titre)}</b>${l.variante ? `<small>${esc(l.variante)}</small>` : ''}</td><td>${esc(l.resume)}${l.personnel ? `<small>+ personnel ${l.personnel.nb} × ${l.personnel.heures} h</small>` : ''}${l.pack ? `<small>+ pack ${esc(l.pack.id)}</small>` : ''}${l.note ? `<small>Note : ${esc(l.note)}</small>` : ''}</td><td class="n">${l.qte} ${esc(l.unite)}</td><td class="n">${l.surDevis ? 'sur devis' : euros(l.totalCents)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total estimé (livraison comprise)</td><td class="n">${euros(d.totalEstimeCents)}</td></tr></tbody></table></div></section>` : ''}
+      ${(d.lignes || []).length ? `<section class="box"><h2>Sélection du client</h2><div class="table"><table><thead><tr><th>Prestation</th><th>Choix</th><th class="n">Qté</th><th class="n">Estimé</th></tr></thead><tbody>${d.lignes.map(l => `<tr><td><b>${titreHtml(l.titre)}</b>${l.variante ? `<small>${esc(l.variante)}</small>` : ''}</td><td>${esc(l.resume)}${l.personnel ? `<small>+ personnel ${l.personnel.nb} × ${l.personnel.heures} h</small>` : ''}${l.pack ? `<small>+ pack ${esc(l.pack.id)}</small>` : ''}${l.note ? `<small>Note : ${esc(l.note)}</small>` : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.surDevis ? 'sur devis' : euros(l.totalCents)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total estimé (livraison comprise)</td><td class="n">${euros(d.totalEstimeCents)}</td></tr></tbody></table></div></section>` : ''}
       <section class="box"><h2>Devis liés</h2>${dv.length ? `<ul class="list">${dv.map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>` : '<p class="muted">Pas encore de devis : « Créer le devis » reprend toutes les lignes de la sélection, avec le personnel, les packs et la livraison.</p>'}</section>
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
@@ -6944,7 +6970,7 @@
     const apercu = x => {
       vue = 'apercu'; courant = x;
       m.querySelector('.modal-in').innerHTML = `<div class="aq-h"><div><p class="aq-eye">📂 Aperçu de l’ancien devis</p><h2>${esc(x.numero)} <span class="pill d-${x.statut}">${DSTAT[x.statut] || ''}</span>${x.modele ? ' ⭐' : ''}</h2><p class="muted">${esc([x.clientNom, x.type, x.date ? dateFr(x.date) : '', x.invites ? x.invites + ' invités' : '', x.lieu].filter(Boolean).join(' · '))}</p></div><button type="button" class="x" data-ancx aria-label="Fermer">×</button></div>
-        ${ancMarge(x)}<div class="anc-ap"><table class="anc-tl"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th></tr></thead><tbody>${x.lignes.map(l => l.titre ? `<tr class="t"><td colspan="3">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}</td><td class="n">${esc(l.qte)} ${esc(l.unite)}</td><td class="n">${euros(l.puCents)}</td></tr>`).join('')}</tbody></table><p class="anc-tot">Total TTC de l’époque <b>${euros(x.ttcCents)}</b></p>${x.masque ? '' : `<p class="sm"><a href="#/devis/${esc(x.id)}" target="_blank">Ouvrir ce devis dans un nouvel onglet ↗</a></p>`}</div>
+        ${ancMarge(x)}<div class="anc-ap"><table class="anc-tl"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th></tr></thead><tbody>${x.lignes.map(l => l.titre ? `<tr class="t"><td colspan="3">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${euros(l.puCents)}</td></tr>`).join('')}</tbody></table><p class="anc-tot">Total TTC de l’époque <b>${euros(x.ttcCents)}</b></p>${x.masque ? '' : `<p class="sm"><a href="#/devis/${esc(x.id)}" target="_blank">Ouvrir ce devis dans un nouvel onglet ↗</a></p>`}</div>
         <div class="aq-f"><button type="button" class="btn ghost" data-ancback>← Retour aux résultats</button><span class="aq-sp"></span><button type="button" class="btn ghost" data-ancstar="${esc(x.id)}">${x.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button type="button" class="btn" data-ancuse="${esc(x.id)}">Utiliser ce devis</button></div>`;
     };
     const utiliser = async id => {
@@ -12096,7 +12122,7 @@
     const champs = spChamps(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'lignes')));
     const lignes = Array.isArray(d.lignes) ? d.lignes : [];
     return `<h2>${esc(o.libelle)} · ${esc(o.titre || '(sans titre)')}</h2><p class="muted sm">🗑 Supprimé par <b>${esc(o.par || '?')}</b>${o.le ? ' le ' + esc(dateH(o.le)) : ''}</p>
-      ${lignes.length ? `<div class="sp-voir-l"><table class="table"><thead><tr><th>Désignation</th><th>Qté</th><th>PU TTC</th></tr></thead><tbody>${lignes.map(l => l.type === 'titre' ? `<tr><td colspan="3"><b>${esc(String(l.designation || '').replace(/\*\*/g, ''))}</b></td></tr>` : `<tr><td>${esc(String(l.designation || '').replace(/\*\*/g, ''))}${l.detail ? `<br><small class="muted">${esc(l.detail)}</small>` : ''}</td><td>${esc(String(l.qte ?? ''))} ${esc(l.unite || '')}</td><td>${l.puCents != null ? euros(l.puCents) : ''}</td></tr>`).join('')}</tbody></table>${o.totaux ? `<p><b>Total : ${euros(o.totaux.ttcCents)} TTC</b></p>` : ''}</div>` : ''}
+      ${lignes.length ? `<div class="sp-voir-l"><table class="table"><thead><tr><th>Désignation</th><th>Qté</th><th>PU TTC</th></tr></thead><tbody>${lignes.map(l => l.type === 'titre' ? `<tr><td colspan="3"><b>${esc(String(l.designation || '').replace(/\*\*/g, ''))}</b></td></tr>` : `<tr><td>${esc(String(l.designation || '').replace(/\*\*/g, ''))}${l.detail ? `<br><small class="muted">${esc(l.detail)}</small>` : ''}</td><td>${esc(qteUnite(l.qte, l.unite))}</td><td>${l.puCents != null ? euros(l.puCents) : ''}</td></tr>`).join('')}</tbody></table>${o.totaux ? `<p><b>Total : ${euros(o.totaux.ttcCents)} TTC</b></p>` : ''}</div>` : ''}
       <dl class="sp-voir">${champs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v).replace(/\n/g, '<br>')}</dd>`).join('') || '<dd class="muted">Aucun détail enregistré.</dd>'}</dl>`;
   }
   /* « 🗑 Supprimés » (Jean-Luc 2026-12-09) : liste de tout ce que l'équipe a supprimé, par qui, quand ; 👁 Voir, ♻ Restaurer, cases + effacement définitif */
