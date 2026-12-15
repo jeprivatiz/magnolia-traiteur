@@ -30,8 +30,8 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     /* 2. une prestation qui n'est pas dans le catalogue : reste en attente */
     const r2 = await envoyer('Bruno Inconnu', { lignes: [{ slug: p.slug, qte: Math.max(40, p.min || 1) }, { slug: 'gateau-licorne-inexistant', titre: 'Gâteau licorne', qte: 1 }] });
     assert.equal(r2.status, 200); assert.ok(!r2.j.devisEnvoye);
-    /* 3. adresse sans distance : reste en attente */
-    const r3 = await envoyer('Chloe Sansadresse', { km: 0 });
+    /* 3. ni ville ni code postal (donc pas de distance) : reste en attente ; une ville ou un code postal suffit (Jean-Luc, 2026-12-15) */
+    const r3 = await envoyer('Chloe Sansadresse', { km: 0, cp: '', ville: '' });
     assert.ok(!r3.j.devisEnvoye);
 
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
@@ -45,7 +45,7 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.equal(a.statut, 'devis_envoye'); assert.ok(!a.priseEnCharge, 'reste dans Demandes de devis (Jean-Luc, 2026-12-01)'); assert.equal(a.devisAuto.envoye, true); assert.ok(!a.commercial);
     assert.ok(!dv.some(v => v.demandeId === b.id)); assert.ok(!b.priseEnCharge); assert.equal(b.statut, 'demande');
     assert.match(b.devisAuto.raisons.join(' '), /Gâteau licorne.*catalogue/);
-    assert.match(ch.devisAuto.raisons.join(' '), /adresse/);
+    assert.match(ch.devisAuto.raisons.join(' '), /ville ou code postal/);
     assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3, 'le devis parti tout seul reste à prendre, avec les 2 incomplètes');
     /* le client signe en ligne avant qu'un commercial l'ait prise : elle reste dans Demandes de devis (Jean-Luc, 2026-12-01) */
     assert.ok(va.token);

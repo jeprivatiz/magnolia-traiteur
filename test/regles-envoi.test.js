@@ -37,5 +37,17 @@ test('Règles d’envoi : réglages réels (interrupteurs, lieu remplacé, acomp
     assert.equal(typeof j.boite.auto, 'boolean');
     assert.equal(typeof j.boite.essai, 'boolean');
     assert.ok(Array.isArray(j.alertes.regles));
+    assert.equal(j.boite.petitBudget.seuilEur, 800, 'petit budget 1001 Salles / ABC Salles');
+    assert.match(j.boite.petitBudget.texte, /mairie/);
   } finally { srv.close(); }
+});
+
+test('devis exact : une ville ou un code postal suffit pour la livraison (Jean-Luc, 2026-12-15)', () => {
+  const { raisonsDevisManuel } = require('../server/devis');
+  const cat = { bySlug: new Map() };
+  const base = { type: 'devis', lignes: [], contact: { tel: '0601020304' }, evenement: { date: '2099-01-01', invites: 20 } };
+  const adr = d => raisonsDevisManuel(d, cat).filter(x => /livraison impossibles/.test(x));
+  assert.equal(adr({ ...base, evenement: { ...base.evenement, cp: '91140' }, livraison: { km: 30 } }).length, 0, 'code postal seul');
+  assert.equal(adr({ ...base, evenement: { ...base.evenement, ville: 'Massy' }, livraison: { km: 30 } }).length, 0, 'ville seule');
+  assert.equal(adr({ ...base, livraison: { km: 30 } }).length, 1, 'ni ville ni code postal');
 });

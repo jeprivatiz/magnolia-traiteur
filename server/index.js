@@ -1853,7 +1853,10 @@ async function createApp(opts = {}) {
     }
     /* cadeau (relance « Un an après » : bouteille de champagne dès 300 €) : rien n'est retiré du prix, une ligne « offert » sur le devis */
     const cadeauR = offreR?.type === 'cadeau' && lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0) >= (offreR.minCents || 0) ? { nom: offreR.nom, texte: offreR.cadeau || '' } : null;
-    const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
+    let km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
+    /* une ville ou un code postal suffit pour les frais de livraison (Jean-Luc, 2026-12-15) : si la page n'a pas envoyé la distance,
+       le serveur la calcule lui-même (même calcul que le back-office) ; le nom de la rue n'est jamais nécessaire */
+    if (!km && !plat && b.type !== 'contact' && (/^\d{5}$/.test(s(b.cp, 5)) || s(b.ville, 80)) && !LIVR.horsZone(s(b.cp, 5))) km = await kmServeur(s(b.cp, 5), s(b.ville, 80), c.reglages).catch(() => 0);
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
@@ -5630,7 +5633,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
-      boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean) },
+      boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
       lieuxRemplaces: (c.lieux || []).filter(l => l && l.remplacePar).map(l => ({ nom: l.nom, slug: l.slug, par: nomLieu(l.remplacePar), parSlug: l.remplacePar, texte: l.texteRemplacement || '' })),
