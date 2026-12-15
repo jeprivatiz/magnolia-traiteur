@@ -271,7 +271,7 @@ function chronoTicket(t) {
 const ligneListe = t => ({
   chrono: chronoTicket(t),
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
-  boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive,
+  boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive, teamleader: t.teamleader ? { par: t.teamleader.par, at: t.teamleader.at } : null,
   resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '', ...(t.ia.devis.essai ? { essai: t.ia.devis.essai } : {}) } : null,
   nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours,
 });
