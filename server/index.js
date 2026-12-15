@@ -30,7 +30,7 @@ const PROMOS = require('./promos');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
-const { estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
+const { lignesVendues, estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
@@ -4157,6 +4157,8 @@ ${texteAppel}`;
   }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
   async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
+    /* dernier filet (Jean-Luc 2026-12-15) : l'IA n'envoie jamais un devis sans prestation (seulement livraison ou frais) */
+    if (ia && !lignesVendues(d.lignes).length) throw new Error('envoi automatique bloqué : ' + SANS_PRESTATION);
     const cl0 = await store.get('clients/' + d.clientId);
     /* mode essai de la Boîte mail : l'e-mail part vers l'expéditeur de l'essai, jamais vers le vrai client, et pas de SMS */
     const cl = essaiA ? { ...cl0, email: essaiA, tel: '' } : cl0;
@@ -4229,6 +4231,8 @@ ${texteAppel}`;
      au minimum, choix faits, date, invités, adresse, téléphone) → devis créé et envoyé tout de suite, quel que soit le montant ;
      l'équipe est prévenue pour rappeler le client. Sinon la demande reste dans « Demandes de devis », avec la raison. ---------- */
   const IA_CTX = { uid: 'ia', name: 'IA', email: '' };
+  /* raison affichée quand un devis automatique ne contient aucune prestation chiffrée (Jean-Luc 2026-12-15) */
+  const SANS_PRESTATION = 'aucune prestation chiffrée dans le devis (seulement la livraison ou des frais) : rappeler le client';
   /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : la demande devient aussitôt une commande validée (devis 'accepte'),
      la cuisine est prévenue (alerterPlateaux), le client reçoit sa commande et comment la régler */
   const SITE_CTX = { uid: 'site', name: 'Commande en ligne', email: '' };
@@ -4290,6 +4294,7 @@ ${texteAppel}`;
     if (!prix) r.push(`le lieu « ${lieu.nom} » n’a pas de tarif (Back-office › Lieux › Prix affiché)`);
     if (lieu.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
     if ((dv.lignes || []).some(l => l.type !== 'titre' && !l.promo && !(+l.puCents > 0))) r.push('une prestation de la sélection n’a pas de prix (sur devis)');
+    if (!lignesVendues(dv.lignes).length) r.push(SANS_PRESTATION);
     r.push(...controleMarge(dv));
     if (r.length) { await libre(); return { ...auto, envoye: false, devisId: id, raisons: [...new Set(r)] }; }
     const ttc0 = totaux(dv).ttcCents;
@@ -4315,10 +4320,10 @@ ${texteAppel}`;
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true,
       intro: `Madame, Monsieur, merci pour votre demande. Voici notre proposition pour votre ${String(demande.evenement?.type || 'événement').toLowerCase()}, établie aussitôt à partir de votre sélection.` });
     const d = await store.get('devis/' + id);
-    const err = controleMarge(d);
-    if (err.length || !(d.lignes || []).length) {
+    const err = [...controleMarge(d), ...(lignesVendues(d.lignes).length ? [] : [SANS_PRESTATION])];
+    if (err.length) {
       await store.set('demandes/' + demande.id, { ...demande });
-      return { ...auto, envoye: false, devisId: id, raisons: err.length ? err : ['devis vide'] };
+      return { ...auto, envoye: false, devisId: id, raisons: err };
     }
     const { lien, ttcCents } = await envoyerDevis(d, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
       message: `Merci pour votre demande${demande.evenement?.date ? ' pour le ' + dateFr(demande.evenement.date) : ''}. Votre devis est prêt : ${euros(totaux(d).ttcCents)} TTC. Vous pouvez le consulter et le signer en ligne dès maintenant.\nSurtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.` });
@@ -4410,11 +4415,12 @@ ${texteAppel}`;
     /* prix du lieu en TTC, comme toutes les lignes des devis (« À partir de 2 640 € TTC » → 2 640 € TTC sur le devis) */
     const lieu = rmp ? rmp.par : lieuDemande, prixLieu = lieu ? LREMP.prixTtcCents(lieu) : null;
     /* prestations demandées : l'IA compose la commande dans le catalogue (comme « Devis avec l'IA ») */
-    let articles = [];
+    let articles = [], manquants = [];
     if (an.prestations) {
       const compact = IA.catalogueCompact(c);
       const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: f.budget, precisions: f.notes }, [an.prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
+      manquants = IA.introuvables(rep);
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
     /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */
@@ -4466,10 +4472,11 @@ ${texteAppel}`;
     if (lieu?.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
     if (!lieu && !articles.length) r.push(an.prestations ? 'prestations demandées introuvables dans le catalogue' : 'rien de précis à chiffrer (ni lieu ni prestation)');
     if (articles.some(a => a.prixCents == null)) r.push('une prestation n’a pas de prix (sur devis)');
+    if (manquants.length) r.push(`demandé par le client mais introuvable dans notre catalogue : ${manquants.map(x => '« ' + x + ' »').join(', ')}`);
     if (!lieu && LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
     r.push(...controleMarge(dv));
     if (dv2) r.push(...controleMarge(dv2));
-    if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
+    if (!lignesVendues(dv.lignes).length || (dv2 && !lignesVendues(dv2.lignes).length)) r.push(SANS_PRESTATION);
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...(lieuRemplace ? { lieuRemplace } : {}), ...extra }); };
     const deux = dv2 ? { devis2Id: dv2.id, numero2: dv2.numero, separes: true } : {};
     const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv2 ? `${dv.numero} (lieu) et ${dv2.numero} (traiteur)` : dv.numero, ...deux, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
@@ -4535,7 +4542,7 @@ ${texteAppel}`;
     };
     if (!ia.actif) return echec(['IA non activée (ANTHROPIC_API_KEY)']);
     if (R.devisAuto === false) return echec(['envoi automatique désactivé dans le back-office']);
-    let articles = [];
+    let articles = [], manquants = [];
     try {
       const compact = IA.catalogueCompact(c);
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site : c'est ce qui l'intéresse en priorité.` : '',
@@ -4546,8 +4553,11 @@ ${texteAppel}`;
         demande.message ? 'Message du client : ' + demande.message : '',
         demande.conseil ? 'Le client veut être conseillé : propose une réception complète et cohérente pour ses invités (devis estimatif).' : 'Prépare un devis estimatif cohérent pour ses invités.'].filter(Boolean).join('\n');
       const rep = IA.json(await ia.demander(IA.promptProduits({ type: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
-      articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => a.prixCents != null);
+      articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
+      manquants = IA.introuvables(rep);
     } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
+    /* produit demandé introuvable (Jean-Luc 2026-12-15, Marina TEP : « appareil à raclette ») : pas de devis, l'équipe rappelle le client */
+    if (manquants.length) return echec([`demandé par le client mais introuvable dans notre catalogue : ${manquants.map(x => '« ' + x + ' »').join(', ')}`]);
     if (!articles.length && !serveurs) return echec(['rien de précis à chiffrer dans la demande']);
     const km = articles.length ? await kmServeur(e.cp, e.ville, R) : 0;
     const f = { type: e.type, date: e.date, invites: e.invites, cp: e.cp, ville: e.ville, serveurs, heures: T.personnel?.minHeures || 4 };
@@ -4564,7 +4574,7 @@ ${texteAppel}`;
     await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now });
     const dv = await store.get('devis/' + devisId);
     const r = [...controleMarge(dv)];
-    if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
+    if (!lignesVendues(dv.lignes).length) r.push(SANS_PRESTATION);
     if (!isEmail(ct.email)) r.push('e-mail du client invalide');
     if (r.length) return echec(r);
     const ttc = totaux(dv).ttcCents;

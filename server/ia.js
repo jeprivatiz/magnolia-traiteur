@@ -176,10 +176,11 @@ Règles :
 - Si le client veut un repas végan (ou vegan), ne prends QUE des prestations marquées VÉGAN. S'il veut un repas végétarien (sans viande ni poisson), ne prends QUE des prestations marquées VÉGAN ou VÉGÉTARIEN.
 - note : les choix du client pour cette prestation (ex. « entrées : accras, boudins »), sinon "". Pour un plat « supplément … la part » (ex. coq roussi), écris le nombre de parts : « plats : colombo de poulet × 20, coq roussi × 20 » (le supplément est ajouté tout seul sur le devis).
 - pourquoi : raison courte en français (12 mots maximum).
+- introuvables : tout ce que le client demande EXPLICITEMENT (plat, boisson, matériel, appareil, animation, service…) et qui n'est PAS dans la liste. Ne le remplace JAMAIS par une prestation différente : écris-le simplement dans "introuvables" (ex. « appareil à raclette »). Les envies vagues (« quelque chose de festif ») n'y vont pas. Liste vide si tout est trouvé.
 ${anciens.length ? `- Voici d'anciens devis de Magnolia qui ressemblent à cette demande (les signés ont plu à un client) : si l'un d'eux correspond bien, PARS DE CE DEVIS (mêmes prestations), adapte les quantités au nombre d'invités et à la demande, retire ce que le client ne veut pas, ajoute ce qu'il demande en plus. Indique son numéro dans "base" ; sinon "base" vaut "".
 Anciens devis proches :
 ${anciens.map(a => `${a.numero} (${a.statut}${a.modele ? ', modèle' : ''}${a.type ? ', ' + a.type : ''}${a.invites ? ', ' + a.invites + ' invités' : ''}) : ${a.lignes.map(l => l.slug + ' × ' + l.qte).join(', ')}`).join('\n')}
-` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":""}]} (20 articles maximum).
+` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":""}],"introuvables":[]} (20 articles maximum).
 
 Client : ${JSON.stringify(fiche)}
 
@@ -188,6 +189,12 @@ Demande d'origine :
 
 Prestations :
 ${compact.texte}`;
+}
+
+/* demandes explicites du client absentes du catalogue (réponse de promptProduits) → textes courts, sans doublon */
+function introuvables(rep) {
+  const l = Array.isArray(rep?.introuvables) ? rep.introuvables : [];
+  return [...new Set(l.map(x => str(typeof x === 'string' ? x : x?.nom || x?.titre || '', 80)).filter(Boolean))].slice(0, 10);
 }
 
 /* fiche lue par l'IA → valeurs propres et sûres */
@@ -343,4 +350,4 @@ function nettoyerEmail(j, site = '') {
   return { objet: str(j?.objet, 120), titre: str(j?.titre, 120), corps: str(j?.corps, 6000).replace(/\r/g, ''), bouton: { texte: str(b.texte, 40), lien: /^https?:\/\//.test(lien) || lien.startsWith('/') ? lien : site + '/contact' } };
 }
 
-module.exports = { erreurIa, promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
+module.exports = { introuvables, erreurIa, promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
