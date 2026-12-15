@@ -4333,7 +4333,7 @@ function nomPropre(v) {
     const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
     const cl = t.client;
     return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `${t.supprime ? `<div class="bx-supp">🗑 Ticket supprimé par <b>${esc(t.supprimePar || '?')}</b>${t.supprimeLe ? ' le ' + esc(dateH(t.supprimeLe)) : ''}. L’équipe ne le voit plus ; vous le consultez depuis Équipe & activité › Supprimés. <a class="btn ghost sm" href="#/equipe/supprimes">← Retour aux supprimés</a></div>` : ''}
-      <div class="bx-acts row"><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
+      <div class="bx-acts row"><button class="btn sm bx-vu" data-bxvu title="Voir exactement ce qui est parti au client (devis, e-mail, SMS)">👁 Voir l’e-mail envoyé au client</button><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
         ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
         ${t.statut !== 'cloture' ? '<button class="btn ghost sm" data-bxa="statut" data-v="cloture">✓ Clôturer</button>' : '<button class="btn ghost sm" data-bxa="statut" data-v="en_cours">↺ Rouvrir</button>'}
         ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">🗄 Sortir des archives</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
@@ -4376,8 +4376,7 @@ function nomPropre(v) {
     };
     $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
     /* « 💶 Voir l'e-mail petit budget » (Jean-Luc 2026-12-15) : l'e-mail que la règle enverrait à ce client, rien n'est envoyé */
-    $('[data-bxpb]')?.addEventListener('click', async e => {
-      const b = e.currentTarget; b.disabled = true;
+    const apercuPb = async () => {
       try {
         const v = await api(A + `/boite/${id}/petit-budget`);
         const d = document.createElement('dialog'); d.className = 'lt-dlg bx-pbdlg';
@@ -4393,6 +4392,26 @@ function nomPropre(v) {
         $('[data-pbessai]', d).addEventListener('click', async ev => { ev.target.disabled = true; try { const r = await api(A + `/boite/${id}/petit-budget/essai`, { method: 'POST', body: {} }); toast('Essai envoyé à ' + r.a + '.'); } catch (err) { toast(err.message, true); ev.target.disabled = false; } });
         d.addEventListener('close', () => d.remove());
       } catch (err) { toast(err.message, true); }
+    };
+    const surPortailPb = /^(1001|abc) salles$/i.test(String(t.portail || t.ia?.analyse?.portail || '').trim());
+    $('[data-bxpb]')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; await apercuPb(); b.disabled = false; });
+    /* « 👁 Voir l'e-mail envoyé au client » (Jean-Luc 2026-12-15) : en haut du ticket, comme pour revoir un devis envoyé.
+       Ce qui est vraiment parti (journal des envois, mode essai compris) ; s'il n'est rien parti : pourquoi, et ce qui partirait. */
+    $('[data-bxvu]')?.addEventListener('click', async e => {
+      const b = e.currentTarget, dvi = t.ia?.devis || {};
+      const pourquoi = (dvi.raisons || []).length ? `<p class="bx-ko">Rien n’est parti : ${esc(dvi.raisons.join(' ; '))}.</p>` : '';
+      const quoi = [t.devisDoc ? `<a class="btn ghost sm" href="/devis/${esc(t.devisDoc.token)}" target="_blank" rel="noopener">👁 Voir le devis ${esc(t.devisDoc.numero || '')} ${t.devisDoc.statut === 'brouillon' ? 'préparé (brouillon, pas envoyé)' : ''}</a>` : '',
+        surPortailPb ? '<button type="button" class="btn ghost sm" data-vupb>💶 Voir l’e-mail « petit budget » qui partirait</button>' : ''].filter(Boolean).join(' ');
+      const vide = `<div class="bx-vide">${pourquoi}${quoi ? `<p class="row">${quoi}</p>` : ''}</div>`;
+      if (!t.demandeId) {
+        const md = document.createElement('div'); md.className = 'modal';
+        md.innerHTML = `<div class="modal-in apm rc-m"><div class="bh"><h2>Ce que le client a reçu</h2><button class="x" data-close aria-label="Fermer">×</button></div><p class="muted sm">Aucun e-mail automatique n’est parti pour ce ticket (pas de demande de devis créée).</p>${vide}<div class="row"><button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
+        document.body.append(md); $('[data-vupb]', md)?.addEventListener('click', () => { md.remove(); apercuPb(); });
+        md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
+        return;
+      }
+      b.disabled = true;
+      await voirRecu(t.demandeId, { essai: true, vide, apres: md => $('[data-vupb]', md)?.addEventListener('click', () => { md.remove(); apercuPb(); }) });
       b.disabled = false;
     });
     /* « Faire le devis » (Jean-Luc 2026-12-09) : devis déjà préparé → on l'ouvre ; client connu → devis vierge à son nom ; sinon l'IA le construit depuis l'e-mail */
@@ -5659,20 +5678,20 @@ function nomPropre(v) {
   };
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les vrais e-mails (même html) et SMS partis vers le client
      depuis sa demande, lus dans le journal des envois ; e-mails dans un cadre isolé, comme dans sa messagerie */
-  async function voirRecu(id) {
-    let r; try { r = await api(`${A}/actions/messages-client/${id}`); } catch (err) { return toast(err.message, true); }
+  async function voirRecu(id, o = {}) {
+    let r; try { r = await api(`${A}/actions/messages-client/${id}${o.essai ? '?essai=1' : ''}`); } catch (err) { return toast(err.message, true); }
     const quand = at => new Date(at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
     const msgs = r.messages.slice().reverse(); /* le plus récent en haut */
     const telJoli = t => { const x = String(t || '').replace(/^33(?=[1-9]\d{8}$)/, '0'); return /^0\d{9}$/.test(x) ? x.replace(/(\d{2})(?=\d)/g, '$1 ') : x; };
     const nCli = msgs.filter(m => !m.equipe).length, nEq = msgs.length - nCli;
     const md = document.createElement('div'); md.className = 'modal';
     md.innerHTML = `<div class="modal-in apm rc-m"><div class="bh"><h2>Ce que le client a reçu</h2><button class="x" data-close aria-label="Fermer">×</button></div>
-      <p class="sm">${r.email ? `✉ ${esc(r.email)}` : ''}${r.tel ? ` · 📞 ${esc(r.tel)}` : ''}<br><span class="muted">${nCli ? `${nCli} message${nCli > 1 ? 's' : ''} envoyé${nCli > 1 ? 's' : ''} au client pour cette demande${nEq ? `, et ${nEq} SMS d’alerte à l’équipe (encadré${nEq > 1 ? 's' : ''} vert${nEq > 1 ? 's' : ''})` : ''}, le plus récent en haut. C’est exactement ce qui est parti, sans retouche.` : 'Aucun e-mail ni SMS n’est parti vers ce client pour cette demande.'}</span></p>
+      <p class="sm">${r.email ? `✉ ${esc(r.email)}` : ''}${r.tel ? ` · 📞 ${esc(r.tel)}` : ''}<br><span class="muted">${nCli ? `${nCli} message${nCli > 1 ? 's' : ''} envoyé${nCli > 1 ? 's' : ''} au client pour cette demande${nEq ? `, et ${nEq} SMS d’alerte à l’équipe (encadré${nEq > 1 ? 's' : ''} vert${nEq > 1 ? 's' : ''})` : ''}, le plus récent en haut. C’est exactement ce qui est parti, sans retouche.` : 'Aucun e-mail ni SMS n’est parti vers ce client pour cette demande.'}</span></p>${!msgs.length && o.vide ? o.vide : ''}
       ${r.devis.length ? `<p class="sm">${r.devis.map(x => `<a class="btn ghost sm" href="/devis/${esc(x.token)}" target="_blank" rel="noopener">👁 Ouvrir la page du devis ${esc(x.numero)} que voit le client</a>`).join(' ')}</p>` : ''}
-      <div class="rc-l">${msgs.map((m, i) => `<section class="rc-i${m.equipe ? ' rc-eq' : ''}"><div class="rc-h">${m.equipe ? `<b>👥 SMS envoyé à l’équipe</b> (${esc(telJoli(m.a))}, pas au client)` : `<b>${m.kind === 'sms' ? '💬 SMS envoyé au client' : '✉️ E-mail envoyé au client'}</b>`} · ${esc(quand(m.at))}${m.test ? ' <span class="pill">mode test : pas réellement parti</span>' : ''}${m.erreur ? ` <span class="pill d-refuse">⚠ refusé par Brevo : ${esc(m.erreur)}</span>` : ''}</div>
+      <div class="rc-l">${msgs.map((m, i) => `<section class="rc-i${m.equipe ? ' rc-eq' : ''}"><div class="rc-h">${m.equipe ? `<b>👥 SMS envoyé à l’équipe</b> (${esc(telJoli(m.a))}, pas au client)` : `<b>${m.kind === 'sms' ? '💬 SMS envoyé au client' : '✉️ E-mail envoyé au client'}</b>`} · ${esc(quand(m.at))}${m.essai ? ` <span class="pill" style="--c:#b4532a">mode essai : parti à ${esc(m.a)}, pas au client</span>` : ''}${m.test ? ' <span class="pill">mode test : pas réellement parti</span>' : ''}${m.erreur ? ` <span class="pill d-refuse">⚠ refusé par Brevo : ${esc(m.erreur)}</span>` : ''}</div>
         ${m.kind === 'sms' ? `<div class="apm-sms"><div>${esc(m.texte).replace(/\n/g, '<br>')}</div></div>` : `<p class="sm"><b>Objet :</b> ${esc(m.sujet)}</p><iframe class="apm-f" sandbox title="E-mail reçu" data-i="${i}"></iframe>`}</section>`).join('')}</div>
       <div class="row"><button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
-    document.body.append(md);
+    document.body.append(md); o.apres?.(md);
     md.querySelectorAll('iframe[data-i]').forEach(f => { const m = msgs[+f.dataset.i]; f.srcdoc = m.html || `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`; });
     md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
   }

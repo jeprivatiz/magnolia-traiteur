@@ -104,6 +104,10 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
     assert.equal(e.j.a, 'chef@magnolia.test');
     const sortis = (await app.locals.store.list('_outbox')).map(x => x.data).slice(avant);
     assert.ok(sortis.length >= 1 && sortis.every(o => !/martin@client/.test(JSON.stringify(o.payload.to))), 'jamais au client');
+    /* 6) « 👁 Voir l'e-mail envoyé au client » du ticket : l'e-mail du mode essai est retrouvé avec ?essai=1, pas sans */
+    const vu = (await call('/api/admin/actions/messages-client/' + t1.demandeId + '?essai=1')).j;
+    assert.ok(vu.messages.some(m => m.kind === 'email' && m.essai && /Votre demande sur 1001 Salles/.test(m.sujet) && /mairie/.test(m.html)), JSON.stringify(vu.messages.map(m => m.sujet)));
+    assert.ok(!(await call('/api/admin/actions/messages-client/' + t1.demandeId)).j.messages.some(m => m.essai), 'sans ?essai : seulement le vrai client');
     if (process.env.MG_CAPTURE2) fs.writeFileSync(process.env.MG_CAPTURE2, v1.html);
   } finally { srv.close(); }
 });
