@@ -18,6 +18,12 @@ const { esc, rid, sha, pourRecherche } = require('./util');
 
 const API = 'https://api.brevo.com/v3';
 const COL = 'tickets';
+/* relance automatique d'un portail (« Nous vous rappelons que vous avez reçu un message… », 1001 Salles) : simple rappel d'une demande
+   déjà reçue, à laquelle l'équipe répond toujours → classée d'office, jamais d'opportunité (Jean-Luc, 2026-12-15) */
+const estRelancePortail = (texte, sujet = '') => {
+  const t = String(texte || '') + ' ' + String(sujet || '');
+  return /vous rappelons que vous avez re[çc]u un message/i.test(t) || /non consult[ée] depuis plus de 24/i.test(t);
+};
 
 /* portails qui nous transmettent des demandes : nom = valeur de la liste « Origine du contact » quand elle existe */
 const PORTAILS = [
@@ -376,6 +382,12 @@ function routes(app, A, deps) {
     const connu = clConnu ? 'fiche client' + (clConnu.nom ? ' « ' + clConnu.nom + ' »' : '') : '';
     if (m.spam >= 7 && !reponse && !connu) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
     if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
+    if (!forcerDevis && estRelancePortail(m.texte || htmlVersTexte(m.html), m.sujet)) {
+      const note = { texte: `🔕 Simple relance${t.portail ? ' de ' + nomPortail(t.portail) : ' du portail'} (message non consulté) : classée automatiquement, aucune opportunité créée.` };
+      /* relance arrivée dans le fil d'une vraie demande : le fil garde son état */
+      if (t.demandeId || t.ia?.devis) return maj({}, note);
+      return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false }, note);
+    }
     let an;
     if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
     else {
@@ -701,4 +713,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
