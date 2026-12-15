@@ -6664,3 +6664,17 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .es-tot>b,.es-tot small{color:#fff}
 .es-tab td{vertical-align:middle}
 @media (max-width:860px){.es-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* « Déjà traité dans Teamleader » + jour de la bascule (Jean-Luc, 2026-12-15) */
+.btn.bx-tl { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+.btn.bx-tl:disabled { opacity: .5; }
+.lnk.da-tl { color: #1f6f4a; font-weight: 600; }
+.bx-tag-tl, .pill.da-tlp { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #e3f1e8; color: #1f6f4a; border: 1px solid #9cc9ad; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.bx-tlb { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #e3f1e8; border: 1px solid #9cc9ad; color: #173f2b; }
+.da-card { position: relative; }
+.da-selc { flex: 0 0 auto; align-self: center; display: flex; margin-right: 8px; cursor: pointer; }
+.da-selc input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.da-lot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #fffdf6; border: 1px solid #e7dcc0; }
+.re-bascule > li { margin-bottom: 10px; }
+.re-bsc { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fffdf6; border: 1px solid #e7dcc0; }
+.re-bsc .row { align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.re-bsc input { background: #fff; border: 1px solid #c9c2ad; }

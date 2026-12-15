@@ -4527,6 +4527,8 @@ ${texteAppel}`;
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
+  /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
+  require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
      relus dans le journal des envois (_outbox), exactement tels que Brevo les a reçus (objet, html, texte du SMS) */
@@ -5652,6 +5654,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       acompte: { seuilCents: T.seuilAcompteCents ?? 80000, pct: T.acomptePct ?? 50, delaiJours: T.delaiDeuxFoisJours ?? 10 },
       livraison: { tranches: LIVR.tranches(T), offerteDesCents: LIVR.offerteDes(T) },
       personnel: { heureCents: T.personnel?.heureCents || 4188, minHeures: T.personnel?.minHeures || 4 },
+      bascule: { lots: (await store.list('_bascule')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5).map(l => ({ id: l.id, at: l.at, par: l.par, avant: l.avant, tickets: (l.tickets || []).length, demandes: (l.demandes || []).length, annule: !!l.annule })) },
     });
   }));
   A.get('/alertes-auto', peut('equipe'), wrap(async (req, res) => {
