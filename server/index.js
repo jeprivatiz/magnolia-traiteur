@@ -5615,6 +5615,30 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   const GA_EXEMPLE = Object.fromEntries(GA.VARIABLES.map(([k, , ex]) => [k, ex]));
   /* lien court d'exemple, de la longueur d'un vrai, pour compter les SMS juste */
   const GA_LIEN_EX = () => SITE + '/d/Ab3dEf7h';
+  /* ---------- 📜 Règles d'envoi (Jean-Luc, 2026-12-15, Mon espace perso) ----------
+     Résumé en français simple de ce qui part tout seul quand une demande arrive (site ou boîte mail partagée), lu dans les VRAIS
+     réglages du moment (interrupteurs allumés/éteints, délais, seuils, lieux remplacés) pour rester à jour sans rien réécrire. */
+  A.get('/regles-envoi', peut('admin'), wrap(async (req, res) => {
+    const c = await cat.get(), R = c.reglages || {}, T = R.tarifs || {};
+    const bx = (await store.get('_boite/config')) || {};
+    const gaBrut = await store.get('alertesauto/config'), ga = GA.confNette(gaBrut);
+    const nomModele = (L, id) => (L.find(m => m.id === id) || {}).nom || '';
+    const regleGa = r => ({ nom: r.nom, actif: !!r.actif, email: nomModele(ga.modeles.emails, r.client.email), sms: nomModele(ga.modeles.sms, r.client.sms), equipe: !!r.equipe?.message });
+    const lieuxVis = (c.lieux || []).filter(l => l && l.statut !== 'masque');
+    const nomLieu = slug => ((c.lieux || []).find(l => l.slug === slug) || {}).nom || slug;
+    res.set('Cache-Control', 'no-store').json({
+      ia: !!ia.actif,
+      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
+      boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean) },
+      alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
+      quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
+      lieuxRemplaces: (c.lieux || []).filter(l => l && l.remplacePar).map(l => ({ nom: l.nom, slug: l.slug, par: nomLieu(l.remplacePar), parSlug: l.remplacePar, texte: l.texteRemplacement || '' })),
+      lieux: { total: lieuxVis.length, sansPrix: lieuxVis.filter(l => !LREMP.prixTtcCents(l)).length },
+      acompte: { seuilCents: T.seuilAcompteCents ?? 80000, pct: T.acomptePct ?? 50, delaiJours: T.delaiDeuxFoisJours ?? 10 },
+      livraison: { tranches: LIVR.tranches(T), offerteDesCents: LIVR.offerteDes(T) },
+      personnel: { heureCents: T.personnel?.heureCents || 4188, minHeures: T.personnel?.minHeures || 4 },
+    });
+  }));
   A.get('/alertes-auto', peut('equipe'), wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages;
     const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
