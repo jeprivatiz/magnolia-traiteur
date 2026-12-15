@@ -7891,7 +7891,7 @@ function nomPropre(v) {
   /* légende des couleurs en haut du planning, avec « 🎨 Couleurs » pour les changer (communes à toute l'équipe) */
   function plLegende() {
     const C = window.MGCreneaux.COULEURS;
-    return `<div class="pl-leg" role="note"><span class="pl-leg-t">Couleurs :</span>${C.map(([k, l]) => `<span class="pl-leg-c" style="--c:var(--pl-${k})"><i></i>${esc(l)}</span>`).join('')}<span class="pl-leg-c chev"><i></i>⚠ Chevauchement</span><span class="pl-style" role="group" aria-label="Présentation">Présentation : <button type="button" data-plstyle="neuf"${(mem.get('mg_plstyle') || 'neuf') === 'neuf' ? ' class="on"' : ''}>✨ Nouvelle</button><button type="button" data-plstyle="ancienne"${mem.get('mg_plstyle') === 'ancienne' ? ' class="on"' : ''}>Ancienne</button></span><button type="button" class="btn ghost sm" data-plcoul>🎨 Changer les couleurs</button>
+    return `<div class="pl-leg" role="note"><span class="pl-leg-t">Couleurs :</span>${C.map(([k, l]) => `<span class="pl-leg-c" style="--c:var(--pl-${k})"><i></i>${esc(l)}</span>`).join('')}<span class="pl-leg-c chev"><i></i>⚠ Chevauchement</span><button type="button" class="btn ghost sm" data-plcoul>🎨 Changer les couleurs</button>
       <form class="pl-coulf" data-plcoulf hidden>${C.map(([k, l, d]) => `<label><input type="color" name="${k}" value="${esc(PLC.couleurs[k] || d)}"> ${esc(l)}</label>`).join('')}<div class="row"><button class="btn sm">Enregistrer pour toute l’équipe</button><button type="button" class="btn ghost sm" data-plcouldef>Couleurs d’origine</button></div></form></div>`;
   }
   /* ---------- vue « ⏰ Heure par heure » façon Teamleader (Jean-Luc et Stéphanie, 2026-12-14) ----------
@@ -8050,8 +8050,7 @@ function nomPropre(v) {
     const qui = mem.get('mg_commercial') || '', noms = commerciaux();
     /* Planning des prestations (Jean-Luc, 2026-12-11 : comme le calendrier commun de Teamleader) = page #/planning ; l'Agenda garde tout, avec un filtre */
     const enPl = /^#\/planning/.test(location.hash), AG = enPl ? '#/planning/' : '#/agenda/';
-    /* nouvelle présentation du planning (Jean-Luc, 2026-12-15) ; « Ancienne » la remet, gardé en mémoire */
-    document.documentElement.classList.toggle('pl-neuf', enPl && (mem.get('mg_plstyle') || 'neuf') === 'neuf');
+    document.documentElement.classList.toggle('pl-neuf', enPl); /* nouvelle présentation validée par Jean-Luc le 2026-12-15 : l'ancienne est retirée */
     /* Heure par heure : un jour ouvert depuis la semaine a sa propre adresse (#/planning/2026-12/jour-2026-12-19),
        pour que le retour du navigateur (et la bulle « Revenir » de l'iPhone) ramène à la semaine (Jean-Luc, 2026-12-14) */
     if (enPl && /^jour-\d{4}-\d{2}-\d{2}$/.test(rdvId || '')) { mem.set('mg_plvue', 'heure'); mem.set('mg_plhmode', 'jour'); mem.set('mg_pljour', rdvId.slice(5)); mem.set('mg_plsem', window.MGCreneaux.lundiDe(rdvId.slice(5))); rdvId = undefined; }
@@ -8238,7 +8237,6 @@ function nomPropre(v) {
       render(); }));
     { const sc = $('[data-plhscroll]'); if (sc) { const tops = [...sc.querySelectorAll('.plh-b')].map(b => parseFloat(b.style.top)), H = parseFloat(getComputedStyle(sc.closest('.plh')).getPropertyValue('--h')) || 44; const jour = tops.filter(t => t >= 5 * H); sc.scrollTop = Math.max(0, (jour.length ? Math.min(...jour) : tops.length ? Math.min(...tops) : 7 * H) - H * 0.6); } }
     /* couleurs du planning : légende + réglage commun */
-    $$('[data-plstyle]').forEach(b => b.addEventListener('click', () => { mem.set('mg_plstyle', b.dataset.plstyle); document.documentElement.classList.toggle('pl-neuf', b.dataset.plstyle === 'neuf'); $$('[data-plstyle]').forEach(o => o.classList.toggle('on', o === b)); }));
     $('[data-plcoul]')?.addEventListener('click', () => { const f = $('[data-plcoulf]'); f.hidden = !f.hidden; });
     $('[data-plcoulf]')?.addEventListener('input', e => { if (e.target.name) document.documentElement.style.setProperty('--pl-' + e.target.name, e.target.value); });
     $('[data-plcoulf]')?.addEventListener('submit', async e => { e.preventDefault(); try { plCouleurs(await api(A + '/planning/couleurs', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) })); toast('Couleurs enregistrées pour toute l’équipe.'); render(); } catch (err) { toast(err.message, true); } });
