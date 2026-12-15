@@ -22,6 +22,10 @@ const totalSupplements = s => (s || []).reduce((t, x) => t + x.n * x.puCents, 0)
 /* ligne de livraison (Jean-Luc, 2026-11-25) : vendue volontairement sous son coût (remise des paliers), jamais bloquée par le contrôle de marge,
    jamais touchée par la remise globale du devis, et seulement modifiable par un administrateur */
 const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
+/* prestations vraiment vendues sur un devis (Jean-Luc 2026-12-15, demande de Marina TEP : devis parti avec la seule livraison) :
+   ni titre, ni livraison (de la commande ou d'un produit lourd), ni remise, ni cadeau, ni ligne à 0 €. Un devis envoyé tout seul
+   doit en contenir au moins une, sinon il reste à l'équipe. */
+const lignesVendues = lignes => (lignes || []).filter(l => l && l.type !== 'titre' && !estLivraison(l) && !l.livraisonProduit && !l.cadeau && +l.puCents > 0 && +l.qte > 0);
 /* ligne de personnel (Jean-Luc, 2026-11-25) : personnel de service, barman, maître d'hôtel, régisseur, heures supplémentaires…
    prix et remise réservés à l'administrateur, jamais touchée par la remise globale. Repérée par son drapeau `personnel`
    (posé à la création et à chaque enregistrement), ou par la rubrique Personnel de sa fiche catalogue. */
@@ -363,4 +367,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };

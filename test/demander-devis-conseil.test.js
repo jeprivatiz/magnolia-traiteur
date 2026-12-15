@@ -102,3 +102,55 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     assert.equal((await call('/api/admin/devis/' + da.devisAuto.devisId)).j.estimatif ?? (await call('/api/admin/devis/' + da.devisAuto.devisId)).j.devis?.estimatif, true);
   } finally { srv.close(); }
 });
+
+test('Produit demandé introuvable : pas de devis, l’équipe rappelle (Jean-Luc 2026-12-15, Marina TEP)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let tache = null, reponse = null;
+  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x)); return JSON.stringify(reponse(l.split('|')[0].trim())); };
+  const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+  const demande = async (rep, extra = {}) => {
+    reponse = rep;
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'marina', nomFamille: 'tep', email: 'marina@example.test', tel: '0611223344', evenement: 'Anniversaire', date, invites: '20', message: 'Je voudrais un appareil à raclette', conseil: true, lignes: [], cp: '91140', ...extra } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    await tache;
+    const l = (await call('/api/admin/demandes')).j;
+    return (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
+  };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    /* l'IA signale l'appareil à raclette introuvable (même si elle a trouvé autre chose) : rien n'est envoyé */
+    const d1 = await demande(slug => ({ articles: [{ slug, qte: 20 }], introuvables: ['appareil à raclette'] }));
+    assert.equal(d1.devisAuto.envoye, false, JSON.stringify(d1.devisAuto));
+    assert.ok(!d1.devisAuto.devisId, 'aucun devis créé');
+    assert.match(d1.devisAuto.raisons.join(' '), /introuvable dans notre catalogue : « appareil à raclette »/);
+    /* l'IA ne trouve rien et le client a coché « Personnel de service » : toujours pas d'envoi */
+    const d2 = await demande(() => ({ articles: [{ slug: 'n-existe-pas', qte: 1 }], introuvables: ['appareil à raclette'] }), { envies: ['Personnel de service'] });
+    assert.equal(d2.devisAuto.envoye, false);
+    /* l'IA ne propose rien : jamais un devis avec la seule livraison */
+    const d3 = await demande(() => ({ articles: [] }));
+    assert.equal(d3.devisAuto.envoye, false);
+    assert.ok(!d3.devisAuto.devisId);
+    /* une vraie prestation trouvée, rien d'introuvable : le devis estimatif part comme avant */
+    const d4 = await demande(slug => ({ articles: [{ slug, qte: 20 }], introuvables: [] }), { message: 'Un buffet pour 20' });
+    assert.equal(d4.devisAuto.envoye, true, JSON.stringify(d4.devisAuto));
+  } finally { srv.close(); }
+});
+
+test('lignesVendues : la livraison, les titres, les cadeaux et les lignes à 0 € ne comptent pas', () => {
+  const { lignesVendues } = require('../server/devis');
+  assert.equal(lignesVendues([{ designation: 'Livraison et reprise', unite: 'km', qte: 30, puCents: 100, livraison: true }, { type: 'titre', designation: 'Entrées' }, { designation: 'Cadeau', puCents: 0, qte: 1, cadeau: true }, { designation: 'Livraison étuve', puCents: 9000, qte: 1, livraisonProduit: 'etuve' }, { designation: 'Offre', puCents: -2000, qte: 1 }, { designation: 'Gratuit', puCents: 0, qte: 3 }]).length, 0);
+  assert.equal(lignesVendues([{ designation: 'Buffet', puCents: 2500, qte: 20, produit: 'buffet' }, { designation: 'Livraison', unite: 'km', qte: 30, puCents: 100, livraison: true }]).length, 1);
+  assert.equal(lignesVendues([{ designation: 'Personnel de service', puCents: 4188, qte: 4, personnel: true }]).length, 1);
+});
+
+test('promptProduits demande la liste des produits introuvables', () => {
+  const IA = require('../server/ia');
+  const p = IA.promptProduits({}, 'appareil à raclette', { texte: '' }, {}, []);
+  assert.match(p, /"introuvables":\[\]/); assert.match(p, /Ne le remplace JAMAIS/);
+  assert.deepEqual(IA.introuvables({ introuvables: [' appareil à raclette ', 'appareil à raclette', '', { nom: 'fontaine' }] }), ['appareil à raclette', 'fontaine']);
+  assert.deepEqual(IA.introuvables([]), []);
+});
