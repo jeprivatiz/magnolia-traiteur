@@ -6678,3 +6678,10 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .re-bsc { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fffdf6; border: 1px solid #e7dcc0; }
 .re-bsc .row { align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .re-bsc input { background: #fff; border: 1px solid #c9c2ad; }
+/* pause dans la conversation avec Barbara (Jean-Luc 2026-12-15) */
+.bb-pause-b { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #b08a4f; background: #fff8ea; color: #6b4a12; cursor: pointer; font-size: 1.05rem; display: grid; place-items: center; padding: 0; }
+.bb-attend { margin-top: 12px; align-items: center; flex-wrap: wrap; gap: 10px; }
+.bb-attend span { flex: 1 1 200px; color: #6b4a12; background: #ffe2a8; border-radius: 10px; padding: 8px 12px; font-weight: 600; }
+.bb-retour-q { margin-top: 12px; flex-direction: column; }
+.bb-retour-q .bb-gros { flex: 1 1 auto; width: 100%; }
+.bb-oui.bb-gros.bb-dire { background: #1d3b2f; }
