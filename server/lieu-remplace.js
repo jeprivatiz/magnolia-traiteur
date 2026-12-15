@@ -71,4 +71,18 @@ async function migrer2(store) {
   return { fait: n > 0 };
 }
 
-module.exports = { migrer2, remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
+/* Boréas indisponible → Péniche Croisière de Bercy (Jean-Luc, 2026-12-15) : « le bateau est indisponible pour l'instant ; proposer la
+   péniche Croisière de Bercy, également navigante, mêmes capacités, beaucoup moins chère, avec une magnifique terrasse ». Posé une fois. */
+const TEXTE_BOREAS = 'Nous sommes désolés de ne pouvoir répondre à votre demande pour le Boréas, qui est malheureusement indisponible pour le moment. Toutefois, pour répondre au mieux à votre demande, nous vous joignons un devis pour la Péniche Croisière de Bercy : c’est elle aussi une péniche navigante, avec les mêmes capacités que le Boréas et une magnifique terrasse, à un tarif bien plus abordable.';
+async function migrerBoreas(store) {
+  if (await store.get('_migr/lieuBoreas1')) return { fait: false };
+  const tous = await store.list('lieux');
+  const boreas = tous.find(x => /\bboreas\b/.test(sansAccent(x.data?.nom)) || x.data?.slug === 'boreas');
+  const bercy = tous.find(x => x.data?.slug === 'peniche-croisiere-de-bercy') || tous.find(x => /croisiere de bercy/.test(sansAccent(x.data?.nom)) && !/seminaire/.test(sansAccent(x.data?.nom)));
+  const ok = !!(boreas && bercy && !boreas.data.remplacePar);
+  if (ok) await store.set('lieux/' + boreas.id, { ...boreas.data, remplacePar: bercy.data.slug || bercy.id, texteRemplacement: boreas.data.texteRemplacement || TEXTE_BOREAS });
+  await store.set('_migr/lieuBoreas1', { at: new Date().toISOString(), lieu: boreas?.data?.slug || '', par: bercy?.data?.slug || '' });
+  return { fait: ok };
+}
+
+module.exports = { migrerBoreas, TEXTE_BOREAS, migrer2, remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };

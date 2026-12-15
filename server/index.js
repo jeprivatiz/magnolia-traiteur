@@ -597,6 +597,7 @@ async function createApp(opts = {}) {
   /* Appartement des Champs-Élysées (plus en partenariat, en travaux) → devis avec le Loft de Tito (Jean-Luc, 2026-12-15). Une fois. */
   if ((await require('./lieu-remplace').migrer(store)).fait) cat.invalidate?.();
   if ((await require('./lieu-remplace').migrer2(store)).fait) cat.invalidate?.(); /* + « plus avantageux financièrement » */
+  if ((await require('./lieu-remplace').migrerBoreas(store)).fait) cat.invalidate?.(); /* Boréas → Péniche Croisière de Bercy (Jean-Luc 2026-12-15) */
   /* Buffet chinois : plats 200 g, accompagnements 300 g dans la case Contenu (Jean-Luc, 2026-12-03). Une fois. */
   if (await require('./grammages-chinois').grammagesChinois(store)) cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
