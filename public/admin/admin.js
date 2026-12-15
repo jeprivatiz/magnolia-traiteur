@@ -180,7 +180,7 @@ function nomPropre(v) {
   const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
-  const PERSO = ['bilan-ads', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
+  const PERSO = ['regles-envoi', 'bilan-ads', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
   const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -226,6 +226,7 @@ function nomPropre(v) {
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
+    ['regles-envoi', '📜 Règles d’envoi'], /* ce qui part tout seul quand une demande arrive, lu dans les vrais réglages (Jean-Luc, 2026-12-15) */
     ['bilan-ads', '📈 Bilan Google Ads'], /* bilan de la semaine + de date à date (Jean-Luc, 2026-12-14) */
     ['depenses-ia', 'Dépenses IA & Barbara'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
@@ -286,7 +287,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'regles-envoi': reglesEnvoi };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -404,6 +405,76 @@ function nomPropre(v) {
       <li>Dans <b>Railway</b> › projet du site › service <b>magnolia-traiteur</b> › onglet <b>Variables</b> › <b>New Variable</b> : nom <code>WINDSOR_API_KEY</code>, valeur = la clé copiée › <b>Add</b>. Railway relance le site tout seul (1 à 2 minutes).</li>
       <li>Revenez ici et cliquez sur <b>« ↻ Faire le bilan maintenant »</b>.</li></ol>
       <p class="muted sm">Rien n’est jamais modifié dans Google Ads : le site lit seulement les chiffres. Le bilan se refait ensuite tout seul chaque lundi à 7 h.</p></section>`;
+  }
+  /* ---------- 📜 Règles d'envoi (Jean-Luc, 2026-12-15, Mon espace perso) ----------
+     « Résumer tout ce que je t'ai demandé de faire quand on reçoit une demande de client via le site, via la boîte mail partagée,
+     comme ça on saura exactement ce qu'on propose ou ce qu'on ne propose pas à nos clients. »
+     Les interrupteurs, délais, seuils et lieux remplacés sont lus dans les vrais réglages (GET /regles-envoi) : la page reste à jour.
+     Toute nouvelle règle d'envoi au client → l'ajouter ici. */
+  async function reglesEnvoi() {
+    const d = await api(A + '/regles-envoi');
+    const etat = (on, oui = 'Allumé', non = 'Coupé') => `<span class="pill re-etat" style="--c:${on ? '#2e7d32' : '#c62828'}">${on ? '🟢 ' + oui : '🔴 ' + non}</span>`;
+    const ch = (href, txt = 'Changer') => `<a class="lnk sm" href="${href}">${txt} ›</a>`;
+    const j = d.delaiJours, bx = d.boite, ac = d.acompte;
+    const eurRond = c => euros(c).replace(/,00 €$/, ' €');
+    const li = a => `<ul class="re-l">${a.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
+    const box = (titre, corps) => `<section class="box re-box"><h2>${titre}</h2>${corps}</section>`;
+    const regle = r => `<li>${etat(r.actif, 'Allumée', 'Éteinte')} <b>${esc(r.nom || 'Sans nom')}</b>${r.email || r.sms ? ` · au client : ${[r.email && 'e-mail « ' + esc(r.email) + ' »', r.sms && 'SMS « ' + esc(r.sms) + ' »'].filter(Boolean).join(' + ')}` : ' · rien au client'}${r.equipe ? ' · alerte à l’équipe' : ''}</li>`;
+    const bref = `<section class="box re-bref"><h2>En bref, aujourd’hui</h2><div class="re-grille">
+      <div><b>Devis envoyés tout seuls (site)</b>${etat(d.devisAuto)}${ch('#/demandes')}</div>
+      <div><b>Réponse auto IA de la boîte mail</b>${etat(bx.auto)}${ch('#/boite/reglages')}</div>
+      <div><b>Mode essai de la boîte mail</b>${etat(bx.essai, 'Allumé : rien ne part au client', 'Coupé : envoi au vrai client')}${ch('#/boite/reglages')}</div>
+      <div><b>IA (Anthropic)</b>${etat(d.ia, 'Branchée', 'Non branchée')}</div>
+      <div><b>Gestion des alertes</b>${etat(d.alertes.enregistre && d.alertes.actif && (d.alertes.regles.some(r => r.actif) || d.alertes.defaut.actif), d.alertes.regles.filter(r => r.actif).length + (d.alertes.defaut.actif ? 1 : 0) + ' règle(s) allumée(s)', 'Aucune règle allumée')}${ch('#/alertes')}</div>
+      <div><b>Lieux remplacés</b>${d.lieuxRemplaces.length ? `<span class="pill" style="--c:#6a1b9a">🔁 ${d.lieuxRemplaces.length}</span>` : '<span class="pill">Aucun</span>'}${ch('#/lieux')}</div>
+    </div><p class="muted sm">Cette page se lit dans les réglages du moment : si vous changez un interrupteur, elle change aussi.</p></section>`;
+    const site = box('🌐 Une demande arrive par le site', li([
+      `<b>Le client a tout choisi lui-même (« Ma sélection » complète)</b> : il reçoit aussitôt son <b>devis exact</b>, par e-mail et par SMS s’il a donné un portable, quel que soit le montant. ${etat(d.devisAuto)}`,
+      `Le devis exact ne part tout seul que si : chaque prestation est au catalogue avec un prix (pas « sur devis »), minimums et choix respectés, date de l’événement dans <b>${j} jours ou plus</b>, nombre d’invités indiqué, quantités « par personne » au moins égales au nombre d’invités, adresse de livraison connue, livraison en Île-de-France, téléphone du client, et aucune ligne vendue sous son coût.`,
+      `<b>Sinon</b> (sélection incomplète, bouton « Demander un devis », page Anniversaire, page Entreprises) : l’IA prépare un <b>devis estimatif</b> (« Devis estimatif suite à votre demande ») envoyé par e-mail + SMS, avec « un commercial va vous contacter ». Règle : le client reçoit <b>toujours</b> au moins un devis estimatif. Personnel coché = 1 serveur pour 25 invités, ${d.personnel.minHeures} h.`,
+      `Si l’IA n’y arrive pas (rien à chiffrer, marge, IA absente…), le devis reste en <b>brouillon</b> avec la raison et l’équipe est prévenue pour rappeler le client.`,
+      `Quand le devis n’est pas parti tout de suite, le client reçoit un e-mail « votre demande est bien reçue » (ou l’e-mail choisi dans Gestion des alertes) et <b>un seul SMS</b>, jamais plus.`,
+      `Chaque devis envoyé tout seul est signalé par SMS au ${esc(d.devisAutoSms || '—')} (modifiable dans Nouvelles opportunités).`,
+      `<b>Formulaire Contact</b> (simple question) : pas de devis, accusé de réception + alerte à l’équipe.`,
+      `<b>Plateaux repas</b> : commande payée en ligne, pas de devis ni d’acompte ; ils ont leur propre « Qui prévenir » (CRM › Plateaux repas).`,
+    ]) + `<p>${ch('#/demandes', 'Interrupteur et numéro de SMS dans Nouvelles opportunités')}</p>`);
+    const boite = box('📥 Un e-mail arrive dans la boîte mail partagée', li([
+      `Boîtes branchées : ${bx.boites.length ? bx.boites.map(b => `<b>${esc(b)}</b>`).join(', ') : '<i>aucune</i>'}. L’IA lit chaque e-mail et le classe (demande de devis, réponse, question, commande, fournisseur, prospection, notification, indésirable).`,
+      `<b>Demande de devis</b> (client direct ou portail : 1001 Salles, ABC Salles…) : elle devient une opportunité dans « Nouvelles opportunités » et l’IA construit le devis : notre lieu avec son tarif (« Prix affiché » de la fiche lieu), les prestations demandées prises dans le catalogue, le personnel.`,
+      `Le devis part tout seul au client (e-mail + SMS s’il y a un portable) seulement si : <b>Réponse auto IA allumée</b> ${etat(bx.auto)}, e-mail du client connu, date dans ${j} jours ou plus, nombre d’invités, lieu retrouvé dans nos lieux <b>avec un prix</b>, invités ≤ capacité du lieu, prestations avec un prix, livraison en Île-de-France, marge correcte.`,
+      `<b>Mode essai</b> ${etat(bx.essai, 'Allumé', 'Coupé')} : le devis part à la personne qui a envoyé l’e-mail d’essai (ou à l’adresse de l’entreprise), <b>jamais au client</b>, sans SMS. Attention : sur une vraie boîte, l’expéditeur EST le client.`,
+      `<b>Lieu « Sur devis »</b> (pas de prix sur la fiche) : <b>rien n’est envoyé</b>, le devis reste en brouillon avec la raison. Aujourd’hui ${d.lieux.sansPrix} lieu(x) sur ${d.lieux.total} n’ont pas de prix. ${ch('#/lieux/tableau', 'Voir le tableau des lieux')}`,
+      `Lieu demandé introuvable : rien n’est envoyé ; ajoutez le nom du portail dans « Autres noms » de la fiche lieu, ou « ✨ Proposer une réponse avec l’IA » propose nos lieux.`,
+      `<b>Relances 1001 Salles</b> (« vous avez reçu un message… non consulté depuis 24 h ») : classées d’office, <b>jamais</b> d’opportunité ni de devis.`,
+      `Une réponse (Re:, objet identique) reste dans la même conversation ; un autre client, une autre date ou un autre lieu = nouvelle demande et nouveau devis.`,
+    ]) + `<p>${ch('#/boite/reglages', 'Réglages de la boîte mail')}</p>`);
+    const rmp = box('🔁 Lieux indisponibles remplacés par un autre', d.lieuxRemplaces.length ? `<p>Toute demande (site ou boîte mail) pour un de ces lieux reçoit <b>aussitôt le devis du lieu de remplacement</b>, avec le texte prévu, aux mêmes conditions que ci-dessus (interrupteurs, date, invités, prix du lieu).</p>
+      <ul class="re-l">${d.lieuxRemplaces.map(l => `<li><b>${esc(l.nom)}</b> → <b>${esc(l.par)}</b> ${ch('#/lieux/' + encodeURIComponent(l.slug), 'Fiche du lieu')}${l.texte ? `<blockquote class="re-cit">${esc(l.texte)}</blockquote>` : ''}</li>`).join('')}</ul>
+      <p class="muted sm">Pour remplacer un autre lieu : Lieux › fiche du lieu › cadre « 🚧 Lieu indisponible ». Laisser vide = lieu disponible. Ces demandes portent l’étiquette violette « 🔁 … remplacé par … » dans Nouvelles opportunités.</p>`
+      : '<p>Aucun lieu n’est remplacé en ce moment. Pour en remplacer un : Lieux › fiche du lieu › cadre « 🚧 Lieu indisponible ».</p>');
+    const tr = d.livraison.tranches || [];
+    const devis = box('🧾 Ce que contient toujours le devis', li([
+      `Le <b>lieu de réception toujours en haut</b> du devis.`,
+      `Dans <b>un de nos lieux : jamais de frais de livraison</b>.`,
+      `Ailleurs, livraison selon le montant de la commande : ${tr.map(t => `${esc(t.libelle)} : <b>${esc(t.prix)}</b>`).join(' · ')}.`,
+      `Adresse de livraison inconnue : le devis part quand même, avec la phrase « les frais de livraison seront ajoutés dès que vous nous aurez communiqué l’adresse ».`,
+      `Hors Île-de-France : pas d’envoi automatique, tarif à proposer au client.`,
+      `Personnel : ${euros(d.personnel.heureCents)} TTC de l’heure, ${d.personnel.minHeures} h minimum.`,
+      `<b>Paiement</b> : sous ${eurRond(ac.seuilCents)} TTC, totalité à la signature ; à partir de ${eurRond(ac.seuilCents)} TTC, acompte de <b>${ac.pct} %</b>, le solde ${ac.delaiJours} jours avant l’événement. Événement dans moins de ${ac.delaiJours} jours : totalité à la signature.`,
+      `Les conditions générales de vente sont jointes au devis ; aucune ligne n’est vendue sous son coût (sinon pas d’envoi automatique).`,
+      `Les e-mails envoyés par l’IA sont signés « L’équipe Magnolia Traiteur » ; chaque SMS contient le lien du site.`,
+    ]) + `<p>${ch('#/site', 'Tarifs communs (Photos & textes du site)')}</p>`);
+    const al = d.alertes;
+    const alertes = box('🔔 Qui est prévenu, et quels messages partent', `<p><b>Gestion des alertes</b> : les règles sont lues de haut en bas, la première qui correspond s’applique (sinon la règle par défaut). Son e-mail au client remplace l’accusé de réception ; rien ne part au client quand le devis est déjà parti tout seul.</p>
+      ${al.enregistre ? `<ul class="re-l">${al.regles.map(regle).join('')}${regle({ ...al.defaut, nom: al.defaut.nom + ' (par défaut)' })}</ul>` : '<p class="muted">Page jamais enregistrée : aucune règle ne s’applique pour l’instant.</p>'}
+      <p>${ch('#/alertes', 'Gestion des alertes')}</p>
+      <p><b>Qui prévenir selon la demande</b> (alertes à l’équipe) : ${d.quiPrevenir.regles.length ? d.quiPrevenir.regles.map(r => `${r.actif ? '🟢' : '🔴'} ${esc(r.nom || 'Sans nom')}`).join(' · ') : 'toute la liste des alertes de l’équipe'}. ${ch('#/equipe/alertes')}</p>`);
+    const ou = box('📋 Où vont les demandes', li([
+      `Toute nouvelle demande (site ou boîte mail) arrive dans <b>Nouvelles opportunités</b>, avec sa provenance en gros (portail, e-mail, site) et une étiquette : 🛒 sélection produit par produit, 💬 demande de conseil, ✨ devis estimatif de l’IA, 🔁 lieu remplacé.`,
+      `Elle y reste, même si l’IA a déjà envoyé le devis ou laissé un brouillon, jusqu’à ce qu’un commercial clique <b>« 👤 Je prends ce client »</b> (ou fasse une première action : devis, note, appel, rendez-vous). Elle passe alors dans <b>ses Opportunités en cours</b>.`,
+      `Une demande ou un e-mail supprimé n’est jamais vraiment effacé : il part dans <b>Équipe & activité › 🗑 Supprimés</b>, que vous seul voyez.`,
+    ]) + `<p>${ch('#/demandes', 'Nouvelles opportunités')}</p>`);
+    return page('📜 Règles d’envoi', '', `<p class="muted">Ce qui se passe tout seul quand un client nous écrit : ce qu’il reçoit, à quelles conditions, et qui est prévenu.</p>${bref}${site}${boite}${rmp}${devis}${alertes}${ou}`);
   }
   async function bilanAds(id) {
     BA.charts = {};
