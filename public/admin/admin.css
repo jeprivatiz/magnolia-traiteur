@@ -6539,3 +6539,14 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bx-boite2 { background: #fbeedd; color: #7a4a10; border-color: #e3c08e; }
 .bx-boite3 { background: #f3e5f3; color: #5d2a5d; border-color: #cfa5cf; }
 .bx-arrive { margin: 4px 0 10px; font-size: .9rem; }
+/* pause automatique de Barbara par personne (2026-12-15) */
+.iac-ac li { flex-wrap: wrap; }
+.iac-hor { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 8px 10px; background: #f6f2e6; border: 1px solid #e4dcc4; border-radius: 10px; font-size: .9rem; }
+.iac-hor.moi { background: #eef5f0; border-color: #cfe2d6; color: #34503f; }
+.iac-hor select { padding: 6px 8px; border: 1px solid #c9bf9f; border-radius: 8px; background: #fff; font: inherit; }
+.iac-hor-etat { flex-basis: 100%; color: #5d6b63; }
+.iac-hor-etat:empty { display: none; }
+.iac-hor-on { color: #9a3a1a; }
+.iac-hor select { width: auto; min-width: 0; display: inline-block; margin: 0; }
+.iac-ac li span.iac-hor-h { flex-direction: row; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.iac-ac li span.iac-hor-h[hidden] { display: none; }

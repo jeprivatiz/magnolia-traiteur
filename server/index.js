@@ -38,6 +38,7 @@ const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
 const IA = require('./ia');
 const CONSO = require('./ia-conso');
+const HORAIRES = require('./barbara-horaires');
 const SEO = require('./seo');
 const TXT = require('./textes');
 const DIF = require('./diffusion');
@@ -2394,7 +2395,7 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste, items, fournisseurs));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : {}) }));
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2548,6 +2549,12 @@ async function createApp(opts = {}) {
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
   const barbaraEteinte = async uid => ((await store.get('_barbaraPerso'))?.off || []).includes(uid);
+  /* pause automatique par personne (Jean-Luc 2026-12-15, ex. 19 h → 9 h) : server/barbara-horaires.js ; jamais pour le propriétaire */
+  async function barbaraPause(ctx) {
+    if (!ctx?.uid || CONSO.estProprio(ctx, env)) return null;
+    return HORAIRES.pauseEnCours(((await store.get('_barbaraHoraires')) || {})[ctx.uid]);
+  }
+  A.use('/barbara', wrap(async (req, res, next) => { const p = await barbaraPause(req.ctx); return p ? res.status(403).json({ error: p.message, pause: true, retour: p.retour }) : next(); }));
   A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : (await barbaraEteinte(req.ctx.uid)) ? res.status(403).json({ error: 'Vous avez éteint Barbara : rallumez-la dans Équipe & activité › Mon compte.' }) : next()));
   A.get('/moi/barbara', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ actif: !(await barbaraEteinte(req.ctx.uid)), coupeeParResponsable: await barbaraCoupee(req.ctx.uid) })));
   A.post('/moi/barbara', sameSite, json, wrap(async (req, res) => {
@@ -2602,7 +2609,8 @@ async function createApp(opts = {}) {
   A.get('/barbara-acces', wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
     const off = (await store.get('_barbaraAcces'))?.off || [];
-    res.json((await store.list('_users')).filter(d => d.data && !d.data.disabled).map(d => ({ id: d.id, nom: d.data.name || d.data.email, email: d.data.email, actif: !off.includes(d.id), moi: d.id === req.ctx.uid })).sort((a, b) => b.moi - a.moi || String(a.nom).localeCompare(String(b.nom), 'fr')));
+    const H = (await store.get('_barbaraHoraires')) || {};
+    res.json((await store.list('_users')).filter(d => d.data && !d.data.disabled).map(d => { const moi = d.id === req.ctx.uid, h = moi ? null : HORAIRES.nettoyer(H[d.id]), p = h && HORAIRES.pauseEnCours(h); return { id: d.id, nom: d.data.name || d.data.email, email: d.data.email, actif: !off.includes(d.id), moi, horaire: h, horaireTxt: HORAIRES.resume(h), enPause: p ? p.retour : '' }; }).sort((a, b) => b.moi - a.moi || String(a.nom).localeCompare(String(b.nom), 'fr')));
   }));
   A.post('/barbara-acces', sameSite, json, wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
@@ -2613,6 +2621,21 @@ async function createApp(opts = {}) {
     await store.set('_barbaraAcces', { off: [...off], at: new Date().toISOString() });
     audit(req.ctx, 'Barbara ' + (actif ? 'activée' : 'désactivée'), '_users/' + uid);
     res.json({ ok: true });
+  }));
+  /* plages horaires de pause, par personne (Jean-Luc 2026-12-15) : { uid, jours: 'tous'|'semaine'|'weekend'|'' (aucune pause), de, a } */
+  A.post('/barbara-horaires', sameSite, json, wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const uid = String(req.body?.uid || ''), u = await store.get('_users/' + uid);
+    if (!u) return res.status(404).json({ error: 'Compte introuvable.' });
+    if (uid === req.ctx.uid || CONSO.estProprio({ email: u.email }, env)) return res.status(400).json({ error: 'Votre Barbara reste toujours ouverte.' });
+    const h = HORAIRES.nettoyer({ jours: req.body?.jours, de: req.body?.de, a: req.body?.a });
+    if (req.body?.jours && !h) return res.status(400).json({ error: 'Choisissez une heure de fin différente de l’heure de début.' });
+    const H = { ...((await store.get('_barbaraHoraires')) || {}) };
+    if (h) H[uid] = h; else delete H[uid];
+    await store.set('_barbaraHoraires', H);
+    audit(req.ctx, 'Barbara : ' + (h ? HORAIRES.resume(h).toLowerCase() : 'plus de pause automatique'), '_users/' + uid);
+    const p = h && HORAIRES.pauseEnCours(h);
+    res.json({ ok: true, horaire: h, horaireTxt: HORAIRES.resume(h), enPause: p ? p.retour : '' });
   }));
   /* « Barbara en écoute » (Jean-Luc, 2026-12-11) : appel client en haut-parleur, transcrit par le micro du back-office ;
      à la fin : résumé, ce qui est convenu, à faire, et de quoi préparer un devis brouillon. Le tout noté sur la fiche du client. */
