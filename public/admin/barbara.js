@@ -1197,7 +1197,8 @@
       if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
       /* Barbara éteinte par la personne (⏻) : le lien « Barbara » ne doit plus ouvrir une page sans elle (Jean-Luc 2026-12-13,
          « elle a disparu » sur iPhone) → écran « Rallumer Barbara » ; coupée par le responsable → on le dit */
-      if (s.barbara === false) { if (location.pathname === '/barbara') eteinteEcran(s); return; }
+      /* pause automatique fixée par le responsable (ex. 19 h → 9 h) : on regarde toutes les 5 min, elle revient toute seule à l'heure dite */
+      if (s.barbara === false) { if (location.pathname === '/barbara') eteinteEcran(s); if (s.barbaraPause) setTimeout(function () { var e = $('#bb-eteinte'); if (e) e.remove(); demarrer(); }, 5 * 60 * 1000); return; }
       B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
       bouton(); if (location.pathname === '/barbara') { B.reduit = false; ouvrir(); } else setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000); /* l'appli « Barbara » de l'écran d'accueil : elle s'ouvre tout de suite */
@@ -1208,7 +1209,8 @@
     var chef = !!s.barbaraChef, d = document.createElement('div');
     d.id = 'bb-eteinte'; d.className = 'bb-eteinte'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Barbara est éteinte');
     d.innerHTML = '<div class="bb-et-carte"><img src="' + DEFAUT + '" alt="" class="bb-et-photo">'
-      + (chef ? '<h2>Barbara n’est pas activée pour votre compte</h2><p>Demandez au responsable de la rallumer pour vous.</p>'
+      + (s.barbaraPause ? '<h2>Barbara est en pause</h2><p>Elle revient à ' + String(s.barbaraPause).replace(/[<>&"]/g, '') + ', toute seule. Les horaires sont fixés par le responsable.</p>'
+        : chef ? '<h2>Barbara n’est pas activée pour votre compte</h2><p>Demandez au responsable de la rallumer pour vous.</p>'
         : '<h2>Barbara est éteinte</h2><p>Vous l’avez éteinte avec le bouton ⏻. Touchez le bouton ci-dessous pour la retrouver.</p><button type="button" class="bb-et-on" data-bb-rallumer>👩‍💼 Rallumer Barbara</button>')
       + '<button type="button" class="bb-et-bo" data-bb-et-bo>← Back-office</button></div>';
     document.body.appendChild(d);

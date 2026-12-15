@@ -216,7 +216,7 @@
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
-      <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
+      <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
   const sansAcces = async () => `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
@@ -1168,6 +1168,19 @@
       ${v.eleven ? `<p><label><b>Vitesse de la voix :</b> <span class="muted sm">plus lente</span> <input type="range" min="0.8" max="1.2" step="0.05" value="${v.vitesse || 1.1}" data-av-vitesse style="vertical-align:middle;width:14em"> <span class="muted sm">plus rapide</span> <b data-av-vit>${String(v.vitesse || 1.1).replace('.', ',')}</b></label> <span class="muted sm">(1 = normale ; enregistrée dès que vous lâchez le curseur, puis Barbara dit une phrase)</span></p>` : ''}
       <p><button class="btn sm ghost" data-av-essai>🔊 Essayer la voix de Barbara</button></p></section>`;
   }
+  /* pause automatique de Barbara par personne (Jean-Luc 2026-12-15) : jours + heure de début + heure de fin, heure de Paris */
+  const IAC_HEURES = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
+  const iacHeureTxt = h => { const [H, M] = h.split(':'); return +H + ' h' + (M !== '00' ? ' ' + M : ''); };
+  const iacHorEtat = r => r.horaireTxt ? esc(r.horaireTxt) + '. Barbara revient toute seule.' + (r.enPause ? ` <b class="iac-hor-on">En pause en ce moment, revient à ${esc(r.enPause)}.</b>` : '') : '';
+  function iacHoraire(u) {
+    const h = u.horaire || { jours: '', de: '19:00', a: '09:00' };
+    const opt = (v, t, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`;
+    const heures = cur => IAC_HEURES.map(x => opt(x, iacHeureTxt(x), cur)).join('');
+    return `<div class="iac-hor" data-iac-hor="${esc(u.id)}">🌙 <b>Pause automatique :</b>
+      <select data-h="jours" aria-label="Jours de la pause">${opt('', 'Jamais (toujours ouverte)', h.jours)}${opt('tous', 'Tous les jours', h.jours)}${opt('semaine', 'Du lundi au vendredi', h.jours)}${opt('weekend', 'Samedi et dimanche', h.jours)}</select>
+      <span class="iac-hor-h"${h.jours ? '' : ' hidden'}>de <select data-h="de" aria-label="Début de la pause">${heures(h.de)}</select> à <select data-h="a" aria-label="Fin de la pause">${heures(h.a)}</select></span>
+      <small class="iac-hor-etat">${iacHorEtat(u)}</small></div>`;
+  }
   function depensesIaHtml(d, flash) {
     const t = d.taux, P = d.periodes;
     const carte = (k, titre, grand) => { const p = P[k]; return `<div class="iac-c${grand ? ' iac-grand' : ''}"><span>${titre}</span><b>${eurCourt(p.total.usd, t)}</b><small>${p.total.n ? `${nbFr(p.total.n)} échange${p.total.n > 1 ? 's' : ''} avec l’IA` : 'aucun échange'}</small></div>`; };
@@ -1186,7 +1199,7 @@
     const acces = `<section class="box iac-acces"><h2>👩‍💼 Barbara pour l’équipe</h2><p class="muted sm">Activez ou coupez Barbara pour chaque personne. Coupée : plus de portrait, plus de point du matin, elle ne répond plus à cette personne. Vous seul voyez ce réglage.</p>
         <p class="iac-vite"><b>Vitesse de Barbara :</b> <label><input type="radio" name="bbvite" value="2" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair !== false ? ' checked' : ''}> 🚀 Fiable et accélérée <small>(recommandé : même Barbara qui vérifie tout, en vitesse rapide d’Anthropic ; ses réponses coûtent 2 fois plus)</small></label> <label><input type="radio" name="bbvite" value="0" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair === false ? ' checked' : ''}> 🧠 Fiable, vitesse normale <small>(moins cher, plus lente)</small></label> <label><input type="radio" name="bbvite" value="1" data-iac-vite${IAC.vite?.rapide === true ? ' checked' : ''}> ⚡ Rapide <small>(le moins cher, mais se trompe plus souvent)</small></label></p>
         <form class="iac-sms" data-iac-sms><label>📱 Portable prévenu quand quelqu’un d’autre que vous sort un produit du stock avec Barbara <input name="tel" type="tel" inputmode="tel" value="${esc(IAC.sms?.tel || '')}" placeholder="${esc(IAC.sms?.defaut || '06 …')}"></label> <button class="btn sm">Enregistrer</button>${!IAC.sms?.tel && IAC.sms?.defaut ? '<small class="muted"> Vide = le portable de votre compte.</small>' : ''}</form>
-        <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label></li>`).join('')}</ul></section>`;
+        <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label>${u.moi ? '<p class="iac-hor moi">🌙 Votre Barbara reste toujours ouverte.</p>' : iacHoraire(u)}</li>`).join('')}</ul></section>`;
     return page('Dépenses IA &amp; Barbara', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
       <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
       <section class="box"><h2>30 derniers jours</h2>${histo}</section>
@@ -1240,6 +1253,16 @@
     $$('[data-iac-bb]').forEach(c => c.addEventListener('change', async () => {
       try { await api(A + '/barbara-acces', { method: 'POST', body: { uid: c.dataset.iacBb, actif: c.checked } }); const u = (IAC.acces || []).find(x => x.id === c.dataset.iacBb); if (u) u.actif = c.checked; c.parentNode.querySelector('em').textContent = c.checked ? 'Activée' : 'Coupée'; toast(c.checked ? 'Barbara activée.' : 'Barbara coupée pour cette personne.'); }
       catch (err) { c.checked = !c.checked; toast(err.message, true); }
+    }));
+    $$('[data-iac-hor]').forEach(z => z.addEventListener('change', async () => {
+      const v = k => $(`[data-h="${k}"]`, z).value, uid = z.dataset.iacHor;
+      $('.iac-hor-h', z).hidden = !v('jours');
+      try {
+        const r = await api(A + '/barbara-horaires', { method: 'POST', body: { uid, jours: v('jours'), de: v('de'), a: v('a') } });
+        const u = (IAC.acces || []).find(x => x.id === uid); if (u) Object.assign(u, { horaire: r.horaire, horaireTxt: r.horaireTxt, enPause: r.enPause });
+        $('.iac-hor-etat', z).innerHTML = iacHorEtat(r);
+        toast(r.horaireTxt ? r.horaireTxt + '.' : 'Plus de pause automatique pour cette personne.');
+      } catch (err) { toast(err.message, true); }
     }));
     $('[data-iac-per]')?.addEventListener('change', e => { IAC.per = e.target.value; const c = $('.content'); c.innerHTML = depensesIaHtml(IAC.d); depensesIa.after(); });
     $('[data-iac-taux]')?.addEventListener('submit', async e => { e.preventDefault(); try { await api(A + '/ia-conso/taux', { method: 'POST', body: { taux: e.target.taux.value } }); toast('Taux enregistré.'); render(); } catch (err) { toast(err.message, true); } });
