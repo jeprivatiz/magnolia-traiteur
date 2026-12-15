@@ -364,10 +364,29 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       await store.set('taches/' + t.id, n);
       res.json({ ok: true, tache: n });
     }));
+    /* supprimer (annuler) une ou plusieurs tâches : elles disparaissent, elles ne vont PAS dans « Faites »
+       (demande de Stéphanie, 2026-12-15). Chacun ne supprime que les siennes ou celles qu'il a confiées. */
+    async function effacer(ctx, ids) {
+      const quand = new Date().toISOString();
+      let n = 0; const refusees = [];
+      for (const id of [...new Set(ids.map(x => str(x, 40)).filter(Boolean))].slice(0, 500)) {
+        const t = await store.get('taches/' + id);
+        if (!t || t.efface || (t.uid !== ctx.uid && t.deUid !== ctx.uid)) { refusees.push(id); continue; }
+        await store.set('taches/' + t.id, { ...t, efface: quand, effacePar: ctx.uid });
+        n++;
+      }
+      return { ok: true, n, refusees };
+    }
+    A.post('/taches/effacer', sameSite, json, wrap(async (req, res) => {
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+      if (!ids.length) return res.status(400).json({ error: 'Cochez d’abord les tâches à supprimer.' });
+      const r = await effacer(req.ctx, ids);
+      if (!r.n) return res.status(404).json({ error: 'Aucune de ces tâches n’est à vous.' });
+      res.json(r);
+    }));
     A.post('/taches/:id/effacer', sameSite, json, wrap(async (req, res) => {
-      const t = await store.get('taches/' + req.params.id);
-      if (!t || (t.uid !== req.ctx.uid && t.deUid !== req.ctx.uid)) return res.status(404).json({ error: 'Tâche introuvable.' });
-      await store.set('taches/' + t.id, { ...t, efface: new Date().toISOString() });
+      const r = await effacer(req.ctx, [req.params.id]);
+      if (!r.n) return res.status(404).json({ error: 'Tâche introuvable.' });
       res.json({ ok: true });
     }));
     A.post('/taches/reglages', sameSite, json, wrap(async (req, res) => {
