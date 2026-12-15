@@ -125,3 +125,9 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
   - Bissap à la menthe : https://www.pexels.com/photo/37179938/
   - Verre glacé et fleurs séchées : https://www.pexels.com/photo/37228408/
   - Grand verre au citron vert : https://www.pexels.com/photo/36630822/
+
+## Raclette party (`/animations-salees/raclette-party`, 2026-12-15, licence Unsplash : usage commercial gratuit)
+  - Fromage raclé sur les pommes de terre : https://unsplash.com/fr/photos/sT1r3QCvor4
+  - Demi-meule raclée dans l'assiette : https://unsplash.com/fr/photos/8EfaUXB8qw4
+  - Pommes de terre au fromage fondu : https://unsplash.com/fr/photos/bokko4cS-5s
+  - Table de fromages entre amis (The Cheeserom) : https://unsplash.com/fr/photos/H5eCU_xNnsM

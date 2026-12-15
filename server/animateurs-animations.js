@@ -25,6 +25,7 @@ const EXCLUS = new Set([
   /* locations et bars sans animateur (Jean-Luc, 2026-12-08) */
   'animation-pop-corn', 'candy-bar-a-la-location', 'bar-a-saumon-fume', 'bar-a-foie-gras', 'bar-a-sucettes',
   'animation-bissap', /* hôtesse comprise (2026-12-12) */
+  'raclette-party', /* livrée, les invités se servent ; animateur proposé en option non coché (2026-12-15) */
 ]);
 const RUBS = ['animations-salees', 'douceurs'];
 const titreBloc = slug => slug === 'pizzaiolo-personnel' ? 'Le pizzaïolo de votre animation (à ajouter)'
