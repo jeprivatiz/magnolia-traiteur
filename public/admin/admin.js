@@ -5686,7 +5686,7 @@ function nomPropre(v) {
      (devis, e-mail, SMS, appel, note, rendez-vous, attribution), elles passent dans « Suivi client » */
   /* un devis parti tout seul laisse la demande ici jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
   /* une demande dont l'IA n'a laissé qu'un brouillon (Boîte mail partagée, réponse auto coupée ou incomplète) reste ici tant que personne n'y a touché (Jean-Luc, 2026-12-15) */
-  const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !dv.some(x => x.demandeId === d.id && !(d.devisAuto && x.statut === 'brouillon'))));
+  const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && dv.some(x => x.demandeId === d.id && x.auto))) && !dv.some(x => x.demandeId === d.id && !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
   const DMR = { etat: undefined, segId: '' }; /* filtre par règles des Nouvelles opportunités */
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
@@ -5912,7 +5912,11 @@ function nomPropre(v) {
     const cat = d.statut === 'refuse' ? 'ko' : ['reserve', 'termine'].includes(d.statut) ? 'ok' : d.statut === 'accord' ? 'acc' : d.statut === 'discussion' ? 'disc' : !envoyeLe ? 'draft' : late ? 'late' : 'sent';
     const e0 = (main?.envois || [])[0], envoyePar = e0 ? (e0.ia ? 'l’IA ✨' : e0.par || '') : '';
     const nRel = Math.max(0, relances.filter(r => r.envoi && (!d.reactiveeLe || String(r.at) > d.reactiveeLe)).length);
-    return { d, dv, main, envoyeLe, nRel, envoyePar, relances, late, last, montant, cat, at, estime: !main, com: String(d.commercial || main?.commercial?.nom || '').trim() };
+    /* ordre de la liste (Jean-Luc, 2026-12-15) : du plus récent au plus ancien, d'après la date de la dernière étape AFFICHÉE
+       sur la carte (demande reçue, devis envoyé, relance, discussion, accord, réservé…) ; plus de « en retard d'abord » */
+    const ETAPES_TRI = ['relance', 'discussion', 'accord', 'reserve', 'termine', 'refuse'];
+    const tri = [envoyeLe || d.createdAt, ...relances.map(r => r.at), ...h.filter(x => ETAPES_TRI.includes(x.statut)).map(x => x.at)].filter(Boolean).map(String).sort().pop() || '';
+    return { d, dv, main, envoyeLe, nRel, envoyePar, relances, late, last, tri, montant, cat, at, estime: !main, com: String(d.commercial || main?.commercial?.nom || '').trim() };
   }
   /* « Le client demande à être rappelé » (Jean-Luc, 2026-12-08) : bouton « 📞 Rappelez-moi » de la page du devis →
      bandeau rouge clignotant sur la fiche client, le Suivi client et le tableau de bord, jusqu'au « ✔ Rappelé » */
@@ -6078,7 +6082,7 @@ function nomPropre(v) {
     const motifOk = o => SV.f !== 'ko' || !SV.motif || (o.d.motifRefus || 'Sans raison') === SV.motif;
     const voirArch = SV.f === 'arch';
     const list = (voirArch ? archL.filter(o => mine(o)) : all.filter(o => inF(o, SV.f) && motifOk(o))).filter(o => !S || S.split(/\s+/).every(w => hay(o).includes(w)))
-      .sort((x, y) => (y.late - x.late) || String(y.last).localeCompare(String(x.last)));
+      .sort((x, y) => String(y.tri).localeCompare(String(x.tri)));
     const owners = commerciaux();
     const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch;
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
