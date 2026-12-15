@@ -2691,7 +2691,7 @@ ${texteAppel}`;
       /* documents joints à la conversation (📎) : les 3 derniers sont relus à chaque question */
       const ids = (Array.isArray(b.documents) ? b.documents : []).map(x => String(x || '')).filter(Boolean).slice(-3);
       const documents = ids.map(id => DOCS.lire(req.ctx.uid, id) || { id, perdu: true });
-      const opts = { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents };
+      const opts = { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents, convId: b.convId };
       /* réponse au fil de l'eau (2026-12-13) : une ligne JSON par événement (etat, texte), la dernière porte la réponse complète (fin) ou l'erreur */
       if (req.get('x-mg-flux') === '1') {
         res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
@@ -2731,6 +2731,16 @@ ${texteAppel}`;
   }));
   /* état du site pour Barbara : en ligne ? temps de réponse, mise en ligne, disque, envois, paiement, pages coupées, demandes du site */
   /* « Ce que Barbara sait de moi » : carnet personnel de chaque compte (Jean-Luc, 2026-12-11), privé, jamais dans le code (dépôt public) */
+  /* toutes les conversations avec Barbara, gardées sur le serveur sans limite (Jean-Luc, 2026-12-15) : privées, une personne ne voit que les siennes */
+  const CONV = require('./barbara-conversations').createConversations({ store });
+  A.get('/barbara/conversations', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ conversations: await CONV.liste(req.ctx.uid, String(req.query.q || '').slice(0, 200)) })));
+  A.get('/barbara/conversations/recentes', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ conversations: await CONV.recentes(req.ctx.uid, { sauf: String(req.query.sauf || '') }) })));
+  A.post('/barbara/conversations/recherche', sameSite, json, wrap(async (req, res) => { const b = req.body || {}; res.json(await CONV.chercher(req.ctx.uid, { texte: String(b.texte || '').slice(0, 200), du: String(b.du || ''), au: String(b.au || ''), sauf: String(b.sauf || ''), n: b.n })); }));
+  A.get('/barbara/conversations/:id', wrap(async (req, res) => { const c = await CONV.lire(req.ctx.uid, String(req.params.id)); if (!c) return res.status(404).json({ error: 'Conversation introuvable.' }); res.set('Cache-Control', 'no-store').json(c); }));
+  A.post('/barbara/conversations', sameSite, express.json({ limit: '3mb' }), wrap(async (req, res) => {
+    try { res.json(await CONV.enregistrer(req.ctx.uid, req.body || {})); }
+    catch (e) { if (e.code !== 'bad') throw e; res.status(400).json({ error: e.texte || 'Conversation non valable.' }); }
+  }));
   A.get('/barbara/memo', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ texte: (await store.get('_barbaraMemo/' + req.ctx.uid))?.texte || '' })));
   A.post('/barbara/memo', sameSite, json, wrap(async (req, res) => {
     const texte = String(req.body?.texte ?? '').replace(/\r/g, '').slice(0, 4000).trim();
