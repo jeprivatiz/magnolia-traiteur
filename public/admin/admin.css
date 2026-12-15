@@ -5340,6 +5340,11 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .or-cons { background: #2453a6; }
 .or-est { background: #a8741a; }
 .or-lieu { background: #7a3e8f; }
+.or-pb { background: #b4532a; }
+.bx-pb { margin: 8px 0; padding: 10px 14px; border: 1px solid #d9c9a3; border-radius: 10px; background: #fffaf0; }
+.bx-pb summary { cursor: pointer; }
+.bx-pb label { display: block; margin-top: 8px; }
+.bx-pb input[data-bxpbseuil] { max-width: 140px; }
 .lr-box.on { border: 2px solid #c9a24a; background: #fff8e8; }
 .or-exact { background: #2f7d4f; }
 .qs-card:has(> .or-cons) { outline: 3px solid #2453a6; outline-offset: -1px; }

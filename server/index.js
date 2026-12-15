@@ -16,7 +16,8 @@ const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
-const LREMP = require('./lieu-remplace'); /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
+const LREMP = require('./lieu-remplace');
+const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → e-mail « mairie + partie traiteur » */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
@@ -4330,7 +4331,7 @@ ${texteAppel}`;
       return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
     } catch { return 0; }
   }
-  async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false }) {
+  async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false, petitBudget = null }) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const evts = R.evenements || [];
     const f = IA.nettoyerFiche(BM.ficheDe(an), evts);
@@ -4343,6 +4344,30 @@ ${texteAppel}`;
     if (!nom && !f.email && !ticket.clientId) return { envoye: false, raisons: ['ni nom ni e-mail du client dans le message'] };
     const clientId = await clientDepuisFiche(f, nom || f.societe || f.email, canal, ticket.clientId || null);
     const cl = await store.get('clients/' + clientId);
+    /* petit budget sur 1001 Salles / ABC Salles (Jean-Luc 2026-12-15) : pas de devis de lieu, e-mail « mairie + partie traiteur » avec le lien
+       « Demander un devis » ; mêmes interrupteurs (réponse automatique, mode essai) ; étiquette dans Nouvelles opportunités */
+    const pb = PB.concerne(an, petitBudget);
+    if (pb) {
+      const demande = await demandeCommandeIa({ f, nom: cl?.nom || nom, clientId, canalIa: canal, articles: [], km: 0, texte, ctx: IA_CTX, c, T,
+        intro: `Demande reçue par e-mail (${PB.nomPortail(an.portail)}) : `, source: 'E-mail (boîte partagée)' });
+      const trace = { budgetEur: pb.budgetEur, seuilEur: pb.seuilEur, portail: PB.nomPortail(pb.portail), lieu: an.lieu || '', at: now };
+      const r = [];
+      if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
+      if (!isEmail(cl?.email)) r.push('pas d’e-mail du client dans le message');
+      const de = String(ticket.de?.email || '').toLowerCase();
+      const essaiA = essai ? (isEmail(de) && !BM.noReply(de) ? de : isEmail(R.email) ? R.email : '') : '';
+      if (essai && !essaiA) r.push('mode essai : aucune adresse d’essai pour recevoir l’e-mail');
+      const fin = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd;
+        await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, petitBudget: { ...trace, ...extra }, devisAuto: { essaye: now, envoye: false, raisons: extra.raisons || [], boite: true, petitBudget: true } }); };
+      const base = { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', petitBudget: trace };
+      if (r.length) { await fin({ envoye: false, raisons: r }); return { ...base, envoye: false, raisons: r }; }
+      const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim(), a = essaiA || cl.email;
+      await brevo.sendEmail({ to: a, name: cl.nom, demandeId: demande.id, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre demande sur ${PB.nomPortail(an.portail)} – Magnolia Traiteur`,
+        html: MRL.cadre({ contenu: PB.contenu({ prenom, texte: pb.texte, site: SITE }), R, siteUrl: SITE }), text: PB.texteBrut({ prenom, texte: pb.texte, site: SITE }) });
+      audit(IA_CTX, 'e-mail petit budget envoyé (boîte mail)', 'demandes/' + demande.id, `${trace.portail} · ${pb.budgetEur} € < ${pb.seuilEur} €${essaiA ? ' · essai ' + essaiA : ''}`);
+      await fin({ envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) });
+      return { ...base, envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) };
+    }
     /* lieu demandé (portails) : un de nos lieux, avec son tarif */
     const lieuDemande = an.lieu ? (BM.trouverLieu(c.lieux, an.lieu) || BM.trouverLieu((c.lieux || []).filter(l => l.remplacePar).map(l => ({ ...l, statut: 'visible' })), an.lieu)) : null;
     /* lieu fermé (Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : le devis est fait avec le lieu de remplacement, e-mail avec le texte de la fiche */
