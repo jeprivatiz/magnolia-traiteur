@@ -8044,6 +8044,32 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/smsCourt1', { at: new Date().toISOString(), change: !!neuf });
     } catch (e) { console.error('[demarrage] SMS courts', e); }
   }
+  /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
+     e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */
+  if (!(await store.get('_migr/relances1001'))) {
+    try {
+      const BMr = require('./boite-mail'), now = new Date().toISOString(); let n = 0;
+      for (const { id, data: t } of await store.list('tickets')) {
+        const m0 = (t?.messages || []).find(x => x.sens === 'entrant');
+        if (!m0 || !BMr.estRelancePortail(m0.texte || BMr.htmlVersTexte(m0.html || ''), t.sujet)) continue;
+        if (t.statut === 'cloture' && !t.demandeId) continue; /* déjà classée */
+        if ((t.messages || []).some(x => x.sens === 'sortant')) continue; /* l'équipe a déjà répondu dans ce fil : on n'y touche pas */
+        const dem = t.demandeId && await store.get('demandes/' + t.demandeId);
+        if (dem && !dem.priseEnCharge && !dem.classee) {
+          for (const { id: vid, data: v } of await store.list('devis')) if (v?.demandeId === dem.id && v.statut === 'brouillon' && !(v.envois || []).length) {
+            await store.set('_corbeille/devis-' + vid + '-' + Date.now(), { path: 'devis/' + vid, data: v, par: 'Relance 1001 Salles classée', at: now });
+            await store.delete('devis/' + vid);
+          }
+          await store.set('demandes/' + dem.id, { ...dem, classee: true, classeePar: 'relance du portail (automatique)' });
+        }
+        await store.set('tickets/' + id, { ...t, categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, updatedAt: now,
+          messages: [...t.messages, { id: 'r1001', at: now, sens: 'systeme', texte: '🔕 Simple relance du portail (message non consulté) : classée automatiquement, aucune opportunité.' }] });
+        n++;
+      }
+      await store.set('_migr/relances1001', { at: now, n });
+      if (n) console.log(`[demarrage] relances 1001 Salles classées : ${n}`);
+    } catch (e) { console.error('[demarrage] relances 1001 Salles', e); }
+  }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
   if (!(await store.get('_migr/triPrix1'))) {
