@@ -5624,6 +5624,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-lnk { background: none; border: 0; color: #9a7a2e; font: inherit; font-weight: 600; cursor: pointer; }
 .bb-hist-l { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(0,0,0,.08); background: #fff; cursor: pointer; font: inherit; color: inherit; }
 .bb-hist-l small { color: #7c8a82; }
+.bb-hist-q { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid #c9b77a; background: #fffdf6; color: #1f2a24; font: inherit; font-size: 16px; }
 .bb-reprendre { margin-top: 8px; }
 .bb-ico.on { background: rgba(255,255,255,.25); }
 @media (prefers-color-scheme: dark) { .bb-hist-l { background: #1f2a25; border-color: #33423a; } }

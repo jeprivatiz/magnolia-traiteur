@@ -25,26 +25,62 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j; }); });
   }
 
-  /* conversation gardée sur cet appareil pour la journée (on la retrouve après un rechargement) */
-  function sauver() { try { localStorage.setItem(CLE, JSON.stringify({ jour: aujourdhui(), msgs: B.msgs.slice(-40), evoques: B.evoques.slice(-30), voix: B.voix, lu: B.lu })); } catch (e) { /* */ } }
-  /* historique des conversations (Jean-Luc, 2026-12-11) : « ✨ Nouvelle conversation » range l'écran ici, rien n'est perdu ;
-     chaque matin l'écran repart vide et la veille rejoint l'historique. 40 conversations gardées sur cet appareil. */
+  /* conversation en cours, gardée sur cet appareil pour la journée (on la retrouve après un rechargement) ;
+     depuis le 2026-12-15 elle est AUSSI rangée sur le serveur (B.convId), avec toutes les autres, sans limite */
+  var nouvelId = function () { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+  function sauver() {
+    try { localStorage.setItem(CLE, JSON.stringify({ jour: aujourdhui(), convId: B.convId, convJour: B.convJour, msgs: B.msgs.slice(-200), evoques: B.evoques.slice(-30), voix: B.voix, lu: B.lu })); }
+    catch (e) { try { localStorage.setItem(CLE, JSON.stringify({ jour: aujourdhui(), convId: B.convId, convJour: B.convJour, msgs: B.msgs.slice(-40), evoques: B.evoques.slice(-30), voix: B.voix, lu: B.lu })); } catch (e2) { /* */ } }
+    synchro();
+  }
+  /* toutes les conversations sur le serveur (Jean-Luc, 2026-12-15 : « que Barbara garde toutes les conversations ») :
+     on les retrouve sur tous ses appareils, et Barbara peut y revenir (outil anciennes_conversations) */
+  var tSynchro = null;
+  function visiblesDe(msgs) { return (msgs || []).filter(function (m) { return !m.cache && !m.erreur; }); }
+  function envoyerConv(id, jour, msgs) {
+    if (!B.session || !id || !visiblesDe(msgs).length) return Promise.resolve();
+    return api(API + '/barbara/conversations', { method: 'POST', body: { id: id, jour: jour || aujourdhui(), msgs: msgs } }).catch(function () { /* hors ligne : renvoyée au prochain enregistrement */ });
+  }
+  function synchro() {
+    clearTimeout(tSynchro);
+    if (!B.convId || !visiblesDe(B.msgs).length) return;
+    var id = B.convId, jour = B.convJour, msgs = B.msgs.slice();
+    tSynchro = setTimeout(function () { envoyerConv(id, jour, msgs); }, 1200);
+  }
+  /* copie locale des anciennes conversations : seulement si le serveur ne répond pas (hors ligne) */
   function archives() { try { return JSON.parse(localStorage.getItem(CLE + '_hist') || '[]'); } catch (e) { return []; } }
-  function archiver(msgs, jour) {
-    var vus = (msgs || []).filter(function (m) { return !m.cache && !m.erreur; });
+  function archiver(msgs, jour, id) {
+    var vus = visiblesDe(msgs);
     if (!vus.length) return;
     var q = vus.filter(function (m) { return m.role === 'user'; })[0];
-    var l = archives();
-    l.unshift({ at: new Date().toISOString(), jour: jour || aujourdhui(), titre: q ? String(q.texte).slice(0, 90) : String(vus[0].texte).slice(0, 90), msgs: msgs.slice(-40) });
+    id = id || nouvelId();
+    clearTimeout(tSynchro);
+    envoyerConv(id, jour, msgs);
+    var l = archives().filter(function (a) { return a.id !== id; });
+    l.unshift({ id: id, at: new Date().toISOString(), jour: jour || aujourdhui(), titre: q ? String(q.texte).slice(0, 90) : String(vus[0].texte).slice(0, 90), msgs: msgs.slice(-40) });
     try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 40))); } catch (e) { try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 15))); } catch (e2) { /* */ } }
   }
-  function nouvelle() { archiver(B.msgs); B.msgs = []; B.evoques = []; B.cote = false; B.dossier = null; B.hist = null; taire(); sauver(); redessiner(); }
+  function nouvelleConv() { B.convId = nouvelId(); B.convJour = aujourdhui(); }
+  function nouvelle() { archiver(B.msgs, B.convJour, B.convId); nouvelleConv(); B.msgs = []; B.evoques = []; B.cote = false; B.dossier = null; B.hist = null; taire(); sauver(); redessiner(); }
   function charger() {
     try {
       var d = JSON.parse(localStorage.getItem(CLE) || '{}');
       B.voix = d.voix !== false; B.lu = d.lu || '';
-      if (d.jour && d.jour !== aujourdhui() && (d.msgs || []).length) { archiver(d.msgs, d.jour); d.msgs = []; localStorage.setItem(CLE, JSON.stringify(Object.assign({}, d, { msgs: [], jour: aujourdhui() }))); }
+      B.convId = d.convId || ''; B.convJour = d.convJour || d.jour || aujourdhui();
+      if (d.jour && d.jour !== aujourdhui() && (d.msgs || []).length) { archiver(d.msgs, d.convJour || d.jour, d.convId); d.msgs = []; B.convId = ''; localStorage.setItem(CLE, JSON.stringify(Object.assign({}, d, { msgs: [], convId: '', jour: aujourdhui() }))); }
       if (d.jour === aujourdhui()) { B.msgs = (d.msgs || []).map(function (m) { if (m.props) m.props.forEach(function (p) { if (p.etat === 'envoi') p.etat = ''; }); return m; }); B.evoques = d.evoques || []; }
+      if (!B.convId) nouvelleConv();
+    } catch (e) { if (!B.convId) nouvelleConv(); }
+    /* une seule fois par appareil : les anciennes conversations gardées sur l'appareil montent sur le serveur */
+    try {
+      if (!localStorage.getItem(CLE + '_hist_serveur')) {
+        var l = archives(), ok = true;
+        l.forEach(function (a, i) { if (!a.id) { a.id = 'l' + String(Date.parse(a.at) || Date.now() - i).replace(/\D/g, '') + i; ok = false; } });
+        if (!ok) localStorage.setItem(CLE + '_hist', JSON.stringify(l));
+        Promise.all(l.map(function (a) { return api(API + '/barbara/conversations', { method: 'POST', body: { id: a.id, jour: a.jour, at: a.at, msgs: a.msgs } }); }))
+          .then(function () { localStorage.setItem(CLE + '_hist_serveur', '1'); }).catch(function () { /* réessayé à la prochaine ouverture */ });
+      }
+      synchro();
     } catch (e) { /* */ }
   }
 
@@ -119,13 +155,36 @@
       : '<div class="bb-act"><button type="button" class="bb-oui bb-gros" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', produit: '✅ Oui, enregistre', lieux: (p.lieux || []).length > 1 ? '✅ Oui, enregistre les lieux cochés' : '✅ Oui, enregistre', planning: (p.lignes || []).length > 1 ? '✅ Oui, fais les changements cochés' : '✅ Oui, change le planning', plateaux: (p.plateaux || []).length > 1 ? '✅ Oui, enregistre les plateaux cochés' : '✅ Oui, enregistre', devis_modif: '✅ Oui, modifie le devis', devis_effacer: '🗑 Oui, efface-le', bons: '✅ Oui, prépare ' + (p.bons === 'les_deux' ? 'les bons' : 'le bon'), rappel_rdv: '✅ Oui, rappelle-moi', ranger: '✅ Oui, range-le', sortie_stock: '✅ Oui, sors-le', ecoute: '🎧 Oui, écoute', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_equipe: '📤 Oui, envoie-lui', gmail_reponse: '✅ Oui, envoie', gmail_demande: '✅ Oui, crée-la', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non bb-gros" data-bb-non="' + k + '">✖ Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
+  var dateLongue = function (j) { return new Date(String(j).slice(0, 10) + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: String(j).slice(0, 4) !== aujourdhui().slice(0, 4) ? 'numeric' : undefined }); };
+  /* 🕘 toutes les anciennes conversations (serveur, sans limite) ; copie de l'appareil si le serveur ne répond pas */
+  function histListe() {
+    var l = B.histL;
+    if (!l) return '<p class="bb-mini">Je cherche vos conversations…</p>';
+    if (l.horsLigne) l = l.liste;
+    l = l.filter(function (a) { return a.id !== B.convId; });
+    if (!l.length) return '<p class="bb-mini">' + (B.histQ ? 'Aucune conversation ne parle de « ' + esc(B.histQ) + ' ».' : 'Pas encore d’ancienne conversation. « ✨ » range la conversation en cours ici.') + '</p>';
+    return l.map(function (a) { return '<button type="button" class="bb-hist-l" data-bb-arch="' + esc(a.id) + '"><small>' + esc(dateLongue(a.jour || a.at || a.debut)) + ' · ' + (a.n != null ? a.n : visiblesDe(a.msgs).length) + ' messages</small><b>' + esc(a.titre) + '</b></button>'; }).join('');
+  }
+  function chargerHist() {
+    var q = B.histQ || '';
+    return api(API + '/barbara/conversations' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (r) {
+      if ((B.histQ || '') !== q) return;
+      B.histL = r.conversations || [];
+    }).catch(function () {
+      var n = norm(q);
+      B.histL = { horsLigne: true, liste: archives().filter(function (a) { return !n || norm(a.titre + ' ' + a.msgs.map(function (m) { return m.texte; }).join(' ')).indexOf(n) >= 0; }) };
+    }).then(function () { var z = document.querySelector('[data-bb-hist-zone]'); if (z && B.hist === 'liste') z.innerHTML = histListe(); });
+  }
   function histHtml() {
-    var l = archives();
-    if (B.hist === 'liste') return '<div class="bb-hist"><p class="bb-hist-t">🕘 Vos anciennes conversations <button type="button" class="bb-lnk" data-bb-hist-fermer>← Revenir</button></p>' + (l.length ? l.map(function (a, i) { return '<button type="button" class="bb-hist-l" data-bb-arch="' + i + '"><small>' + esc(new Date((a.jour || a.at.slice(0, 10)) + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' · ' + a.msgs.filter(function (m) { return !m.cache; }).length + ' messages</small><b>' + esc(a.titre) + '</b></button>'; }).join('') : '<p class="bb-mini">Pas encore d’ancienne conversation. « ✨ » range la conversation en cours ici.</p>') + '</div>';
-    var a = l[+B.hist]; if (!a) { B.hist = 'liste'; return histHtml(); }
-    return '<div class="bb-hist"><p class="bb-hist-t">' + esc(new Date((a.jour || a.at.slice(0, 10)) + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' <button type="button" class="bb-lnk" data-bb-hist>← Toutes</button></p>'
-      + a.msgs.filter(function (m) { return !m.cache; }).map(function (m) { return '<div class="bb-m ' + (m.role === 'user' ? 'moi' : 'elle') + '"><p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p></div>'; }).join('')
-      + '<button type="button" class="bb-oui bb-reprendre" data-bb-reprendre="' + esc(B.hist) + '">↩ Reprendre cette conversation</button></div>';
+    if (B.hist === 'liste') return '<div class="bb-hist"><p class="bb-hist-t">🕘 Toutes vos conversations <button type="button" class="bb-lnk" data-bb-hist-fermer>← Revenir</button></p>'
+      + '<input type="search" class="bb-hist-q" data-bb-hist-q placeholder="Chercher un sujet, un client…" value="' + esc(B.histQ || '') + '" aria-label="Chercher dans vos conversations">'
+      + (B.histL && B.histL.horsLigne ? '<p class="bb-mini">Hors connexion : seulement celles gardées sur cet appareil.</p>' : '')
+      + '<div class="bb-hist" data-bb-hist-zone>' + histListe() + '</div></div>';
+    var a = B.histConv;
+    if (!a) return '<div class="bb-hist"><p class="bb-mini">J’ouvre la conversation…</p></div>';
+    return '<div class="bb-hist"><p class="bb-hist-t">' + esc(dateLongue(a.jour || a.debut || a.at)) + ' <button type="button" class="bb-lnk" data-bb-hist>← Toutes</button></p>'
+      + visiblesDe(a.msgs).map(function (m) { return '<div class="bb-m ' + (m.role === 'user' ? 'moi' : 'elle') + '"><p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p></div>'; }).join('')
+      + '<button type="button" class="bb-oui bb-reprendre" data-bb-reprendre>↩ Reprendre cette conversation</button></div>';
   }
   function bulles() {
     if (!B.msgs.filter(function (m) { return !m.cache; }).length && B.attente) return '<div class="bb-accueil">' + portrait('grand parle-doux') + '<p><b>Bonjour ' + esc(prenom()) + ' !</b><br><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le point de votre journée…</p><div data-bb-pastille>' + pastille() + '</div></div>';
@@ -703,7 +762,8 @@
     var tEnvoi = Date.now(), dejaDit = '';
     /* longue réponse (point du matin…) : Barbara commence à parler dès que son 1er morceau est écrit, sans attendre la suite */
     var direTot = function (t) { if (o.auto && !B.geste) return; if (dejaDit) taire(); dejaDit = t; parler(t); };
-    demander({ message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' }, direTot)
+    if (!B.convId) nouvelleConv();
+    demander({ message: texte, convId: B.convId, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' }, direTot)
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
@@ -929,10 +989,20 @@
       if (t.matches('[data-bb-partage-tout]')) return partagerTout(t);
       if (t.matches('[data-bb-partager]')) return partager(+t.dataset.bbPartager, t);
       if (t.matches('[data-bb-vider]')) return nouvelle();
-      if (t.matches('[data-bb-hist]')) { B.hist = B.hist === 'liste' ? null : 'liste'; return redessiner(); }
+      if (t.matches('[data-bb-hist]')) { B.hist = B.hist === 'liste' ? null : 'liste'; B.histConv = null; if (B.hist) { B.histL = null; chargerHist(); } return redessiner(); }
       if (t.matches('[data-bb-hist-fermer]')) { B.hist = null; return redessiner(); }
-      if (t.matches('[data-bb-arch]')) { B.hist = t.dataset.bbArch; return redessiner(); }
-      if (t.matches('[data-bb-reprendre]')) { var l = archives(), i = +t.dataset.bbReprendre, a = l[i]; if (!a) return; l.splice(i, 1); try { localStorage.setItem(CLE + '_hist', JSON.stringify(l)); } catch (e) { /* */ } archiver(B.msgs); B.msgs = a.msgs; B.hist = null; sauver(); return redessiner(); }
+      if (t.matches('[data-bb-arch]')) {
+        var idA = t.dataset.bbArch, loc = B.histL && B.histL.horsLigne ? B.histL.liste.filter(function (x) { return x.id === idA; })[0] : null;
+        B.hist = 'conv'; B.histConv = loc || null; redessiner();
+        if (!loc) api(API + '/barbara/conversations/' + encodeURIComponent(idA)).then(function (c) { B.histConv = c; }).catch(function () { B.histConv = archives().filter(function (x) { return x.id === idA; })[0] || null; if (!B.histConv) B.hist = 'liste'; }).then(function () { if (B.hist) redessiner(); });
+        return;
+      }
+      if (t.matches('[data-bb-reprendre]')) {
+        var a = B.histConv; if (!a) return;
+        archiver(B.msgs, B.convJour, B.convId);
+        B.msgs = (a.msgs || []).slice(); B.convId = a.id || nouvelId(); B.convJour = a.jour || aujourdhui(); B.hist = null; B.histConv = null;
+        sauver(); return redessiner();
+      }
       if (t.matches('[data-bb-mic]')) return micro();
       if (t.matches('[data-bb-carnet]')) { if (B.carnet) { finDictee(); B.carnet = false; return redessiner(); } return api(API + '/barbara/memo').then(function (r) { B.memo = r.texte || ''; B.carnet = true; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-memo-mic]')) return dicterCarnet(t);
@@ -950,7 +1020,8 @@
     p.addEventListener('change', function (e) { if (e.target.matches('[data-bb-pj]')) { joindre(e.target.files); e.target.value = ''; } });
     p.addEventListener('submit', function (e) { e.preventDefault(); var ta = $('[data-bb-texte]', p); var v = ta.value; ta.value = ''; entendu(v); });
     p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
-    p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
+    var tHistQ = null;
+    p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-hist-q]')) { B.histQ = e.target.value.trim(); clearTimeout(tHistQ); tHistQ = setTimeout(chargerHist, 350); return; } if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
   }
 
 
