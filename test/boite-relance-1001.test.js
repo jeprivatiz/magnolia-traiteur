@@ -39,3 +39,13 @@ test('relance reçue : e-mail clôturé, aucune opportunité', async () => {
     assert.equal((await call('/api/admin/devis')).length, 0, 'aucun devis');
   } finally { srv.close(); }
 });
+
+test('chronomètre de traitement d’un e-mail de la boîte', () => {
+  const e = at => ({ sens: 'entrant', at }), s = at => ({ sens: 'sortant', at });
+  assert.deepEqual(BM.chronoTicket({ statut: 'nouveau', suspens: true, messages: [e('2026-12-15T10:00:00Z')] }), { depuis: '2026-12-15T10:00:00Z' });
+  assert.deepEqual(BM.chronoTicket({ statut: 'en_cours', messages: [e('2026-12-15T10:00:00Z'), s('2026-12-15T10:20:00Z')] }), { de: '2026-12-15T10:00:00Z', a: '2026-12-15T10:20:00Z' });
+  assert.deepEqual(BM.chronoTicket({ statut: 'en_cours', suspens: true, messages: [e('2026-12-15T10:00:00Z'), s('2026-12-15T10:20:00Z'), e('2026-12-15T11:00:00Z')] }), { depuis: '2026-12-15T11:00:00Z' }, 'nouveau message du client : nouveau tour');
+  assert.deepEqual(BM.chronoTicket({ statut: 'cloture', messages: [e('2026-12-15T10:00:00Z'), { sens: 'systeme', par: 'Jean-Luc', texte: 'Jean-Luc : statut « Clôturé »', at: '2026-12-15T10:05:00Z' }] }), { de: '2026-12-15T10:00:00Z', a: '2026-12-15T10:05:00Z' });
+  assert.equal(BM.chronoTicket({ statut: 'cloture', categorie: 'notification', messages: [e('2026-12-15T10:00:00Z'), { sens: 'systeme', texte: '🔕 Simple relance', at: '2026-12-15T10:00:01Z' }] }), null, 'classé tout seul : pas de chronomètre');
+  assert.deepEqual(BM.chronoTicket({ statut: 'attente', messages: [e('2026-12-15T10:00:00Z'), { sens: 'systeme', devis: { numero: 'D-1' }, texte: '✨ L’IA a construit le devis D-1 et l’a envoyé au client', at: '2026-12-15T10:01:00Z' }] }), { de: '2026-12-15T10:00:00Z', a: '2026-12-15T10:01:00Z' });
+});

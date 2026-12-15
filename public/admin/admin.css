@@ -3128,6 +3128,9 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .da-card .da-prov{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .da-card .da-prov small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--bo-soft);width:100%}
 .da-card .da-prov .src-pill{font-size:.9rem;font-weight:600;padding:3px 12px}
+.bx-prov{display:flex;margin-top:6px}
+.bx-prov .src-pill{font-size:.9rem;font-weight:600;padding:3px 12px}
+.bx-d .bx-chr{display:inline-flex;margin-top:6px;white-space:nowrap}
 .da-card .nw{white-space:nowrap}
 .presta-j{display:inline-block;margin-left:4px;padding:0 8px;border-radius:99px;background:var(--bo-tint);color:var(--bo-green);font-weight:700;font-size:12px;white-space:nowrap}
 /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) */

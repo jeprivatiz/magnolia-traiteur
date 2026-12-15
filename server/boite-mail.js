@@ -254,7 +254,22 @@ function rechercheBoite(tickets, { du, au, q, portail, cat, envoye, suspens } = 
 }
 
 /* résumé d'un ticket pour la liste */
+/* chronomètre de traitement (Jean-Luc, 2026-12-15) : part de l'arrivée de l'e-mail, s'arrête à la première action qui le règle
+   (réponse envoyée, devis envoyé par l'IA, clôturé, en attente du client, archivé, indésirable, « ! » retiré) ; un nouvel e-mail du client relance un tour */
+const REGLE_RE = /statut « (Clôturé|En attente du client) »|a archivé ce ticket|en indésirable|retiré le point d’exclamation/;
+const regle = m => m.sens === 'sortant' || (m.sens === 'systeme' && ((m.par && REGLE_RE.test(m.texte || '')) || (m.devis && /l’a envoyé/.test(m.texte || ''))));
+function chronoTicket(t) {
+  let ouvert = null, dernier = null;
+  for (const m of t.messages || []) {
+    if (m.sens === 'entrant') { if (!ouvert) ouvert = m.at; }
+    else if (ouvert && regle(m)) { dernier = { de: ouvert, a: m.at }; ouvert = null; }
+  }
+  const aTraiter = !t.archive && !['spam', 'prospection', 'notification'].includes(t.categorie) && (t.suspens || ['nouveau', 'en_cours'].includes(t.statut));
+  if (ouvert && aTraiter) return { depuis: ouvert };
+  return dernier;
+}
 const ligneListe = t => ({
+  chrono: chronoTicket(t),
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
   boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive,
   resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '', ...(t.ia.devis.essai ? { essai: t.ia.devis.essai } : {}) } : null,
@@ -754,4 +769,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { chronoTicket, estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
