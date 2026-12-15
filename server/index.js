@@ -252,6 +252,17 @@ async function createApp(opts = {}) {
     if (n) console.log(`[demarrage] ${n} demande(s) à devis automatique remise(s) dans Demandes de devis`);
     await store.set('_migr/remiseDemandesAuto', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-15) : l'IA n'est pas un commercial ; les demandes où elle s'était mise comme commercial
+     (« IA (envoi automatique) ») redeviennent sans commercial */
+  if (!(await store.get('_migr/commercialIA'))) {
+    let n = 0;
+    for (const { id, data: d } of await store.list('demandes')) {
+      if (!d || !/^IA\b/.test(String(d.commercial || '').trim())) continue;
+      await store.set('demandes/' + id, { ...d, commercial: '' }); n++; /* prise en charge gardée : elle ne change pas de liste */
+    }
+    if (n) console.log(`[demarrage] ${n} demande(s) sans commercial « IA »`);
+    await store.set('_migr/commercialIA', { at: new Date().toISOString() });
+  }
   /* une seule fois (règle de Jean-Luc, 2026-11-24) : fiches existantes en « Prénom NOM » (factures déjà émises inchangées) */
   if (!(await store.get('_migr/nomsClients'))) {
     for (const { id, data: c } of await store.list('clients')) { const n = nomPropre(c.nom); if (c.nom && n !== c.nom) await store.set('clients/' + id, { ...c, nom: n }); }
@@ -2293,11 +2304,13 @@ async function createApp(opts = {}) {
     const h = { ...d, ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
     /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
        jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
-    await store.set('demandes/' + demandeId, d.devisAuto?.envoye && !equipier(par) ? h : priseDe(h, par, 'étape : ' + statut));
+    /* pas de prise en charge par l'IA ou le client : sinon, pendant que l'IA envoie son devis, la demande filait quelques secondes
+       dans « Opportunités en cours » puis revenait dans « Nouvelles opportunités » (Yolanda Diaz, Jean-Luc 2026-12-15) */
+    await store.set('demandes/' + demandeId, !equipier(par) ? h : priseDe(h, par, 'étape : ' + statut));
   }
   /* première action de l'équipe sur une demande (devis, e-mail, SMS, appel, note, rendez-vous, attribution, étape) :
      elle quitte « Demandes de devis » et passe dans « Suivi client », au nom de celui qui l'a traitée (s'il n'y avait personne) */
-  const equipier = par => { const n = String(par || '').trim(); return n && !/^(site|client)\b/i.test(n) ? n : ''; };
+  const equipier = par => { const n = String(par || '').trim(); return n && !/^(site|client|IA)\b/i.test(n) ? n : ''; }; /* l'IA n'est pas un commercial : elle ne prend jamais une demande en charge (Jean-Luc, 2026-12-15) */
   function priseDe(d, par, quoi) {
     if (!d || d.type === 'contact' || d.priseEnCharge) return d;
     const qui = equipier(par);
@@ -2487,7 +2500,7 @@ async function createApp(opts = {}) {
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).some(x => !(d.devisAuto && x.statut === 'brouillon'))));
+    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && devisDe(d.id).some(x => x.auto))) && !devisDe(d.id).some(x => !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomDe(d.commercial) || nomDe(m?.commercial); };
     const demById = new Map(demandesTous.map(d => [d.id, d]));
     const comDevis = v => nomDe(v.commercial) || (v.demandeId && demById.has(v.demandeId) ? nomDe(demById.get(v.demandeId).commercial) : '');
@@ -3730,7 +3743,7 @@ ${texteAppel}`;
     return { adresse: e.adresse || (memeVille ? a.adresse || '' : ''), cp: e.cp || a.cp || '', ville: e.ville || a.ville || '', horaire: e.horaire || a.horaire || '', livreurs: cl ? LC.infosLivreurs(cl.livraison) : '' };
   }
   async function devisDepuisDemande(d, ctx, extra = {}) {
-    await prendreEnCharge(x => x.id === d.id, ctx?.name || ctx?.email, 'devis créé');
+    if (equipier(ctx?.name || ctx?.email)) await prendreEnCharge(x => x.id === d.id, ctx?.name || ctx?.email, 'devis créé'); /* un devis préparé par l'IA ne prend pas la demande */
     const c = await cat.get();
     const T = c.reglages.tarifs || {};
     const id = 'v_' + rid(8), token = rid(18);
@@ -4287,8 +4300,7 @@ ${texteAppel}`;
     if (raisons.length) return { ...auto, envoye: false, raisons };
     const cl = await store.get('clients/' + demande.clientId);
     if (!cl?.email) return { ...auto, envoye: false, raisons: ['fiche client sans e-mail'] };
-    /* la demande passe tout de suite dans « Suivi client », sans commercial : l'équipe choisit qui rappelle */
-    await store.set('demandes/' + demande.id, { ...demande, priseEnCharge: { at: auto.essaye, par: '', quoi: 'devis envoyé par l’IA', ia: true } });
+    /* la demande reste dans « Nouvelles opportunités » pendant tout l'envoi (plus de passage éclair dans « Opportunités en cours ») */
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true,
       intro: `Madame, Monsieur, merci pour votre demande. Voici notre proposition pour votre ${String(demande.evenement?.type || 'événement').toLowerCase()}, établie aussitôt à partir de votre sélection.` });
     const d = await store.get('devis/' + id);
@@ -4582,7 +4594,7 @@ ${texteAppel}`;
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
     if (d.priseEnCharge && d.commercial) return res.status(409).json({ error: `Déjà prise par ${d.commercial}.` });
     const qui = req.ctx.name || req.ctx.email || '';
-    await store.set('demandes/' + d.id, { ...d, commercial: d.commercial || qui, priseEnCharge: { at: new Date().toISOString(), par: qui, quoi: 'client pris en charge' } });
+    await store.set('demandes/' + d.id, { ...d, commercial: equipier(d.commercial) || qui, priseEnCharge: { at: new Date().toISOString(), par: qui, quoi: 'client pris en charge' } });
     for (const { id, data: v } of await store.list('devis')) if (v?.demandeId === d.id && !v.commercial) await store.set('devis/' + id, { ...v, commercial: qui });
     audit(req.ctx, 'demande prise en charge', 'demandes/' + d.id, d.ref || '');
     res.json({ ok: true, commercial: d.commercial || qui });
