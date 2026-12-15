@@ -152,7 +152,8 @@
       if (k === 'observation' && !p && MOT_TRAITEUR.test(norm(l.designation))) { T = true; continue; }
       autre = true;
     }
-    const ev = d && d.evenement && d.evenement.lieu;
+    /* devis traiteur séparé du devis du lieu (1001 Salles / ABC Salles) : le lieu de l'événement ne le rend pas « L » */
+    const ev = d && d.separe !== 'traiteur' && d.evenement && d.evenement.lieu;
     if (!L && ev && nomLieu(ev)) L = true;
     if (!T && !L && autre) T = true;
     return T && L ? 'TL' : T ? 'T' : L ? 'L' : '';
