@@ -2466,7 +2466,7 @@ async function createApp(opts = {}) {
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length));
+    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).some(x => !(d.devisAuto && x.statut === 'brouillon'))));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomDe(d.commercial) || nomDe(m?.commercial); };
     const demById = new Map(demandesTous.map(d => [d.id, d]));
     const comDevis = v => nomDe(v.commercial) || (v.demandeId && demById.has(v.demandeId) ? nomDe(demById.get(v.demandeId).commercial) : '');
