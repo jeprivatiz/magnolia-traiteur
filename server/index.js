@@ -5622,7 +5622,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* ---------- 📜 Règles d'envoi (Jean-Luc, 2026-12-15, Mon espace perso) ----------
      Résumé en français simple de ce qui part tout seul quand une demande arrive (site ou boîte mail partagée), lu dans les VRAIS
      réglages du moment (interrupteurs allumés/éteints, délais, seuils, lieux remplacés) pour rester à jour sans rien réécrire. */
-  A.get('/regles-envoi', peut('admin'), wrap(async (req, res) => {
+  /* visible de toute l'équipe (Jean-Luc, 2026-12-15) : aucun prix d'achat ni secret dans la réponse */
+  A.get('/regles-envoi', wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages || {}, T = R.tarifs || {};
     const bx = (await store.get('_boite/config')) || {};
     const gaBrut = await store.get('alertesauto/config'), ga = GA.confNette(gaBrut);

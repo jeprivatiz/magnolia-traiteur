@@ -180,7 +180,7 @@ function nomPropre(v) {
   const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
-  const PERSO = ['regles-envoi', 'bilan-ads', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
+  const PERSO = ['bilan-ads', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
   const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -188,6 +188,7 @@ function nomPropre(v) {
   const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
+    ['agenda', 'Agenda'], /* juste après le Tableau de bord (Jean-Luc, 2026-12-15) */
     ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
     ['gmail', 'Ma boîte Gmail'], /* chacun relie SA boîte Gmail à Barbara (Jean-Luc, 2026-12-12) */
     ['appels-ecoutes', 'Appels écoutés'], /* « Barbara en écoute » : résumés et conversations (Jean-Luc, 2026-12-11) */
@@ -209,7 +210,6 @@ function nomPropre(v) {
     ['remarketing', 'Remarketing'],
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
-    ['agenda', 'Agenda'],
     ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
     ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 8 photos par événement = 15 € + bonus 5 € (2026-12-14) ; dans Mon espace perso (2026-12-14) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
@@ -222,11 +222,11 @@ function nomPropre(v) {
     ['avis', 'Avis clients'],
     ['blog', 'Blog · reportages'],
     ['medias', 'Médiathèque'],
+    ['regles-envoi', '📜 Règles d’envoi'], /* ce qui part tout seul quand une demande arrive, lu dans les vrais réglages ; visible de toute l'équipe, après Médiathèque (Jean-Luc, 2026-12-15) */
     ['-'],
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
-    ['regles-envoi', '📜 Règles d’envoi'], /* ce qui part tout seul quand une demande arrive, lu dans les vrais réglages (Jean-Luc, 2026-12-15) */
     ['bilan-ads', '📈 Bilan Google Ads'], /* bilan de la semaine + de date à date (Jean-Luc, 2026-12-14) */
     ['depenses-ia', 'Dépenses IA & Barbara'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
@@ -414,7 +414,8 @@ function nomPropre(v) {
   async function reglesEnvoi() {
     const d = await api(A + '/regles-envoi');
     const etat = (on, oui = 'Allumé', non = 'Coupé') => `<span class="pill re-etat" style="--c:${on ? '#2e7d32' : '#c62828'}">${on ? '🟢 ' + oui : '🔴 ' + non}</span>`;
-    const ch = (href, txt = 'Changer') => `<a class="lnk sm" href="${href}">${txt} ›</a>`;
+    /* lien « Changer › » seulement vers un écran que ce compte peut ouvrir (page visible de toute l'équipe, Jean-Luc 2026-12-15) */
+    const ch = (href, txt = 'Changer') => voitEcran(href.replace(/^#\//, '').split(/[/?]/)[0]) ? `<a class="lnk sm" href="${href}">${txt} ›</a>` : '';
     const j = d.delaiJours, bx = d.boite, ac = d.acompte;
     const eurRond = c => euros(c).replace(/,00 €$/, ' €');
     const li = a => `<ul class="re-l">${a.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
@@ -473,7 +474,7 @@ function nomPropre(v) {
     const ou = box('📋 Où vont les demandes', li([
       `Toute nouvelle demande (site ou boîte mail) arrive dans <b>Nouvelles opportunités</b>, avec sa provenance en gros (portail, e-mail, site) et une étiquette : 🛒 sélection produit par produit, 💬 demande de conseil, ✨ devis estimatif de l’IA, 🔁 lieu remplacé.`,
       `Elle y reste, même si l’IA a déjà envoyé le devis ou laissé un brouillon, jusqu’à ce qu’un commercial clique <b>« 👤 Je prends ce client »</b> (ou fasse une première action : devis, note, appel, rendez-vous). Elle passe alors dans <b>ses Opportunités en cours</b>.`,
-      `Une demande ou un e-mail supprimé n’est jamais vraiment effacé : il part dans <b>Équipe & activité › 🗑 Supprimés</b>, que vous seul voyez.`,
+      `Une demande ou un e-mail supprimé n’est jamais vraiment effacé : il part dans <b>Équipe & activité › 🗑 Supprimés</b>, que seul l’administrateur voit.`,
     ]) + `<p>${ch('#/demandes', 'Nouvelles opportunités')}</p>`);
     return page('📜 Règles d’envoi', '', `<p class="muted">Ce qui se passe tout seul quand un client nous écrit : ce qu’il reçoit, à quelles conditions, et qui est prévenu.</p>${bref}${site}${boite}${rmp}${devis}${alertes}${ou}`);
   }
