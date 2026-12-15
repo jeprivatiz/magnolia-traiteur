@@ -45,6 +45,9 @@ test('site et Boîte mail : demande pour les Champs-Élysées → devis Loft de 
     const champs = c.lieux.find(l => /champs/i.test(l.slug)), tito = c.lieux.find(l => /tito/i.test(l.slug));
     assert.ok(champs && tito, 'les deux lieux existent');
     assert.equal(champs.remplacePar, tito.slug, 'règle posée une fois au démarrage');
+    const boreas = c.lieux.find(l => l.slug === 'boreas');
+    assert.equal(boreas.remplacePar, 'peniche-croisiere-de-bercy', 'Boréas → Péniche Croisière de Bercy (pas la version séminaires)');
+    assert.match(boreas.texteRemplacement, /Boréas.*navigante.*mêmes capacités.*magnifique terrasse.*abordable/);
     assert.match(champs.texteRemplacement, /^Nous sommes désolés .*l’appartement terrasse des Champs-Élysées.*le Loft de Tito\. De plus, .*plus avantageux financièrement/);
     /* prix du Loft de Tito (comme en ligne) */
     const tv = (await call('/api/admin/lieux/' + tito.slug)).j;
