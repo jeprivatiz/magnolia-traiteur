@@ -188,3 +188,17 @@ test('un seul SMS : textes courts, sans la date si besoin, sinon SMS de secours 
   assert.equal(n.modeles.sms[3].texte.length, 400, 'les autres modèles ne bougent pas');
   assert.equal(GA.raccourcirSms(n, t => cpt(fin(t))), null);
 });
+
+test('aperçus : l’exemple suit la règle en cours (2026-12-15)', () => {
+  const GA = require('../server/gestion-alertes.js');
+  const now = new Date('2026-12-15');
+  const anniv = GA.REGLES_DEFAUT.find(r => r.id === 'r-anniv');
+  const v = { ...GA.EXEMPLE, ...GA.exempleRegle(anniv.criteres, '', now) };
+  const t = GA.remplir(anniv.equipe.message, v);
+  assert.match(t, /Demande Anniversaire reçue/);
+  assert.doesNotMatch(t, /Mariage/);
+  assert.equal(GA.exempleRegle({}, 'SMS Entreprise', now).evenement, 'Entreprise');
+  assert.equal(GA.exempleRegle({ invites: { op: 'max', val: 30 } }, '', now).invites, '29');
+  assert.equal(GA.exempleRegle({ montant: { op: 'min', val: 8000 } }, '', now).montant, '8 000 €');
+  assert.match(GA.exempleRegle({ delai: { op: 'moins', jours: 10 } }, '', now).date, /décembre 2026/);
+});

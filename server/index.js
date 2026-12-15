@@ -5577,7 +5577,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* aperçu d'un modèle avec des valeurs d'exemple (Marie DUPONT, mariage…) */
   A.post('/alertes-auto/apercu', sameSite, json, peut('equipe'), wrap(async (req, res) => {
-    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: GA_LIEN_EX() };
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, ...GA.exempleRegle(b.criteres, s(b.nom, 120)), telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: GA_LIEN_EX() };
     if (b.type === 'sms') {
       const texte = b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : DIF.avecLien(DIF.versGsm(GA.remplir(s(b.texte, 612), v).trim()), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]);
       const cpt = DIF.comptage(texte);
@@ -5589,7 +5589,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* essai : le modèle part pour de vrai, avec les valeurs d'exemple, au portable / à l'e-mail tapé */
   A.post('/alertes-auto/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
-    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: SITE + '/espace-client' };
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, ...GA.exempleRegle(b.criteres, s(b.nom, 120)), telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: SITE + '/espace-client' };
     if (b.type === 'sms') {
       if (!s(b.tel, 30)) return res.status(400).json({ error: 'Tapez le portable qui recevra l’essai.' });
       const r = await brevo.sendSms({ to: s(b.tel, 30), content: b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : await gaSmsClient(s(b.texte, 612), v), lien: false });
