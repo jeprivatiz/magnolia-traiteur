@@ -355,7 +355,9 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
     const p = catalogue.bySlug.get(l.slug);
     if (p && /personne/.test(p.unite || l.unite || '') && (Number(l.qte) || 0) < +e.invites) r.push(`« ${String(l.titre || l.slug || '').replace(/\*\*/g, '')} » pour ${Number(l.qte) || 0} personnes alors que ${+e.invites} invités sont annoncés : quantité à vérifier avec le client`);
   }
-  if (!e.ville || !(+demande.livraison?.km > 0)) r.push('adresse de livraison manquante (distance inconnue)');
+  /* une ville ou un code postal suffit (Jean-Luc, 2026-12-15) : le nom de la rue n'est pas nécessaire pour les frais de livraison */
+  if (!(e.ville || /^\d{5}$/.test(String(e.cp || '')))) r.push('ville ou code postal du lieu manquant (frais de livraison impossibles à calculer)');
+  else if (!(+demande.livraison?.km > 0)) r.push('distance de livraison introuvable pour cette ville / ce code postal (à vérifier)');
   if (LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
   if (!String(demande.contact?.tel || '').replace(/\D/g, '')) r.push('pas de téléphone pour rappeler le client');
   return [...new Set(r)];
