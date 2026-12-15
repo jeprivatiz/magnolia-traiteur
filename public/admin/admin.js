@@ -5438,7 +5438,8 @@
   /* règle de Jean-Luc : ici, seulement les demandes sur lesquelles personne n'est intervenu ; dès la première action
      (devis, e-mail, SMS, appel, note, rendez-vous, attribution), elles passent dans « Suivi client » */
   /* un devis parti tout seul laisse la demande ici jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
-  const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !dv.some(x => x.demandeId === d.id)));
+  /* une demande dont l'IA n'a laissé qu'un brouillon (Boîte mail partagée, réponse auto coupée ou incomplète) reste ici tant que personne n'y a touché (Jean-Luc, 2026-12-15) */
+  const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !dv.some(x => x.demandeId === d.id && !(d.devisAuto && x.statut === 'brouillon'))));
   const DMR = { etat: undefined, segId: '' }; /* filtre par règles des Nouvelles opportunités */
   async function demandes(id) {
     if (id) return demande(id);

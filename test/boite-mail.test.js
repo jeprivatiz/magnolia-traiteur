@@ -107,6 +107,13 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(t2.suspens, true);
     assert.match(t2.raison, /Château inconnu/);
     assert.equal(t2.ia.devis.envoye, false);
+    /* demande dont l'IA n'a laissé qu'un brouillon : elle reste dans « Nouvelles opportunités » (Jean-Luc, 2026-12-15) */
+    if (t2.ia.devis.demandeId) {
+      const d2 = (await call('/api/admin/demandes')).j.find(d => d.id === t2.ia.devis.demandeId);
+      assert.ok(d2 && !d2.priseEnCharge && d2.statut === 'demande', JSON.stringify(d2));
+      const st2 = (await call('/api/admin/stats')).j;
+      assert.equal(st2.nouvellesTous, 2, 'le devis envoyé (essai) + ce brouillon sont dans Nouvelles opportunités');
+    }
 
     /* 3) question d'un client, avec pièce jointe ajoutée à la main : suspens ; ✨ réponse de l'IA ; réponse envoyée → plus de « ! » */
     const fd = new FormData();

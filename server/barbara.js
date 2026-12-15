@@ -82,7 +82,7 @@ const OUTILS = [
 const OUVERT = ['demande', 'devis_envoye', 'relance'], DELAI_RELANCE_H = 48;
 function suiviClient(dem, devisDe, totaux, moi) {
   const ETAPE = { draft: 'devis à envoyer', sent: 'devis envoyé', late: 'EN ROUGE (délai dépassé)', disc: 'en discussion', acc: 'accord du client', ok: 'réservé ou terminé', ko: 'refusé' };
-  const aTraiter = d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length));
+  const aTraiter = d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).some(x => !(d.devisAuto && x.statut === 'brouillon'))));
   const l = dem.filter(d => d.type !== 'contact' && !aTraiter(d)).map(d => {
     const dv = devisDe(d.id), main = dv.find(x => x.statut === 'accepte') || dv.find(x => x.statut === 'envoye') || dv[0];
     const h = d.historique || [], at = st => (h.filter(x => x.statut === st).pop() || {}).at;
@@ -281,7 +281,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         const auj = ici(Date.now()), fin = ici(Date.now() + 7 * 864e5);
         const [s, ag, rap, site, { dem, dv }, tch, gg, conf, gm] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous(), get('/taches').catch(() => null), get('/taches/google?du=' + auj + '&au=' + fin).catch(() => null), get('/taches/confiees').catch(() => null), get('/gmail/resume').catch(() => null)]);
         const devisDe = devisDeF(dv);
-        const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
+        const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).some(x => !(d.devisAuto && x.statut === 'brouillon')))));
         aTraiter.forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
         const sc = suiviClient(dem, devisDe, totaux, ctx.moi);
         sc.opportunitesEnRouge.forEach(o => vu('demande', o.demandeId, o.client));
@@ -431,7 +431,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       case 'demandes': {
         const { dem, dv } = await tous(), devisDe = devisDeF(dv), f = input.filtre || 'en_cours', q = net(input.texte);
         let l = dem.filter(d => d.type !== 'contact');
-        if (f === 'a_traiter') l = l.filter(d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
+        if (f === 'a_traiter') l = l.filter(d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).some(x => !(d.devisAuto && x.statut === 'brouillon')))));
         else if (f === 'en_cours') l = l.filter(d => !['refuse', 'termine'].includes(d.statut) && !d.classee);
         if (q) l = l.filter(d => net([d.ref, d.contact?.nom, d.contact?.societe, d.evenement?.type, d.evenement?.ville, d.message].join(' ')).includes(q));
         l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
