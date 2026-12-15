@@ -2761,7 +2761,7 @@ function lieuxDuDevis(c, d) {
     const t = ' ' + normLieu(ln.designation) + ' ';
     ajoute(tous.find(l => normLieu(l.nom).length >= 6 && t.includes(' ' + normLieu(l.nom) + ' ')));
   }
-  const ev = normLieu(d.evenement?.lieu);
+  const ev = d.separe === 'traiteur' ? '' : normLieu(d.evenement?.lieu); /* devis traiteur séparé : le lieu a son propre devis */
   if (ev) ajoute(tous.find(l => normLieu(l.nom).length >= 6 && (' ' + ev + ' ').includes(' ' + normLieu(l.nom) + ' ')));
   return [...vus.values()];
 }

@@ -17,6 +17,7 @@ const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
+const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → e-mail « mairie + partie traiteur » */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
@@ -2558,7 +2559,7 @@ async function createApp(opts = {}) {
       const r = await devisDepuisMail({ ticket: { id: '', de: msg.de, clientId: cl?.id || null }, an: { ...an, portail: an.portail || '' }, texte: msg.texte, email: emailCl, auto: false, essai: false });
       /* l'opportunité est à la personne qui a reçu l'e-mail ; le devis reste un brouillon (jamais envoyé seul) */
       if (r.demandeId) { const d = await store.get('demandes/' + r.demandeId); if (d) { const { ticketId: _t, ...x } = d; await store.set('demandes/' + r.demandeId, { ...x, commercial: ctx.name, priseEnCharge: true, source: 'E-mail (boîte Gmail de ' + ctx.name + ')', gmail: { uid: ctx.uid, id: msg.id } }); } }
-      if (r.devisId) { const v = await store.get('devis/' + r.devisId); if (v) { const { ticketId: _t, ...x } = v; await store.set('devis/' + r.devisId, { ...x, commercial: x.commercial || ctx.name }); } }
+      for (const id of [r.devisId, r.devis2Id].filter(Boolean)) { const v = await store.get('devis/' + id); if (v) { const { ticketId: _t, ...x } = v; await store.set('devis/' + id, { ...x, commercial: x.commercial || ctx.name }); } }
       return { ...r, raisons: (r.raisons || []).filter(x => !/réponse automatique coupée/.test(x)) };
     } });
   GMAIL.routes(app, A, { sameSite, json, wrap, audit });
@@ -4118,19 +4119,29 @@ ${texteAppel}`;
     if (!cl?.email) return res.status(400).json({ error: 'Ce client n’a pas d’e-mail.' });
     liste.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
     const R = (await cat.get()).reglages, msg = s(req.body?.message, 2000), canaux = (req.body?.canaux || ['email']).filter(x => ['email', 'sms'].includes(x));
-    const m = messageDevis(cl, liste, msg, R, await cat.get());
-    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email, tel: cl.tel || '', ...m, html: await signer(m.html, { signature: req.ctx }) });
-    if (canaux.includes('email')) await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
-    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: m.sms });
-    const now = new Date().toISOString();
-    for (const d of liste) {
-      const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: req.ctx.name, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined }, st);
-      await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), ev] });
-      if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
-      audit(req.ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
-    }
+    if (req.body?.apercu) { const m = messageDevis(cl, liste, msg, R, await cat.get()); return res.json({ apercu: true, a: cl.email, tel: cl.tel || '', ...m, html: await signer(m.html, { signature: req.ctx }) }); }
+    await envoyerDevisGroupe(liste, { canaux, message: msg, par: req.ctx.name, signature: req.ctx, ctx: req.ctx });
     res.json({ ok: true, nb: liste.length, test: !brevo.live });
   }));
+  /* plusieurs devis du même client dans UN seul e-mail (+ un SMS) : bouton « Envoyer les N devis », ou l'IA (devis lieu + devis traiteur
+     des portails de lieux, Jean-Luc 2026-12-15). Mode essai de la Boîte mail : vers l'adresse d'essai, sans SMS. */
+  async function envoyerDevisGroupe(liste, { canaux = ['email'], message = '', par = '', signature, ia = false, essaiA = '', ctx = null } = {}) {
+    const cl0 = await store.get('clients/' + liste[0].clientId);
+    const cl = essaiA ? { ...cl0, email: essaiA, tel: '' } : cl0;
+    if (essaiA) canaux = canaux.filter(x => x === 'email');
+    const c = await cat.get(), R = c.reglages, m = messageDevis(cl, liste, s(message, 2000), R, c);
+    const signe = signature || par || (typeof liste[0].commercial === 'string' ? liste[0].commercial : liste[0].commercial?.nom) || undefined;
+    if (canaux.includes('email')) await brevo.sendEmail({ signature: signe, to: cl.email, name: cl.nom, demandeId: liste[0].demandeId, replyTo: R.email, subject: (essaiA ? '[ESSAI – non envoyé au client] ' : '') + m.sujet, html: m.html, text: m.text });
+    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: liste[0].demandeId, content: m.sms });
+    const now = new Date().toISOString(), qui = ia ? 'IA' : par;
+    for (const d of liste) {
+      const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: qui, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
+      await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), ev] });
+      if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
+      if (ctx) audit(ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
+    }
+    return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0) };
+  }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
   async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
     const cl0 = await store.get('clients/' + d.clientId);
@@ -4415,8 +4426,21 @@ ${texteAppel}`;
     const sansAdresse = !lieu && (articles.length > 0 || !!f.serveurs) && !(km > 0) && !LIVR.horsZone(f.cp);
     if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
     const ev = { ...(d.evenement || {}), ...(lieu ? { lieu: lieu.nom } : an.lieu ? { lieu: an.lieu } : {}) };
-    await store.set('devis/' + devisId, { ...d, lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now });
-    let dv = await store.get('devis/' + devisId);
+    /* 1001 Salles / ABC Salles + du traiteur dans la demande (Jean-Luc 2026-12-15) : DEUX devis, le lieu seul et le traiteur seul,
+       envoyés ensemble dans un seul e-mail */
+    const sep = DSEP.aSeparer({ portail: BM.nomPortail(an.portail), lieu, lignes, trouver: slug => c.bySlug.get(slug) });
+    const typeEv = String(f.type || 'événement').toLowerCase();
+    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now,
+      ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.' } : {}) });
+    let dv = await store.get('devis/' + devisId), dv2 = null;
+    if (sep) {
+      const id2 = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: DSEP.titres(lieu).traiteur, separe: 'traiteur',
+        intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition traiteur pour votre ${typeEv} à « ${lieu.nom} ». La location du lieu fait l’objet d’un devis séparé, envoyé en même temps.` });
+      const d2 = await store.get('devis/' + id2);
+      await store.set('devis/' + id2, { ...d2, lignes: sep.traiteur, evenement: ev, ticketId: ticket.id, canal, devisLieu: devisId, updatedAt: now });
+      await store.set('devis/' + devisId, { ...dv, devisTraiteur: id2 });
+      dv = await store.get('devis/' + devisId); dv2 = await store.get('devis/' + id2);
+    }
     /* ce qui empêche l'envoi automatique */
     const r = [];
     if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
@@ -4432,11 +4456,13 @@ ${texteAppel}`;
     if (articles.some(a => a.prixCents == null)) r.push('une prestation n’a pas de prix (sur devis)');
     if (!lieu && LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
     r.push(...controleMarge(dv));
+    if (dv2) r.push(...controleMarge(dv2));
     if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...(lieuRemplace ? { lieuRemplace } : {}), ...extra }); };
-    const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv.numero, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
+    const deux = dv2 ? { devis2Id: dv2.id, numero2: dv2.numero, separes: true } : {};
+    const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv2 ? `${dv.numero} (lieu) et ${dv2.numero} (traiteur)` : dv.numero, ...deux, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
     if (r.length) {
-      await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: [...new Set(r)], boite: true } });
+      await libre({ devisAuto: { essaye: now, envoye: false, devisId, ...deux, raisons: [...new Set(r)], boite: true } });
       return { ...base, envoye: false, raisons: [...new Set(r)] };
     }
     const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim();
@@ -4445,9 +4471,24 @@ ${texteAppel}`;
     /* l'expéditeur reçoit le devis même s'il s'est mis lui-même comme client (Jean-Luc 2026-12-09 : essai « comme si j'étais le client ») */
     const essaiA = essai ? (isEmail(de) && !BM.noReply(de) ? de : isEmail(R.email) ? R.email : '') : '';
     if (essai && !essaiA) {
-      await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'], boite: true } });
+      await libre({ devisAuto: { essaye: now, envoye: false, devisId, ...deux, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'], boite: true } });
       return { ...base, envoye: false, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'] };
     }
+    /* les deux devis (lieu + traiteur) dans un seul e-mail + un SMS */
+    const envoyerDeux = async () => {
+      const t1 = totaux(dv).ttcCents, t2 = totaux(dv2).ttcCents;
+      const debut = rmp ? rmp.texte + '\n\n' : '';
+      const message = `${debut}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC). Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+      const { liens, ttcCents } = await envoyerDevisGroupe([dv, dv2], { canaux: ['email', ...(cl.tel ? ['sms'] : [])], message, ia: true, essaiA });
+      for (const x of [dv, dv2]) audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + x.id, `${x.numero} (lieu + traiteur, envoi groupé)`);
+      await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ...deux, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
+      const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
+      alerterDemande({ ...demande, contact: ct }, { envoye: true, ttcCents }, `✨ E-mail ${an.portail} : 2 devis (lieu ${dv.numero} + traiteur ${dv2.numero}) envoyés par l’IA à ${ct.nom}`,
+        `<p>Un e-mail de <b>${esc(an.portail)}</b> demandait le lieu <b>${esc(lieu.nom)}</b> et du traiteur : l’IA a fait <b>deux devis séparés</b>, envoyés ensemble au client : <b>${esc(dv.numero)}</b> (lieu seul, ${euros(t1)} TTC) et <b>${esc(dv2.numero)}</b> (traiteur seul, ${euros(t2)} TTC).</p>${rmp ? `<p>🔁 <b>${esc(rmp.mention)}</b></p>` : ''}<p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Devis du lieu</a> · <a href="${SITE}/admin#/devis/${dv2.id}">Devis traiteur</a></p>`,
+        `Magnolia : e-mail ${an.portail}, 2 devis (lieu ${dv.numero} + traiteur ${dv2.numero}, ${euros(ttcCents)}) envoyés par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: liens[0] }).catch(() => null);
+      return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien: liens[0], lien2: liens[1], a: essaiA || cl.email, sms: !essaiA && !!cl.tel, ...(essaiA ? { essai: essaiA } : {}) };
+    };
+    if (dv2) return envoyerDeux();
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true, essaiA,
       message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
