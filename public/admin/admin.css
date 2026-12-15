@@ -6570,7 +6570,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 
 /* ---------- Planning : nouvelle présentation (Jean-Luc, 2026-12-15 : « vieillot, on ne s'y retrouve pas ») ----------
    cartes blanches aérées, heure en tête, client en gros, type en petite étiquette de couleur, livreur en pastille discrète,
-   chevauchement en petit ⚠ dans le coin ; en-têtes clairs. « Présentation : Ancienne » (mg_plstyle) remet l'ancienne. */
+   chevauchement en petit ⚠ dans le coin ; en-têtes clairs. Validée par Jean-Luc le 2026-12-15 (l'ancienne est retirée). */
 html.pl-neuf .mms-ordi { background: #fbf9f4; border: 1px solid #ece5d6; border-radius: 16px; box-shadow: 0 4px 18px rgba(29,59,47,.06); }
 html.pl-neuf .mms-coin, html.pl-neuf .mms-j { background: #fff; color: #1d3b2f; border-bottom: 1px solid #ece5d6; padding: 10px 8px 9px; }
 html.pl-neuf .mms-j { border-left: 1px solid #f1ece1; font-size: .95rem; }
@@ -6628,10 +6628,6 @@ html.pl-neuf .mms-ligne .mms-cr { background: #fbf9f4; }
   html.pl-neuf .mms-liv { font-size: .85rem; }
   html.pl-neuf .mms-recup, html.pl-neuf .mms-cc { font-size: .72rem; }
 }
-/* choix de la présentation, dans la légende */
-.pl-style { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #1d3b2f; }
-.pl-style button { all: unset; cursor: pointer; padding: 3px 10px; border-radius: 999px; border: 1px solid #d8ccb0; font-size: .82rem; background: #fff; }
-.pl-style button.on { background: #1d3b2f; color: #fff; border-color: #1d3b2f; }
 html.pl-neuf .mms-recup, html.pl-neuf .mms-cc { text-transform: none; letter-spacing: 0; font-size: .68rem; border-radius: 6px; padding: 1px 6px; max-width: 100%; }
 html.pl-neuf .mms-e.grave { border-color: #f0d97a; box-shadow: 0 0 0 1px #e6b800, 0 1px 2px rgba(20,34,27,.05); }
 html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
