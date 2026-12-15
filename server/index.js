@@ -4544,10 +4544,12 @@ ${texteAppel}`;
     const cite = o => [o.payload?.subject, o.payload?.htmlContent, o.payload?.textContent, o.payload?.content].some(t => t && (cles.some(k => String(t).includes(k)) || String(t).includes('/admin#/demandes/' + dem.id)));
     const deCetteDemande = o => o.demandeId ? o.demandeId === dem.id : cite(o);
     const auClient = o => o.kind === 'email' ? (o.payload?.to || []).some(t => mails.has(String(t.email || '').trim().toLowerCase())) : o.kind === 'sms' && tels.has(String(o.payload?.recipient || ''));
-    const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && deCetteDemande(o) && (estEquipe(o) ? o.kind === 'sms' : auClient(o))).map(o => ({ ...o, _equipe: estEquipe(o) }));
+    /* ?essai=1 (ticket de la Boîte mail, Jean-Luc 2026-12-15) : aussi les e-mails du mode essai de CETTE demande, partis à l'adresse d'essai */
+    const essaiOk = req.query.essai === '1', estEssai = o => essaiOk && o.kind === 'email' && o.demandeId === dem.id && /^\[ESSAI/.test(String(o.payload?.subject || ''));
+    const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && deCetteDemande(o) && (estEquipe(o) ? o.kind === 'sms' : auClient(o) || estEssai(o))).map(o => ({ ...o, _equipe: estEquipe(o) }));
     res.json({ email: [...mails][0] || '', tel: dem.contact?.tel || cl?.tel || '', live: brevo.live,
       devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut })),
-      messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, equipe: o._equipe, erreur: o.result?.error || '',
+      messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, equipe: o._equipe, essai: /^\[ESSAI/.test(String(o.payload?.subject || '')), erreur: o.result?.error || '',
         ...(o.kind === 'email' ? { a: o.payload.to?.[0]?.email || '', sujet: o.payload.subject || '', html: o.payload.htmlContent || '', texte: o.payload.textContent || '' } : { a: o.payload.recipient, texte: o.payload.content || '' }) })) });
   }));
   /* « 📦 Archiver » les opportunités cochées (Jean-Luc, 2026-12-12) : surtout les essais d'avant la mise en ligne.
