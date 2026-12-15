@@ -240,6 +240,40 @@ const SMS_SECOURS = 'Bonjour {prenom}, merci pour votre demande. Votre devis : {
 const SMS_ANCIENS = {"s-mariage": ["Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-anniversaire": ["Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ici : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-entreprise": ["Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-gros": ["Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. Votre devis : {lienDevis} {telMagnolia}"], "s-standard": ["Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"]};
 for (const [id, t] of Object.entries(SMS_AVANT_LIEN)) SMS_ANCIENS[id].push(t);
 const EXEMPLE = Object.fromEntries(VARIABLES.map(([k, , ex]) => [k, ex]));
+/* valeurs d'exemple des aperçus qui suivent la règle en cours (Jean-Luc, 2026-12-15 : la règle Anniversaire montrait
+   « Demande Mariage reçue ») : type d'événement, invités, montant, date, origine. nomModele : à défaut de critère,
+   le type d'événement est deviné dans le nom du modèle (« SMS Anniversaire »). */
+const EV_CONNUS = ['Mariage', 'Anniversaire', 'Entreprise', 'Baptême', 'Communion', 'Bar-mitsva', 'Fiançailles', 'Séminaire', 'Cocktail', 'Deuil'];
+function exempleRegle(criteres, nomModele = '', now = new Date()) {
+  const k = criteresNets(criteres), v = {};
+  let ev = k.evenements[0] || '';
+  if (!ev && k.origines.length === 1 && k.origines[0] !== 'site') ev = k.origines[0] === 'entreprises' ? 'Entreprise' : 'Anniversaire';
+  if (!ev && nomModele) { const n = cle(nomModele); ev = EV_CONNUS.find(x => new RegExp('\\b' + cle(x) + '\\b').test(n)) || ''; }
+  if (ev) v.evenement = ev;
+  const e = cle(ev);
+  if (e === 'entreprise' || e === 'seminaire') { v.societe = 'Société Exemple'; v.invites = '60'; v.montant = '2 940 €'; }
+  else if (e.startsWith('anniversaire')) { v.invites = '50'; v.montant = '2 450 €'; }
+  else if (ev && e !== 'mariage') { v.invites = '40'; v.montant = '1 960 €'; }
+  let inv = +(v.invites || EXEMPLE.invites);
+  if (k.invites.op === 'min' && inv < k.invites.val) inv = Math.ceil(k.invites.val);
+  if (k.invites.op === 'max' && inv >= k.invites.val) inv = Math.max(1, Math.ceil(k.invites.val) - 1);
+  if (String(inv) !== (v.invites || EXEMPLE.invites)) v.invites = String(inv);
+  let mt = num(String(v.montant || EXEMPLE.montant).replace(/[^\d]/g, ''));
+  if (inv !== +EXEMPLE.invites && !v.montant) mt = inv * 49;
+  if (k.montant.op === 'min' && mt < k.montant.val) mt = Math.ceil(k.montant.val / 10) * 10;
+  if (k.montant.op === 'max' && mt >= k.montant.val) mt = Math.max(10, Math.floor((k.montant.val - 1) / 10) * 10);
+  if (String(mt) !== String(EXEMPLE.montant).replace(/[^\d]/g, '')) v.montant = eur(mt * 100);
+  /* date : un samedi dans environ 6 mois, ramené dans le délai / l'intervalle de la règle */
+  const auj = new Date(new Date(now).toISOString().slice(0, 10) + 'T12:00:00Z'), j = 864e5;
+  let d = new Date(+auj + 180 * j);
+  if (k.delai.op === 'moins') d = new Date(+auj + Math.max(0, Math.min(k.delai.jours - 1, Math.floor(k.delai.jours / 2))) * j);
+  if (k.delai.op === 'plus') d = new Date(+auj + Math.max(180, k.delai.jours + 14) * j);
+  if (k.du && d < new Date(k.du + 'T12:00:00Z')) d = new Date(k.du + 'T12:00:00Z');
+  if (k.au && d > new Date(k.au + 'T12:00:00Z')) d = new Date(k.au + 'T12:00:00Z');
+  if (!k.delai.op && !k.du && !k.au) while (d.getUTCDay() !== 6) d = new Date(+d + j);
+  v.date = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return v;
+}
 /* texte du SMS client qui tient en UN SMS : le modèle rempli ; sinon le même sans la date ; sinon SMS_SECOURS.
    fin(texte) -> texte tel qu'il partira (caractères GSM, adresse du site) ; compte(texte) -> nombre de SMS */
 function smsUnique(modele, v, fin, compte) {
@@ -290,4 +324,4 @@ function destinataires(e, annuaire) {
 }
 const cleTel = t => String(t || '').replace(/\D/g, '').slice(-9);
 
-module.exports = { smsUnique, SMS_SECOURS, raccourcirSms, EXEMPLE, ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
+module.exports = { exempleRegle, smsUnique, SMS_SECOURS, raccourcirSms, EXEMPLE, ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
