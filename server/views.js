@@ -13,7 +13,7 @@ function telDe(src) { const b = String(src || '').split('?')[0]; if (!/^\/site\/
 function vSrc(src) { const t = telDe(src); return t ? { a: '', i: `<source src="${esc(versionne(t))}" type="video/mp4" media="(max-width: 700px)"><source src="${esc(src)}" type="video/mp4">` } : { a: ` src="${esc(src)}"`, i: '' }; }
 function logoExiste(src) { if (!src) return false; if (!src.startsWith('/site/')) return true; if (!_logos.has(src)) _logos.set(src, _fs.existsSync(_path.join(__dirname, '..', 'public', src))); return _logos.get(src); }
 /* Pages publiques, rendues par le serveur (rapides et bien référencées par Google). */
-const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe } = require('./util');
+const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe, accordUnite, qteUnite } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const _euros = euros;
 const { prixCourt } = require('./catalogue');
@@ -97,8 +97,7 @@ const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false 
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
 /* pluriel d'une unité : « 3 plateaux », « 5 gâteaux », « 4 pièces » ; « lot de 6 » et mots déjà au pluriel inchangés */
-const plurUnite = (u, n) => { u = String(u || ''); if (!(n > 1) || !u || (/ de /.test(u) && !/^rack /.test(u))) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1];
-  return /[sxz]$/i.test(w) ? u : (/(au|eu)$/i.test(w) && !/^(bleu|pneu)$/i.test(w) ? w + 'x' : w + 's') + m[2]; };
+const plurUnite = (u, n) => accordUnite(n, u);
 /* contenu de portion qui n'est qu'un poids (« 250 g ») : « par portion de 250 g » après le prix ; sinon entre parenthèses */
 const poidsSeul = t => /^\d+(,\d+)?\s*(g|kg|gr|cl|l)$/i.test(String(t || '').trim());
 function sousPhotoHtml(lignes) {
@@ -2670,7 +2669,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
     const dv = devis.filter(x => x.demandeId === d.id), ev = d.evenement || {};
     return `<article class="esp-carte"><header><div><p class="eyebrow">${esc(titreEv(ev) || 'Demande')}</p><h3>${ev.invites ? `${esc(ev.invites)} invité${+ev.invites > 1 ? 's' : ''}` : 'Votre demande'}${ev.ville ? ' · ' + esc(ev.ville) : ''}</h3></div><span class="pill p-${esc(d.statut)}">${esc(STATUTS[d.statut] || d.statut || '')}</span></header>
     <p class="small">Référence ${esc(d.ref || '')} · envoyée le ${esc(dateFr(d.createdAt))}</p>
-    ${(d.lignes || []).length ? `<details class="esp-det"><summary>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''} demandée${d.lignes.length > 1 ? 's' : ''}${d.totalEstimeCents ? ` · estimation ${esc(euros(d.totalEstimeCents))} TTC` : ''}</summary><ul class="lignes">${d.lignes.map(l => `<li><span>${titreHtml(l.titre)}${l.resume ? `<small>${esc(l.resume)}</small>` : ''}</span><b>${esc(l.qte)} ${esc(l.unite || '')}</b></li>`).join('')}</ul></details>` : ''}
+    ${(d.lignes || []).length ? `<details class="esp-det"><summary>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''} demandée${d.lignes.length > 1 ? 's' : ''}${d.totalEstimeCents ? ` · estimation ${esc(euros(d.totalEstimeCents))} TTC` : ''}</summary><ul class="lignes">${d.lignes.map(l => `<li><span>${titreHtml(l.titre)}${l.resume ? `<small>${esc(l.resume)}</small>` : ''}</span><b>${esc(qteUnite(l.qte, l.unite))}</b></li>`).join('')}</ul></details>` : ''}
     ${dv.length ? `<div class="esp-liens">${dv.map(x => { const [k, l] = etatDevis(x); return `<a class="esp-lien" href="/devis/${esc(x.token)}"><span>Devis ${esc(x.numero)} · <b>${esc(euros(x._ttc))}</b></span><span class="pill p-${k}">${l}</span></a>`; }).join('')}</div>` : `<p class="small esp-attente">Votre conseiller prépare votre devis : vous le recevrez par e-mail et il apparaîtra ici.</p>`}
     </article>`;
   }).join('') : vide('Vous n’avez pas encore fait de demande sur le site.', '<a class="btn btn-vert" href="/boutique">Composer mon événement</a>');
@@ -2724,7 +2723,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
 
 function devisLignesHtml(d) {
   return `<table class="tab"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th><th class="n">Total TTC</th></tr></thead><tbody>
-  ${(d.lignes || []).map(l => l.type === 'titre' && l.note ? (String(l.designation || '').trim() ? `<tr class="obs"><td colspan="4"><span>💬 Observation</span>${esc(String(l.designation).trim()).replace(/\n/g, '<br>')}</td></tr>` : '') : l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">${l.promo ? `🎁 Offre promo −${esc(String(l.remisePct).replace('.', ','))} %` : `Remise ${esc(String(l.remisePct).replace('.', ','))} %`}</small>` : l.promo && l.puCents < 0 ? '<small class="rem">🎁 Offre promo</small>' : ''}</td><td class="n">${esc(l.qte)} ${esc(l.unite || '')}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${esc(euros(l.puCents))}</td><td class="n">${esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>`).join('')}
+  ${(d.lignes || []).map(l => l.type === 'titre' && l.note ? (String(l.designation || '').trim() ? `<tr class="obs"><td colspan="4"><span>💬 Observation</span>${esc(String(l.designation).trim()).replace(/\n/g, '<br>')}</td></tr>` : '') : l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">${l.promo ? `🎁 Offre promo −${esc(String(l.remisePct).replace('.', ','))} %` : `Remise ${esc(String(l.remisePct).replace('.', ','))} %`}</small>` : l.promo && l.puCents < 0 ? '<small class="rem">🎁 Offre promo</small>' : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${esc(euros(l.puCents))}</td><td class="n">${esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>`).join('')}
   </tbody></table>`;
 }
 function totauxHtml(t) {

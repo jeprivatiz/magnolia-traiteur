@@ -100,4 +100,32 @@ const pourRecherche = t => String(t || '').normalize('NFD').replace(/[\u0300-\u0
 const sansEspaces = t => pourRecherche(t).replace(/[\s.,;:/()]+/g, '');
 const motsRecherche = q => pourRecherche(q).trim().split(/\s+/).filter(Boolean);
 const motTrouve = (hay, hayC, w) => hay.includes(w) || hayC.includes(w.replace(/[.,;:/()]+/g, ''));
-module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, prenomDe, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine };
+/* Accord de l'unité avec la quantité (Jean-Luc, 2026-12-15 : « 100 personnes », « 2 gâteaux », « 15 bouteilles »).
+   Affichage seulement. Pluriel dès 2 (1,5 reste au singulier). On accorde les mots avant « de », « à », « pour »… :
+   « 3 lots de 6 », « 2 racks de 49 flûtes », « 4 parts individuelles ». Abréviations, mots finissant par s/x/z, sigles : inchangés. */
+const UNITE_INVARIABLE = /^(km|kg|g|gr|mg|l|cl|ml|dl|m|m2|m²|m3|cm|mm|h|min|mn|s|pers|pers\.|j|kw|w|ht|ttc|x|×)$/i;
+const MOT_LIAISON = /^(de|d’|d'|du|des|à|au|aux|pour|par|en|avec|sans|sur|et|ou|\(.*|-|–|—|·|\/|=)$/i;
+const PLURIEL_IRREGULIER = { bal: 'bals', festival: 'festivals', carnaval: 'carnavals', régal: 'régals', bleu: 'bleus', pneu: 'pneus', landau: 'landaus', sarrau: 'sarraus', oeil: 'yeux', œil: 'yeux', travail: 'travaux', vitrail: 'vitraux', émail: 'émaux' };
+function motPluriel(w) {
+  if (!w || UNITE_INVARIABLE.test(w) || /[^\p{L}’'-]/u.test(w) || /^\p{Lu}{2,}$/u.test(w)) return w;
+  if (/^demi-/i.test(w)) return w.slice(0, 5) + motPluriel(w.slice(5));
+  if (w.includes('-')) return w; /* mots composés (« demi-journée », « tête-à-tête ») : laissés tels quels */
+  const bas = w.toLowerCase();
+  if (PLURIEL_IRREGULIER[bas]) return PLURIEL_IRREGULIER[bas];
+  if (/[sxz]$/i.test(w)) return w;
+  if (/(eau|au|eu)$/i.test(w)) return w + 'x';
+  if (/al$/i.test(w)) return w.slice(0, -2) + 'aux';
+  if (/^(bijou|caillou|chou|genou|hibou|joujou|pou)$/i.test(w)) return w + 'x';
+  return w + 's';
+}
+function accordUnite(q, u) {
+  u = String(u ?? '').trim();
+  const n = Math.abs(+String(q ?? '').replace(',', '.').replace(/\s/g, ''));
+  if (!u || !(n >= 2)) return u;
+  const mots = u.split(/(\s+)/); let fini = false;
+  return mots.map(m => { if (fini || /^\s+$/.test(m) || !m) return m; if (MOT_LIAISON.test(m) || /^\d/.test(m)) { fini = true; return m; } return motPluriel(m); }).join('');
+}
+/* « 100 personnes », « 1,5 kg », « 2 gâteaux » */
+const qteUnite = (q, u) => `${String(q ?? '').replace('.', ',')} ${accordUnite(q, u)}`.trim();
+
+module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, prenomDe, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine, accordUnite, qteUnite };

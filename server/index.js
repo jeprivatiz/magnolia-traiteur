@@ -32,7 +32,7 @@ const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
 const SL = require('./stock-lien');
-const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
+const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve, qteUnite } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
@@ -1923,7 +1923,7 @@ async function createApp(opts = {}) {
     if (auto?.envoye) return res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
     /* Gestion des alertes : si la règle qui correspond a un e-mail pour le client, il remplace cet accusé de réception */
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
-    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('') + (demande.cadeau ? `<li>🍾 ${esc(demande.cadeau.nom)} (offre envoyée par e-mail, à prévoir avec la commande)</li>` : '');
+    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${esc(qteUnite(l.qte, l.unite))}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('') + (demande.cadeau ? `<li>🍾 ${esc(demande.cadeau.nom)} (offre envoyée par e-mail, à prévoir avec la commande)</li>` : '');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
@@ -4204,7 +4204,7 @@ ${texteAppel}`;
     await SPL.decompter(store, id, cat).catch(e => log.error?.('[stock plateaux]', e)); /* stock des plateaux : retiré tout de suite */
     alerterPlateaux(id).catch(e => log.error?.('[plateaux repas]', e)); /* la cuisine (CRM › Plateaux repas › Qui prévenir) */
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
-    const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
+    const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${esc(qteUnite(l.qte, l.unite))} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
       html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos ${esc(quoi)} seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true, email: ct.email })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
       text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
