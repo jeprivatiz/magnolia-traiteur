@@ -1,0 +1,89 @@
+'use strict';
+/* Petit budget 1001 Salles / ABC Salles (Jean-Luc, 2026-12-15) : budget < 800 € → pas de devis de lieu, e-mail « mairie + partie traiteur »
+   avec le lien « Demander un devis » ; la case « Réponse automatique » et le mode essai s'appliquent. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const PB = require('../server/petit-budget');
+
+test('outils : qui est concerné', () => {
+  assert.equal(PB.concerne({ portail: '1001 salles', budget: 600 }, null).budgetEur, 600);
+  assert.equal(PB.concerne({ portail: 'ABC salles', budget: 799 }, {}).seuilEur, 800);
+  assert.equal(PB.concerne({ portail: '1001 salles', budget: 800 }, null), null, '800 € pile : on fait le devis');
+  assert.equal(PB.concerne({ portail: '1001 salles', budget: 0 }, null), null, 'pas de budget annoncé');
+  assert.equal(PB.concerne({ portail: 'Mariages.net', budget: 300 }, null), null, 'autres portails non concernés');
+  assert.equal(PB.concerne({ portail: '1001 salles', budget: 600 }, { actif: false }), null, 'règle coupée');
+  assert.equal(PB.concerne({ portail: '1001 salles', budget: 900 }, { seuilEur: 1000 }).seuilEur, 1000);
+  const h = PB.contenu({ prenom: 'Léa', texte: 'Un.\n\nDeux.', site: 'https://s.test' });
+  assert.match(h, /Bonjour Léa,<\/p><p>Un\.<\/p><p>Deux\.<\/p>.*href="https:\/\/s\.test\/#demander-un-devis".*Demander un devis/);
+  assert.match(PB.TEXTE_DEFAUT, /mairie/);
+});
+
+test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur, sans devis ; réponse auto coupée → rien ne part', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-pb-'));
+  const { createApp } = require('../server/index');
+  const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
+  const iaAsk = async p => {
+    if (/Tu tries la boîte mail/.test(p)) {
+      const m = /BUDGET-(\d+)-(\w+)/.exec(p);
+      return JSON.stringify({ categorie: 'devis', resume: 'Demande de lieu', portail: '1001 Salles', aRepondre: true, client: { prenom: 'inès', nom: m[2], email: m[2] + '@client.test' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: 'Le Loft de Tito', prestations: '', budget: +m[1] });
+    }
+    return JSON.stringify({ articles: [] });
+  };
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  const recevoir = async (cle, id, budget, nom) => {
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: `<${id}@1001salles.com>`, From: { Name: '1001 Salles', Address: 'noreply@1001salles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande ' + id, RawTextBody: `Nouvelle demande via 1001 Salles BUDGET-${budget}-${nom}\nLieu : Le Loft de Tito`, Attachments: [] }] } });
+    for (let i = 0; i < 100; i++) { const t = (await app.locals.store.list('tickets')).map(x => x.data).find(x => x?.sujet === 'Nouvelle demande ' + id); if (t && !t.enCours && t.ia?.devis) return t; await new Promise(r => setTimeout(r, 50)); }
+    throw new Error('analyse trop longue');
+  };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const reg = (await call('/api/admin/boite/reglages')).j, cle = reg.url.split('/').pop();
+    assert.deepEqual([reg.petitBudget.actif, reg.petitBudget.seuilEur], [true, 800], 'règle allumée par défaut, 800 €');
+    assert.equal(reg.essai, true);
+
+    /* 1) 600 € : e-mail envoyé (mode essai : à l'adresse d'essai), pas de devis */
+    const t1 = await recevoir(cle, 'a1', 600, 'martin');
+    assert.equal(t1.ia.devis.envoye, true, JSON.stringify(t1.ia.devis));
+    assert.ok(t1.ia.devis.essai && t1.ia.devis.essai !== 'martin@client.test', 'mode essai respecté');
+    assert.ok(!t1.ia.devis.devisId, 'pas de devis de lieu');
+    assert.ok(t1.messages.some(m => m.sens === 'systeme' && /Petit budget.*600 €.*PAS au client/.test(m.texte)));
+    const dem = (await app.locals.store.get('demandes/' + t1.demandeId));
+    assert.equal(dem.petitBudget.budgetEur, 600);
+    assert.equal(dem.petitBudget.envoye, true);
+    assert.ok(!(await app.locals.store.list('devis')).some(x => x.data?.demandeId === dem.id), 'aucun devis');
+    const mail = (await app.locals.store.list('_outbox')).map(x => x.data).find(o => o.kind === 'email' && /\[ESSAI.*Votre demande sur 1001 Salles/.test(o.payload.subject));
+    assert.ok(mail, 'e-mail d’essai');
+    assert.match(mail.payload.htmlContent, /Bonjour Inès,.*mairie.*partie traiteur.*#demander-un-devis/s);
+    if (process.env.MG_CAPTURE) fs.writeFileSync(process.env.MG_CAPTURE, mail.payload.htmlContent);
+
+    /* 2) réponse automatique coupée : rien ne part, la demande attend l'équipe */
+    await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false } });
+    const t2 = await recevoir(cle, 'a2', 500, 'durand');
+    assert.equal(t2.ia.devis.envoye, false);
+    assert.ok(t2.suspens);
+    assert.match(t2.ia.devis.raisons.join(), /réponse automatique coupée/);
+    assert.equal((await app.locals.store.get('demandes/' + t2.demandeId)).petitBudget.envoye, false);
+    assert.ok(!(await app.locals.store.list('_outbox')).map(x => x.data).some(o => o.kind === 'email' && /durand/.test(JSON.stringify(o.payload.to))));
+
+    /* 3) 900 € : règle non concernée, chemin habituel (devis) */
+    await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: true } });
+    const t3 = await recevoir(cle, 'a3', 900, 'leroy');
+    assert.ok(!t3.ia.devis.petitBudget);
+    assert.ok(t3.ia.devis.devisId, 'devis préparé comme avant');
+
+    /* 4) réglage modifiable */
+    const r4 = await call('/api/admin/boite/reglages', { method: 'POST', body: { petitBudget: { actif: true, seuilEur: '1000', texte: 'Mon texte.' } } });
+    assert.deepEqual([r4.j.petitBudget.seuilEur, r4.j.petitBudget.texte], [1000, 'Mon texte.']);
+  } finally { srv.close(); }
+});
