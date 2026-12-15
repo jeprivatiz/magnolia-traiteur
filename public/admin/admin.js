@@ -5509,6 +5509,7 @@ function nomPropre(v) {
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
           ${c.tel ? `<div class="qs-li">📞 <a href="tel:${esc(tel(c.tel))}">${esc(c.tel)}</a></div>` : ''}
+          ${canalDe(d) || d.provenance ? `<div class="qs-li da-prov"><small>Provenance</small>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">${msg ? 'Message' : 'Événement'}</small>
           ${msg ? `<div class="qs-li qs-ty">${esc(d.sujet || 'Message')}</div>` : `<div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
@@ -5518,13 +5519,12 @@ function nomPropre(v) {
         </div>
         <div class="qs-col da-dem"><small class="qs-lb">Demande reçue</small>
           <div class="qs-li">🕘 ${new Date(d.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div><div class="qs-li da-ref">${esc(d.ref)}</div>
-          ${canalDe(d) || d.provenance ? `<div>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
           ${(d.lignes || []).length ? `<div class="qs-li"><b>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''}</b> · <span class="nw">${euros(d.totalEstimeCents)}</span></div><div class="qs-li da-sel">${esc(d.lignes.slice(0, 3).map(l => l.titre).join(', '))}${d.lignes.length > 3 ? '…' : ''}</div>` : ''}
           ${d.message ? `<div class="qs-li da-msg">💬 ${esc(String(d.message).slice(0, 160))}${String(d.message).length > 160 ? '…' : ''}</div>` : ''}
         </div>
         <div class="qs-col qs-mt k4c">${msg ? '' : `<small class="qs-lb">Montant 🔒</small>${chiffresDemande(d)}`}</div>
       </div>
-      <div class="qs-foot da-foot"><div class="da-etats">${etats}${!auto && !d.classee && (msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ') : ''}${pourquoi}</div><div class="qs-acts">${msg ? '' : `<button class="btn ghost sm da-recu" type="button" data-recu="${esc(d.id)}" title="Les e-mails et SMS exactement tels que le client les a reçus">📨 Voir ce que le client a reçu</button>`}${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
+      <div class="qs-foot da-foot"><div class="da-etats">${etats}${!auto && !d.classee && (msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ') : ''}${pourquoi}</div><div class="qs-acts">${msg ? '' : `<button class="btn ghost sm da-recu" type="button" data-recu="${esc(d.id)}" title="Les e-mails et SMS exactement tels que le client les a reçus">📨 Voir ce que le client a reçu</button>`}${auto || (!msg && !d.priseEnCharge && aTraiter(d, dv)) ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
     </article>`;
     };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
