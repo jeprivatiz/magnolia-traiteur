@@ -3289,7 +3289,10 @@ ${texteAppel}`;
     const { canaux } = await annuaireServeur();
     const demById = coll === 'devis' ? new Map((await store.list('demandes')).map(x => [x.data?.id || x.id, { ...x.data, id: x.data?.id || x.id }])) : null;
     const prov = d => d ? (d.provenance || SRC.provenance(d.visite)) : '';
-    return docs.map(d => ({ ...d, canalAuto: coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId)),
+    /* pastille T / L / T + L (Jean-Luc, 2026-12-15) : recalculée à chaque lecture, anciens devis compris */
+    const cT = await cat.get(), trouverT = slug => cT.bySlug.get(slug);
+    const tlDe = d => SECTIONS.typeDevis(coll === 'devis' ? d : { lignes: (d.lignes || []).map(l => ({ ...l, produit: l.slug, designation: l.titre })), evenement: d.evenement }, trouverT, cT.lieux);
+    return docs.map(d => ({ ...d, tl: tlDe(d), canalAuto: coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId)),
       provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }));
   }
   A.get('/sources', wrap(async (req, res) => {
@@ -3509,6 +3512,7 @@ ${texteAppel}`;
         if (v.erreur) return res.status(403).json({ error: v.erreur });
         data.lignes = verrouPersonnel(before, v.lignes, cDev, cDev.reglages?.tarifs || {});
       }
+      if (Array.isArray(data.lignes)) data.tl = SECTIONS.typeDevis(data, slug => cDev.bySlug.get(slug), cDev.lieux); /* T / L / T + L, recalculé à chaque enregistrement */
       const err = controleMarge(data);
       if (err.length) return res.status(400).json({ error: 'Marge négative bloquée : ' + err.join(' ') });
       data.token = before?.token || data.token;
@@ -5912,6 +5916,39 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     for (const p of pers.values()) p.zones = Object.fromEntries(Object.entries(p.zones).map(([z, ms]) => [z, Math.round(ms / 60e3)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]));
     const personnes = [...pers.values()].sort((a, b) => b.minutes - a.minutes || b.actions - a.actions || a.who.localeCompare(b.who, 'fr'));
     res.json({ intact, total: rows.length, nb: lignes.length, lignes: lignes.slice(-500).reverse(), personnes, depuis, du, au, qui });
+  }));
+  /* 💶 Estimation des primes T / L / T + L d'un commercial (Jean-Luc, 2026-12-15, Mon espace perso, Administrateur seulement) :
+     devis SIGNÉS (statut accepté) dont la DATE DE SIGNATURE (et non celle de l'événement) est entre du et au, heure de Paris.
+     Barème par défaut : T = 5 €, L = 5 €, T + L = 10 €, modifiable (store _remuneration/primesTL, en centimes). */
+  const PRIMES_TL = { T: 500, L: 500, TL: 1000 };
+  const primesTL = async () => { const b = (await store.get('_remuneration/primesTL')) || {}; return Object.fromEntries(Object.entries(PRIMES_TL).map(([k, v]) => [k, Number.isFinite(+b[k]) && +b[k] >= 0 ? Math.round(+b[k]) : v])); };
+  const signeLeDevis = v => v?.signature?.at || v?.accordManuel?.at || v?.accepteLe || '';
+  A.get('/actions/estimation-com', peut('admin'), wrap(async (req, res) => {
+    const jourOk = j => /^\d{4}-\d{2}-\d{2}$/.test(j || '');
+    const jourParis = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const auj = jourParis(Date.now());
+    let du = jourOk(req.query.du) ? req.query.du : auj.slice(0, 8) + '01', au = jourOk(req.query.au) ? req.query.au : auj;
+    if (du > au) [du, au] = [au, du];
+    const [dvL, dmL, us, bareme, c] = await Promise.all([store.list('devis'), store.list('demandes'), store.list('_users'), primesTL(), cat.get()]);
+    const dem = new Map(dmL.map(x => [x.data?.id || x.id, x.data]));
+    const comDe = v => String((v.commercial === null ? '' : v.commercial?.nom || (typeof v.commercial === 'string' ? v.commercial : '')) || dem.get(v.demandeId)?.commercial || '').trim();
+    const signes = dvL.map(x => ({ id: x.id, ...x.data })).filter(v => v && v.statut === 'accepte' && signeLeDevis(v));
+    const noms = [...new Set([...us.filter(u => u.data && !u.data.desactive).map(u => u.data.name), ...signes.map(comDe)].map(n => String(n || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const com = String(req.query.com || '').trim() || noms.find(n => /romain/i.test(n)) || '';
+    const L = signes.filter(v => { const j = jourParis(signeLeDevis(v)); return j >= du && j <= au && (com === '*' || nomCle(comDe(v)) === nomCle(com)); })
+      .map(v => { const tl = SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux); const t = totaux(v);
+        return { id: v.id, numero: v.numero || '', client: v.clientNom || dem.get(v.demandeId)?.contact?.nom || '', clientId: v.clientId || '', signeLe: signeLeDevis(v), evenement: v.evenement?.date || '', type: v.evenement?.type || '', commercial: comDe(v), tl, primeCents: bareme[tl] || 0, ttcCents: t.ttcCents, htCents: t.htCents }; })
+      .sort((a, b) => String(a.signeLe).localeCompare(String(b.signeLe)));
+    const nb = k => L.filter(x => x.tl === k).length;
+    res.set('Cache-Control', 'no-store').json({ du, au, com, commerciaux: noms, bareme, lignes: L,
+      totaux: { T: nb('T'), L: nb('L'), TL: nb('TL'), sans: nb(''), primeCents: L.reduce((t, x) => t + x.primeCents, 0), ttcCents: L.reduce((t, x) => t + x.ttcCents, 0) } });
+  }));
+  A.put('/actions/estimation-com/bareme', sameSite, json, peut('admin'), wrap(async (req, res) => {
+    const b = req.body || {}, out = {};
+    for (const k of Object.keys(PRIMES_TL)) { const v = Math.round(+String(b[k] ?? '').replace(',', '.') * 100); if (!Number.isFinite(v) || v < 0 || v > 1e7) return res.status(400).json({ error: 'Montant non valable.' }); out[k] = v; }
+    await store.set('_remuneration/primesTL', { ...out, majLe: new Date().toISOString(), majPar: req.ctx.name || req.ctx.email });
+    audit(req.ctx, 'modification', '_remuneration/primesTL', 'Barème des primes T / L');
+    res.json({ ok: true, bareme: out });
   }));
   /* Rémunération par action (Jean-Luc, 2026-11-27) : barème € par action + gains de chacun sur la période, d'après le journal */
   A.get('/actions/remuneration', wrap(async (req, res) => {

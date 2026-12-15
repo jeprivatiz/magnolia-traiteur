@@ -128,5 +128,35 @@
     return JSON.stringify(out) === JSON.stringify(L) ? lignes : out;
   }
 
-  return { lieuEnTete, estLieu, SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
+  /* Pastille T / L / T + L (Jean-Luc, 2026-12-15) : calculée d'après les lignes, jamais tapée.
+     L = un lieu de réception (ligne lieu-<slug>, ligne qui porte le nom d'un de nos lieux, « privatisation » / « location de salle »,
+         ou lieu de l'événement qui est l'un de nos lieux).
+     T = du traiteur : buffets, cocktails, plateaux, animations culinaires, desserts, boissons (ou ligne libre qui en parle).
+     Personnel, matériel, musique, livraison : rattachés au traiteur s'il n'y a pas de lieu (prestation Magnolia sans salle) ;
+     avec un lieu seul, ils restent des options du lieu → « L ».
+     Renvoie 'T', 'L', 'TL' ou '' (devis vide). lieux = [{ nom }] ; trouver(slug) = fiche du catalogue. */
+  const MANGER = new Set(['buffet', 'plateaux', 'animations', 'alcool', 'softs']);
+  const MOT_LIEU = /\bprivatisation\b|\bprivatise[re]?\b|\blocation (de |d |du |des )?(la |une |l )?(salle|lieu|espace|peniche|bateau|loft)\b/;
+  const MOT_TRAITEUR = /\b(buffets?|cocktails?|traiteur|repas|menus?|plateaux?|canapes?|pieces? (salees|sucrees|cocktail)|petits? fours?|desserts?|gateaux?|patisseries?|boissons?|champagnes?|vins?|softs?|brunch|petits? dejeuners?|diners?|dejeuners?|apero|aperitif|open bar|mignardises?|verrines?|amuse bouches?)\b/;
+  function typeDevis(d, trouver, lieux) {
+    const noms = [...new Set((lieux || []).flatMap(l => { const n = norm(l && l.nom); return [n, n.replace(/^(le|la|les|l) /, '')]; }).filter(n => n.length >= 6))];
+    const nomLieu = t => { const x = ' ' + norm(t) + ' '; return noms.some(n => x.includes(' ' + n + ' ')); };
+    let T = false, L = false, autre = false;
+    for (const l of (d && d.lignes) || []) {
+      if (!l || l.type === 'titre') continue;
+      const slug = String(l.produit || l.slug || '');
+      const p = slug && !/^lieu-/.test(slug) && trouver ? trouver(slug) : null;
+      const k = sectionDe(l, trouver);
+      if (k === 'lieu' || (!p && !l.personnel && !l.livraison && (nomLieu(l.designation) || MOT_LIEU.test(norm(l.designation))))) { L = true; continue; }
+      if (MANGER.has(k)) { T = true; continue; }
+      if (k === 'observation' && !p && MOT_TRAITEUR.test(norm(l.designation))) { T = true; continue; }
+      autre = true;
+    }
+    const ev = d && d.evenement && d.evenement.lieu;
+    if (!L && ev && nomLieu(ev)) L = true;
+    if (!T && !L && autre) T = true;
+    return T && L ? 'TL' : T ? 'T' : L ? 'L' : '';
+  }
+
+  return { typeDevis, lieuEnTete, estLieu, SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
 });

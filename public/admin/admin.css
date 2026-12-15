@@ -6642,3 +6642,25 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .tc-barre small { flex-basis: 100%; color: #7a6a4f; }
 .tc-sel { width: 20px; height: 20px; margin-top: 6px; flex: 0 0 auto; accent-color: #b3261e; cursor: pointer; }
 .tc-tout { font-size: .85rem; margin-left: 8px; }
+
+/* pastille T / L / T + L des devis (Jean-Luc, 2026-12-15) : T = traiteur seul (vert), L = lieu seul (or), T + L = les deux */
+.tl{display:inline-flex;align-items:center;justify-content:center;gap:1px;min-width:26px;height:24px;padding:0 7px;margin-right:7px;border-radius:7px;font:800 14px/1 Jost,Poppins,system-ui,sans-serif;letter-spacing:.02em;vertical-align:middle;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);white-space:nowrap}
+.tl i{font-style:normal;font-weight:700;margin:0 2px;opacity:.85}
+.tl-T{background:#1f4d3a}
+.tl-L{background:#b8892b}
+.tl-TL{background:linear-gradient(90deg,#1f4d3a 0 50%,#b8892b 50% 100%)}
+.tl-g{height:32px;min-width:34px;padding:0 10px;font-size:18px;border-radius:9px;margin:0 4px}
+.dv-num .tl{margin-right:6px}
+
+/* 💶 Estimation Romain (2026-12-15) */
+.es-filtre form{gap:12px;align-items:flex-end;flex-wrap:wrap}
+.es-rac{display:inline-flex;gap:6px;flex-wrap:wrap}
+.es-rac .on{background:#1f4d3a;color:#fff;border-color:#1f4d3a}
+.es-tuiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.es-t{background:#fbf7ee;border:1.5px solid #e4d8bd;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.es-t>b{font-size:28px;white-space:nowrap;line-height:1.1;color:#1f2a24}
+.es-t small{color:#5d5a50;font-size:13px}
+.es-tot{background:#1f4d3a;border-color:#1f4d3a}
+.es-tot>b,.es-tot small{color:#fff}
+.es-tab td{vertical-align:middle}
+@media (max-width:860px){.es-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
