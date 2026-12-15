@@ -37,6 +37,8 @@ test('Règles d’envoi : réglages réels (interrupteurs, lieu remplacé, acomp
     assert.equal(typeof j.boite.auto, 'boolean');
     assert.equal(typeof j.boite.essai, 'boolean');
     assert.ok(Array.isArray(j.alertes.regles));
+    assert.equal(j.boite.petitBudget.seuilEur, 800, 'petit budget 1001 Salles / ABC Salles');
+    assert.match(j.boite.petitBudget.texte, /mairie/);
   } finally { srv.close(); }
 });
 

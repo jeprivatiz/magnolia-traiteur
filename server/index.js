@@ -5633,7 +5633,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
-      boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean) },
+      boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
       lieuxRemplaces: (c.lieux || []).filter(l => l && l.remplacePar).map(l => ({ nom: l.nom, slug: l.slug, par: nomLieu(l.remplacePar), parSlug: l.remplacePar, texte: l.texteRemplacement || '' })),
