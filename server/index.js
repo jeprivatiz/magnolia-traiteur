@@ -16,6 +16,7 @@ const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
+const LREMP = require('./lieu-remplace'); /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
@@ -146,7 +147,7 @@ async function createApp(opts = {}) {
       const R = (await cat.get()).reglages || {};
       const P = (R.alertes?.personnes || []).find(x => x?.nom && cleSig(x.nom) === cleSig(u?.name || nom)) || {};
       const n = u ? (u.prenom ? [u.prenom, String(u.nomFamille || '').toLocaleUpperCase('fr-FR')].filter(Boolean).join(' ') : nomPropre(u.name || '')) : nomPropre(nom);
-      if (!n || /^non attribu/i.test(n)) return { R, qui: null };
+      if (!n || /^non attribu/i.test(n) || /^ia$/i.test(n.trim())) return { R, qui: null }; /* devis envoyés par l'IA : « L’équipe Magnolia Traiteur », jamais « IA » */
       return { R, qui: { nom: n, portable: u?.portable || P.tel || '' } };
     } catch (e) { log.warn?.('[signature]', e.message); return { R: (await cat.get().catch(() => ({})))?.reglages || {}, qui: null }; }
   }
@@ -592,6 +593,8 @@ async function createApp(opts = {}) {
   /* Prix ramenés dans la moyenne du marché IDF, achat = vente − 35 % (Jean-Luc, 2026-12-02) : server/prix-moyenne.js. Une fois. */
   await require('./prix-moyenne').prixMoyenne(store);
   cat.invalidate?.();
+  /* Appartement des Champs-Élysées (plus en partenariat, en travaux) → devis avec le Loft de Tito (Jean-Luc, 2026-12-15). Une fois. */
+  if ((await require('./lieu-remplace').migrer(store)).fait) cat.invalidate?.();
   /* Buffet chinois : plats 200 g, accompagnements 300 g dans la case Contenu (Jean-Luc, 2026-12-03). Une fois. */
   if (await require('./grammages-chinois').grammagesChinois(store)) cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
@@ -1809,6 +1812,17 @@ async function createApp(opts = {}) {
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
     });
+    /* lieu fermé ajouté à la sélection (Appartement des Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : la ligne devient celle du lieu
+       de remplacement, la demande garde la trace (étiquette de Nouvelles opportunités) et le devis part avec le texte de la fiche du lieu */
+    let lieuRemp = null;
+    if (b.type !== 'contact') for (const l of lignes) {
+      const m = /^lieu-(.+)$/.exec(l.slug || ''), r = m && LREMP.remplacement(c.lieux, (c.lieux || []).find(x => x.slug === m[1]));
+      if (!r) continue;
+      const pr = LREMP.prixTtcCents(r.par);
+      Object.assign(l, { slug: 'lieu-' + r.par.slug, titre: r.par.nom, rubrique: 'Lieux de réception', unite: 'forfait', qte: 1, prixCents: pr, totalCents: pr || 0, surDevis: pr == null,
+        note: s([l.note, `Demande faite pour « ${LREMP.nomCourt(r.de.nom)} » (indisponible)`].filter(Boolean).join(' · '), 1500) });
+      lieuRemp = lieuRemp || r;
+    }
     /* offres promo en cours (Back-office > CRM > Offre promo) : remise calculée ici comme dans « Ma sélection », puis figée sur la demande */
     const promo = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     lignes.forEach((l, i) => { const x = promo.lignes[i]; if (x) { l.promo = { id: x.promo.id, nom: x.promo.nom, pct: x.pct, remiseCents: x.remiseCents }; l.totalCents -= x.remiseCents; } });
@@ -1885,6 +1899,7 @@ async function createApp(opts = {}) {
       createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : conseil ? 'Site · Demander un devis' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
       ...(visite ? { visite } : {}), /* page d'arrivée, campagne utm, identifiant de clic Google (Jean-Luc, 2026-12-04) */
       provenance: SRC.provenance(visite || {}), /* « 1001 salles », « Google Ads », « Google (naturel) », « Direct »… (Jean-Luc, 2026-12-14) */
+      ...(lieuRemp ? { lieuRemplace: LREMP.trace(lieuRemp) } : {}),
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
@@ -1903,7 +1918,7 @@ async function createApp(opts = {}) {
     let auto = null;
     if (demande.type === 'devis') {
       /* les demandes d'entreprise complètes partent aussi toutes seules (Jean-Luc, 2026-12-01) */
-      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire, sans sélection'] } : conseil ? { essaye: new Date().toISOString(), envoye: false, enCours: true, conseil: true, raisons: ['devis estimatif en préparation par l’IA (bouton « Demander un devis »' + (pageC.nom ? ', page ' + pageC.nom : pageC.chemin === '/' ? ', accueil' : '') + ')'] } : await devisAutomatique(demande); }
+      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire, sans sélection'] } : conseil ? { essaye: new Date().toISOString(), envoye: false, enCours: true, conseil: true, raisons: ['devis estimatif en préparation par l’IA (bouton « Demander un devis »' + (pageC.nom ? ', page ' + pageC.nom : pageC.chemin === '/' ? ', accueil' : '') + ')'] } : lieuRemp ? await devisLieuRemplace(demande, lieuRemp) : await devisAutomatique(demande); }
       catch (e) { console.error('devis automatique', e); auto = { essaye: new Date().toISOString(), envoye: false, raisons: ['erreur pendant la préparation automatique'] }; }
       const d0 = (await store.get('demandes/' + id)) || demande;
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
@@ -1913,7 +1928,7 @@ async function createApp(opts = {}) {
        (sélection incomplète, page Anniversaire, page Entreprises…) — Jean-Luc 2026-12-10 : « mets-moi les devis automatiques
        sur toutes les demandes de devis de notre site ». L'interrupteur de Demandes de devis (devisAuto) coupe tout. */
     let conseilTache = null;
-    if (demande.type === 'devis' && !auto?.envoye && (conseil || R.devisAuto !== false)) {
+    if (demande.type === 'devis' && !auto?.envoye && !lieuRemp && (conseil || R.devisAuto !== false)) {
       const nbServ = enviesC.includes('Personnel de service') ? Math.max(1, Math.ceil((+demande.evenement.invites || 0) / 25)) : 0;
       const pourquoi = conseil ? [] : (auto?.raisons || []);
       if (!conseil) { const d1 = (await store.get('demandes/' + id)) || demande; await store.set('demandes/' + id, { ...d1, devisAuto: { ...(auto || {}), enCours: true, raisons: [...pourquoi, 'devis estimatif en préparation par l’IA'] } }); }
@@ -4215,6 +4230,45 @@ ${texteAppel}`;
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
+  /* demande du site pour un lieu fermé (Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : devis du lieu de remplacement envoyé tout de suite
+     au client, avec le texte de la fiche du lieu fermé ; mêmes garde-fous que l'envoi automatique (interrupteur, date, invités, prix, marge).
+     Sinon le devis reste en brouillon, avec la raison, dans Nouvelles opportunités. */
+  async function devisLieuRemplace(demande, rmp) {
+    const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
+    const auto = { essaye: now, lieuRemplace: true };
+    if (R.devisAuto === false) return { ...auto, envoye: false, raisons: ['envoi automatique désactivé dans le back-office'] };
+    const cl = await store.get('clients/' + demande.clientId), lieu = rmp.par, prix = LREMP.prixTtcCents(lieu), e = demande.evenement || {};
+    const libre = async () => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: demande.commercial || '' }); };
+    const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, lieuRemplace: demande.lieuRemplace,
+      intro: `Madame, Monsieur, merci pour votre demande. « ${LREMP.nomCourt(rmp.de.nom)} » n’étant pas disponible actuellement, voici notre proposition pour votre ${String(e.type || 'événement').toLowerCase()} à « ${lieu.nom} ».` });
+    const d = await store.get('devis/' + id);
+    /* dans un de nos lieux : jamais de frais de livraison (règle de la Boîte mail, Jean-Luc 2026-12-09) */
+    let lignes = (d.lignes || []).filter(l => !/^lieu-/.test(String(l.produit || '')) && (l.type === 'titre' || !estLivraison(l)));
+    lignes.unshift(LREMP.ligneLieu(lieu, prix));
+    lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
+    await store.set('devis/' + id, { ...d, lignes, evenement: { ...(d.evenement || {}), lieu: lieu.nom }, updatedAt: now });
+    const dv = await store.get('devis/' + id);
+    const r = [], jours = +(T.devisAutoDelaiJours ?? 2);
+    if (!isEmail(cl?.email)) r.push('fiche client sans e-mail');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) r.push('date de l’événement manquante');
+    else if ((Date.parse(e.date + 'T12:00:00') - Date.parse(now.slice(0, 10) + 'T12:00:00')) / 86400e3 < jours) r.push(`événement dans moins de ${jours} jours : disponibilité à vérifier`);
+    if (!(+e.invites > 0)) r.push('nombre d’invités manquant');
+    if (!prix) r.push(`le lieu « ${lieu.nom} » n’a pas de tarif (Back-office › Lieux › Prix affiché)`);
+    if (lieu.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
+    if ((dv.lignes || []).some(l => l.type !== 'titre' && !l.promo && !(+l.puCents > 0))) r.push('une prestation de la sélection n’a pas de prix (sur devis)');
+    r.push(...controleMarge(dv));
+    if (r.length) { await libre(); return { ...auto, envoye: false, devisId: id, raisons: [...new Set(r)] }; }
+    const ttc0 = totaux(dv).ttcCents;
+    const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
+      message: LREMP.message(rmp, { ttc: euros(ttc0), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0 }) });
+    audit(IA_CTX, 'devis envoyé automatiquement (lieu remplacé)', 'devis/' + id, `${dv.numero} · ${rmp.mention}`);
+    const ct = demande.contact || {};
+    await alerterDemande(demande, { envoye: true, ttcCents }, `🔁 ${rmp.mention} : devis ${dv.numero} envoyé par l’IA à ${ct.nom}`,
+      `<p>Le client demandait <b>${esc(LREMP.nomCourt(rmp.de.nom))}</b> : l’IA lui a envoyé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) pour <b>${esc(lieu.nom)}</b>, avec le message prévu sur la fiche du lieu.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités</p>${demande.message ? `<p>Message du client : « ${esc(demande.message)} »</p>` : ''}<p><a href="${SITE}/admin#/devis/${id}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
+      `Magnolia : ${rmp.mention}. Devis ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, { lienSms: lien }).catch(() => null);
+    await libre();
+    return { ...auto, envoye: true, devisId: id, numero: dv.numero, ttcCents, raisons: [] };
+  }
   async function devisAutomatique(demande) {
     const c = await cat.get(), R = c.reglages;
     const auto = { essaye: new Date().toISOString() };
@@ -4290,7 +4344,11 @@ ${texteAppel}`;
     const clientId = await clientDepuisFiche(f, nom || f.societe || f.email, canal, ticket.clientId || null);
     const cl = await store.get('clients/' + clientId);
     /* lieu demandé (portails) : un de nos lieux, avec son tarif */
-    const lieu = an.lieu ? BM.trouverLieu(c.lieux, an.lieu) : null, prixLieu = lieu ? BM.prixLieuCents(lieu) : null;
+    const lieuDemande = an.lieu ? (BM.trouverLieu(c.lieux, an.lieu) || BM.trouverLieu((c.lieux || []).filter(l => l.remplacePar).map(l => ({ ...l, statut: 'visible' })), an.lieu)) : null;
+    /* lieu fermé (Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : le devis est fait avec le lieu de remplacement, e-mail avec le texte de la fiche */
+    const rmp = LREMP.remplacement(c.lieux, lieuDemande), lieuRemplace = rmp ? LREMP.trace(rmp, now) : null;
+    /* prix du lieu en TTC, comme toutes les lignes des devis (« À partir de 2 640 € TTC » → 2 640 € TTC sur le devis) */
+    const lieu = rmp ? rmp.par : lieuDemande, prixLieu = lieu ? LREMP.prixTtcCents(lieu) : null;
     /* prestations demandées : l'IA compose la commande dans le catalogue (comme « Devis avec l'IA ») */
     let articles = [];
     if (an.prestations) {
@@ -4304,7 +4362,8 @@ ${texteAppel}`;
     const demande = await demandeCommandeIa({ f: { ...f, ville: villeLiv }, nom: cl?.nom || nom, clientId, canalIa: canal, articles, km, texte, ctx: IA_CTX, c, T,
       intro: `Demande reçue par e-mail${an.portail ? ' (' + an.portail + ')' : ''} : `, source: 'E-mail (boîte partagée)' });
     const devisId = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true,
-      intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()}${lieu ? ' à « ' + lieu.nom + ' »' : ''}.` });
+      ...(lieuRemplace ? { lieuRemplace } : {}),
+      intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. ${rmp ? `« ${LREMP.nomCourt(rmp.de.nom)} » n’étant pas disponible actuellement, voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()} à « ${lieu.nom} ».` : `Voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()}${lieu ? ' à « ' + lieu.nom + ' »' : ''}.`}` });
     const d = await store.get('devis/' + devisId);
     let lignes = d.lignes || [];
     if (!articles.length) {
@@ -4312,7 +4371,7 @@ ${texteAppel}`;
       const pk = (T.packs || []).find(x => x.id === f.vaisselle);
       if (pk && f.invites) lignes.push({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
     }
-    if (lieu) lignes.unshift({ ...(+lieu.capacite > 0 ? { capaciteMax: +lieu.capacite } : {}), designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: lieu.coutCents ?? null, tva: 20, produit: 'lieu-' + lieu.slug });
+    if (lieu) lignes.unshift(LREMP.ligneLieu(lieu, prixLieu));
     if (lieu) lignes = lignes.filter(l => l.type === 'titre' || !estLivraison(l));
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     /* adresse de livraison manquante (Jean-Luc 2026-12-09) : le devis est fait quand même, avec une observation pour le client */
@@ -4337,8 +4396,8 @@ ${texteAppel}`;
     if (!lieu && LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
     r.push(...controleMarge(dv));
     if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
-    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...extra }); };
-    const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv.numero, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '' };
+    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...(lieuRemplace ? { lieuRemplace } : {}), ...extra }); };
+    const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv.numero, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
     if (r.length) {
       await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: [...new Set(r)], boite: true } });
       return { ...base, envoye: false, raisons: [...new Set(r)] };
@@ -4353,12 +4412,12 @@ ${texteAppel}`;
       return { ...base, envoye: false, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'] };
     }
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true, essaiA,
-      message: `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
+      message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
     const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
     alerterDemande({ ...demande, contact: ct }, { envoye: true, ttcCents }, `✨ E-mail${an.portail ? ' ' + an.portail : ''} : devis ${dv.numero} envoyé par l’IA à ${ct.nom}`,
-      `<p>Un e-mail${an.portail ? ' de <b>' + esc(an.portail) + '</b>' : ''} demandait un devis : l’IA a créé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC)${lieu ? ' pour <b>' + esc(lieu.nom) + '</b>' : ''} et l’a envoyé au client.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a></p>`,
+      `<p>Un e-mail${an.portail ? ' de <b>' + esc(an.portail) + '</b>' : ''} demandait un devis : l’IA a créé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC)${lieu ? ' pour <b>' + esc(lieu.nom) + '</b>' : ''} et l’a envoyé au client.</p>${rmp ? `<p>🔁 <b>${esc(rmp.mention)}</b> : le client demandait ce lieu, il a reçu le devis du lieu de remplacement avec le message prévu.</p>` : ''}<p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a></p>`,
       `Magnolia : e-mail${an.portail ? ' ' + an.portail : ''}, devis ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: lien }).catch(() => null);
     return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien, a: essaiA || cl.email, sms: !essaiA && !!cl.tel, ...(essaiA ? { essai: essaiA } : {}) };
   }

@@ -1,0 +1,62 @@
+'use strict';
+/* Lieu fermé → lieu de remplacement (Jean-Luc, 2026-12-15).
+   « On a référencé sur notre site l'appartement terrasse des Champs-Élysées avec lequel on ne travaille plus pour l'instant.
+   Quand on reçoit une demande pour ce lieu, crée un mail pour le client […] et envoie directement un devis avec le Loft de Tito. »
+   La règle vit sur la fiche du lieu fermé (Back-office › Lieux › fiche, cadre « 🚧 Lieu indisponible ») :
+     remplacePar        = slug du lieu proposé à la place (vide = règle coupée)
+     texteRemplacement  = phrase mise en tête de l'e-mail qui accompagne le devis
+   Elle sert aux demandes du site (lieu ajouté à « Ma sélection ») et à la Boîte mail partagée (portails 1001 Salles, ABC Salles…
+   reconnus par le nom ou les « Autres noms » du lieu). Les interrupteurs habituels s'appliquent : envoi automatique des devis
+   (Demandes de devis), réponse automatique et mode essai de la Boîte mail. */
+
+const texteDefaut = (de, par) => `Nous sommes désolés de ne pouvoir répondre à votre demande pour ${de}, qui est actuellement en travaux. Toutefois, pour essayer de répondre au mieux à votre demande, je vous joins un devis pour un lieu de toute beauté qui pourrait peut-être vous convenir : ${par}.`;
+
+/* texte de Jean-Luc (2026-12-15), légèrement corrigé, posé une fois sur la fiche de l'appartement des Champs-Élysées */
+const TEXTE_TITO = 'Nous sommes désolés de ne pouvoir répondre à votre demande pour l’appartement terrasse des Champs-Élysées, qui est actuellement en travaux. Toutefois, pour essayer de répondre au mieux à votre demande, je vous joins un devis pour un loft de toute beauté qui pourrait peut-être vous convenir : le Loft de Tito.';
+
+const sansAccent = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/* « L’Appartement des Champs-Élysées et sa terrasse » → « L’Appartement des Champs-Élysées » (plus court sur les étiquettes) */
+const nomCourt = n => String(n || '').replace(/\s+et sa terrasse\s*$/i, '').replace(/\s*\*+\s*$/, '').trim();
+
+/* la règle d'un lieu, si elle est active et que le lieu de remplacement existe (et n'est pas masqué) */
+function remplacement(lieux, lieu) {
+  if (!lieu?.remplacePar) return null;
+  const par = (lieux || []).find(l => l && l.slug === lieu.remplacePar && l.slug !== lieu.slug && l.statut !== 'masque');
+  if (!par) return null;
+  const texte = String(lieu.texteRemplacement || '').trim() || texteDefaut('« ' + nomCourt(lieu.nom) + ' »', '« ' + par.nom + ' »');
+  return { de: lieu, par, texte, mention: `${nomCourt(lieu.nom)} remplacé par ${par.nom}` };
+}
+
+/* ce qui est noté sur la demande et le devis (étiquette de Nouvelles opportunités, historique) */
+const trace = (r, at = new Date().toISOString()) => ({ deSlug: r.de.slug, de: nomCourt(r.de.nom), parSlug: r.par.slug, par: r.par.nom, at });
+
+/* prix du lieu pour la ligne du devis (les prix des devis sont TTC) : le montant tel qu'il est écrit dans « Prix affiché » :
+   « À partir de 2 640 € TTC » → 2 640 € TTC (et non 2 200 €) ; « 1 200 € » → 1 200 € (comme avant) ; « Sur devis » → null */
+function prixTtcCents(l) {
+  if (+l?.prixCents > 0) return Math.round(+l.prixCents);
+  const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(l?.prixTexte || ''));
+  if (!m) return null;
+  const n = +m[1].replace(/[\s  .]/g, '');
+  return n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
+}
+
+/* ligne « Privatisation · … » du devis (même forme que celle de la Boîte mail) */
+const ligneLieu = (l, puCents) => ({ ...(+l.capacite > 0 ? { capaciteMax: +l.capacite } : {}), designation: 'Privatisation · ' + l.nom,
+  detail: [l.ville, l.capacite ? 'jusqu’à ' + l.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: puCents || 0, coutCents: l.coutCents ?? null, tva: 20, produit: 'lieu-' + l.slug });
+
+/* texte de l'e-mail qui accompagne le devis (après « Bonjour Prénom, ») */
+const message = (r, { ttc = '', date = '', invites = 0, sansAdresse = false } = {}) => `${r.texte}\n\nVotre devis pour « ${r.par.nom} »${date ? ' le ' + date : ''}${invites ? ' (' + invites + ' invités)' : ''} : ${ttc} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+
+/* reprise unique : la règle « Champs-Élysées → Loft de Tito » posée sur la fiche (rien n'est écrasé si une règle existe déjà) */
+async function migrer(store) {
+  if (await store.get('_migr/lieuTito1')) return { fait: false };
+  const tous = await store.list('lieux');
+  const champs = tous.find(x => /champs.?elysees/.test(sansAccent(x.data?.nom)) && /appartement/.test(sansAccent(x.data?.nom)));
+  const tito = tous.find(x => /tito/.test(sansAccent(x.data?.nom)));
+  if (champs && tito && !champs.data.remplacePar) await store.set('lieux/' + champs.id, { ...champs.data, remplacePar: tito.data.slug || tito.id, texteRemplacement: champs.data.texteRemplacement || TEXTE_TITO });
+  await store.set('_migr/lieuTito1', { at: new Date().toISOString(), lieu: champs?.data?.slug || '', par: tito?.data?.slug || '' });
+  return { fait: !!(champs && tito) };
+}
+
+module.exports = { remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
