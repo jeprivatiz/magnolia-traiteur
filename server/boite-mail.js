@@ -256,8 +256,8 @@ function rechercheBoite(tickets, { du, au, q, portail, cat, envoye, suspens } = 
 /* résumé d'un ticket pour la liste */
 /* chronomètre de traitement (Jean-Luc, 2026-12-15) : part de l'arrivée de l'e-mail, s'arrête à la première action qui le règle
    (réponse envoyée, devis envoyé par l'IA, clôturé, en attente du client, archivé, indésirable, « ! » retiré) ; un nouvel e-mail du client relance un tour */
-const REGLE_RE = /statut « (Clôturé|En attente du client) »|a archivé ce ticket|en indésirable|retiré le point d’exclamation/;
-const regle = m => m.sens === 'sortant' || (m.sens === 'systeme' && ((m.par && REGLE_RE.test(m.texte || '')) || (m.devis && /l’a envoyé/.test(m.texte || ''))));
+const REGLE_RE = /statut « (Clôturé|En attente du client) »|a archivé ce ticket|en indésirable|retiré le point d’exclamation|a pris l’opportunité/; /* opportunité prise par un commercial = chronomètre arrêté (Jean-Luc 2026-12-16) */
+const regle = m => m.sens === 'sortant' || (m.sens === 'systeme' && ((m.par && REGLE_RE.test(m.texte || '')) || /a pris l’opportunité/.test(m.texte || '') || (m.devis && /l’a envoyé/.test(m.texte || ''))));
 function chronoTicket(t) {
   let ouvert = null, dernier = null;
   for (const m of t.messages || []) {
@@ -468,15 +468,39 @@ function routes(app, A, deps) {
      L'IA n'est jamais comptée comme commerciale. `suiviOpp` retient le dernier nom recopié : un changement fait à la main sur le ticket
      est gardé tant que l'opportunité ne change pas de commercial. */
   const equipier = n => { n = String(n || '').trim(); return n && !/^(site|client|IA)\b/i.test(n) ? n : ''; };
+  /* opportunité d'un ticket : la demande qu'il a créée (demandeId) ; sinon, pour une copie d'un e-mail envoyé par Magnolia
+     (alerte équipe « ✨ E-mail 1001 salles : 2 devis… », catégorie Interne, cas Jean-Luc 2026-12-16), le lien
+     « admin#/demandes/<id> » ou le numéro de devis (D-2026-0052) écrits dedans. Résultat retenu dans `oppId` ;
+     `oppCherche` = nombre de messages déjà lus sans rien trouver (on recherche seulement si un nouveau message arrive). */
+  async function oppDe(t) {
+    if (t.demandeId) return { id: t.demandeId };
+    if (t.oppId) return { id: t.oppId };
+    const nb = (t.messages || []).length;
+    if (t.oppCherche === nb) return null;
+    const txt = [t.sujet, ...(t.messages || []).filter(m => m.sens !== 'systeme').map(m => [m.sujet, m.texte, m.extrait, typeof m.html === 'string' ? m.html : ''].join(' '))].join(' ');
+    let id = (txt.match(/#\/demandes\/([\w-]{1,40})/) || [])[1] || '';
+    if (id && !(await store.get('demandes/' + id))) id = '';
+    if (!id) {
+      const nums = [...new Set(txt.match(/\bD-\d{4}-\d{2,6}\b/g) || [])];
+      if (nums.length) { const dv = (await store.list('devis')).map(x => x.data).find(x => x && nums.includes(x.numero) && x.demandeId); id = dv?.demandeId || ''; }
+    }
+    return { id, cherche: nb };
+  }
+  /* écrit un petit changement sur la version la plus fraîche du ticket (jamais par-dessus une analyse en cours) */
+  const retoucher = async (id, f) => { const x = await lireT(id); if (!x) return null; const n = f(x); await store.set(COL + '/' + id, n); return n; };
   async function suiviOpportunite(t) {
-    if (!t?.demandeId || t.supprime) return t;
-    const d = await store.get('demandes/' + t.demandeId);
+    if (!t || t.supprime || t.enCours) return t;
+    const o = await oppDe(t);
+    if (!o) return t;
+    if (!o.id) return (await retoucher(t.id, x => ({ ...x, oppCherche: o.cherche }))) || t;
+    if (!t.demandeId && t.oppId !== o.id) t = (await retoucher(t.id, x => ({ ...x, oppId: o.id }))) || t;
+    const d = await store.get('demandes/' + o.id);
     const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';
     if (!qui || qui === (t.suiviOpp || '')) return t;
-    const n = qui === t.responsable ? { ...t, suiviOpp: qui } : { ...t, responsable: qui, suiviOpp: qui, ...(t.statut === 'nouveau' ? { statut: 'en_cours' } : {}),
-      messages: [...(t.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: `${qui} a pris l’opportunité : « Suivi par » mis à jour tout seul`, par: '' }] };
-    await store.set(COL + '/' + t.id, n); /* updatedAt inchangé : l'ordre de la liste ne bouge pas */
-    return n;
+    /* updatedAt inchangé : l'ordre de la liste ne bouge pas */
+    /* la ligne du fil (par = le commercial) arrête aussi le chronomètre du ticket : la demande est en main */
+    return (await retoucher(t.id, x => ({ ...x, responsable: qui, suiviOpp: qui, ...(x.statut === 'nouveau' ? { statut: 'en_cours' } : {}),
+      messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: `${qui} a pris l’opportunité : « Suivi par » mis à jour tout seul`, par: qui }] }))) || t;
   }
   const tous = async () => Promise.all((await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime).map(suiviOpportunite));
   const cherche = (t, q) => { const h = pourRecherche([t.numero, t.sujet, t.de?.nom, t.de?.email, t.clientNom, t.clientEmail, t.boite, t.responsable, t.portail, t.ia?.resume, CATEGORIES[t.categorie], ...(t.messages || []).map(m => (m.texte || '').slice(0, 3000) + ' ' + (m.de?.email || ''))].join(' ')); return q.every(w => h.includes(w)); };

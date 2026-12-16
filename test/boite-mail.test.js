@@ -129,6 +129,20 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal((await call('/api/admin/boite?moi=1')).j.liste.some(x => x.id === t1.id), true, 'filtre « Mes e-mails »');
     assert.equal((await call('/api/admin/demandes/' + t1.demandeId, { method: 'PUT', body: { ...prise, commercial: 'Romain GOUJON' } })).status, 200);
     assert.equal((await call('/api/admin/boite')).j.liste.find(x => x.id === t1.id).responsable, 'Romain GOUJON', 'suit le changement de commercial');
+    /* copie d'une alerte envoyée par Magnolia (catégorie Interne) : reliée à l'opportunité par le n° de devis ou le lien du back-office (cas Jean-Luc 2026-12-16, ticket 1121) */
+    const dvNum = (await call('/api/admin/devis/' + t1.ia.devis.devisId)).j.numero;
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [
+      { MessageId: '<alerte1@magnolia>', From: { Name: 'Magnolia Traiteur', Address: 'infos@magnoliatraiteur.fr' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: `✨ Alerte : devis ${dvNum} envoyé par l’IA`, RawTextBody: 'Alerte équipe' },
+      { MessageId: '<alerte2@magnolia>', From: { Name: 'Magnolia Traiteur', Address: 'infos@magnoliatraiteur.fr' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande', RawHtmlBody: `<a href="https://x.test/admin#/demandes/${t1.demandeId}">Ouvrir</a>` },
+      { MessageId: '<alerte3@magnolia>', From: { Name: 'Magnolia Traiteur', Address: 'infos@magnoliatraiteur.fr' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Point de la semaine', RawTextBody: 'Rien à voir' }] } });
+    for (const x of (await call('/api/admin/boite?seg=tous')).j.liste.filter(x => /alerte|Nouvelle demande|Point de la semaine|envoyé par l’IA/.test(x.sujet) && x.id !== t1.id)) await attendre(x.id);
+    const LA = (await call('/api/admin/boite?seg=tous')).j.liste;
+    assert.equal(LA.find(x => /envoyé par l’IA/.test(x.sujet)).responsable, 'Romain GOUJON', 'alerte reliée par le n° de devis');
+    assert.equal(LA.find(x => x.sujet === 'Nouvelle demande').responsable, 'Romain GOUJON', 'alerte reliée par le lien du back-office');
+    assert.equal(LA.find(x => x.sujet === 'Point de la semaine').responsable, '', 'e-mail sans opportunité : rien');
+    /* opportunité prise par un commercial : le chronomètre du ticket s'arrête (Jean-Luc 2026-12-16) */
+    assert.ok(LA.find(x => x.sujet === 'Nouvelle demande').chrono && !LA.find(x => x.sujet === 'Nouvelle demande').chrono.depuis, 'chronomètre arrêté');
+    assert.ok(LA.find(x => x.sujet === 'Point de la semaine').chrono?.depuis, 'sans opportunité : le chronomètre tourne');
 
     /* 3) question d'un client, avec pièce jointe ajoutée à la main : suspens ; ✨ réponse de l'IA ; réponse envoyée → plus de « ! » */
     const fd = new FormData();
