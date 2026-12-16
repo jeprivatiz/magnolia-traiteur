@@ -89,16 +89,8 @@ function lieuxProposes(lieux, { invites = 0, cp = '', departement = '' } = {}, n
 }
 const lieuTexte = (l, site) => `${l.nom}${l.ville ? ' (' + l.ville + ')' : ''}${+l.capacite ? ', jusqu’à ' + l.capacite + ' personnes' : ''}${prixLieuCents(l) ? ', ' + String(l.prixTexte || '').trim() : ', tarif sur demande'}${site ? ' : ' + site + '/lieux/' + l.slug : ''}`;
 
-/* tarif HT d'un lieu : « 1 500 € » → 150000 ; « 2 388 € TTC » → 199000 ; « Sur devis » → null */
-function prixLieuCents(l) {
-  if (+l?.prixCents > 0) return Math.round(+l.prixCents);
-  const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(l?.prixTexte || ''));
-  if (!m) return null;
-  const n = +m[1].replace(/[\s  .]/g, '');
-  const c = n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
-  /* « À partir de 2 388 € TTC » (lieux de l'ancien site) : le devis attend un prix HT, TVA des lieux 20 % */
-  return c && /TTC/i.test(l.prixTexte) ? Math.round(c / 1.2) : c;
-}
+/* tarif HT d'un lieu : « 1 500 € » → 150000 ; « 2 388 € TTC » → 199000 ; « Sur devis » → null (même lecture que la ligne du devis, server/lieu-remplace.js) */
+const prixLieuCents = l => require('./lieu-remplace').prixHtCents(l);
 
 /* ---------- vrais correspondants (Jean-Luc 2026-12-13 : la réponse de Grégoire Boniek, son prestataire Google Ads, classée en pub) ----------
    Une réponse à un échange, ou une personne déjà connue (client, équipe, prestataire, quelqu'un à qui on a déjà écrit),

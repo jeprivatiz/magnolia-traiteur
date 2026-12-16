@@ -3975,8 +3975,8 @@ ${texteAppel}`;
       const n = x => pourRecherche(String(x || '')).replace(/\s+/g, ' ').trim(), q = n(f.lieu);
       lieuTrouve = q.length >= 3 ? (c.lieux || []).filter(l => l.statut !== 'masque').find(l => { const m = n(l.nom); return m && (m === q || (m.length >= 4 && q.includes(m)) || (q.length >= 4 && m.includes(q))); }) : null;
       if (lieuTrouve && !gardees.some(l => l.produit === 'lieu-' + lieuTrouve.slug)) {
-        const pr = /(\d[\d\s]*)/.exec(String(lieuTrouve.prixTexte || '').replace(/ /g, ' '));
-        neuves.push({ designation: 'Privatisation · ' + lieuTrouve.nom, detail: [lieuTrouve.ville, lieuTrouve.capacite ? 'jusqu’à ' + lieuTrouve.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? +pr[1].replace(/\s/g, '') * 100 : 0, coutCents: lieuTrouve.coutCents ?? null, tva: 20, produit: 'lieu-' + lieuTrouve.slug });
+        /* prix TTC du lieu (« … € HT » ou « … € » + 20 %, « … € TTC » tel quel), achat HT de la fiche passé en TTC (2026-12-16) */
+        neuves.push(LREMP.ligneLieu(lieuTrouve, LREMP.prixTtcCents(lieuTrouve)));
       }
     }
     neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), c);
