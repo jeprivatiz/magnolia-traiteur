@@ -368,14 +368,14 @@ function lettreHtml({ texte = '', R = {}, fournisseur = {}, expediteur = '', sit
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
   <td valign="middle" width="70"><img src="${esc(logo)}" alt="${esc(nomM)}" width="58" style="display:block;max-width:58px;height:auto"></td>
   <td valign="middle"><div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#1d3b2f;letter-spacing:.5px">${esc(nomM)}</div><div style="font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#b08a4f;margin-top:2px">Traiteur · Événements</div></td>
-  <td valign="middle" align="right" style="font-size:12px;line-height:1.55;color:#55605a">${[adr && esc(adr), tel && esc(tel), mail && `<a href="mailto:${esc(mail)}" style="color:#55605a">${esc(mail)}</a>`, site && `<a href="https://${esc(/^www\./.test(site) ? site : 'www.' + site)}" style="color:#1d3b2f;font-weight:600">${esc(/^www\./.test(site) ? site : 'www.' + site)}</a>`].filter(Boolean).join('<br>')}</td>
+  <td valign="middle" align="right" style="font-size:12px;line-height:1.55;color:#55605a">${[tel && esc(tel), mail && `<a href="mailto:${esc(mail)}" style="color:#55605a">${esc(mail)}</a>`, site && `<a href="https://${esc(/^www\./.test(site) ? site : 'www.' + site)}" style="color:#1d3b2f;font-weight:600">${esc(/^www\./.test(site) ? site : 'www.' + site)}</a>`].filter(Boolean).join('<br>')}</td>
   </tr></table></td></tr>
 <tr><td style="padding:22px 34px 6px;font-size:13px;color:#55605a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="line-height:1.5">${dest.length ? dest.map((x, i) => i ? esc(x) : `<b style="color:#22312a">${esc(x)}</b>`).join('<br>') : ''}</td><td valign="top" align="right">${esc(villeM)}, le ${esc(date)}</td></tr></table></td></tr>
 <tr><td style="padding:16px 34px 8px;font-size:15px;line-height:1.6">${corps}
 <!--signature--></td></tr>
 <tr><td style="padding:16px 34px 26px"><div style="border:1px dashed #b08a4f;border-radius:6px;padding:10px 14px;font-size:13px;color:#55605a;background:#fbf6ea">📎 <b style="color:#22312a">Pièce jointe :</b> grille « Tarifs préférentiels accordés à ${esc(nomM)} » (PDF), à compléter, signer et nous retourner.</div></td></tr>
 </table>
-<p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(nomM)}${adr ? ' · ' + esc(adr) : ''}</p>
+<p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(nomM)} · Livraison sur Paris et toute l’Île-de-France</p>
 </td></tr></table></body></html>`;
 }
 

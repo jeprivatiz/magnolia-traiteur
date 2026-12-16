@@ -37,7 +37,7 @@ function cadre({ contenu = '', R = {}, siteUrl = '' } = {}) {
 <tr><td style="padding:24px 34px 8px;font-size:15px;line-height:1.6">${contenu}<!--pied--></td></tr>
 <tr><td style="padding:16px 34px 20px;border-top:1px solid #eadfc8;font-size:12px;line-height:1.6;color:#55605a" align="center">${[M.tel && `📞 <a href="tel:${esc(M.tel.replace(/\s/g, ''))}" style="color:#1d3b2f;text-decoration:none;font-weight:600">${esc(M.tel)}</a>`, M.mail && `<a href="mailto:${esc(M.mail)}" style="color:#55605a">${esc(M.mail)}</a>`, M.site && `<a href="https://${esc(www)}" style="color:#1d3b2f;font-weight:600">${esc(www)}</a>`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</td></tr>
 </table>
-<p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(M.nomM)}${M.adr ? ' · ' + esc(M.adr) : ''}</p>
+<p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(M.nomM)} · Livraison sur Paris et toute l’Île-de-France</p>
 </td></tr></table></body></html>`;
 }
 
