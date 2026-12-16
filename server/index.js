@@ -4636,7 +4636,7 @@ ${texteAppel}`;
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site (contexte seulement).` : '',
         sesMots ? 'Message du client (c’est SA demande) : ' + sesMots : '',
         cochees.length ? 'Cases que le client a cochées lui-même : ' + cochees.join(', ') + '.' + (cochees.some(x => views.ENVIES_IA[x]) ? ' (' + cochees.filter(x => views.ENVIES_IA[x]).map(x => views.ENVIES_IA[x]).join(' ; ') + ')' : '') : '',
-        parPage.length ? 'Cases déjà cochées par la page (contexte seulement' + (sesMots ? ', son message dit déjà ce qu’il veut' : ', à utiliser seulement pour savoir quelle spécialité il veut') + ') : ' + parPage.join(', ') + '.' + (parPage.some(x => views.ENVIES_IA[x]) ? ' (' + parPage.filter(x => views.ENVIES_IA[x]).map(x => views.ENVIES_IA[x]).join(' ; ') + ')' : '') : '',
+        parPage.length ? (sesMots || cochees.length || (demande.lignes || []).length ? 'Cases déjà cochées par la page (contexte seulement, il a dit lui-même ce qu’il veut) : ' : 'Cases déjà cochées par la page, qu’il a gardées (sans message, c’est sa seule demande : UNE prestation, la plus simple, par case) : ') + parPage.join(', ') + '.' + (parPage.some(x => views.ENVIES_IA[x]) ? ' (' + parPage.filter(x => views.ENVIES_IA[x]).map(x => views.ENVIES_IA[x]).join(' ; ') + ')' : '') : '',
         demande.budget ? (views.BUDGETS_IA[demande.budget] || `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).`) : '',
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
@@ -4645,7 +4645,11 @@ ${texteAppel}`;
       const tous = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
       /* garde-fou : une ligne que l'IA ne rattache à aucune demande du client n'entre pas dans le devis, elle devient une idée de l'e-mail */
       articles = tous.filter(a => a.demande);
-      idees = IA.suggestions({ suggestions: [...(Array.isArray(rep?.suggestions) ? rep.suggestions : []), ...tous.filter(a => !a.demande).map(a => a.slug)] }, compact.visibles, articles.map(a => a.slug));
+      /* sans message ni sélection, seules les cases parlent : au plus UNE prestation par case (le personnel est ajouté à part) ;
+         D-2026-0056 : « Plateaux de fruits de mer » seul était devenu rôti de bœuf, fromages, animation, boissons */
+      const nCases = envies.filter(x => x !== 'Personnel de service').length;
+      if (!sesMots && !(demande.lignes || []).length && nCases && articles.length > nCases) articles = articles.slice(0, nCases);
+      idees = IA.suggestions({ suggestions: [...(Array.isArray(rep?.suggestions) ? rep.suggestions : []), ...tous.filter(a => !articles.includes(a)).map(a => a.slug)] }, compact.visibles, articles.map(a => a.slug));
       manquants = IA.introuvables(rep);
     } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
     /* produit demandé introuvable (Jean-Luc 2026-12-15, Marina TEP : « appareil à raclette ») : pas de devis, l'équipe rappelle le client */
