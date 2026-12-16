@@ -5,7 +5,8 @@
    Si aucune ne correspond, la règle « par défaut » (en bas) s'applique, si elle est allumée.
    Une règle envoie :
    - au client : un e-mail et/ou un SMS type (modèles modifiables, avec des variables {prenom}, {date}…) ;
-     l'e-mail remplace l'accusé de réception habituel ; rien ne part au client quand le devis est déjà parti tout seul
+     l'e-mail remplace l'accusé de réception habituel ; rien ne part au client dès qu'un devis lui part tout seul, exact OU estimatif de l'IA
+     (Jean-Luc 2026-12-16 : un seul e-mail, celui du devis)
      (le client a déjà son devis par e-mail et SMS) ;
    - à l'équipe : un SMS et/ou un e-mail d'alerte au texte choisi (« ⚠ Demande mariage reçue… »), aux personnes choisies ;
      ces personnes ne reçoivent pas en plus l'alerte habituelle de « Qui prévenir selon la demande » (pas de doublon). */

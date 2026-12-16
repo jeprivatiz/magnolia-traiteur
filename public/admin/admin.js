@@ -438,7 +438,8 @@ function nomPropre(v) {
       `Le devis exact ne part tout seul que si : chaque prestation est au catalogue avec un prix (pas « sur devis »), minimums et choix respectés, événement <b>au moins ${j} jours après la demande</b> (exemple : demande le lundi, événement le mercredi ou après ; plus tôt, on vérifie d’abord qu’on est disponible), nombre d’invités indiqué, quantités « par personne » au moins égales au nombre d’invités, <b>ville ou code postal</b> du lieu (cela suffit pour les frais de livraison, le nom de la rue n’est pas nécessaire), livraison en Île-de-France, téléphone du client, et aucune ligne vendue sous son coût.`,
       `<b>Sinon</b> (sélection incomplète, bouton « Demander un devis », page Anniversaire, page Entreprises) : l’IA prépare un <b>devis estimatif</b> (« Devis estimatif suite à votre demande ») envoyé par e-mail + SMS, avec « un commercial va vous contacter ». Règle : le client reçoit <b>toujours</b> au moins un devis estimatif. Personnel coché = 1 serveur pour 25 invités, ${d.personnel.minHeures} h.`,
       `Si l’IA n’y arrive pas (rien à chiffrer, marge, IA absente…), le devis reste en <b>brouillon</b> avec la raison et l’équipe est prévenue pour rappeler le client.`,
-      `Quand le devis n’est pas parti tout de suite, le client reçoit un e-mail « votre demande est bien reçue » (ou l’e-mail choisi dans Gestion des alertes) et <b>un seul SMS</b>, jamais plus.`,
+      `<b>Un seul e-mail au client : celui de son devis</b> (exact ou estimatif), et <b>un seul SMS</b>. Cet e-mail le met à l’aise : c’est une première proposition, rien n’est figé, on la retravaille avec lui et un membre de l’équipe va l’appeler. Pas d’accusé de réception en plus.`,
+      `L’accusé de réception « votre demande est bien reçue » (ou l’e-mail choisi dans Gestion des alertes) ne part <b>que si aucun devis ne part</b> : l’IA n’a pas pu le faire, envoi automatique coupé, ou simple question.`,
       `Chaque devis envoyé tout seul est signalé par SMS au ${esc(d.devisAutoSms || '—')} (modifiable dans Nouvelles opportunités).`,
       `<b>Formulaire Contact</b> (simple question) : pas de devis, accusé de réception + alerte à l’équipe.`,
       `<b>Plateaux repas</b> : commande payée en ligne, pas de devis ni d’acompte ; ils ont leur propre « Qui prévenir » (CRM › Plateaux repas).`,
@@ -472,7 +473,7 @@ function nomPropre(v) {
       `Les e-mails envoyés par l’IA sont signés « L’équipe Magnolia Traiteur » ; chaque SMS contient le lien du site.`,
     ]) + `<p>${ch('#/site', 'Tarifs communs (Photos & textes du site)')}</p>`);
     const al = d.alertes;
-    const alertes = box('🔔 Qui est prévenu, et quels messages partent', `<p><b>Gestion des alertes</b> : les règles sont lues de haut en bas, la première qui correspond s’applique (sinon la règle par défaut). Son e-mail au client remplace l’accusé de réception ; rien ne part au client quand le devis est déjà parti tout seul.</p>
+    const alertes = box('🔔 Qui est prévenu, et quels messages partent', `<p><b>Gestion des alertes</b> : les règles sont lues de haut en bas, la première qui correspond s’applique (sinon la règle par défaut). Son e-mail au client remplace l’accusé de réception ; rien ne part au client dès qu’un devis (exact ou estimatif) lui est envoyé tout seul : il n’a que l’e-mail de son devis.</p>
       ${al.enregistre ? `<ul class="re-l">${al.regles.map(regle).join('')}${regle({ ...al.defaut, nom: al.defaut.nom + ' (par défaut)' })}</ul>` : '<p class="muted">Page jamais enregistrée : aucune règle ne s’applique pour l’instant.</p>'}
       <p>${ch('#/alertes', 'Gestion des alertes')}</p>
       <p><b>Qui prévenir selon la demande</b> (alertes à l’équipe) : ${d.quiPrevenir.regles.length ? d.quiPrevenir.regles.map(r => `${r.actif ? '🟢' : '🔴'} ${esc(r.nom || 'Sans nom')}`).join(' · ') : 'toute la liste des alertes de l’équipe'}. ${ch('#/equipe/alertes')}</p>`);
@@ -12204,7 +12205,7 @@ function nomPropre(v) {
     return `<div class="g2"><label>Nom de la règle<input data-gk="nom" value="${esc(r.nom)}" placeholder="ex. Mariage de plus de 100 personnes" maxlength="100"></label>
         <label class="ga-actif"><span>Règle allumée</span><span class="ga-sw"><input type="checkbox" data-gk="actif" ${r.actif ? 'checked' : ''}><span></span></span></label></div>
       ${crit}
-      <h3 class="ga-h3">📩 Au client <small class="muted">(envoyé aussitôt la demande reçue, sauf si son devis est déjà parti tout seul)</small></h3>
+      <h3 class="ga-h3">📩 Au client <small class="muted">(seulement si aucun devis, exact ou estimatif, ne lui part tout seul)</small></h3>
       <div class="g2"><label>E-mail<select data-gk="client.email">${optMod(C.modeles.emails, r.client.email, '— E-mail habituel « demande bien reçue » —')}</select><small class="muted">Le modèle choisi remplace l’e-mail habituel. <a href="#/alertes/emails" data-gaallermod="email">Voir / modifier les modèles</a></small></label>
         <label>SMS<select data-gk="client.sms">${optMod(C.modeles.sms, r.client.sms, '— Pas de SMS au client —')}</select><small class="muted">Finit toujours par l’adresse du site. <a href="#/alertes/sms" data-gaallermod="sms">Voir / modifier les modèles</a></small></label></div>
       <h3 class="ga-h3">📣 À l’équipe <small class="muted">(alerte interne)</small></h3>
