@@ -520,12 +520,12 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
    traitée par un commercial, JAMAIS de devis automatique ; la page d'origine est notée (champ pageOrigine). */
 const titreTexteLp = t => String(t || '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
 /* Budget en mots, pas en tranches chiffrées (Jean-Luc 2026-12-10 : un chiffre limite le devis) ; consigne donnée à l'IA du devis estimatif */
-const BUDGETS_IA = {
-  'Je ne sais pas encore': 'Budget non fixé : propose une réception équilibrée, en milieu de gamme.',
-  'Petit budget': 'Petit budget : choisis les formules les plus économiques du catalogue, des quantités justes pour ses invités, aucune option superflue (pas de personnel ni d’animation s’il ne les a pas demandés).',
-  'Au prix du marché': 'Budget au prix du marché : propose une réception classique en milieu de gamme, sans surenchère.',
-  'J’ai le budget nécessaire': 'Le client a le budget nécessaire : propose une réception généreuse et soignée, avec nos prestations les plus valorisantes et les options utiles (personnel de service, boissons…), toujours cohérentes avec sa demande.',
-  'Je verrai selon le devis': 'Le client décidera selon le devis : propose une réception équilibrée en milieu de gamme, qu’il pourra enrichir ou alléger.'
+const BUDGETS_IA = { /* le budget choisit seulement la GAMME de ce que le client demande : il n'ajoute JAMAIS de prestation (Jean-Luc 2026-12-16, D-2026-0055) */
+  'Je ne sais pas encore': 'Budget non fixé : pour ce qu’il demande, prends une formule de milieu de gamme. N’ajoute rien d’autre.',
+  'Petit budget': 'Petit budget : pour ce qu’il demande, prends la formule la plus économique et des quantités justes. N’ajoute rien d’autre.',
+  'Au prix du marché': 'Budget au prix du marché : pour ce qu’il demande, prends une formule de milieu de gamme. N’ajoute rien d’autre.',
+  'J’ai le budget nécessaire': 'Le client a le budget nécessaire : pour ce qu’il demande, tu peux prendre une formule de bonne gamme, mais n’ajoute AUCUNE autre prestation (ni entrée, ni dessert, ni boisson, ni personnel, ni animation) qu’il n’a pas demandée.',
+  'Je verrai selon le devis': 'Le client décidera selon le devis : pour ce qu’il demande, prends une formule de milieu de gamme. N’ajoute rien d’autre.'
 };
 const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA); /* choix affiché d'office : « Je verrai selon le devis » (Jean-Luc 2026-12-10) */
 /* ce que le client souhaite : l'IA s'en sert pour composer le devis estimatif (server/index.js, devisConseil) */
@@ -2924,7 +2924,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
-  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_IA, ENVIES_ANCIENNES,
+  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,

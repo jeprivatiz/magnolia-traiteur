@@ -67,7 +67,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
   const { createApp } = require('../server/index');
   let tache = null, prompt = '';
   /* fausse IA : prend la première prestation avec un prix dans la liste du catalogue */
-  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; prompt = p; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x)); return JSON.stringify({ base: '', articles: [{ slug: l.split('|')[0].trim(), qte: 60, note: '', pourquoi: 'test' }] }); };
+  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; prompt = p; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x)); return JSON.stringify({ base: '', articles: [{ slug: l.split('|')[0].trim(), qte: 60, note: '', pourquoi: 'test', demande: 'buffet antillais' }] }); };
   const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
@@ -77,7 +77,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     assert.equal(r.status, 200, JSON.stringify(r.j));
     assert.equal(r.j.devisEstimatif, true);
     await tache;
-    assert.match(prompt, /page « Buffet antillais »/); assert.match(prompt, /Buffet, Antillais, Traiteur du monde, Personnel de service/); assert.match(prompt, /Antillais = notre buffet antillais/); assert.match(prompt, /accras/); assert.match(prompt, /formules les plus économiques/);
+    assert.match(prompt, /page « Buffet antillais »/); assert.match(prompt, /Buffet, Antillais, Traiteur du monde, Personnel de service/); assert.match(prompt, /Antillais = notre buffet antillais/); assert.match(prompt, /accras/); assert.match(prompt, /formule la plus économique/);
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const l = (await call('/api/admin/demandes')).j;
     const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
@@ -143,7 +143,7 @@ test('Produit demandé introuvable : pas de devis, l’équipe rappelle (Jean-Lu
     assert.equal(d3.devisAuto.envoye, false);
     assert.ok(!d3.devisAuto.devisId);
     /* une vraie prestation trouvée, rien d'introuvable : le devis estimatif part comme avant */
-    const d4 = await demande(slug => ({ articles: [{ slug, qte: 20 }], introuvables: [] }), { message: 'Un buffet pour 20' });
+    const d4 = await demande(slug => ({ articles: [{ slug, qte: 20, demande: 'un buffet pour 20' }], introuvables: [] }), { message: 'Un buffet pour 20' });
     assert.equal(d4.devisAuto.envoye, true, JSON.stringify(d4.devisAuto));
   } finally { srv.close(); }
 });
@@ -161,4 +161,53 @@ test('promptProduits demande la liste des produits introuvables', () => {
   assert.match(p, /"introuvables":\[\]/); assert.match(p, /Ne le remplace JAMAIS/);
   assert.deepEqual(IA.introuvables({ introuvables: [' appareil à raclette ', 'appareil à raclette', '', { nom: 'fontaine' }] }), ['appareil à raclette', 'fontaine']);
   assert.deepEqual(IA.introuvables([]), []);
+});
+
+/* D-2026-0055 (Jean-Luc, 2026-12-16) : « juste un devis de couscous pour 50 » était devenu entrées, plats libanais, falafels,
+   pâtisseries, animation culinaire, pièce montée, boissons alcoolisées et softs. RÈGLE : le devis ne contient QUE ce que le
+   client a demandé ; les autres idées vont seulement dans le texte de l'e-mail. */
+test('Devis estimatif : seulement les produits demandés, jamais de devis à tiroirs (D-2026-0055, couscous pour 50)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let tache = null, prompt = '';
+  /* fausse IA « bavarde » : met le couscous demandé + 5 prestations que le client n'a jamais demandées, et des suggestions */
+  const iaAsk = async p => {
+    if (!/compose sa commande/.test(p)) return '{}';
+    prompt = p;
+    const lignes = p.split('Prestations :')[1].split('\n').filter(x => /\d+,\d\d\s*€/.test(x)).map(x => x.split('|')[0].trim());
+    const extras = lignes.filter(x => /falafel|samboussek|piece-montee|patisseries|coca|champagne|animation|carottes/.test(x)).slice(0, 5);
+    assert.equal(extras.length, 5, 'des prestations non demandées à glisser dans la réponse');
+    return JSON.stringify({ base: '', articles: [{ slug: 'couscous-une-viande', qte: 50, note: 'viandes : agneau', pourquoi: 'couscous demandé', demande: 'un couscous pour 50 personnes' },
+      ...extras.map(slug => ({ slug, qte: 50, note: '', pourquoi: 'pour compléter', demande: '' }))], introuvables: [], suggestions: extras.slice(0, 2) });
+  };
+  const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'sonia', nomFamille: 'ben', email: 'sonia@example.test', tel: '0611223399', evenement: 'Anniversaire', date, invites: '50', cp: '91140',
+      budget: 'J’ai le budget nécessaire', page: '/saveurs-du-monde/couscous-party', pageNom: 'Couscous party', envies: ['Couscous'], message: 'Bonjour, je voudrais un devis pour un couscous pour 50 personnes.', conseil: true, lignes: [] } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    await tache;
+    /* ce qu'on dit à l'IA : plus de « réception complète » ni de « réception généreuse… boissons » */
+    assert.match(prompt, /RÈGLE ABSOLUE/); assert.match(prompt, /à tiroirs/);
+    assert.doesNotMatch(prompt, /réception complète/); assert.doesNotMatch(prompt, /généreuse/); assert.doesNotMatch(prompt, /options utiles/);
+    assert.match(prompt, /Message du client \(c’est SA demande\) : Bonjour, je voudrais un devis pour un couscous pour 50 personnes\./);
+    assert.match(prompt, /Cases déjà cochées par la page \(contexte seulement, son message dit déjà ce qu’il veut\) : Couscous\./);
+    assert.match(prompt, /n’ajoute AUCUNE autre prestation/);
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const l = (await call('/api/admin/demandes')).j;
+    const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
+    assert.equal(d.devisAuto.envoye, true, JSON.stringify(d.devisAuto));
+    const v = (await call('/api/admin/devis/' + d.devisAuto.devisId)).j, dv = v.devis || v;
+    const produits = (dv.lignes || []).filter(x => x.produit).map(x => x.produit);
+    assert.deepEqual(produits, ['couscous-une-viande'], 'seulement le couscous demandé : ' + produits.join(', '));
+    assert.equal(dv.lignes.find(x => x.produit === 'couscous-une-viande').qte, 50);
+    assert.ok(!(dv.lignes || []).some(x => x.personnel), 'pas de personnel non demandé');
+    /* les idées de l'IA vont seulement dans le texte de l'e-mail */
+    await new Promise(ok => setTimeout(ok, 200));
+    const mail = (await call('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'sonia@example.test');
+    assert.ok(mail, 'e-mail du devis envoyé');
+    assert.match(mail.payload.htmlContent, /nous pouvons aussi vous proposer/);
+  } finally { srv.close(); }
 });
