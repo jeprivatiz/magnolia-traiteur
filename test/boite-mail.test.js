@@ -140,6 +140,16 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(LA.find(x => /envoyé par l’IA/.test(x.sujet)).responsable, 'Romain GOUJON', 'alerte reliée par le n° de devis');
     assert.equal(LA.find(x => x.sujet === 'Nouvelle demande').responsable, 'Romain GOUJON', 'alerte reliée par le lien du back-office');
     assert.equal(LA.find(x => x.sujet === 'Point de la semaine').responsable, '', 'e-mail sans opportunité : rien');
+    /* copie d'un devis envoyé depuis Teamleader / Gmail, sans lien ni n° de devis (ticket 1122) : reliée par l'e-mail du client destinataire + la date */
+    const [aa, mm, jj] = dans3mois.split('-');
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [
+      { MessageId: '<tl1@jlbevent>', From: { Name: 'Jean-Luc BERNARD', Address: 'jlb@jlbevent.test' }, To: [{ Address: 'gilles@client.test' }], Cc: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: `Voici notre devis pour votre ANNIVERSAIRE du ${jj}/${mm}/${aa}`, RawTextBody: 'Bonjour, veuillez trouver notre devis en pièce jointe.' }] } });
+    const tl = (await call('/api/admin/boite?seg=tous')).j.liste.find(x => /Voici notre devis/.test(x.sujet));
+    await attendre(tl.id);
+    const tlL = (await call('/api/admin/boite?seg=tous')).j.liste.find(x => x.id === tl.id);
+    assert.equal(tlL.responsable, 'Romain GOUJON', 'copie du devis envoyé au client : reliée par son e-mail');
+    assert.ok(tlL.chrono && !tlL.chrono.depuis, 'chronomètre arrêté');
+    await call('/api/admin/boite/' + tl.id + '/action', { method: 'POST', body: { quoi: 'archiver', v: true } });
     /* opportunité prise par un commercial : le chronomètre du ticket s'arrête (Jean-Luc 2026-12-16) */
     assert.ok(LA.find(x => x.sujet === 'Nouvelle demande').chrono && !LA.find(x => x.sujet === 'Nouvelle demande').chrono.depuis, 'chronomètre arrêté');
     assert.ok(LA.find(x => x.sujet === 'Point de la semaine').chrono?.depuis, 'sans opportunité : le chronomètre tourne');
