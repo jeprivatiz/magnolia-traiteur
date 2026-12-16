@@ -32,3 +32,45 @@ test('aucune bouteille de soda, eau, jus ou vin dans les photos du devis ; champ
   // un devis avec seulement des sodas : pas de bloc photos plutôt qu'une bouteille
   assert.deepEqual(DP.photosDuDevis(c, { lignes: [L('coca-cola-1-5-l', 900), L('evian-1-5-l', 900)] }), []);
 });
+
+test('e-mail groupé « Vos 2 devis » : pas de Coca-Cola dans les photos', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  try {
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    const prods = (await call('/api/admin/produits')).j;
+    const coca = prods.find(p => p.slug === 'coca-cola-1-5-l'), boudin = prods.find(p => p.slug === 'boudin-antillais-80-gr');
+    const lieu = prods.find(p => /^lieu-/.test(p.slug));
+    assert.ok(coca && boudin, 'fiches Coca-Cola et boudin présentes');
+    const cl = await call('/api/admin/clients', { method: 'POST', body: { nom: 'Sophie Durand', email: 'sophie@example.test' } });
+    const nouveau = async lignes => {
+      const id = (await call('/api/admin/actions/devis-vierge', { method: 'POST', body: { clientId: cl.j.id } })).j.id;
+      const d = (await call('/api/admin/devis/' + id)).j;
+      await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...d, evenement: { type: 'Anniversaire' }, lignes } });
+      return id;
+    };
+    const idLieu = await nouveau([{ produit: lieu?.slug, designation: lieu?.titre || 'Location du lieu', qte: 1, unite: 'forfait', puCents: 150000, tva: 20 }]);
+    const idTraiteur = await nouveau([{ produit: coca.slug, designation: 'Coca-Cola', qte: 200, unite: 'bouteille', puCents: 550, tva: 10 },
+      { produit: boudin.slug, designation: 'Boudin', qte: 20, unite: 'pièce', puCents: 150, tva: 10 }]);
+    for (const ids of [[idLieu, idTraiteur], [idTraiteur, idLieu], [idTraiteur]]) {
+      const m = (await call('/api/admin/actions/envoyer-devis-groupe', { method: 'POST', body: { ids, apercu: true } })).j;
+      assert.ok(m.html, 'aperçu de l’e-mail');
+      assert.ok(!/coca|\/site\/c\/cave\//i.test(m.html), 'aucune bouteille de soda dans l’e-mail');
+      if (ids.length === 2) assert.match(m.sujet || m.html, /2 devis|2 propositions/);
+      assert.ok(m.html.includes(boudin.photos[0].src), 'la photo du plat est montrée');
+    }
+    const ap = (await call('/api/admin/devis/' + idTraiteur + '/apercu')).j;
+    assert.ok(!/coca/i.test(ap.slice(ap.indexOf('class="dp"'))), 'page devis sans Coca-Cola');
+  } finally { srv.close(); }
+});
