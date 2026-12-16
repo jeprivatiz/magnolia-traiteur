@@ -4712,6 +4712,60 @@ ${texteAppel}`;
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
+  /* « 📭 Clients qui n'ont pas reçu leur devis » (Jean-Luc 2026-12-16, demandes ABC Salles / 1001 Salles sans devis) : server/devis-non-recus.js.
+     Liste des e-mails de demande de devis des derniers jours dont le client n'a rien reçu, avec la raison, et envoi au client en un clic
+     quand le devis est prêt (bloqué seulement par le mode essai ou la réponse automatique coupée). */
+  const DNR = require('./devis-non-recus');
+  const devisDuTicket = async r => {
+    if (!r) return [];
+    if (r.petitBudget) return r.demandeId ? (await store.list('devis')).map(x => x.data).filter(d => d && d.demandeId === r.demandeId && d.premierPrix && d.statut !== 'annule') : [];
+    return (await Promise.all([r.devisId, r.devis2Id].filter(Boolean).map(id => store.get('devis/' + id)))).filter(Boolean);
+  };
+  async function etatNonRecu(t) {
+    const r = t.ia?.devis, cid = r?.clientId || t.clientId;
+    const [devis, client, demande] = await Promise.all([devisDuTicket(r), cid ? store.get('clients/' + cid) : null, r?.demandeId ? store.get('demandes/' + r.demandeId) : null]);
+    return DNR.etatTicket(t, { devis, client, demande });
+  }
+  A.get('/boite-non-recus', wrap(async (req, res) => {
+    const jours = [1, 3, 7, 30].includes(+req.query.jours) ? +req.query.jours : 3;
+    const depuis = new Date(Date.now() - jours * 86400e3).toISOString();
+    const L = (await store.list('tickets')).map(x => x.data).filter(t => t && !t.supprime && String(t.createdAt || '') >= depuis);
+    const liste = (await Promise.all(L.map(etatNonRecu))).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const cf = await BOITE.config();
+    res.set('Cache-Control', 'no-store').json({ jours, liste, essai: cf.essai !== false, auto: cf.auto !== false });
+  }));
+  A.post('/boite-non-recus/:id/envoyer', sameSite, json, wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const t = /^[\w-]{1,40}$/.test(id) ? await store.get('tickets/' + id) : null;
+    if (!t) return res.status(404).json({ error: 'E-mail introuvable.' });
+    const e = await etatNonRecu(t);
+    if (!e) return res.status(409).json({ error: 'Rien à envoyer : le client a déjà reçu son devis, ou l’e-mail a été traité.' });
+    if (!e.envoyable) return res.status(409).json({ error: e.manque ? 'Pas d’e-mail du client : ouvrez la demande pour le compléter.' : 'Ce devis doit d’abord être complété : ' + (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') });
+    const r = t.ia.devis, devis = await devisDuTicket(r), cl = await store.get('clients/' + (r.clientId || t.clientId));
+    const par = req.ctx.name || '', canaux = ['email', ...(cl.tel ? ['sms'] : [])], now = new Date().toISOString();
+    let texte;
+    if (r.petitBudget) {
+      /* e-mail « petit budget » (2 devis indicatifs de nos premiers prix + « Demander un devis »), comme l'envoi automatique */
+      const c = await cat.get(), R = c.reglages, cf = await BOITE.config();
+      const { liens } = devis.length ? await envoyerDevisGroupe(devis, { canaux: [], par }) : { liens: [] };
+      const m = mailPetitBudget({ portail: t.portail || r.petitBudget.portail, prenom: String(cl.prenom || prenomDe(cl.nom) || '').trim(), texte: PB.conf(cf.petitBudget).texte, R,
+        devis: devis.map((v, k) => ({ titre: String(v.titre || '').replace(/ · à titre indicatif$/, ''), ttcCents: totaux(v).ttcCents, lien: liens[k] })) });
+      await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: r.demandeId, replyTo: R.email, subject: m.subject, html: m.html, text: m.text });
+      texte = `📨 E-mail « petit budget »${devis.length ? ' avec les devis ' + devis.map(d => d.numero).join(' et ') : ''} envoyé au client ${cl.email} par ${par}.`;
+    } else if (devis.length > 1) {
+      await envoyerDevisGroupe(devis, { canaux, par, ctx: req.ctx });
+      texte = `📨 Devis ${devis.map(d => d.numero).join(' et ')} envoyés au client ${cl.email}${canaux.includes('sms') ? ' (+ SMS)' : ''} par ${par}.`;
+    } else {
+      await envoyerDevis(devis[0], { canaux, par });
+      texte = `📨 Devis ${devis[0].numero} envoyé au client ${cl.email}${canaux.includes('sms') ? ' (e-mail + SMS)' : ''} par ${par}.`;
+    }
+    const t2 = await store.get('tickets/' + t.id);
+    await store.set('tickets/' + t.id, { ...t2, suspens: false, raison: '', statut: 'attente', updatedAt: now, ia: { ...t2.ia, devis: { ...t2.ia.devis, renvoye: { par, at: now, a: cl.email } } },
+      messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte }] });
+    if (r.demandeId) { const dm = await store.get('demandes/' + r.demandeId); if (dm) await store.set('demandes/' + dm.id, { ...dm, devisAuto: { ...(dm.devisAuto || {}), renvoye: { par, at: now, a: cl.email } } }); }
+    audit(req.ctx, 'devis non reçu envoyé au client', 'tickets/' + t.id, `${e.client} · ${devis.map(d => d.numero).join(', ')}`);
+    res.json({ ok: true, a: cl.email, texte });
+  }));
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 

@@ -4253,6 +4253,7 @@ function nomPropre(v) {
           <label>Texte de l’e-mail <small>(après « Bonjour Prénom, » ; les 2 devis s’insèrent après le paragraphe qui parle des « premiers prix », le bouton « Demander un devis » suit tout seul ; une ligne vide = nouveau paragraphe)</small><textarea data-bxpbtexte rows="6"${dis}>${esc(pb.texte)}</textarea></label>
           <p><button type="button" class="btn sm" data-bxpbok${dis}>Enregistrer</button></p></details>`; })()}
         <p class="muted sm">L’IA lit chaque e-mail reçu. Si c’est une demande de devis complète (date, nombre d’invités, e-mail du client, lieu de notre liste avec son tarif ou prestations du catalogue), elle construit le devis et l’envoie aussitôt au client ; la demande apparaît dans <a href="#/demandes">Demandes de devis</a>. Sinon, l’e-mail porte un <span class="bx-excl">!</span> tant que personne n’y a répondu.</p>${etat}</section>
+      <section class="box bx-nr" data-bxnr hidden></section>
       <div class="bx-bar"><input type="search" data-bxq placeholder="Rechercher (nom, e-mail, sujet, texte, n°…)" value="${esc(BX.q)}"><select data-bxsegsel>${BX_SEG.map(([k, v]) => `<option value="${k}"${k === BX.seg ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>${boites.length > 1 ? `<select data-bxboite><option value="">Toutes les boîtes</option>${boites.map(b => `<option${b.adresse === BX.boite ? ' selected' : ''}>${esc(b.adresse)}</option>`).join('')}</select>` : ''}<label class="chk"><input type="checkbox" data-bxmoi${BX.moi ? ' checked' : ''}> Seulement mes tickets</label></div>
       <div class="bx-lot" ${BX.sel.size ? '' : 'hidden'}><b data-bxnb>${BX.sel.size}</b> sélectionné(s) : ${tlActif(cf) ? '<button class="btn ghost sm bx-tl" data-bxtl title="Ce client a déjà eu sa réponse dans Teamleader : on clôture ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>' : ''}<button class="btn ghost sm" data-bxlot="archiver">🗄 Archiver</button><button class="btn ghost sm" data-bxlot="lu">✉ Marquer lu</button><button class="btn ghost sm" data-bxlot="nonlu">✉ Non lu</button><button class="btn ghost sm" data-bxlot="statut" data-v="cloture">✓ Clôturer</button><button class="btn ghost sm" data-bxlot="spam">🚫 Indésirable</button><button class="btn ghost sm" data-bxlot="supprimer">🗑 Supprimer</button><select data-bxlotresp><option value="">Confier à…</option>${noms.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
       <div class="table bx-t"><table><thead><tr><th class="bx-c"><input type="checkbox" data-bxall aria-label="Tout sélectionner"></th><th class="bx-x" title="En suspens">!</th><th>Date de création</th><th>Statut</th><th title="Commercial qui a pris l’opportunité, ou personne à qui l’e-mail est confié">Suivi par</th><th>Client</th><th>Sujet</th><th>Catégorie (IA)</th><th class="n">N°</th></tr></thead><tbody>${lignes || `<tr><td colspan="10" class="muted">Aucun e-mail ici.</td></tr>`}</tbody></table></div>${pg}
@@ -4301,9 +4302,41 @@ function nomPropre(v) {
       bxRecherche();
     } catch (e) { z.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   }
+  /* « 📭 Clients qui n'ont pas reçu leur devis » (Jean-Luc 2026-12-16, demandes ABC Salles / 1001 Salles restées sans devis) :
+     pour chaque demande des derniers jours, ce qui s'est passé et pourquoi ; « 📨 Envoyer au client » quand le devis est prêt */
+  BX.nrj = BX.nrj || 3;
+  async function bxNonRecus() {
+    const z = $('[data-bxnr]'); if (!z) return;
+    let r; try { r = await api(A + '/boite-non-recus?jours=' + BX.nrj); } catch (e) { z.hidden = false; z.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    const L = r.liste || [], prets = L.filter(x => x.envoyable);
+    const ico = { essai: '🧪', bloque: '📝', aucun: '⚠' };
+    z.hidden = false;
+    z.innerHTML = `<details${L.length ? ' open' : ''}><summary><b>📭 Demandes de devis dont le client n’a rien reçu : ${L.length}</b>${prets.length ? ` <span class="bx-nr-ok">dont ${prets.length} prête${prets.length > 1 ? 's' : ''} à partir</span>` : ''}</summary>
+      <div class="row bx-nr-bar"><label>Période <select data-bxnrj>${[[1, 'Dernières 24 h'], [3, '3 derniers jours'], [7, '7 derniers jours'], [30, '30 derniers jours']].map(([k, v]) => `<option value="${k}"${k === BX.nrj ? ' selected' : ''}>${v}</option>`).join('')}</select></label>${prets.length > 1 ? `<button class="btn sm" data-bxnrall>📨 Envoyer les ${prets.length} devis prêts aux clients</button>` : ''}</div>
+      ${L.length ? `<ul class="bx-nr-l">${L.map(x => `<li class="bx-nr-${x.cas}"><div class="bx-nr-h"><b>${ico[x.cas] || ''} ${esc(x.client || x.sujet || 'Client')}</b> <small class="muted">${esc(dateH(x.at))}${x.portail ? ' · ' + esc(x.portail) : ''}${x.devis.length ? ' · ' + x.devis.map(d => `<a href="#/devis/${esc(d.id)}">${esc(d.numero)}</a>`).join(' + ') : ''}</small></div>
+        <p>${esc(x.texte)}</p>${(x.raisons || []).length && x.cas !== 'essai' ? `<ul class="bx-nr-r">${x.raisons.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${x.manque ? `<p class="bx-ko">⚠ ${esc(x.manque)}</p>` : ''}
+        <div class="row">${x.envoyable ? `<button class="btn sm" data-bxnrsend="${esc(x.ticketId)}">📨 Envoyer au client${x.email ? ' (' + esc(x.email) + ')' : ''}</button>` : ''}${x.refaire ? `<button class="btn ghost sm" data-bxnrdevis="${esc(x.ticketId)}">✨ Faire le devis avec l’IA</button>` : ''}<a class="btn ghost sm" href="#/boite/${esc(x.ticketId)}">Ouvrir l’e-mail</a>${x.demandeId ? `<a class="btn ghost sm" href="#/demandes/${esc(x.demandeId)}">Ouvrir la demande</a>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">Tous les clients de cette période ont reçu leur devis (ou l’e-mail a été traité par l’équipe).</p>'}</details>`;
+    $('[data-bxnrj]', z).addEventListener('change', e => { BX.nrj = +e.target.value; bxNonRecus(); });
+    const envoyer = async id => (await api(A + `/boite-non-recus/${id}/envoyer`, { method: 'POST', body: {} }));
+    $$('[data-bxnrsend]', z).forEach(b => b.addEventListener('click', async () => {
+      const x = L.find(y => y.ticketId === b.dataset.bxnrsend);
+      if (!await confirmer(`<h2>Envoyer au client ?</h2><p>${x.petitBudget ? 'L’e-mail « petit budget »' : x.devis.length > 1 ? `Les devis ${esc(x.devis.map(d => d.numero).join(' et '))}` : `Le devis ${esc(x.devis[0]?.numero || '')}`} part maintenant à <b>${esc(x.client)}</b> (${esc(x.email)})${x.tel && !x.petitBudget ? ', avec un SMS' : ''}.</p>`, '📨 Envoyer')) return;
+      b.disabled = true; try { const r = await envoyer(x.ticketId); toast(r.texte.replace(/^📨 /, '')); bxNonRecus(); } catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    $('[data-bxnrall]', z)?.addEventListener('click', async e => {
+      if (!await confirmer(`<h2>Envoyer ${prets.length} devis ?</h2><p>Chaque client reçoit son devis maintenant :</p><ul>${prets.map(x => `<li>${esc(x.client)} (${esc(x.email)})</li>`).join('')}</ul>`, '📨 Tout envoyer')) return;
+      e.target.disabled = true; let ok = 0; const ko = [];
+      for (const x of prets) { try { await envoyer(x.ticketId); ok++; } catch (err) { ko.push(`${x.client} : ${err.message}`); } }
+      toast(`${ok} devis envoyé${ok > 1 ? 's' : ''} aux clients.${ko.length ? ' Pas envoyés : ' + ko.join(' ; ') : ''}`, !!ko.length); bxNonRecus();
+    });
+    $$('[data-bxnrdevis]', z).forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true; b.textContent = '✨ L’IA prépare le devis…';
+      try { await api(A + `/boite/${b.dataset.bxnrdevis}/action`, { method: 'POST', body: { quoi: 'devis' } }); toast('Devis préparé par l’IA : voir le résultat ci-dessous.'); bxNonRecus(); } catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+  }
   boite.after = id => {
     if (id) return boiteTicket.after(id);
-    bxCompteur(); bxStats();
+    bxCompteur(); bxStats(); bxNonRecus();
     const go = () => { BX.sel.clear(); render(); };
     let tq; $('[data-bxq]').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => { BX.q = e.target.value; BX.page = 1; go(); }, 450); });
     $('[data-bxq]').addEventListener('search', e => { BX.q = e.target.value; BX.page = 1; go(); });
