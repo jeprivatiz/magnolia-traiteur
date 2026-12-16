@@ -138,3 +138,14 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
     if (process.env.MG_CAPTURE2) fs.writeFileSync(process.env.MG_CAPTURE2, v1.html);
   } finally { srv.close(); }
 });
+
+/* budget PAR PERSONNE (2026-12-16) : « 45 € par personne » n'est pas un budget de 45 € → jamais l'e-mail « petit budget » pour ça */
+test('budget par personne : multiplié par les invités, jamais pris pour le budget total', () => {
+  const P = require('../server/petit-budget');
+  assert.equal(P.budgetDuTexte('Budget par personne : 45 €'), 0);
+  assert.equal(P.budgetDuTexte('Budget : 45 € / pers.'), 0);
+  assert.equal(P.budgetDuTexte('Budget : 600 €'), 600);
+  assert.equal(P.budgetTotal({ budget: 45, evenement: { invites: 60 } }, 'Budget : 45 € par personne'), 2700);
+  assert.equal(P.budgetTotal({ budget: 600 }, 'Budget : 600 €'), 600);
+  assert.equal(P.concerne({ portail: '1001 salles', budget: P.budgetTotal({ budget: 45, evenement: { invites: 60 } }, 'Budget : 45 € par personne') }, {}), null);
+});

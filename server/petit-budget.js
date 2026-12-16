@@ -37,9 +37,25 @@ function concerne(an, c) {
 
 /* budget écrit dans l'e-mail du portail, quand l'IA ne l'a pas repris : « Budget : 600 € », « budget de 750 euros », « Budget max. 1 200€ » */
 function budgetDuTexte(texte) {
-  const m = /budget[^0-9\n]{0,40}?(\d{1,3}(?:[\s  .]\d{3})*|\d+)(?:,\d{1,2})?\s*(?:€|euros?|eur\b)/i.exec(String(texte || ''));
+  const t = String(texte || ''), m = /budget[^0-9\n]{0,40}?(\d{1,3}(?:[\s  .]\d{3})*|\d+)(?:,\d{1,2})?\s*(?:€|euros?|eur\b)/i.exec(t);
+  /* budget PAR PERSONNE (« Budget par personne : 45 € », « Budget : 45 € / pers. ») : ce n'est pas le budget total, on ne le compte pas
+     (2026-12-16 : 45 € par personne lu comme 45 € en tout → e-mail « petit budget » au lieu du devis du lieu) */
+  if (m && /par\s+(?:pers|invit|t[êe]te|convive)|\/\s*(?:pers|invit|t[êe]te|pax)|\bpp\b|\bpax\b/i.test(m[0] + t.slice(m.index + m[0].length, m.index + m[0].length + 25))) return 0;
   const n = m ? +m[1].replace(/[\s  .]/g, '') : 0;
   return n > 0 ? n : 0;
+}
+
+/* budget par personne écrit dans l'e-mail (« Budget : 45 € par personne ») : 45 ; sinon 0 */
+function budgetParPers(texte) {
+  const t = String(texte || ''), re = /budget[^0-9\n]{0,40}?(\d{1,4})(?:,\d{1,2})?\s*(?:€|euros?|eur\b)/gi;
+  for (let m; (m = re.exec(t));) if (/par\s+(?:pers|invit|t[êe]te|convive)|\/\s*(?:pers|invit|t[êe]te|pax)|\bpp\b|\bpax\b/i.test(m[0] + t.slice(m.index + m[0].length, m.index + m[0].length + 25))) return +m[1];
+  return 0;
+}
+/* budget total d'une demande : celui lu par l'IA, sauf si c'est en fait le budget PAR PERSONNE écrit dans l'e-mail (alors × invités) */
+function budgetTotal(an, texte) {
+  const ia = Math.round(+an?.budget || 0), pp = budgetParPers(texte), inv = +an?.evenement?.invites || +an?.invites || 0;
+  if (pp && (!ia || ia === pp)) return inv ? pp * inv : 0;
+  return ia > 0 ? ia : budgetDuTexte(texte);
 }
 
 /* contenu de l'e-mail (dans le cadre Magnolia) : texte, puis bouton « Demander un devis » qui ouvre la fenêtre du site */
@@ -61,4 +77,4 @@ const texteBrut = ({ prenom = '', texte, site, devis = [] }) => `Bonjour${prenom
 
 const nomPortail = p => ({ '1001 salles': '1001 Salles', 'abc salles': 'ABC Salles' })[String(p || '').trim().toLowerCase()] || String(p || '');
 
-module.exports = { lieuxPremierPrix, PREMIERS_PRIX, budgetDuTexte, nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };
+module.exports = { budgetParPers, budgetTotal, lieuxPremierPrix, PREMIERS_PRIX, budgetDuTexte, nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };

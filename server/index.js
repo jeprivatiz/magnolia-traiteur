@@ -4433,7 +4433,7 @@ ${texteAppel}`;
     const cl = await store.get('clients/' + clientId);
     /* petit budget sur 1001 Salles / ABC Salles (Jean-Luc 2026-12-15) : pas de devis du lieu demandé, e-mail « petit budget » avec le lien
        « Demander un devis » ; mêmes interrupteurs (réponse automatique, mode essai) ; étiquette dans Nouvelles opportunités */
-    const pb = PB.concerne({ ...an, budget: +an.budget > 0 ? an.budget : PB.budgetDuTexte(texte) }, petitBudget);
+    const pb = PB.concerne({ ...an, budget: PB.budgetTotal(an, texte) }, petitBudget);
     if (pb) {
       /* nouvelle règle (Jean-Luc 2026-12-16) : plus de « mairie ». Le budget ne correspond pas à nos lieux ; À TITRE INDICATIF, 2 devis de nos
          premiers prix (la Péniche de Nicolas et la Petite péniche de Sèvres ; s'il y a trop d'invités pour elles, les lieux les moins chers assez grands) ; toujours le bouton « Demander un devis » pour le traiteur,
