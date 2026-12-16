@@ -34,8 +34,9 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
       const m = /BUDGET-(\d+)-(\w+)/.exec(p);
       return JSON.stringify({ categorie: 'devis', resume: 'Demande de lieu', portail: '1001 Salles', aRepondre: true, client: { prenom: 'inès', nom: m[2], email: m[2] + '@client.test' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: 'Le Loft de Tito', prestations: '', budget: +m[1] });
     }
-    return JSON.stringify({ articles: [] });
+    return JSON.stringify({ articles: produits });
   };
+  let produits = [];
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
@@ -108,6 +109,26 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
     const vu = (await call('/api/admin/actions/messages-client/' + t1.demandeId + '?essai=1')).j;
     assert.ok(vu.messages.some(m => m.kind === 'email' && m.essai && /Votre demande sur 1001 Salles/.test(m.sujet) && /mairie/.test(m.html)), JSON.stringify(vu.messages.map(m => m.sujet)));
     assert.ok(!(await call('/api/admin/actions/messages-client/' + t1.demandeId)).j.messages.some(m => m.essai), 'sans ?essai : seulement le vrai client');
+
+    /* 7) devis traiteur indicatif joint (Jean-Luc 2026-12-16, essai Loft de Tito) : texte mairie + devis traiteur « à titre indicatif »
+       avec le champagne offert, dans un seul e-mail ; pas de devis de lieu */
+    const cat7 = await app.locals.catalogue.get();
+    const buf = cat7.produits.find(p => p.rubrique === 'cocktails-buffets' && p.prixCents > 0 && p.statut !== 'masque' && !(p.coutCents > p.prixCents));
+    produits = [{ slug: buf.slug, qte: 40 }];
+    const t7 = await recevoir(cle, 'a7', 600, 'bernard');
+    assert.equal(t7.ia.devis.envoye, true, JSON.stringify(t7.ia.devis));
+    assert.ok(t7.ia.devis.devisId, 'devis traiteur indicatif');
+    const d7 = await app.locals.store.get('devis/' + t7.ia.devis.devisId);
+    assert.equal(d7.indicatif, true); assert.equal(d7.titre, 'Devis traiteur complémentaire, à titre indicatif');
+    assert.ok(!d7.lignes.some(l => /^lieu-/.test(l.produit || '')), 'pas de lieu');
+    assert.ok(d7.lignes.some(l => l.cadeau && /champagne/i.test(l.designation) && l.puCents === 0), 'champagne offert');
+    assert.match(d7.intro, /nous vous offrons (une bouteille|un magnum) de champagne/);
+    assert.equal(d7.statut, 'envoye');
+    assert.equal((await app.locals.store.get('demandes/' + t7.demandeId)).petitBudget.devisIndicatif, d7.numero);
+    const m7 = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /\[ESSAI/.test(o.payload.subject)).pop();
+    assert.match(m7.payload.htmlContent, /mairie.*simplement à titre indicatif, un devis traiteur/s);
+    assert.ok(m7.payload.htmlContent.includes(d7.token), 'lien du devis');
+    produits = [];
     if (process.env.MG_CAPTURE2) fs.writeFileSync(process.env.MG_CAPTURE2, v1.html);
   } finally { srv.close(); }
 });
