@@ -193,7 +193,7 @@ test('Devis estimatif : seulement les produits demandés, jamais de devis à tir
     assert.match(prompt, /RÈGLE ABSOLUE/); assert.match(prompt, /à tiroirs/);
     assert.doesNotMatch(prompt, /réception complète/); assert.doesNotMatch(prompt, /généreuse/); assert.doesNotMatch(prompt, /options utiles/);
     assert.match(prompt, /Message du client \(c’est SA demande\) : Bonjour, je voudrais un devis pour un couscous pour 50 personnes\./);
-    assert.match(prompt, /Cases déjà cochées par la page \(contexte seulement, son message dit déjà ce qu’il veut\) : Couscous\./);
+    assert.match(prompt, /Cases déjà cochées par la page \(contexte seulement, il a dit lui-même ce qu’il veut\) : Couscous\./);
     assert.match(prompt, /n’ajoute AUCUNE autre prestation/);
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const l = (await call('/api/admin/demandes')).j;
@@ -209,5 +209,41 @@ test('Devis estimatif : seulement les produits demandés, jamais de devis à tir
     const mail = (await call('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'sonia@example.test');
     assert.ok(mail, 'e-mail du devis envoyé');
     assert.match(mail.payload.htmlContent, /nous pouvons aussi vous proposer/);
+  } finally { srv.close(); }
+});
+
+/* D-2026-0056 (Jean-Luc, 2026-12-16) : seulement la case « Plateaux de fruits de mer », sans message → rôti de bœuf, fromages,
+   animation, boissons… Une case cochée d'office par la page ne vaut pas plus qu'UNE prestation, même si l'IA prétend le contraire. */
+test('Devis estimatif : une seule case « Plateaux de fruits de mer » = un seul produit (D-2026-0056)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let tache = null, prompt = '', plateau = '';
+  /* pire cas : l'IA rattache tout à la case cochée */
+  const iaAsk = async p => {
+    if (!/compose sa commande/.test(p)) return '{}';
+    prompt = p;
+    const lignes = p.split('Prestations :')[1].split('\n').filter(x => /\d+,\d\d\s*€/.test(x)).map(x => x.split('|')[0].trim());
+    plateau = lignes.find(x => /fruits-de-mer/.test(x));
+    const extras = lignes.filter(x => /roti|fromage|animation|champagne|eau|coca/.test(x)).slice(0, 5);
+    assert.ok(plateau, 'un plateau de fruits de mer au catalogue'); assert.equal(extras.length, 5);
+    return JSON.stringify({ articles: [plateau, ...extras].map(slug => ({ slug, qte: 49, demande: 'Plateaux de fruits de mer' })), introuvables: [], suggestions: [] });
+  };
+  const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'jean', nomFamille: 'essai', email: 'jean@example.test', tel: '0611223388', evenement: 'Anniversaire', date, invites: '49', cp: '91140',
+      budget: 'J’ai le budget nécessaire', page: '/grand-large', pageNom: 'Plateaux de fruits de mer', envies: ['Plateaux de fruits de mer'], message: '', conseil: true, lignes: [] } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    await tache;
+    assert.match(prompt, /sans message, c’est sa seule demande : UNE prestation/);
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const l = (await call('/api/admin/demandes')).j;
+    const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
+    assert.equal(d.devisAuto.envoye, true, JSON.stringify(d.devisAuto));
+    const v = (await call('/api/admin/devis/' + d.devisAuto.devisId)).j, dv = v.devis || v;
+    assert.deepEqual((dv.lignes || []).filter(x => x.produit).map(x => x.produit), [plateau]);
+    assert.ok(!(dv.lignes || []).some(x => x.personnel), 'pas de personnel');
   } finally { srv.close(); }
 });

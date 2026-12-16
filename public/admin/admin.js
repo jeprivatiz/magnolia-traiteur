@@ -462,7 +462,7 @@ function nomPropre(v) {
       : '<p>Aucun lieu n’est remplacé en ce moment. Pour en remplacer un : Lieux › fiche du lieu › cadre « 🚧 Lieu indisponible ».</p>');
     const tr = d.livraison.tranches || [];
     const devis = box('🧾 Ce que contient toujours le devis', li([
-      `<b>Seulement les produits que le client a demandés</b>, jamais de devis « à tiroirs » : « un couscous pour 50 » = un couscous pour 50, sans entrées, desserts, boissons ni animation. Le budget choisi (« J’ai le budget nécessaire »…) et les cases cochées d’office par la page n’ajoutent <b>jamais</b> de prestation. Les autres idées de l’IA sont seulement citées dans le texte de l’e-mail (« nous pouvons aussi vous proposer… »).`,
+      `<b>Seulement les produits que le client a demandés</b>, jamais de devis « à tiroirs » : « un couscous pour 50 » = un couscous pour 50, sans entrées, desserts, boissons ni animation. Le budget choisi (« J’ai le budget nécessaire »…) et les cases cochées d’office par la page n’ajoutent <b>jamais</b> de prestation. Les autres idées de l’IA sont seulement citées dans le texte de l’e-mail (« nous pouvons aussi vous proposer… »). Vaut pour le site, la boîte mail et les portails ; seule exception : le devis traiteur complémentaire « à titre indicatif » des demandes de lieu 1001 Salles / ABC Salles.`,
       `Le <b>lieu de réception toujours en haut</b> du devis.`,
       `Dans <b>un de nos lieux : jamais de frais de livraison</b>.`,
       `Ailleurs, livraison selon le montant de la commande : ${tr.map(t => `${esc(t.libelle)} : <b>${esc(t.prix)}</b>`).join(' · ')}.`,
