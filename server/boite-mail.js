@@ -463,7 +463,22 @@ function routes(app, A, deps) {
     nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive, attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
     archives: t => t.archive && t.categorie !== 'spam', spam: t => t.categorie === 'spam' || t.categorie === 'prospection', tous: () => true,
   };
-  const tous = async () => (await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime);
+  /* « Suivi par » (Jean-Luc 2026-12-16) : dès qu'un commercial prend l'opportunité née de ce ticket (Nouvelles opportunités → en cours),
+     son nom s'inscrit tout seul dans « Suivi par », y compris pour les anciens tickets ; si l'opportunité change de commercial, le ticket suit.
+     L'IA n'est jamais comptée comme commerciale. `suiviOpp` retient le dernier nom recopié : un changement fait à la main sur le ticket
+     est gardé tant que l'opportunité ne change pas de commercial. */
+  const equipier = n => { n = String(n || '').trim(); return n && !/^(site|client|IA)\b/i.test(n) ? n : ''; };
+  async function suiviOpportunite(t) {
+    if (!t?.demandeId || t.supprime) return t;
+    const d = await store.get('demandes/' + t.demandeId);
+    const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';
+    if (!qui || qui === (t.suiviOpp || '')) return t;
+    const n = qui === t.responsable ? { ...t, suiviOpp: qui } : { ...t, responsable: qui, suiviOpp: qui, ...(t.statut === 'nouveau' ? { statut: 'en_cours' } : {}),
+      messages: [...(t.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: `${qui} a pris l’opportunité : « Suivi par » mis à jour tout seul`, par: '' }] };
+    await store.set(COL + '/' + t.id, n); /* updatedAt inchangé : l'ordre de la liste ne bouge pas */
+    return n;
+  }
+  const tous = async () => Promise.all((await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime).map(suiviOpportunite));
   const cherche = (t, q) => { const h = pourRecherche([t.numero, t.sujet, t.de?.nom, t.de?.email, t.clientNom, t.clientEmail, t.boite, t.responsable, t.portail, t.ia?.resume, CATEGORIES[t.categorie], ...(t.messages || []).map(m => (m.texte || '').slice(0, 3000) + ' ' + (m.de?.email || ''))].join(' ')); return q.every(w => h.includes(w)); };
   A.get('/boite', wrap(async (req, res) => {
     const c = await config(), L = await tous();
@@ -590,6 +605,7 @@ function routes(app, A, deps) {
   A.get('/boite/:id', wrap(async (req, res) => {
     if (!idOk(req.params.id)) return res.status(404).json({ error: 'Ticket introuvable.' });
     let t = await lireT(req.params.id);
+    if (t && !t.supprime) t = await suiviOpportunite(t);
     if (!t || (t.supprime && !req.ctx.droits?.admin)) return res.status(404).json({ error: 'Ticket introuvable.' });
     /* ticket supprimé : l'Administrateur le lit (Équipe & activité › Supprimés), sans le marquer lu */
     if (t.supprime) return res.set('Cache-Control', 'no-store').json({ ...(await vue(t, req)), supprime: true, supprimePar: t.supprimePar || '', supprimeLe: t.supprimeLe || '' });
