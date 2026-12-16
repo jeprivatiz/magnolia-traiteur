@@ -18,7 +18,7 @@ const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
 const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
-const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → e-mail « mairie + partie traiteur » */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
+const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
@@ -4371,9 +4371,12 @@ ${texteAppel}`;
       return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
     } catch { return 0; }
   }
-  /* e-mail « petit budget » (mairie + partie traiteur), le même pour l'envoi automatique et l'aperçu du ticket */
-  const mailPetitBudget = ({ portail, prenom, texte, R }) => ({ subject: `Votre demande sur ${PB.nomPortail(portail)} – Magnolia Traiteur`,
-    html: MRL.cadre({ contenu: PB.contenu({ prenom, texte, site: SITE }), R, siteUrl: SITE }), text: PB.texteBrut({ prenom, texte, site: SITE }) });
+  /* e-mail « petit budget » (devis premiers prix + traiteur), le même pour l'envoi automatique et l'aperçu du ticket */
+  const mailPetitBudget = ({ portail, prenom, texte, R, devis = [] }) => ({ subject: `Votre demande sur ${PB.nomPortail(portail)} – Magnolia Traiteur`,
+    html: MRL.cadre({ contenu: PB.contenu({ prenom, texte, site: SITE, devis: devis.map(d => ({ ...d, prix: euros(d.ttcCents) + ' TTC' })) }), R, siteUrl: SITE }),
+    text: PB.texteBrut({ prenom, texte, site: SITE, devis: devis.map(d => ({ ...d, prix: euros(d.ttcCents) + ' TTC' })) }) });
+  /* aperçu du ticket (« 💶 Voir l'e-mail petit budget ») : les 2 lieux premiers prix avec leur prix, liens vers leur page */
+  const devisApercuPetitBudget = async (invites = 0) => { const c = await cat.get(); return PB.lieuxPremierPrix(c.lieux, { invites, prix: LREMP.prixTtcCents }).map(l => ({ titre: `Location du lieu « ${l.nom} »`, ttcCents: LREMP.prixTtcCents(l), lien: `${SITE}/lieux/${l.slug}` })); };
   /* devis traiteur COMPLÉMENTAIRE, à titre indicatif, des demandes de salle 1001 Salles / ABC Salles (Jean-Luc 2026-12-16) :
      cocktail selon le nombre d'invités, softs et eaux, gâteau si anniversaire ; champagne offert (bouteille < 1 000 € TTC, sinon magnum) */
   const promptIndicatif = (f, texte) => `Proposition traiteur INDICATIVE pour ${+f.invites || 'les'} invités${f.type ? ' (' + f.type + ')' : ''} : un cocktail adapté au nombre de personnes, les boissons sans alcool (softs, eaux)${/anniv/i.test([f.type, texte].join(' ')) ? ' et un gâteau d’anniversaire' : ''}. Rien d’autre.`;
@@ -4400,30 +4403,26 @@ ${texteAppel}`;
     if (!nom && !f.email && !ticket.clientId) return { envoye: false, raisons: ['ni nom ni e-mail du client dans le message'] };
     const clientId = await clientDepuisFiche(f, nom || f.societe || f.email, canal, ticket.clientId || null);
     const cl = await store.get('clients/' + clientId);
-    /* petit budget sur 1001 Salles / ABC Salles (Jean-Luc 2026-12-15) : pas de devis de lieu, e-mail « mairie + partie traiteur » avec le lien
+    /* petit budget sur 1001 Salles / ABC Salles (Jean-Luc 2026-12-15) : pas de devis du lieu demandé, e-mail « petit budget » avec le lien
        « Demander un devis » ; mêmes interrupteurs (réponse automatique, mode essai) ; étiquette dans Nouvelles opportunités */
     const pb = PB.concerne({ ...an, budget: +an.budget > 0 ? an.budget : PB.budgetDuTexte(texte) }, petitBudget);
     if (pb) {
-      /* devis traiteur indicatif joint à l'e-mail « petit budget » (Jean-Luc 2026-12-16 : toute demande de lieu reçoit aussi, à titre
-         informatif, un devis traiteur) ; si l'IA ne compose rien, l'e-mail part comme avant avec le bouton « Demander un devis » */
-      f.serveurs = ''; f.vaisselle = '';
-      const artPb = await articlesIndicatifs(f, texte, c, f.ville).catch(e => { log.warn?.('[petit budget] devis indicatif', e.message); return []; });
-      const kmPb = artPb.length ? await kmServeur(f.cp || '', f.ville || '', R).catch(() => 0) : 0;
-      const demande = await demandeCommandeIa({ f, nom: cl?.nom || nom, clientId, canalIa: canal, articles: artPb, km: kmPb, texte, ctx: IA_CTX, c, T,
+      /* nouvelle règle (Jean-Luc 2026-12-16) : plus de « mairie ». Le budget ne correspond pas à nos lieux ; À TITRE INDICATIF, 2 devis de nos
+         premiers prix (la Péniche de Nicolas et la Petite péniche de Sèvres ; s'il y a trop d'invités pour elles, les lieux les moins chers assez grands) ; toujours le bouton « Demander un devis » pour le traiteur,
+         avec une bouteille de champagne offerte s'il prend le traiteur chez nous. Sans lieu « premier prix » trouvé : l'e-mail part sans devis. */
+      const demande = await demandeCommandeIa({ f, nom: cl?.nom || nom, clientId, canalIa: canal, articles: [], km: 0, texte, ctx: IA_CTX, c, T,
         intro: `Demande reçue par e-mail (${PB.nomPortail(an.portail)}) : `, source: 'E-mail (boîte partagée)' });
-      let dvPb = null;
-      if (artPb.length) {
-        const idPb = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: DSEP.titres({ nom: '' }, true).traiteur, separe: 'traiteur',
-          intro: `Madame, Monsieur, voici, simplement à titre indicatif, un devis traiteur adapté à ${+f.invites ? f.invites + ' invités' : 'votre ' + String(f.type || 'événement').toLowerCase()}, au cas où vous auriez besoin d’un traiteur. Il est entièrement facultatif et peut être modifié selon vos envies.` });
-        const d0 = await store.get('devis/' + idPb);
-        let lPb = SECTIONS.ranger(marquerPersonnel(d0.lignes || [], c), slug => c.bySlug.get(slug));
-        if (!(kmPb > 0) && !LIVR.horsZone(f.cp)) lPb.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
-        const cadPb = cadeauIndicatif(d0, lPb, c);
-        await store.set('devis/' + idPb, { ...d0, lignes: cadPb.lignes, intro: cadPb.intro, ticketId: ticket.id, canal, indicatif: true, updatedAt: now });
-        dvPb = await store.get('devis/' + idPb);
-        if (!lignesVendues(dvPb.lignes).length) dvPb = null;
+      const dvPb = [];
+      for (const l of PB.lieuxPremierPrix(c.lieux, { invites: f.invites, prix: LREMP.prixTtcCents })) {
+        const prix = LREMP.prixTtcCents(l);
+        if (!prix) continue;
+        const idL = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: `Location du lieu « ${l.nom} » · à titre indicatif`, separe: 'lieu',
+          intro: `Madame, Monsieur, voici, simplement à titre indicatif, notre devis pour « ${l.nom} », l’un de nos lieux aux tarifs les plus accessibles${+f.invites ? ', pour ' + f.invites + ' invités' : ''}.` });
+        const d0 = await store.get('devis/' + idL);
+        await store.set('devis/' + idL, { ...d0, lignes: SECTIONS.ranger([LREMP.ligneLieu(l, prix)], slug => c.bySlug.get(slug)), evenement: { ...(d0.evenement || {}), lieu: l.nom }, ticketId: ticket.id, canal, indicatif: true, premierPrix: true, updatedAt: now });
+        dvPb.push(await store.get('devis/' + idL));
       }
-      const trace = { budgetEur: pb.budgetEur, seuilEur: pb.seuilEur, portail: PB.nomPortail(pb.portail), lieu: an.lieu || '', at: now };
+      const trace = { budgetEur: pb.budgetEur, seuilEur: pb.seuilEur, portail: PB.nomPortail(pb.portail), lieu: an.lieu || '', at: now, ...(dvPb.length ? { devisIndicatifs: dvPb.map(v => v.numero) } : {}) };
       const r = [];
       if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
       if (!isEmail(cl?.email)) r.push('pas d’e-mail du client dans le message');
@@ -4432,20 +4431,14 @@ ${texteAppel}`;
       if (essai && !essaiA) r.push('mode essai : aucune adresse d’essai pour recevoir l’e-mail');
       const fin = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd;
         await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, petitBudget: { ...trace, ...extra }, devisAuto: { essaye: now, envoye: false, raisons: extra.raisons || [], boite: true, petitBudget: true } }); };
-      const base = { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', petitBudget: trace, ...(dvPb ? { devisId: dvPb.id, numero: dvPb.numero } : {}) };
+      const base = { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', petitBudget: trace, ...(dvPb.length ? { devisId: dvPb[0].id, numero: dvPb.map(v => v.numero).join(' et ') } : {}) };
       if (r.length) { await fin({ envoye: false, raisons: r }); return { ...base, envoye: false, raisons: r }; }
       const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim(), a = essaiA || cl.email;
-      if (dvPb) {
-        /* le texte « petit budget » (mairie), puis le devis traiteur indicatif avec son bouton, dans un seul e-mail */
-        const t1 = String(pb.texte).replace(/\s*Pour nous faire votre demande[^]*$/i, '').trim();
-        const message = `${t1}\n\nVous trouverez ci-dessous, simplement à titre indicatif, un devis traiteur adapté à votre événement (${euros(totaux(dvPb).ttcCents)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable selon vos envies et votre budget. Nous vous y offrons aussi le champagne.`;
-        await envoyerDevis(dvPb, { canaux: ['email', ...(cl.tel && !essaiA ? ['sms'] : [])], message, ia: true, essaiA });
-        trace.devisIndicatif = dvPb.numero;
-      } else {
-        const m = mailPetitBudget({ portail: an.portail, prenom, texte: pb.texte, R });
-        await brevo.sendEmail({ to: a, name: cl.nom, demandeId: demande.id, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${m.subject}`, html: m.html, text: m.text });
-      }
-      audit(IA_CTX, 'e-mail petit budget envoyé (boîte mail)', 'demandes/' + demande.id, `${trace.portail} · ${pb.budgetEur} € < ${pb.seuilEur} €${essaiA ? ' · essai ' + essaiA : ''}`);
+      /* les devis sont marqués envoyés (historique, suivi), mais l'e-mail est celui du « petit budget », avec leurs boutons */
+      const { liens } = dvPb.length ? await envoyerDevisGroupe(dvPb, { canaux: [], ia: true, essaiA }) : { liens: [] };
+      const m = mailPetitBudget({ portail: an.portail, prenom, texte: pb.texte, R, devis: dvPb.map((v, k) => ({ titre: String(v.titre || '').replace(/ · à titre indicatif$/, ''), ttcCents: totaux(v).ttcCents, lien: liens[k] })) });
+      await brevo.sendEmail({ to: a, name: cl.nom, demandeId: demande.id, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${m.subject}`, html: m.html, text: m.text });
+      audit(IA_CTX, 'e-mail petit budget envoyé (boîte mail)', 'demandes/' + demande.id, `${trace.portail} · ${pb.budgetEur} € < ${pb.seuilEur} €${dvPb.length ? ' · devis indicatifs ' + trace.devisIndicatifs.join(', ') : ''}${essaiA ? ' · essai ' + essaiA : ''}`);
       await fin({ envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) });
       return { ...base, envoye: true, a, ...(essaiA ? { essai: essaiA } : {}) };
     }
@@ -4658,7 +4651,7 @@ ${texteAppel}`;
       `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
     return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
-  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, signer,
+  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, devisApercuPetitBudget, signer,
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;

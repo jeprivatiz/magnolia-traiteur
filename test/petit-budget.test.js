@@ -18,7 +18,15 @@ test('outils : qui est concerné', () => {
   assert.equal(PB.concerne({ portail: '1001 salles', budget: 900 }, { seuilEur: 1000 }).seuilEur, 1000);
   const h = PB.contenu({ prenom: 'Léa', texte: 'Un.\n\nDeux.', site: 'https://s.test' });
   assert.match(h, /Bonjour Léa,<\/p><p>Un\.<\/p><p>Deux\.<\/p>.*href="https:\/\/s\.test\/#demander-un-devis".*Demander un devis/);
-  assert.match(PB.TEXTE_DEFAUT, /mairie/);
+  assert.match(PB.TEXTE_DEFAUT, /premiers prix/); assert.doesNotMatch(PB.TEXTE_DEFAUT, /mairie/); assert.match(PB.TEXTE_DEFAUT, /champagne/);
+  assert.equal(PB.conf({ texte: 'Voyez votre mairie.' }).texte, PB.TEXTE_DEFAUT, 'ancien texte « mairie » remplacé');
+  /* lieux premiers prix (Jean-Luc 2026-12-16) : Nicolas + Sèvres, sinon les moins chers assez grands */
+  const pr = l => l.p, LX = [{ slug: 'la-peniche-de-nicolas', nom: 'Péniche de Nicolas', capacite: 40, p: 5e4 }, { slug: 'la-petite-peniche-de-sevres', nom: 'Petite péniche de Sèvres', capacite: 35, p: 6e4 }, { slug: 'a', nom: 'A', capacite: 100, p: 15e4 }, { slug: 'b', nom: 'B', capacite: 80, p: 9e4 }, { slug: 'c', nom: 'C', capacite: 200, p: 1e4, statut: 'masque' }];
+  assert.deepEqual(PB.lieuxPremierPrix(LX, { invites: 30, prix: pr }).map(l => l.slug), ['la-peniche-de-nicolas', 'la-petite-peniche-de-sevres']);
+  assert.deepEqual(PB.lieuxPremierPrix(LX, { invites: 70, prix: pr }).map(l => l.slug), ['b', 'a'], '70 invités : les 2 moins chers assez grands');
+  assert.deepEqual(PB.lieuxPremierPrix(LX, { invites: 38, prix: pr }).map(l => l.slug), ['la-peniche-de-nicolas', 'b']);
+  const h2 = PB.contenu({ prenom: '', texte: PB.TEXTE_DEFAUT, site: 'https://s.test', devis: [] });
+  assert.doesNotMatch(h2, /joignons/, 'sans devis trouvé : pas de phrase sur les devis joints');
   assert.equal(PB.budgetDuTexte('Nombre de personnes : 40\nBudget : 600 €'), 600);
   assert.equal(PB.budgetDuTexte('Budget max. 1 200€ TTC'), 1200);
   assert.equal(PB.budgetDuTexte('budget de 750 euros environ'), 750);
@@ -32,11 +40,11 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
   const iaAsk = async p => {
     if (/Tu tries la boîte mail/.test(p)) {
       const m = /BUDGET-(\d+)-(\w+)/.exec(p);
-      return JSON.stringify({ categorie: 'devis', resume: 'Demande de lieu', portail: '1001 Salles', aRepondre: true, client: { prenom: 'inès', nom: m[2], email: m[2] + '@client.test' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: 'Le Loft de Tito', prestations: '', budget: +m[1] });
+      return JSON.stringify({ categorie: 'devis', resume: 'Demande de lieu', portail: '1001 Salles', aRepondre: true, client: { prenom: 'inès', nom: m[2], email: m[2] + '@client.test' }, evenement: { type: 'Anniversaire', date: dans3mois, invites }, lieu: 'Le Loft de Tito', prestations: '', budget: +m[1] });
     }
     return JSON.stringify({ articles: produits });
   };
-  let produits = [];
+  let produits = [], invites = 30; /* la Petite péniche de Sèvres : 35 personnes */
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
@@ -53,23 +61,31 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
   };
   try {
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    /* la Petite péniche de Sèvres est « Sur devis » dans les données de départ : on lui donne un prix */
+    const sv = (await call('/api/admin/lieux/la-petite-peniche-de-sevres')).j;
+
+    assert.equal((await call('/api/admin/lieux/la-petite-peniche-de-sevres', { method: 'PUT', body: { ...sv, prixTexte: '1 290 € TTC' } })).status, 200);
     const reg = (await call('/api/admin/boite/reglages')).j, cle = reg.url.split('/').pop();
     assert.deepEqual([reg.petitBudget.actif, reg.petitBudget.seuilEur], [true, 800], 'règle allumée par défaut, 800 €');
     assert.equal(reg.essai, true);
 
-    /* 1) 600 € : e-mail envoyé (mode essai : à l'adresse d'essai), pas de devis */
+    /* 1) 600 € : e-mail envoyé (mode essai : à l'adresse d'essai), avec 2 devis indicatifs des premiers prix, pas de devis du lieu demandé */
     const t1 = await recevoir(cle, 'a1', 600, 'martin');
     assert.equal(t1.ia.devis.envoye, true, JSON.stringify(t1.ia.devis));
     assert.ok(t1.ia.devis.essai && t1.ia.devis.essai !== 'martin@client.test', 'mode essai respecté');
-    assert.ok(!t1.ia.devis.devisId, 'pas de devis de lieu');
+    const dv1 = (await app.locals.store.list('devis')).map(x => x.data).filter(v => v?.demandeId === t1.demandeId);
+    assert.deepEqual(dv1.map(v => v.lignes.find(l => /^lieu-/.test(l.produit || ''))?.produit).sort(), ['lieu-la-peniche-de-nicolas', 'lieu-la-petite-peniche-de-sevres'], JSON.stringify(dv1.map(v => v.titre)));
+    assert.ok(dv1.every(v => v.indicatif && v.statut === 'envoye' && /à titre indicatif/.test(v.titre)));
+    assert.ok(!dv1.some(v => v.lignes.some(l => /tito/i.test(l.produit || ''))), 'pas de devis du lieu demandé');
     assert.ok(t1.messages.some(m => m.sens === 'systeme' && /Petit budget.*600 €.*PAS au client/.test(m.texte)));
     const dem = (await app.locals.store.get('demandes/' + t1.demandeId));
     assert.equal(dem.petitBudget.budgetEur, 600);
     assert.equal(dem.petitBudget.envoye, true);
-    assert.ok(!(await app.locals.store.list('devis')).some(x => x.data?.demandeId === dem.id), 'aucun devis');
+    assert.equal(dem.petitBudget.devisIndicatifs.length, 2);
     const mail = (await app.locals.store.list('_outbox')).map(x => x.data).find(o => o.kind === 'email' && /\[ESSAI.*Votre demande sur 1001 Salles/.test(o.payload.subject));
     assert.ok(mail, 'e-mail d’essai');
-    assert.match(mail.payload.htmlContent, /Bonjour Inès,.*mairie.*partie traiteur.*#demander-un-devis/s);
+    assert.match(mail.payload.htmlContent, /Bonjour Inès,.*premiers prix.*Voir ce devis.*Voir ce devis.*champagne.*#demander-un-devis/s);
+    assert.ok(dv1.every(v => mail.payload.htmlContent.includes(v.token)), 'liens des 2 devis');
     if (process.env.MG_CAPTURE) fs.writeFileSync(process.env.MG_CAPTURE, mail.payload.htmlContent);
 
     /* 2) réponse automatique coupée : rien ne part, la demande attend l'équipe */
@@ -107,28 +123,18 @@ test('boîte mail : 1001 Salles avec 600 € → e-mail mairie + partie traiteur
     assert.ok(sortis.length >= 1 && sortis.every(o => !/martin@client/.test(JSON.stringify(o.payload.to))), 'jamais au client');
     /* 6) « 👁 Voir l'e-mail envoyé au client » du ticket : l'e-mail du mode essai est retrouvé avec ?essai=1, pas sans */
     const vu = (await call('/api/admin/actions/messages-client/' + t1.demandeId + '?essai=1')).j;
-    assert.ok(vu.messages.some(m => m.kind === 'email' && m.essai && /Votre demande sur 1001 Salles/.test(m.sujet) && /mairie/.test(m.html)), JSON.stringify(vu.messages.map(m => m.sujet)));
+    assert.ok(vu.messages.some(m => m.kind === 'email' && m.essai && /Votre demande sur 1001 Salles/.test(m.sujet) && /premiers prix/.test(m.html)), JSON.stringify(vu.messages.map(m => m.sujet)));
     assert.ok(!(await call('/api/admin/actions/messages-client/' + t1.demandeId)).j.messages.some(m => m.essai), 'sans ?essai : seulement le vrai client');
 
-    /* 7) devis traiteur indicatif joint (Jean-Luc 2026-12-16, essai Loft de Tito) : texte mairie + devis traiteur « à titre indicatif »
-       avec le champagne offert, dans un seul e-mail ; pas de devis de lieu */
-    const cat7 = await app.locals.catalogue.get();
-    const buf = cat7.produits.find(p => p.rubrique === 'cocktails-buffets' && p.prixCents > 0 && p.statut !== 'masque' && !(p.coutCents > p.prixCents));
-    produits = [{ slug: buf.slug, qte: 40 }];
+    /* 7) 70 invités : trop pour les petites péniches → les 2 lieux les moins chers qui peuvent les accueillir (Jean-Luc 2026-12-16) */
+    invites = 70;
     const t7 = await recevoir(cle, 'a7', 600, 'bernard');
     assert.equal(t7.ia.devis.envoye, true, JSON.stringify(t7.ia.devis));
-    assert.ok(t7.ia.devis.devisId, 'devis traiteur indicatif');
-    const d7 = await app.locals.store.get('devis/' + t7.ia.devis.devisId);
-    assert.equal(d7.indicatif, true); assert.equal(d7.titre, 'Devis traiteur complémentaire, à titre indicatif');
-    assert.ok(!d7.lignes.some(l => /^lieu-/.test(l.produit || '')), 'pas de lieu');
-    assert.ok(d7.lignes.some(l => l.cadeau && /champagne/i.test(l.designation) && l.puCents === 0), 'champagne offert');
-    assert.match(d7.intro, /nous vous offrons (une bouteille|un magnum) de champagne/);
-    assert.equal(d7.statut, 'envoye');
-    assert.equal((await app.locals.store.get('demandes/' + t7.demandeId)).petitBudget.devisIndicatif, d7.numero);
-    const m7 = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /\[ESSAI/.test(o.payload.subject)).pop();
-    assert.match(m7.payload.htmlContent, /mairie.*simplement à titre indicatif, un devis traiteur/s);
-    assert.ok(m7.payload.htmlContent.includes(d7.token), 'lien du devis');
-    produits = [];
+    const dv7 = (await app.locals.store.list('devis')).map(x => x.data).filter(v => v?.demandeId === t7.demandeId);
+    const cat7 = await app.locals.catalogue.get();
+    assert.ok(dv7.length >= 1 && dv7.length <= 2, String(dv7.length));
+    for (const v of dv7) { const l = cat7.lieux.find(x => 'lieu-' + x.slug === v.lignes.find(y => /^lieu-/.test(y.produit || ''))?.produit); assert.ok(l && +l.capacite >= 70, v.titre); }
+    invites = 30;
     if (process.env.MG_CAPTURE2) fs.writeFileSync(process.env.MG_CAPTURE2, v1.html);
   } finally { srv.close(); }
 });

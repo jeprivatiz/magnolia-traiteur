@@ -2,15 +2,31 @@
 /* Petit budget sur les portails de lieux (Jean-Luc, 2026-12-15) : « pour toutes les demandes qui arriveront de 1001 Salles ou d'ABC Salles
    pour la location d'un lieu avec un budget inférieur à 800 €, renvoyer un mail au client : le budget ne permet pas de louer un lieu de
    notre catalogue, on les invite à se tourner vers leur mairie ; toutefois on peut leur proposer toute la partie traiteur, avec le lien
-   « Demander un devis » du site. » Pas de devis de lieu.
+   « Demander un devis » du site. » Pas de devis du lieu demandé.
+   2026-12-16 (Jean-Luc) : plus de « mairie » ; à titre indicatif, 2 devis de nos premiers prix (Péniche de Nicolas, Petite péniche de Sèvres)
+   + toujours le bouton « Demander un devis » pour le traiteur, champagne offert s'il prend le traiteur chez nous.
    Réglage dans Back-office › Boîte mail partagée (cadre « 💶 Petit budget ») : _boite/config.petitBudget = { actif, seuilEur, texte }.
    Mêmes interrupteurs que les devis de la boîte : « Réponse automatique de l'IA » et « Mode essai ». */
 
 const PORTAILS = ['1001 salles', 'abc salles'];
 const SEUIL_DEFAUT = 800;
-const TEXTE_DEFAUT = 'Merci pour votre demande. Malheureusement, le budget que vous indiquez ne permet pas de louer l’un des lieux de notre catalogue. Nous vous invitons à vous rapprocher de votre mairie, qui propose souvent des salles à des tarifs adaptés.\n\nToutefois, nous pouvons vous proposer toute la partie traiteur, qui devrait normalement correspondre à votre budget. Pour nous faire votre demande, il vous suffit de cliquer sur « Demander un devis » ci-dessous.';
+/* texte du 2026-12-16 (Jean-Luc) : plus de « mairie » ; 2 devis de nos premiers prix à titre indicatif + traiteur avec champagne offert */
+const TEXTE_DEFAUT = 'Merci pour votre demande. Le budget que vous indiquez ne correspond malheureusement pas aux lieux que nous proposons dans notre catalogue.\n\nÀ titre indicatif, pour vous montrer nos premiers prix, nous vous joignons les devis de nos lieux les plus accessibles pour votre nombre d’invités.\n\nSi vous êtes intéressé, nous pouvons aussi vous proposer toute la partie traiteur : il vous suffit de compléter une demande de devis avec le bouton « Demander un devis » ci-dessous. Et si vous prenez le traiteur avec nous, nous vous offrons une bouteille de champagne !';
+/* ancien texte « mairie » (2026-12-15), même enregistré dans les réglages : remplacé par le nouveau (Jean-Luc 2026-12-16) */
+const ANCIEN = /mairie/i;
+/* nos deux lieux « premiers prix », montrés à titre indicatif (Jean-Luc 2026-12-16) : par adresse de fiche, sinon par nom */
+const PREMIERS_PRIX = [['la-peniche-de-nicolas', /p[ée]niche\s+de\s+nicolas/i], ['la-petite-peniche-de-sevres', /petite\s+p[ée]niche\s+de\s+s[èe]vres/i]];
+/* invités au-delà de leur capacité (Jean-Luc 2026-12-16 : « si ce sont 60-70 personnes… ») : les lieux les moins chers qui peuvent
+   accueillir ce nombre d'invités complètent la liste, toujours 2 lieux. prix(l) = prix TTC en centimes (lieu-remplace.js). */
+function lieuxPremierPrix(lieux, { invites = 0, prix = () => 1 } = {}) {
+  const L = (lieux || []).filter(l => l && l.statut !== 'masque' && !l.remplacePar && prix(l) > 0);
+  const tient = l => !(+invites > 0) || !(+l.capacite > 0) || +l.capacite >= +invites;
+  const out = PREMIERS_PRIX.map(([slug, re]) => L.find(l => l.slug === slug) || L.find(l => re.test(l.nom || ''))).filter(l => l && tient(l));
+  for (const l of L.filter(l => tient(l) && +l.capacite > 0 && !out.includes(l)).sort((a, b) => prix(a) - prix(b))) { if (out.length >= 2) break; out.push(l); }
+  return out.slice(0, 2);
+}
 
-const conf = c => ({ actif: c?.actif !== false, seuilEur: +c?.seuilEur > 0 ? Math.round(+c.seuilEur) : SEUIL_DEFAUT, texte: String(c?.texte || '').trim() || TEXTE_DEFAUT });
+const conf = c => ({ actif: c?.actif !== false, seuilEur: +c?.seuilEur > 0 ? Math.round(+c.seuilEur) : SEUIL_DEFAUT, texte: (t => t && !ANCIEN.test(t) ? t : TEXTE_DEFAUT)(String(c?.texte || '').trim()) });
 
 /* la demande est-elle concernée ? portail 1001 Salles / ABC Salles, budget annoncé (> 0) et sous le seuil */
 function concerne(an, c) {
@@ -29,12 +45,20 @@ function budgetDuTexte(texte) {
 /* contenu de l'e-mail (dans le cadre Magnolia) : texte, puis bouton « Demander un devis » qui ouvre la fenêtre du site */
 const esc = t => String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const lien = site => String(site || '').replace(/\/$/, '') + '/#demander-un-devis';
-function contenu({ prenom = '', texte, site }) {
-  const paras = String(texte).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-  return `<p>Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>${paras}<p><a href="${esc(lien(site))}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Demander un devis</a></p><p>À très bientôt,</p>`;
+/* sans lieu « premier prix » trouvé, le paragraphe qui annonce les devis joints est retiré */
+const SANS_DEVIS = /nous vous joignons|ci-joint|deux devis/i;
+const bouton = (href, txt, fond = '#1d3b2f') => `<a href="${esc(href)}" style="background:${fond};color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${esc(txt)}</a>`;
+/* devis = [{ titre, prix, lien }] : les devis indicatifs des lieux premiers prix, chacun avec son bouton, avant le bouton « Demander un devis » */
+function contenu({ prenom = '', texte, site, devis = [] }) {
+  const paras = String(texte).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).filter(p => devis.length || !SANS_DEVIS.test(p)).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`);
+  const dv = devis.map(d => `<p style="margin:10px 0"><b>${esc(d.titre)}</b>${d.prix ? ' · ' + esc(d.prix) : ''}<br>${bouton(d.lien, 'Voir ce devis', '#a8741a')}</p>`).join('');
+  /* les devis juste après le paragraphe qui les annonce (« premiers prix »), sinon après le premier paragraphe */
+  const k = Math.max(0, paras.findIndex(p => /premiers? prix|devis/i.test(p) && !/demander un devis/i.test(p)));
+  const corps = devis.length ? [...paras.slice(0, k + 1), dv, ...paras.slice(k + 1)].join('') : paras.join('');
+  return `<p>Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>${corps}<p>${bouton(lien(site), 'Demander un devis')}</p><p>À très bientôt,</p>`;
 }
-const texteBrut = ({ prenom = '', texte, site }) => `Bonjour${prenom ? ' ' + prenom : ''},\n\n${texte}\n\nDemander un devis : ${lien(site)}`;
+const texteBrut = ({ prenom = '', texte, site, devis = [] }) => `Bonjour${prenom ? ' ' + prenom : ''},\n\n${devis.length ? texte : String(texte).split(/\n\s*\n/).filter(p => !SANS_DEVIS.test(p)).join('\n\n')}\n\n${devis.map(d => `${d.titre}${d.prix ? ' (' + d.prix + ')' : ''} : ${d.lien}`).join('\n')}${devis.length ? '\n\n' : ''}Demander un devis : ${lien(site)}`;
 
 const nomPortail = p => ({ '1001 salles': '1001 Salles', 'abc salles': 'ABC Salles' })[String(p || '').trim().toLowerCase()] || String(p || '');
 
-module.exports = { budgetDuTexte, nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };
+module.exports = { lieuxPremierPrix, PREMIERS_PRIX, budgetDuTexte, nomPortail, PORTAILS, SEUIL_DEFAUT, TEXTE_DEFAUT, conf, concerne, contenu, texteBrut, lien };
