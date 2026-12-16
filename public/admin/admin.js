@@ -474,7 +474,7 @@ function nomPropre(v) {
       <p>${ch('#/alertes', 'Gestion des alertes')}</p>
       <p><b>Qui prévenir selon la demande</b> (alertes à l’équipe) : ${d.quiPrevenir.regles.length ? d.quiPrevenir.regles.map(r => `${r.actif ? '🟢' : '🔴'} ${esc(r.nom || 'Sans nom')}`).join(' · ') : 'toute la liste des alertes de l’équipe'}. ${ch('#/equipe/alertes')}</p>`);
     const ou = box('📋 Où vont les demandes', li([
-      `Toute nouvelle demande (site ou boîte mail) arrive dans <b>Nouvelles opportunités</b>, avec sa provenance en gros (portail, e-mail, site) et une étiquette : 🛒 sélection produit par produit, 💬 demande de conseil, ✨ devis estimatif de l’IA, 🔁 lieu remplacé.`,
+      `Toute nouvelle demande (site ou boîte mail) arrive dans <b>Nouvelles opportunités</b>, avec sa provenance en gros (portail, e-mail, site) et une étiquette : 🛒 sélection produit par produit (faite par le client sur le site), 📥 demande reçue par e-mail (produits proposés par l’IA), 💬 demande de conseil, ✨ devis estimatif de l’IA, 🔁 lieu remplacé.`,
       `Elle y reste, même si l’IA a déjà envoyé le devis ou laissé un brouillon, jusqu’à ce qu’un commercial clique <b>« 👤 Je prends ce client »</b> (ou fasse une première action : devis, note, appel, rendez-vous). Elle passe alors dans <b>ses Opportunités en cours</b>.`,
       `Une demande ou un e-mail supprimé n’est jamais vraiment effacé : il part dans <b>Équipe & activité › 🗑 Supprimés</b>, que seul l’administrateur voit.`,
     ]) + `<p>${ch('#/demandes', 'Nouvelles opportunités')}</p>`);
@@ -5951,6 +5951,15 @@ function nomPropre(v) {
       return `<div class="or-tag or-cons"><span>💬 Demande de conseil · bouton « Demander un devis »</span><small>Le client veut être conseillé · page ${esc(pg)}${d.budget ? ' · ' + esc(d.budget) : ''} · ${da.envoye ? 'devis estimatif envoyé par l’IA' : da.enCours ? 'devis estimatif en préparation' : 'devis à préparer'} · à rappeler</small></div>`;
     }
     if (est) return `<div class="or-tag or-est"><span>✨ Devis estimatif envoyé par l’IA</span><small>Demande incomplète${canalDe(d) ? ' · ' + esc(canalDe(d)) : ''} · à rappeler pour l’ajuster</small></div>`;
+    /* demande créée par l'équipe ou par l'IA de la boîte mail (1001 Salles, ABC Salles, e-mail…) : les produits n'ont PAS été choisis
+       par le client sur le site (Jean-Luc 2026-12-16, Mael Genevois : « ABC Salles ne propose pas de traiteur »). Seules les demandes
+       du site n'ont pas de champ `source`. */
+    if ((d.lignes || []).length && d.source) {
+      const mail = /e-?mail/i.test(d.source), prov = canalDe(d);
+      return mail
+        ? `<div class="or-tag or-mail"><span>📥 Demande reçue par e-mail${prov && prov !== 'E-mail' ? ' · ' + esc(prov) : ''}</span><small>Le client n’a rien choisi sur le site · produits proposés par l’IA d’après son e-mail · ${da.envoye ? 'devis envoyé par l’IA' : 'devis à vérifier à la main'}</small></div>`
+        : `<div class="or-tag or-mail"><span>📞 Commande préparée par l’équipe</span><small>Produits choisis avec l’IA d’après ${/t[ée]l[ée]phone|appel/i.test(d.source) ? 'l’appel' : 'la demande'} du client${prov ? ' · ' + esc(prov) : ''}</small></div>`;
+    }
     if ((d.lignes || []).length) return `<div class="or-tag or-exact"><span>🛒 Sélection produit par produit</span><small>Le client a composé sa demande lui-même sur le site · ${da.envoye ? 'devis exact envoyé automatiquement' : 'devis à finir à la main'}</small></div>`;
     return '';
   }

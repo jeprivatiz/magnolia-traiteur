@@ -5350,6 +5350,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bx-pb input[data-bxpbseuil] { max-width: 140px; }
 .lr-box.on { border: 2px solid #c9a24a; background: #fff8e8; }
 .or-exact { background: #2f7d4f; }
+.or-mail { background: #5a6b7d; } /* demande e-mail / équipe : produits proposés par l'IA, pas par le client (2026-12-16) */
 .qs-card:has(> .or-cons) { outline: 3px solid #2453a6; outline-offset: -1px; }
 .qs-card.rap:has(> .or-cons) { outline-color: #c0392b; }
 /* Gestion des plateaux : chaque produit dans sa bulle, avec un espace entre les bulles ; Composition et Allergènes côte à côte
