@@ -123,6 +123,22 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     /* proposition de réponse puis envoi depuis sa boîte, dans la conversation */
     const p = (await chef('/api/admin/gmail/messages/m-devis/ia-reponse', { method: 'POST', body: {} })).j;
     assert.match(p.texte, /Bonjour Julie/);
+    /* Barbara coupée par le responsable : relève sans aucun appel à l'IA, pas de réponse IA (Jean-Luc 2026-12-16) */
+    {
+      await st.set('_barbaraAcces', { off: [uid] });
+      const b = await st.get('_gmailBoite/' + uid), avant = JSON.stringify(b);
+      b.messages.find(x => x.id === 'm-copie').analyse = { categorie: 'autre', plusTard: true };
+      await st.set('_gmailBoite/' + uid, b);
+      const n0 = nIa;
+      assert.equal((await chef('/api/admin/gmail/synchroniser', { method: 'POST', body: {} })).status, 200);
+      assert.equal(nIa, n0, 'aucun appel IA quand Barbara est coupée');
+      assert.equal((await st.get('_gmailBoite/' + uid)).messages.find(x => x.id === 'm-copie').analyse.plusTard, true, 'trié plus tard');
+      assert.equal((await chef('/api/admin/gmail/messages/m-devis/ia-reponse', { method: 'POST', body: {} })).status, 403);
+      await st.set('_barbaraPerso', { off: [uid] }); await st.set('_barbaraAcces', { off: [] });
+      assert.equal((await chef('/api/admin/gmail/messages/m-devis/ia-reponse', { method: 'POST', body: {} })).status, 403, 'éteinte par la personne : pareil');
+      await st.set('_barbaraPerso', { off: [] });
+      await st.set('_gmailBoite/' + uid, JSON.parse(avant));
+    }
     const env1 = await chef('/api/admin/gmail/messages/m-devis/repondre', { method: 'POST', body: { texte: p.texte } });
     assert.equal(env1.status, 200, JSON.stringify(env1.j));
     assert.equal(envoyes.length, 1); assert.equal(envoyes[0].threadId, 'th-1');

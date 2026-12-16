@@ -124,7 +124,7 @@ function estCopie(m, moi, equipe) {
   return '';
 }
 
-function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, connuDe, cat, signature } = {}) {
+function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, connuDe, cat, signature, iaCoupee = async () => false } = {}) {
   const f = fetchFn || ((...x) => fetch(...x));
   const id = () => env.GOOGLE_CLIENT_ID || '', secret = () => env.GOOGLE_CLIENT_SECRET || '';
   const configure = () => !!(id() && secret());
@@ -252,7 +252,9 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     /* copies pour vérification : reconnues sans IA, y compris celles déjà triées avant cette règle */
     const eq = await equipeDe(uid);
     await marquerCopies(uid, cpt.email, eq);
-    const aLire = (await lireBoite(uid)).messages.filter(y => y.analyse?.plusTard).map(y => y.id);
+    /* Barbara coupée (par le responsable ou par la personne) : e-mails relevés quand même, mais AUCUN appel à l'IA (Jean-Luc 2026-12-16 :
+       « quand je désactive Barbara, on peut être encore débité ? ») ; ils seront triés quand elle sera rallumée */
+    const aLire = (await iaCoupee(uid)) ? [] : (await lireBoite(uid)).messages.filter(y => y.analyse?.plusTard).map(y => y.id);
     for (const id of aLire) {
       if (ia_n >= MAX_IA_TOUR) break;
       const m = (await lireBoite(uid)).messages.find(y => y.id === id); if (!m) continue;
@@ -421,6 +423,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       const m = (await lireBoite(req.ctx.uid)).messages.find(x => x.id === req.params.id);
       if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
       if (!ia?.actif) return res.status(400).json({ error: 'IA non configurée.' });
+      if (await iaCoupee(req.ctx.uid)) return res.status(403).json({ error: 'Barbara est coupée pour votre compte : la réponse par l’IA n’est pas disponible.' });
       const fil = `[Reçu de ${m.de.nom || m.de.email} · ${m.at.slice(0, 10)}] Objet : ${m.sujet}\n${m.texte}`;
       const t = await ia.demander(BM.promptReponse({ fil, client: m.de.nom || m.de.email, consigne: str(req.body?.consigne, 600), signature: 'Bien cordialement,\n(n’écris rien après cette formule : la signature avec le nom, le téléphone et le logo est ajoutée automatiquement)' }), { effort: 'low', maxTokens: 3000, usage: 'gmail' });
       let texte = ''; try { texte = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')).texte || ''; } catch { texte = String(t || ''); }

@@ -2565,6 +2565,7 @@ async function createApp(opts = {}) {
   app.locals.taches = TACHES;
   /* ---------- « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12, server/gmail.js) : chacun SA boîte ---------- */
   const GMAIL = require('./gmail').createGmail({ store, env, ia, site: SITE, log, cat, fetchFn: opts.gmailFetch, connuDe: email => clientParEmail(email),
+    iaCoupee: async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid) || ((await store.get('_barbaraPerso'))?.off || []).includes(uid),
     signature: async uid => { const x = await signataire(uid), o = { R: x.R, siteUrl: SITE }; return { html: SIG.blocHtml(x.qui, o), texte: SIG.blocTexte(x.qui, o) }; },
     depuisMail: async ({ msg, an, ctx }) => {
       const emailCl = isEmail(an.client?.email) ? String(an.client.email).toLowerCase() : !BM.noReply(msg.de?.email) ? (isEmail(msg.replyTo) && !BM.noReply(msg.replyTo) ? msg.replyTo : msg.de.email) : '';
