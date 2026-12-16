@@ -5959,6 +5959,12 @@ function nomPropre(v) {
       const pg = d.pageOrigine?.chemin && d.pageOrigine.chemin !== '/' ? (d.pageOrigine.nom || d.pageOrigine.chemin) : 'Accueil';
       return `<div class="or-tag or-cons"><span>💬 Demande de conseil · bouton « Demander un devis »</span><small>Le client veut être conseillé · page ${esc(pg)}${d.budget ? ' · ' + esc(d.budget) : ''} · ${da.envoye ? 'devis estimatif envoyé par l’IA' : da.enCours ? 'devis estimatif en préparation' : 'devis à préparer'} · à rappeler</small></div>`;
     }
+    /* formulaire court de la page Entreprises / Anniversaire : rien choisi sur le site, à rappeler pour le devis (Jean-Luc, 2026-12-16) */
+    if (d.entreprise && !(d.lignes || []).length) {
+      const soc = d.contact?.societe;
+      return `<div class="or-tag or-ent"><span>🏢 Demande d’une entreprise · page Entreprises</span><small>${soc ? esc(soc) + ' · ' : ''}formulaire court, aucun produit choisi sur le site${d.paiement && d.paiement !== 'À voir' ? ' · paiement souhaité : ' + esc(d.paiement) : ''} · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'l’entreprise attend qu’on la rappelle pour son devis'}</small></div>`;
+    }
+    if (d.sujet === 'Demande anniversaire' && !(d.lignes || []).length) return `<div class="or-tag or-anniv"><span>🎂 Demande d’anniversaire · page Anniversaire</span><small>Formulaire court, aucun produit choisi sur le site · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'le client attend qu’on le rappelle pour son devis'}</small></div>`;
     if (est) return `<div class="or-tag or-est"><span>✨ Devis estimatif envoyé par l’IA</span><small>Demande incomplète${canalDe(d) ? ' · ' + esc(canalDe(d)) : ''} · à rappeler pour l’ajuster</small></div>`;
     /* demande créée par l'équipe ou par l'IA de la boîte mail (1001 Salles, ABC Salles, e-mail…) : les produits n'ont PAS été choisis
        par le client sur le site (Jean-Luc 2026-12-16, Mael Genevois : « ABC Salles ne propose pas de traiteur »). Seules les demandes
