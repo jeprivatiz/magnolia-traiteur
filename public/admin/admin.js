@@ -5942,7 +5942,9 @@ function nomPropre(v) {
   }
   /* pastille d'une opportunité : celle de son devis principal, sinon celle de la demande du site */
   const tlOpp = (d, main) => tlPastille(main ? main.tl : d?.tl);
-  function origineTag(d) { return d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineTag0(d); }
+  /* demande 1001 Salles / ABC Salles sans lieu reconnu (Jean-Luc 2026-12-16) : aucun devis fait, à traiter à la main */
+  const lieuIntrouvableTag = d => { const p = d.lieuIntrouvable; return `<div class="or-tag or-pb"><span>📍 Nom du lieu introuvable · ${esc(p.portail)}</span><small>${p.nomLu ? 'Lieu lu dans l’e-mail : « ' + esc(p.nomLu) + ' », pas dans nos lieux' : 'Aucun nom de lieu trouvé dans la demande (il devrait toujours y être)'} · aucun devis fait · ouvrir l’e-mail</small></div>`; };
+  function origineTag(d) { return d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineTag0(d); }
   function origineTag0(d) {
     if (!d || d.type === 'contact') return '';
     const da = d.devisAuto || {}, est = da.envoye && (da.estimatif || da.conseil);
@@ -7410,7 +7412,7 @@ function nomPropre(v) {
     /* draw(false) : seulement les totaux et la marge — pendant la frappe, on ne redessine pas les cases (sinon « 3 » devient « 3,00 » et le curseur saute) */
     const draw = (cases = true) => {
       /* pastille T / L / T + L suivie en direct pendant qu'on change les lignes (Jean-Luc, 2026-12-15) */
-      if (window.MGSections?.typeDevis) { const z = $('[data-tlzone]'); if (z) z.innerHTML = tlPastille(window.MGSections.typeDevis({ lignes, evenement: d.evenement }, slug => (cache.produits || []).find(x => x.slug === slug), cache.lieuxDevis || []), true); }
+      if (window.MGSections?.typeDevis) { const z = $('[data-tlzone]'); if (z) z.innerHTML = tlPastille(/^(1001|abc) salles$/i.test(String(canalDe(d) || '').trim()) ? 'L' : window.MGSections.typeDevis({ lignes, evenement: d.evenement }, slug => (cache.produits || []).find(x => x.slug === slug), cache.lieuxDevis || []), true); }
       if (cases && d.statut !== 'accepte' && window.MGSections?.lieuEnTete) lignes = window.MGSections.lieuEnTete(lignes); /* lieu toujours en haut (Jean-Luc 2026-12-09) */
       if (cases && !form.classList.contains('lock')) obsEnBas();
       if (cases) body.innerHTML = (lignes.some(l => !estObs(l)) ? '' : '<tr><td colspan="11" class="muted">Aucune ligne : ajoutez une prestation du catalogue ou une ligne libre.</td></tr>') + lignes.map((l, i) => l.type === 'titre' && l.note
