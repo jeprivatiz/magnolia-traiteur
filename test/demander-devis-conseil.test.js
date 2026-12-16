@@ -92,6 +92,14 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     assert.match(dv.intro, /devis estimatif/); assert.match(dv.intro, /Un commercial Magnolia va vous contacter/);
     assert.ok((dv.lignes || []).some(x => x.personnel), 'personnel de service ajouté');
     assert.equal(dv.statut, 'envoye');
+    /* un seul e-mail au client : celui du devis, sans accusé de réception avant (Jean-Luc, 2026-12-16), et un seul SMS */
+    await new Promise(ok => setTimeout(ok, 200));
+    const envois = (await call('/api/admin/actions/envois')).j.envois;
+    const aPaul = envois.filter(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'paul@example.test');
+    assert.equal(aPaul.length, 1, aPaul.map(e => e.payload.subject).join(' | '));
+    assert.match(aPaul[0].payload.subject, /devis estimatif/);
+    assert.match(aPaul[0].payload.htmlContent, /Merci d’avoir pensé à Magnolia Traiteur/); assert.match(aPaul[0].payload.htmlContent, /retravailler ensemble/); assert.match(aPaul[0].payload.htmlContent, /vous appellera très prochainement/);
+    assert.equal(envois.filter(e => e.kind === 'sms' && /611223344$/.test(e.payload.recipient) && !e.equipe).length, 1, 'un seul SMS au client');
     /* toutes les demandes du site (Jean-Luc 2026-12-10) : la page Anniversaire reçoit aussi son devis estimatif */
     const a = await call('/api/demandes', { method: 'POST', body: { prenom: 'lea', nomFamille: 'petit', email: 'lea@example.test', tel: '0622334455', evenement: '40 ans', date, invites: '35', message: 'Buffet libanais et gâteau', anniversaire: true, lignes: [] } });
     assert.equal(a.status, 200, JSON.stringify(a.j));
