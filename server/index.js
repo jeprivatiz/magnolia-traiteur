@@ -30,6 +30,7 @@ const PROMOS = require('./promos');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
+const STRICT = require('./demande-stricte');
 const { lignesVendues, estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
@@ -4660,14 +4661,11 @@ ${texteAppel}`;
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
         'Devis estimatif : mets SEULEMENT ce que le client demande dans son message, dans ses choix sur le site ou dans les cases qu’il a cochées lui-même (une seule prestation, la plus simple, par case). Si son message nomme un plat (ex. « un couscous »), le devis contient ce plat et RIEN d’autre. Tes autres idées vont dans "suggestions", jamais dans "articles".'].filter(Boolean).join('\n');
-      const rep = IA.json(await ia.demander(IA.promptProduits({ type: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       const tous = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
       /* garde-fou : une ligne que l'IA ne rattache à aucune demande du client n'entre pas dans le devis, elle devient une idée de l'e-mail */
-      articles = tous.filter(a => a.demande);
-      /* sans message ni sélection, seules les cases parlent : au plus UNE prestation par case (le personnel est ajouté à part) ;
-         D-2026-0056 : « Plateaux de fruits de mer » seul était devenu rôti de bœuf, fromages, animation, boissons */
-      const nCases = envies.filter(x => x !== 'Personnel de service').length;
-      if (!sesMots && !(demande.lignes || []).length && nCases && articles.length > nCases) articles = articles.slice(0, nCases);
+      /* garde-fou du serveur (server/demande-stricte.js) : seulement ce que le client a vraiment demandé ; le reste devient une idée de l'e-mail */
+      articles = STRICT.garder({ articles: tous, sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
       /* produit « pour N personnes » (plateau pour 2, coffret pour 8 à 10…) : assez pour ses invités, ex. 25 plateaux pour 2 pour 49 invités,
          sauf si le client a écrit lui-même une quantité (Jean-Luc 2026-12-16, plateau de fruits de mer à 95 € pour 49 invités) */
       const nbInv = +e.invites || 0, chiffres = (sesMots.match(/\d+/g) || []).map(Number).filter(n => n !== nbInv);
