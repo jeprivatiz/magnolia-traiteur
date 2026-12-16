@@ -38,7 +38,7 @@ test('Règles d’envoi : réglages réels (interrupteurs, lieu remplacé, acomp
     assert.equal(typeof j.boite.essai, 'boolean');
     assert.ok(Array.isArray(j.alertes.regles));
     assert.equal(j.boite.petitBudget.seuilEur, 800, 'petit budget 1001 Salles / ABC Salles');
-    assert.match(j.boite.petitBudget.texte, /mairie/);
+    assert.match(j.boite.petitBudget.texte, /premiers prix/);
     /* visible de toute l'équipe (Jean-Luc, 2026-12-15) : un commercial sans droit particulier la lit aussi */
     assert.equal((await call('/api/admin/actions/equipe', { method: 'POST', body: { email: 'com@magnolia.test', prenom: 'Com', nomFamille: 'MERCIAL', password: 'mot-de-passe-5-essai', droits: {} } })).status, 200);
     cookie = '';
