@@ -67,7 +67,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
   const { createApp } = require('../server/index');
   let tache = null, prompt = '';
   /* fausse IA : prend la première prestation avec un prix dans la liste du catalogue */
-  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; prompt = p; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x)); return JSON.stringify({ base: '', articles: [{ slug: l.split('|')[0].trim(), qte: 60, note: '', pourquoi: 'test', demande: 'buffet antillais' }] }); };
+  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; prompt = p; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x) && /^buffet-antillais/.test(x)); return JSON.stringify({ base: '', articles: [{ slug: l.split('|')[0].trim(), qte: 60, note: '', pourquoi: 'test', demande: 'buffet antillais' }] }); };
   const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
@@ -115,7 +115,7 @@ test('Produit demandé introuvable : pas de devis, l’équipe rappelle (Jean-Lu
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
   let tache = null, reponse = null;
-  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x)); return JSON.stringify(reponse(l.split('|')[0].trim())); };
+  const iaAsk = async p => { if (!/compose sa commande/.test(p)) return '{}'; const l = p.split('Prestations :')[1].split('\n').find(x => /\d+,\d\d\s*€/.test(x) && /^buffet-/.test(x)); return JSON.stringify(reponse(l.split('|')[0].trim())); };
   const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
@@ -249,5 +249,60 @@ test('Devis estimatif : une seule case « Plateaux de fruits de mer » = un seul
     assert.equal(plateau, 'plateau-fruits-de-mer-pour-2');
     assert.equal(dv.lignes.find(x => x.produit === plateau).qte, 25, '25 plateaux pour 2 pour 49 invités');
     assert.match(dv.lignes.find(x => x.produit === plateau).detail, /12 huîtres de pleine mer, 6 crevettes roses/);
+  } finally { srv.close(); }
+});
+
+/* 2026-12-16 08:24 (Jean-Luc) : « plateau de fruits de mer », 56 invités, type d'événement « Cocktail » → l'IA a envoyé
+   « Cocktail Premium 15 pièces ». Le type d'événement n'est JAMAIS un produit ; produit demandé absent → aucun devis, rappel. */
+test('Devis estimatif : le type d’événement « Cocktail » ne devient jamais un cocktail (plateau de fruits de mer, 56 invités)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let tache = null, prompt = '', choix = null;
+  const iaAsk = async p => {
+    if (!/compose sa commande/.test(p)) return '{}';
+    prompt = p;
+    const lignes = p.split('Prestations :')[1].split('\n').filter(x => /\d+,\d\d\s*€/.test(x)).map(x => x.split('|')[0].trim());
+    const cocktail = lignes.find(x => /^cocktail-premium/.test(x)), plateau = 'plateau-fruits-de-mer-pour-2';
+    assert.ok(cocktail && lignes.includes(plateau));
+    return JSON.stringify({ articles: choix({ cocktail, plateau }).map(slug => ({ slug, qte: 56, demande: slug === cocktail ? 'Cocktail' : 'plateau de fruits de mer' })), introuvables: [] });
+  };
+  const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+  const essai = async (ch, form) => {
+    choix = ch;
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'jean', nomFamille: 'luc', email: 'jl@example.test', tel: '0658226969', evenement: 'Cocktail', date, invites: '56', cp: '94140',
+      budget: 'Je verrai selon le devis', conseil: true, lignes: [], message: '', ...form } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    await tache;
+    const l = (await call('/api/admin/demandes')).j;
+    const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
+    const v = d.devisAuto?.devisId ? (await call('/api/admin/devis/' + d.devisAuto.devisId)).j : null;
+    return { d, produits: v ? ((v.devis || v).lignes || []).filter(x => x.produit).map(x => x.produit) : null };
+  };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const formes = [
+      { page: '/grand-large', pageNom: 'Plateaux de fruits de mer', envies: ['Plateaux de fruits de mer'] }, /* case cochée d'office par la page */
+      { page: '/', pageNom: 'Accueil', envies: ['Plateaux de fruits de mer'] }, /* case cochée par le client */
+      { page: '/', pageNom: 'Accueil', envies: [], message: 'Un plateau de fruits de mer svp' }, /* écrit dans le message */
+      { page: '/grand-large', pageNom: 'Plateaux de fruits de mer', envies: ['Plateaux de fruits de mer'], message: 'plateaux de fruits de mer' },
+    ];
+    for (const f of formes) {
+      /* l'IA ne propose QUE le cocktail (pris dans le type d'événement) : aucun devis ne part, l'équipe rappelle */
+      const a = await essai(({ cocktail }) => [cocktail], f);
+      assert.equal(a.d.devisAuto.envoye, false, JSON.stringify(f) + ' ' + JSON.stringify(a.d.devisAuto));
+      assert.equal(a.produits, null, 'aucun devis');
+      /* l'IA propose le cocktail ET le plateau : seul le plateau reste */
+      const b = await essai(({ cocktail, plateau }) => [cocktail, plateau], f);
+      assert.equal(b.d.devisAuto.envoye, true, JSON.stringify(f));
+      assert.deepEqual(b.produits, ['plateau-fruits-de-mer-pour-2'], JSON.stringify(f));
+    }
+    assert.match(prompt, /TYPE d'événement .* n'est JAMAIS un produit/);
+    assert.match(prompt, /"typeEvenement_PAS_un_produit":"Cocktail"/);
+    /* rien coché, rien écrit : pas de devis (le type « Cocktail » seul ne suffit pas) */
+    const z = await essai(({ cocktail }) => [cocktail], { page: '/', pageNom: 'Accueil', envies: [] });
+    assert.equal(z.d.devisAuto.envoye, false);
   } finally { srv.close(); }
 });

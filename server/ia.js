@@ -179,6 +179,7 @@ function promptProduits(fiche, texte, compact, tarifs, anciens = []) {
   return `Tu es conseiller commercial chez Magnolia Traiteur. À partir de la demande du client, compose sa commande en choisissant UNIQUEMENT des prestations de la liste ci-dessous (une ligne par prestation : identifiant | titre | rubrique | prix TTC / unité | minimum | choix possibles).
 Règles :
 - RÈGLE ABSOLUE (Jean-Luc) : le devis ne contient QUE ce que le client demande. JAMAIS de devis « à tiroirs », long et cher : n'ajoute aucune entrée, salade, dessert, pâtisserie, gâteau, pièce montée, boisson, animation, autre spécialité ni aucun complément qu'il n'a pas demandé. « Un couscous pour 50 personnes » = UNE ligne de couscous (la formule la plus simple, ex. Couscous 1 viande) pour 50, rien d'autre.
+- Le TYPE d'événement (« Cocktail », « Mariage », « Anniversaire »…) n'est JAMAIS un produit demandé : un événement de type « Cocktail » ne donne pas un cocktail dans le devis.
 - S'il reste vague sur la formule (« un buffet antillais pour 40 »), choisis UNE formule de ce qu'il demande et les quantités pour ses invités.
 - demande : pour chaque article, les mots du client (ou la case cochée) auxquels il répond, ex. « couscous pour 50 personnes ». Un article sans demande du client n'a rien à faire dans le devis.
 - suggestions : tes autres idées utiles (entrées, desserts, boissons…), 3 identifiants de prestations au maximum, qui NE vont PAS dans le devis (on les cite seulement dans l'e-mail). Liste vide si rien.
