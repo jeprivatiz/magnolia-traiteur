@@ -6666,7 +6666,7 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .es-tab td{vertical-align:middle}
 @media (max-width:860px){.es-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* « Déjà traité dans Teamleader » + jour de la bascule (Jean-Luc, 2026-12-15) */
-.btn.bx-tl { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+.btn.bx-tl { color: #1f6f4a; border-color: #9cc9ad; }
 .btn.bx-tl:disabled { opacity: .5; }
 .lnk.da-tl { color: #1f6f4a; font-weight: 600; }
 .bx-tag-tl, .pill.da-tlp { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #e3f1e8; color: #1f6f4a; border: 1px solid #9cc9ad; font-size: .75rem; font-weight: 600; white-space: nowrap; }
