@@ -1462,7 +1462,7 @@ async function createApp(opts = {}) {
     auditQueue = auditQueue.then(async () => {
       const meta = (await store.get('_auditmeta/last')) || { hash: '0'.repeat(64), n: 0 };
       const n = meta.n + 1;
-      const row = { n, at: new Date().toISOString(), uid: ctx.uid, who: (ctx.name || ctx.email || '') + (ctx.stockSeul ? ' (lien Stock)' : ''), op, path: p, resume, prev: meta.hash };
+      const row = { n, at: new Date().toISOString(), uid: ctx.uid, who: (ctx.name || ctx.email || '') + (ctx.stockSeul && !ctx.compte ? ' (lien Stock)' : ''), op, path: p, resume, prev: meta.hash };
       row.hash = sha(JSON.stringify(row));
       await store.set('_audit/' + String(n).padStart(10, '0'), row);
       await store.set('_auditmeta/last', { hash: row.hash, n });

@@ -101,5 +101,19 @@ test('suivi de l’équipe : temps par rubrique, temps du lien Stock, filet du j
     assert.ok(pk.actions >= 1);
     const chef = j.personnes.find(p => p.zones.devis >= 1); assert.ok(chef, 'temps par rubrique');
     assert.ok(!j.personnes.some(p => p.cle === 'stock-' + c.id), 'lien relié au compte : pas de 2e ligne');
+    /* lien relié à un compte : le journal porte le nom du compte, sans « (lien Stock) » ; dernière utilisation notée */
+    const sc = client({ 'x-mg-app': 'stock' }); await sc(new URL(c.lien).pathname);
+    await sc('/api/admin/stocks/bons', { method: 'POST', body: { type: 'inventaire', lignes: [{ articleId: d.articles[0].id, qte: 3, emplacement: 'Cave' }] } });
+    await new Promise(r => setTimeout(r, 80));
+    const moi = (await admin('/api/session')).j, nomCompte = moi.nom;
+    const lc = (await admin('/api/admin/actions/journal')).j.lignes.filter(l => /^stock/i.test(l.op));
+    assert.ok(lc.some(l => l.who === nomCompte), 'nom normal du compte : ' + nomCompte);
+    assert.ok(!lc.some(l => /\(lien Stock\)/.test(l.who) && !/Karim/.test(l.who)), 'pas de « (lien Stock) » pour un compte');
+    const L2 = (await admin('/api/admin/stocks/liens')).j;
+    assert.ok(L2.find(l => l.id === c.id).utiliseLe, 'dernière utilisation notée');
+    /* nom écrit autrement (sans tiret, sans e-mail) : relié au compte du même nom */
+    const parts = String(nomCompte).split(' ');
+    const n = (await admin('/api/admin/stocks/liens', { method: 'POST', body: { prenom: parts[0].replace(/-/g, ' '), nomFamille: parts.slice(1).join(' ') } })).j;
+    assert.equal(n.compte, true, 'même nom qu’un compte : relié');
   } finally { srv.close(); }
 });

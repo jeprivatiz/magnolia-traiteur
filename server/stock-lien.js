@@ -5,7 +5,9 @@
  * /stock/<jeton> ouvre le même écran Gestion des stocks, seul (pas de menu, pas d'autre page), installable sur l'iPhone.
  * La personne n'a pas de compte : son nom est noté sur chaque bon. « Nouveau lien » coupe l'ancien, « Retirer » coupe tout.
  */
-const { rid, sha } = require('./util');
+const { rid, sha, pourRecherche } = require('./util');
+/* même personne : nom comparé sans accents, tirets ni majuscules (« Jean Luc BERNARD » = « Jean-Luc Bernard ») */
+const memeNom = (a, b) => { const k = x => pourRecherche(String(x || '')).replace(/[^a-z0-9]+/g, ' ').trim(); return !!k(a) && k(a) === k(b); };
 
 const s = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const COOKIE = 'mg_st';
@@ -20,7 +22,11 @@ async function ctxStock(store, req) {
   if (!ses || ses.expires < Date.now()) return null;
   const L = await store.get('stockLiens/' + ses.lien);
   if (!L || L.jetonSha !== ses.jetonSha) return null; /* lien retiré ou remplacé */
-  return { uid: L.compteId || 'stock-' + ses.lien, role: 'collab', name: L.nom, email: L.email || '', droits: { stock: true }, stockSeul: true, lien: ses.lien, session: 'st-' + sha(st) };
+  /* lien d'une personne de l'équipe : le journal porte le nom de son compte (sans « (lien Stock) ») */
+  const u = L.compteId ? await store.get('_users/' + L.compteId) : null;
+  /* dernière utilisation du lien, notée au plus une fois par heure (montrée dans Équipe › Lien application) */
+  if (!L.utiliseLe || Date.now() - Date.parse(L.utiliseLe) > 3600e3) await store.set('stockLiens/' + L.id, { ...L, utiliseLe: new Date().toISOString() });
+  return { uid: L.compteId || 'stock-' + ses.lien, role: 'collab', name: u?.name || L.nom, email: u?.email || L.email || '', droits: { stock: true }, stockSeul: true, compte: !!u, lien: ses.lien, session: 'st-' + sha(st) };
 }
 const refuseHorsStock = req => !!req.ctx?.stockSeul && req.path.startsWith('/api/') && !AUTORISE.test(req.path);
 
@@ -29,10 +35,12 @@ function routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCo
   const noStore = res => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').set('Referrer-Policy', 'no-referrer');
   const liens = async () => (await store.list('stockLiens')).map(x => x.data).filter(Boolean).sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   const parJeton = async t => /^[\w-]{20,60}$/.test(String(t || '')) ? (await liens()).find(l => l.jeton === t) || null : null;
-  const vue = l => ({ id: l.id, prenom: l.prenom, nomFamille: l.nomFamille, nom: l.nom, portable: l.portable, email: l.email || '', compte: !!l.compteId, lien: lienDe(l.jeton), at: l.at, par: l.par, envoyeLe: l.envoyeLe || '', envoyeMailLe: l.envoyeMailLe || '' });
+  const vue = l => ({ id: l.id, prenom: l.prenom, nomFamille: l.nomFamille, nom: l.nom, portable: l.portable, email: l.email || '', compte: !!l.compteId, lien: lienDe(l.jeton), at: l.at, par: l.par, envoyeLe: l.envoyeLe || '', envoyeMailLe: l.envoyeMailLe || '', utiliseLe: l.utiliseLe || '' });
   const mailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
   /* même e-mail qu'un compte de l'équipe : le lien est relié à ce compte (journal et temps passé au même nom) */
-  const compteDe = async email => { if (!email) return ''; const u = (await store.list('_users')).find(x => String(x.data?.email || '').toLowerCase() === email); return u ? u.id : ''; };
+  const compteDe = async (email, nom) => { const us = await store.list('_users'); const u = (email && us.find(x => String(x.data?.email || '').toLowerCase() === email)) || (nom && us.find(x => memeNom(x.data?.name, nom))); return u ? u.id : ''; };
+  /* liens créés avant : reliés au compte de l'équipe qui porte le même nom (une fois au démarrage) */
+  (async () => { try { for (const { data: l } of await store.list('stockLiens')) if (l?.id && !l.compteId) { const c = await compteDe(l.email, l.nom); if (c) await store.set('stockLiens/' + l.id, { ...l, compteId: c }); } } catch (e) { console.error('stockLiens compte', e.message); } })();
   /* gérer les liens : seulement un administrateur (ou le droit Équipe), jamais depuis le lien lui-même */
   const gerant = (req, res, next) => (!req.ctx.stockSeul && (req.ctx.droits?.admin || req.ctx.droits?.equipe) ? next() : res.status(403).json({ error: 'Seul un administrateur gère les liens de la gestion des stocks.' }));
   const nouveauJeton = () => { const jeton = rid(24); return { jeton, jetonSha: sha(jeton) }; };
@@ -43,7 +51,7 @@ function routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCo
     if (!prenom) return res.status(400).json({ error: 'Tapez le prénom de la personne.' });
     if (!nomFamille) return res.status(400).json({ error: 'Tapez le nom de la personne : tout ce qu’elle fera sera noté à son nom.' });
     if (email && !mailOk(email)) return res.status(400).json({ error: 'L’adresse e-mail n’est pas valable.' });
-    const id = 'sl_' + rid(8), l = { id, prenom, nomFamille, nom: nomPropre([prenom, nomFamille].filter(Boolean).join(' ')), portable, email, compteId: await compteDe(email), ...nouveauJeton(), at: new Date().toISOString(), par: req.ctx.name || '' };
+    const id = 'sl_' + rid(8), l = { id, prenom, nomFamille, nom: nomPropre([prenom, nomFamille].filter(Boolean).join(' ')), portable, email, compteId: await compteDe(email, nomPropre([prenom, nomFamille].filter(Boolean).join(' '))), ...nouveauJeton(), at: new Date().toISOString(), par: req.ctx.name || '' };
     await store.set('stockLiens/' + id, l);
     audit(req.ctx, 'stock : lien application créé', 'stockLiens/' + id, l.nom);
     res.json(vue(l));
