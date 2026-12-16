@@ -223,10 +223,10 @@ test('Devis estimatif : une seule case « Plateaux de fruits de mer » = un seul
     if (!/compose sa commande/.test(p)) return '{}';
     prompt = p;
     const lignes = p.split('Prestations :')[1].split('\n').filter(x => /\d+,\d\d\s*€/.test(x)).map(x => x.split('|')[0].trim());
-    plateau = lignes.find(x => /fruits-de-mer/.test(x));
+    plateau = lignes.find(x => x === 'plateau-fruits-de-mer-pour-2') || lignes.find(x => /fruits-de-mer/.test(x));
     const extras = lignes.filter(x => /roti|fromage|animation|champagne|eau|coca/.test(x)).slice(0, 5);
     assert.ok(plateau, 'un plateau de fruits de mer au catalogue'); assert.equal(extras.length, 5);
-    return JSON.stringify({ articles: [plateau, ...extras].map(slug => ({ slug, qte: 49, demande: 'Plateaux de fruits de mer' })), introuvables: [], suggestions: [] });
+    return JSON.stringify({ articles: [plateau, ...extras].map(slug => ({ slug, qte: 1, demande: 'Plateaux de fruits de mer' })), introuvables: [], suggestions: [] });
   };
   const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
@@ -246,7 +246,8 @@ test('Devis estimatif : une seule case « Plateaux de fruits de mer » = un seul
     assert.deepEqual((dv.lignes || []).filter(x => x.produit).map(x => x.produit), [plateau]);
     assert.ok(!(dv.lignes || []).some(x => x.personnel), 'pas de personnel');
     /* la composition de la fiche est écrite sous la ligne (Jean-Luc : « on ne sait pas ce qu'il y a dans les 95 € ») */
-    if (plateau === 'plateau-fruits-de-mer-pour-2') assert.match(dv.lignes.find(x => x.produit === plateau).detail, /12 huîtres de pleine mer, 6 crevettes roses/);
-    else assert.ok(dv.lignes.find(x => x.produit === plateau).detail, 'composition sous la ligne');
+    assert.equal(plateau, 'plateau-fruits-de-mer-pour-2');
+    assert.equal(dv.lignes.find(x => x.produit === plateau).qte, 25, '25 plateaux pour 2 pour 49 invités');
+    assert.match(dv.lignes.find(x => x.produit === plateau).detail, /12 huîtres de pleine mer, 6 crevettes roses/);
   } finally { srv.close(); }
 });

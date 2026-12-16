@@ -4616,6 +4616,14 @@ ${texteAppel}`;
      de ce qu'il a coché et écrit (comme « Devis avec l'IA »), le devis est intitulé « Devis estimatif », envoyé par e-mail + SMS
      (« Devis envoyé par l'IA »), et le commercial est prévenu pour rappeler. Sinon (IA absente, envoi auto coupé, marge, rien
      à chiffrer…) il reste en brouillon dans Demandes de devis avec la raison, et le commercial est prévenu. */
+  /* « pour 2 personnes », « pour 8 à 10 » dans le titre ou au début de la description → nombre de personnes servies (le plus grand) */
+  const pourCombien = p => {
+    for (const t of [p?.titre, String(p?.description || '').slice(0, 80)]) {
+      const m = String(t || '').match(/pour\s+(\d+)(?:\s*(?:à|-)\s*(\d+))?(?:\s*(?:personnes?|pers\.?|convives|invités))?(?=[\s:)),.]|$)/i);
+      if (m && +(m[2] || m[1]) <= 50) return +(m[2] || m[1]);
+    }
+    return 0;
+  };
   async function devisConseil(demande, { envies = [], serveurs = 0, pourquoi = [] } = {}) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const e = demande.evenement || {}, ct = demande.contact || {};
@@ -4660,6 +4668,10 @@ ${texteAppel}`;
          D-2026-0056 : « Plateaux de fruits de mer » seul était devenu rôti de bœuf, fromages, animation, boissons */
       const nCases = envies.filter(x => x !== 'Personnel de service').length;
       if (!sesMots && !(demande.lignes || []).length && nCases && articles.length > nCases) articles = articles.slice(0, nCases);
+      /* produit « pour N personnes » (plateau pour 2, coffret pour 8 à 10…) : assez pour ses invités, ex. 25 plateaux pour 2 pour 49 invités,
+         sauf si le client a écrit lui-même une quantité (Jean-Luc 2026-12-16, plateau de fruits de mer à 95 € pour 49 invités) */
+      const nbInv = +e.invites || 0, chiffres = (sesMots.match(/\d+/g) || []).map(Number).filter(n => n !== nbInv);
+      if (nbInv && !chiffres.length) articles = articles.map(a => { const n = pourCombien(c.bySlug.get(a.slug)); return n > 1 && a.unite !== 'personne' ? { ...a, qte: Math.max(a.min || 1, Math.ceil(nbInv / n), a.qte) } : a; });
       idees = IA.suggestions({ suggestions: [...(Array.isArray(rep?.suggestions) ? rep.suggestions : []), ...tous.filter(a => !articles.includes(a)).map(a => a.slug)] }, compact.visibles, articles.map(a => a.slug));
       manquants = IA.introuvables(rep);
     } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
