@@ -6687,3 +6687,10 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .bb-retour-q { margin-top: 12px; flex-direction: column; }
 .bb-retour-q .bb-gros { flex: 1 1 auto; width: 100%; }
 .bb-oui.bb-gros.bb-dire { background: #1d3b2f; }
+/* 🧮 prix tapés hors taxes → TVA ajoutée (écran Devis, 2026-12-16) */
+.dv-ht{margin:10px 0 4px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.dv-ht-al{margin:0;padding:8px 12px;border-radius:10px;background:#fff4d6;border:1px solid #e8c766;color:#5a4300;font-size:.9rem}
+.dv-ht-box{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:#fbf8ef;border:1px solid #d9cfae}
+.dv-ht-box h3{margin:0 0 4px;font-size:1rem}
+.dv-ht-l{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.dv-ht-l small{color:#555}

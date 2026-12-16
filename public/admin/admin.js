@@ -7328,6 +7328,7 @@ function nomPropre(v) {
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
       ${discHtml}<section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-addobs title="La case Observation est toujours en bas du devis : ce bouton vous y emmène (ou en ajoute une autre si elle est déjà remplie)">💬 + Observation</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button></div></div>${rpHtml()}
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n mg" title="Marge de la ligne — interne, jamais montrée au client">Marge 🔒</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
+        ${lock ? '' : '<div class="dv-ht" id="dvHt"></div>'}
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
       <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; pour en changer, choisissez dans les photos des produits juste en dessous.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
         <div class="dph-zone"><div class="dph-slide" data-dphslide></div><div class="dph-side"><p class="sm" data-dphmode></p>${lock ? '' : '<button type="button" class="btn ghost sm" data-dphauto>↺ Revenir au choix automatique</button>'}</div></div>
@@ -7418,6 +7419,7 @@ function nomPropre(v) {
     };
     /* draw(false) : seulement les totaux et la marge — pendant la frappe, on ne redessine pas les cases (sinon « 3 » devient « 3,00 » et le curseur saute) */
     const draw = (cases = true) => {
+      if (cases) setTimeout(() => majHt?.(), 0); /* cadre 🧮 prix tapés HT (défini plus bas) */
       /* pastille T / L / T + L suivie en direct pendant qu'on change les lignes (Jean-Luc, 2026-12-15) */
       if (window.MGSections?.typeDevis) { const z = $('[data-tlzone]'); if (z) z.innerHTML = tlPastille(/^(1001|abc) salles$/i.test(String(canalDe(d) || '').trim()) ? 'L' : window.MGSections.typeDevis({ lignes, evenement: d.evenement }, slug => (cache.produits || []).find(x => x.slug === slug), cache.lieuxDevis || []), true); }
       if (cases && d.statut !== 'accepte' && window.MGSections?.lieuEnTete) lignes = window.MGSections.lieuEnTete(lignes); /* lieu toujours en haut (Jean-Luc 2026-12-09) */
@@ -7463,6 +7465,40 @@ function nomPropre(v) {
       $('#marge').innerHTML = margeHtml(t);
       $('#totaux').innerHTML = `${t.remise ? `<div><dt>Sous-total</dt><dd>${euros(t.brut)}</dd></div><div><dt>Remise${form.remiseMode.value === 'pct' ? ' ' + String(nombre(form.remise.value)).replace('.', ',') + ' %' : ''}</dt><dd>− ${euros(t.remise)}</dd></div>` : ''}${Object.entries(t.tva).map(([k, v]) => `<div class="sm"><dt>dont TVA ${String(k).replace('.', ',')} %</dt><dd>${euros(v)}</dd></div>`).join('')}<div class="sm"><dt>Total HT</dt><dd>${euros(t.ht)}</dd></div><div class="big"><dt>Total TTC</dt><dd>${euros(t.ttc)}</dd></div>${(() => { const a = regleAcompte(t.ttc, { acomptePct: form.acomptePct.value, evenement: { date: form.ev_date.value }, signature: d.signature }, cache.R?.tarifs); return `<div class="sm"><dt>${a.total ? `À payer à la signature (totalité${a.raison === 'proche' ? ', événement dans moins de ' + a.delai + ' jours' : ''})` : `Acompte ${a.pct} %`}</dt><dd>${euros(a.cents)}</dd></div>`; })()}`;
     };
+    /* 🧮 Prix tapés hors taxes (Jean-Luc 2026-12-16, devis de Chantal MANDRET : les prix HT de Teamleader — 9,90 ; 5,90 ; 2,50… — recopiés
+       dans la colonne PU TTC donnaient 548,00 € TTC au lieu de 608,75 €). Les prix des lignes sont TOUJOURS TTC : ce cadre ajoute la TVA
+       de chaque ligne aux lignes cochées (prix × 1,10 ou × 1,20, remise de ligne gardée). Alerte jaune quand une ligne du catalogue est
+       au prix HT de sa fiche (prix tapé × TVA ≈ prix TTC du catalogue). */
+    let htOuvert = false; const htCoches = new Set();
+    const htModifiable = l => l && l.type !== 'titre' && (l.puBaseCents ?? l.puCents) > 0 && (peut('admin') || !(estPersonnel(l) || estLivraison(l)));
+    const htAvecTva = (c, l) => Math.round(c * (1 + (l.tva ?? 10) / 100));
+    const htSuspect = l => { if (!htModifiable(l) || !l.produit) return false; const p = (cache.produits || []).find(x => x.slug === l.produit); const pu = l.puBaseCents ?? l.puCents;
+      return !!(p && p.prixCents > 0 && pu < p.prixCents && Math.abs(htAvecTva(pu, l) - p.prixCents) <= Math.max(2, p.prixCents * 0.01)); };
+    const majHt = () => {
+      const z = $('#dvHt'); if (!z) return;
+      const L = lignes.map((l, i) => ({ l, i })).filter(x => htModifiable(x.l)), sus = L.filter(x => htSuspect(x.l));
+      if (!L.length) { z.innerHTML = ''; return; }
+      const alerte = sus.length ? `<p class="dv-ht-al">⚠ ${sus.length === 1 ? 'Une ligne semble' : sus.length + ' lignes semblent'} au prix <b>hors taxes</b> du catalogue (ex. ${esc(String(sus[0].l.designation || '').replace(/\*\*/g, ''))} : ${euros(sus[0].l.puBaseCents ?? sus[0].l.puCents)} au lieu de ${euros((cache.produits || []).find(x => x.slug === sus[0].l.produit).prixCents)} TTC). Les prix des lignes sont toujours TTC.</p>` : '';
+      if (!htOuvert) { z.innerHTML = `${alerte}<button type="button" class="btn ghost sm" data-htopen>🧮 Des prix ont été tapés hors taxes (ex. recopiés de Teamleader) ? Ajouter la TVA</button>`; return; }
+      if (!htCoches.size) (sus.length ? sus : L).forEach(x => htCoches.add(x.i));
+      z.innerHTML = `${alerte}<div class="dv-ht-box"><h3>🧮 Ajouter la TVA aux prix tapés hors taxes</h3><p class="muted sm">Cochez les lignes dont le prix a été tapé <b>HT</b> : leur prix devient TTC avec la TVA de la ligne (10 % traiteur, 20 % matériel, livraison, personnel, lieux). Vous pourrez encore tout modifier avant d’enregistrer.</p>
+        <ul class="dv-ht-l">${L.map(({ l, i }) => { const pu = l.puBaseCents ?? l.puCents; return `<li><label class="chk"><input type="checkbox" data-htck="${i}"${htCoches.has(i) ? ' checked' : ''}> <span>${esc(String(l.designation || 'Ligne').replace(/\*\*/g, ''))}</span> <small>${euros(pu)} HT → <b>${euros(htAvecTva(pu, l))} TTC</b> (TVA ${String(l.tva ?? 10).replace('.', ',')} %)${htSuspect(l) ? ' · ⚠ prix HT du catalogue' : ''}</small></label></li>`; }).join('')}</ul>
+        <div class="row"><button type="button" class="btn" data-htok>Ajouter la TVA aux lignes cochées</button><button type="button" class="btn ghost sm" data-httous>Tout cocher</button><button type="button" class="btn ghost sm" data-htnon>Fermer</button></div></div>`;
+    };
+    $('#dvHt')?.addEventListener('click', e => {
+      if (e.target.closest('[data-htopen]')) { htOuvert = true; htCoches.clear(); majHt(); return; }
+      if (e.target.closest('[data-htnon]')) { htOuvert = false; majHt(); return; }
+      if (e.target.closest('[data-httous]')) { lignes.forEach((l, i) => { if (htModifiable(l)) htCoches.add(i); }); majHt(); return; }
+      if (!e.target.closest('[data-htok]')) return;
+      let n = 0;
+      for (const i of htCoches) { const l = lignes[i]; if (!htModifiable(l)) continue;
+        if (l.remisePct && l.puBaseCents != null) { l.puBaseCents = htAvecTva(l.puBaseCents, l); l.puCents = Math.round(l.puBaseCents * (1 - l.remisePct / 100)); }
+        else l.puCents = htAvecTva(l.puCents, l);
+        n++; }
+      htOuvert = false; htCoches.clear(); draw(); dirty();
+      toast(n ? `TVA ajoutée sur ${n} ligne${n > 1 ? 's' : ''} : vérifiez le total, puis enregistrez.` : 'Aucune ligne cochée.');
+    });
+    $('#dvHt')?.addEventListener('change', e => { const c = e.target.closest('[data-htck]'); if (!c) return; if (c.checked) htCoches.add(+c.dataset.htck); else htCoches.delete(+c.dataset.htck); });
     draw();
     form.ev_invites?.addEventListener('change', () => draw());
     const dirty = () => { $('#dirty').textContent = 'Modifications non enregistrées'; clearTimeout(dirty._t); dirty._t = setTimeout(() => { majComp?.(); majPhotos?.(); }, 600); };
