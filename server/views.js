@@ -2574,8 +2574,11 @@ function commander(c) {
   return texte(c, { titre: 'Comment commander', chapo: 'Composez votre réception, nous affinons ensemble.', html, path: '/comment-commander' });
 }
 
-function temoignages(c) {
+function temoignages(c, { retour = '' } = {}) {
   const R = c.reglages;
+  /* venu d'un devis (bouton « Voir les centaines d'avis ») : barre fixe « ← Revenir à mon devis » (Jean-Luc 2026-12-16) */
+  const ret = retourDevisValide(retour);
+  const barreRetour = ret ? `<div class="avis-retour"><a class="btn btn-or" href="${esc(ret)}#avis-devis">← Revenir à mon devis</a></div>` : '';
   const avis = c.avis;
   const bande = bandeLogos(c);
   const PAR = 24;
@@ -2591,8 +2594,8 @@ function temoignages(c) {
      sources data/credits-videos-avis.md. Ne reprend pas la vidéo du bandeau du haut (temoignages-table.mp4). */
   const FA = '/site/v/avis/fond-avis';
   const fond = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FA}.jpg"><source src="${FA}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FA}.mp4?v=1" type="video/mp4"></video></div>`;
-  const body = `${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${html}${form}</section>`;
-  return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo, bodyClass: 'p-avis page-mer' });
+  const body = `${barreRetour}${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${html}${form}</section>`;
+  return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo, bodyClass: 'p-avis page-mer' + (ret ? ' avis-depuis-devis' : '') });
 }
 
 function contact(c) {
@@ -2790,6 +2793,24 @@ function devisPhotosHtml(c, d) {
     : `<figure class="dp-ph dp-g"><img src="${esc(x.src)}" alt="${esc(x.titre || g.titre)}" decoding="async"><figcaption><span>${esc(g.sur)}</span><b>${esc(g.titre)}</b><i>${x.titre ? esc(x.titre) + ' · ' : ''}Magnolia Traiteur</i></figcaption></figure>`).join('')}</div></section>`;
 }
 
+/* Avis clients juste avant la signature (Jean-Luc 2026-12-16) : « le gage de notre sérieux, on ne le voit pas assez ».
+   Gros bouton vers /temoignages?retour=<adresse du devis> : la page des avis montre alors « ← Revenir à mon devis » (retourDevisValide).
+   Chiffres justes (PR #449) : note Google 4,9 seule ; les « plus de 650 » avis sont ceux du site, jamais présentés comme Google. */
+function devisAvisHtml(c, retour) {
+  const G = c.reglages.avisGoogle || {}, nb = nbAvisSite(c);
+  const vedettes = (c.avis || []).filter(a => a.statut === 'vedette' && String(a.texte || '').length >= 60).slice(0, 2);
+  const href = '/temoignages?retour=' + encodeURIComponent(retour);
+  return `<section class="dv-avis noprint" id="avis-devis"><div class="dv-avis-h">
+    <div class="dv-avis-note" aria-label="Note Google ${esc(G.note || '4,9')} sur 5"><b>${esc(G.note || '4,9')}</b><span><i aria-hidden="true">★★★★★</i><small>Note Google</small></span></div>
+    <div><p class="eyebrow">Avant de signer</p><h2>${esc(nb.replace(/^p/, 'P'))} avis de nos clients</h2><p>Mariages, anniversaires, réceptions d’entreprise : ils nous ont confié leur événement et le racontent.</p></div></div>
+    ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p><blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</figcaption></figure>`).join('')}</div>` : ''}
+    <p class="dv-avis-go"><a class="btn btn-or dv-avis-btn" href="${esc(href)}">⭐ Voir les centaines d’avis de nos clients</a><small>Un bouton vous ramène ensuite à votre devis.</small></p></section>`;
+}
+/* adresse de retour acceptée par /temoignages?retour= : seulement une page devis client ou l'aperçu équipe (jamais un autre site) */
+function retourDevisValide(u) {
+  const s = String(u || '');
+  return /^\/devis\/[\w-]{8,80}$/.test(s) || /^\/api\/admin\/devis\/[\w-]{1,80}\/apercu$/.test(s) ? s : '';
+}
 function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, envoi = null }) {
   const R = c.reglages;
   /* aperçu équipe : le devis tel que le client le recevra, sans rien envoyer ni signer */
@@ -2819,6 +2840,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   ${devisAllergenesHtml(c, d)}
   ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
+  ${!signe && d.statut !== 'refuse' ? devisAvisHtml(c, apercu ? `/api/admin/devis/${encodeURIComponent(String(d0.id || ''))}/apercu` : `/devis/${encodeURIComponent(String(d.token || ''))}`) : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}" data-ttc="${+t.ttcCents || 0}"`}>
   ${merci ? '<p class="ok">✓ Merci ! Votre paiement par carte est bien reçu.</p>' : ''}
   ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}

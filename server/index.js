@@ -8593,7 +8593,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille prÃ
   app.get('/zone-de-livraison', page(c => views.livraison(c)));
   app.get(['/livraison', '/zones-de-livraison'], (req, res) => res.redirect(301, '/zone-de-livraison'));
   app.get('/comment-commander', page(c => views.commander(c)));
-  app.get('/temoignages', page(c => views.temoignages(c)));
+  app.get('/temoignages', page((c, req) => views.temoignages(c, { retour: req.query.retour })));
   app.get('/contact', page(c => views.contact(c)));
   app.get('/entreprises', page(c => views.entreprises(c)));
   app.get(['/entreprise', '/traiteur-entreprise', '/traiteur-entreprises'], (req, res) => res.redirect(301, '/entreprises'));
