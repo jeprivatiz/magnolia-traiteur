@@ -3179,3 +3179,32 @@ html.cons-ouvert { overflow: hidden; }
 /* petit Père Noël sur son traîneau entre les spécialités du bandeau vert (Jean-Luc 2026-12-11), à la place des ✳ pendant les fêtes */
 .marquee-t i.fetes-traineau { display: inline-block; width: 84px; height: 28px; vertical-align: middle; background: url(/brand/traineau-noel.svg) center / contain no-repeat; }
 @media (max-width: 560px) { .marquee-t i.fetes-traineau { width: 78px; height: 26px; } }
+
+/* Avis clients juste avant la signature du devis (Jean-Luc 2026-12-16) + retour au devis depuis /temoignages */
+.dv-avis { margin: 34px 0 10px; padding: clamp(18px, 3.5vw, 30px); border-radius: var(--rayon); background: var(--creme); border: 1px solid var(--or-2); box-shadow: var(--ombre); }
+.dv-avis-h { display: flex; gap: clamp(14px, 3vw, 26px); align-items: center; }
+.dv-avis-note { flex: none; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 10px 14px; border: 1px solid var(--ligne); }
+.dv-avis-note b { font: 600 2.3rem/1 var(--serif); color: var(--vert); }
+.dv-avis-note span { display: flex; flex-direction: column; line-height: 1.2; }
+.dv-avis-note i { font-style: normal; color: #e0a526; letter-spacing: 1px; }
+.dv-avis-note small { color: var(--gris); font-size: .78rem; }
+.dv-avis h2 { margin: 2px 0 6px; font-size: clamp(1.35rem, 3.4vw, 1.75rem); color: var(--vert); }
+.dv-avis-h p:not(.eyebrow) { margin: 0; color: var(--gris); }
+.dv-avis-l { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.dv-avis-l figure { margin: 0; background: #fff; border-radius: 12px; padding: 14px 16px; border: 1px solid var(--ligne); }
+.dv-avis-l .stars { margin: 0 0 4px; color: #e0a526; font-size: .9rem; }
+.dv-avis-l blockquote { margin: 0; font-size: .95rem; line-height: 1.45; }
+.dv-avis-l figcaption { margin-top: 8px; font-size: .82rem; color: var(--gris); font-weight: 500; }
+.dv-avis-go { margin: 20px 0 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.dv-avis-btn { font-size: 1.08rem; padding: 16px 28px; white-space: normal; line-height: 1.3; text-align: center; box-shadow: 0 8px 22px rgba(176, 138, 79, .35); }
+.dv-avis-go small { color: var(--gris); }
+@media (max-width: 640px) {
+  .dv-avis-h { flex-direction: column; align-items: flex-start; }
+  .dv-avis-l { grid-template-columns: 1fr; }
+  .dv-avis-btn { width: 100%; justify-content: center; padding: 16px 14px; font-size: 1rem; }
+}
+.avis-retour { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; }
+.avis-retour .btn { font-size: 1.05rem; padding: 15px 28px; white-space: nowrap; box-shadow: 0 10px 28px rgba(20, 30, 25, .35); }
+.avis-depuis-devis .retour, .avis-depuis-devis .partage { display: none !important; }
+.avis-depuis-devis .avis-page { padding-bottom: 90px; }
+@media print { .avis-retour { display: none; } }
