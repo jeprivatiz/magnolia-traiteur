@@ -689,7 +689,7 @@ const BANDEAUX_DEFAUT = {
   anniversaire: { photo: 'https://images.pexels.com/photos/32333375/pexels-photo-32333375.jpeg?auto=compress&cs=tinysrgb&w=2400', video: '', position: 'center 40%', alt: 'Une femme souffle les bougies de son gâteau d’anniversaire, entourée de ses amis',
     surtitre: 'Traiteur anniversaire · par Magnolia Traiteur', titre: 'Votre anniversaire\nmérite une vraie fête', chapo: 'Buffets du monde, cocktails, coffrets à partager, gâteau, boissons, serveurs et DJ : nous préparons tout, vous profitez de vos invités.', bouton: 'Recevoir mon devis en quelques minutes', ancre: '#devis-anniversaire',
     fiches: ['grand-cocktail-magnolia', 'buffet-antillais-entree-plat-dessert', 'buffet-libanais-6-mezzes-1-plat', 'paella-royale', 'coffret-italien-mamma-mia', 'buffet-italien-entree-plat-dessert', 'pizzaiolo-a-domicile', 'nos-open-bars'],
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', '18 ans · 30 ans · 40 ans · 50 ans · 60 ans', 'Buffet, gâteau, boissons, serveurs et DJ', 'Livraison 7 j/7', 'Votre devis en quelques minutes'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', '18 ans · 30 ans · 40 ans · 50 ans · 60 ans', 'Buffet, gâteau, boissons, serveurs et DJ', 'Livraison 7 j/7', 'Votre devis en quelques minutes'],
     introTitre: 'Une fête à votre image, sans rien avoir à gérer', introTexte: 'Les 18 ans de votre fille, vos 50 ans, les 70 ans de votre père ou une soirée surprise : chaque anniversaire est unique. Choisissez vos idées ci-dessous, avec leurs prix TTC, ou décrivez-nous simplement votre fête : votre devis vous arrive en quelques minutes, du buffet jusqu’au gâteau.' },
   maison: { photo: '/site/c/personnel80-client-20261102.webp.webp', video: '', titre: 'La maison Magnolia', chapo: 'Votre événement commence ici.', bouton: 'Découvrir nos propositions', ancre: '/boutique' },
 };
@@ -887,7 +887,7 @@ const LANDINGS = {
     signature: 'Les Antilles s’invitent à votre table',
     /* suite: [[vidéo, image]] = vidéos jouées après celle du bandeau, en fondu (option). Antillais : les mariés sont
        désormais dans la vidéo du bandeau elle-même (buffet-antillais-mariage.mp4), plus fiable sur iPhone. */
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Le spécialiste de la cuisine antillaise sur Paris et l’Île-de-France', 'Accras, boudins, colombo : la vraie cuisine des îles', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Le spécialiste de la cuisine antillaise sur Paris et l’Île-de-France', 'Accras, boudins, colombo : la vraie cuisine des îles', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
     /* avis du site actuel qui parlent du buffet antillais (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_26884', 'mt_24710', 'mt_51780', 'mt_28562', 'mt_27254', 'mt_57508'],
     avisTitre: 'Ils ont voyagé aux Antilles avec nous',
@@ -921,7 +921,7 @@ const LANDINGS = {
     instaApresUnite: true, // bandeau Instagram (6 photos) après tous les produits à l'unité, après les desserts : moins de texte avant les produits (Jean-Luc, 2026-12-04)
     composer: 'specialite', // même compositeur que le Buffet antillais, sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les saveurs de la Chine à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur chinois sur Paris et l’Île-de-France', 'Nems, bouchées vapeur, wok parfumé', 'Livraison 7 j/7', 'Anniversaires · baptêmes · séminaires · Nouvel An chinois'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur chinois sur Paris et l’Île-de-France', 'Nems, bouchées vapeur, wok parfumé', 'Livraison 7 j/7', 'Anniversaires · baptêmes · séminaires · Nouvel An chinois'],
     avis: ['mt_44310', 'mt_51604', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558'],
     avisTitre: 'Ils ont goûté nos saveurs de Chine',
     equipe: {
@@ -949,7 +949,7 @@ const LANDINGS = {
     instaApresUnite: true, // bandeau Instagram juste après les produits à l'unité (mezzés, plats, accompagnements, desserts) (Jean-Luc, 2026-11-30)
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'La générosité libanaise à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur libanais sur Paris et l’Île-de-France', 'Mezzés, grillades et douceurs orientales', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur libanais sur Paris et l’Île-de-France', 'Mezzés, grillades et douceurs orientales', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
     avis: ['mt_56616', 'mt_54332', 'mt_43443', 'mt_26919', 'mt_53782', 'mt_59271'],
     avisTitre: 'Ils ont partagé nos mezzés',
     equipe: {
@@ -977,7 +977,7 @@ const LANDINGS = {
     mer: { video: '/site/v/saveurs/fond-paella.mp4', tel: '/site/v/saveurs/fond-paella-tel.mp4', poster: '/site/v/saveurs/fond-paella.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur paëlla · par Magnolia Traiteur',
     signature: 'Le soleil de l’Espagne à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur paëlla sur Paris et l’Île-de-France', 'Matériel fourni pour la présentation', 'Livraison 7 j/7', 'Anniversaires · mariages · fêtes d’été · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur paëlla sur Paris et l’Île-de-France', 'Matériel fourni pour la présentation', 'Livraison 7 j/7', 'Anniversaires · mariages · fêtes d’été · entreprises'],
     avis: ['mt_59319', 'mt_46691', 'mt_45477', 'mt_51410', 'mt_59295', 'mt_53738'],
     avisTitre: 'Ils se sont régalés de notre paëlla',
     equipe: {
@@ -1007,7 +1007,7 @@ const LANDINGS = {
     surtitre: 'Traiteur africain · par Magnolia Traiteur',
     composer: 'specialite', // même compositeur que le Buffet antillais (Buffet ou Produits à l'unité), sans planteur ni bière (Jean-Luc, 2026-11-30)
     signature: 'La chaleur de l’Afrique à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur africain sur Paris et l’Île-de-France', 'Mafé, yassa, alloco, attiéké', 'Livraison 7 j/7', 'Mariages · baptêmes · anniversaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur africain sur Paris et l’Île-de-France', 'Mafé, yassa, alloco, attiéké', 'Livraison 7 j/7', 'Mariages · baptêmes · anniversaires · entreprises'],
     avis: ['mt_51616', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_55632'],
     avisTitre: 'Ils ont goûté notre cuisine africaine',
     equipe: {
@@ -1026,7 +1026,7 @@ const LANDINGS = {
     surtitre: 'Traiteur couscous · par Magnolia Traiteur',
     formules: true, formulesTitre: 'Nos formules couscous', /* cartes de formules (Jean-Luc, 2026-12-05) */
     signature: 'L’hospitalité du Maghreb à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur couscous sur Paris et l’Île-de-France', 'Couscous royal, aux légumes et pâtisseries', 'Livraison 7 j/7', 'Anniversaires · cousinades · fêtes · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur couscous sur Paris et l’Île-de-France', 'Couscous royal, aux légumes et pâtisseries', 'Livraison 7 j/7', 'Anniversaires · cousinades · fêtes · entreprises'],
     avis: ['mt_56035', 'mt_53702', 'mt_49826', 'mt_23021', 'mt_40713', 'mt_44947'],
     avisTitre: 'Ils ont adoré notre couscous',
     equipe: {
@@ -1049,7 +1049,7 @@ const LANDINGS = {
     mer: { video: '/site/v/saveurs/fond-italien.mp4', tel: '/site/v/saveurs/fond-italien-tel.mp4', poster: '/site/v/saveurs/fond-italien.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur italien · par Magnolia Traiteur',
     signature: 'La dolce vita à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur italien sur Paris et l’Île-de-France', 'Antipasti, lasagnes, burrata', 'Livraison 7 j/7', 'Anniversaires · mariages · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur italien sur Paris et l’Île-de-France', 'Antipasti, lasagnes, burrata', 'Livraison 7 j/7', 'Anniversaires · mariages · séminaires · entreprises'],
     avis: ['mt_46181', 'mt_39801', 'mt_39762', 'mt_50859', 'mt_59271', 'mt_56173'],
     avisTitre: 'Ils ont savouré notre Italie',
     equipe: {
@@ -1078,7 +1078,7 @@ const LANDINGS = {
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les épices de l’Inde à votre table',
     minCommande: 'Sans minimum par plat · commande minimum 150 € TTC', // Jean-Luc 2026-12-02 : comme le népalais
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur indien sur Paris et l’Île-de-France', 'Tandoori, tikka massala, naans et biryani', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur indien sur Paris et l’Île-de-France', 'Tandoori, tikka massala, naans et biryani', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     avis: ['mt_49756', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169'],
     avisTitre: 'Ce que nos clients disent de nous',
     equipe: {
@@ -1095,7 +1095,7 @@ const LANDINGS = {
   'specialites-nepalaises': {
     surtitre: 'Traiteur népalais · par Magnolia Traiteur',
     signature: 'Les saveurs du Népal à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur népalais sur Paris et l’Île-de-France', 'Momos, chow chow et daal bhaat', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur népalais sur Paris et l’Île-de-France', 'Momos, chow chow et daal bhaat', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     avis: ['mt_49756', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169'],
     avisTitre: 'Ce que nos clients disent de nous',
     equipe: {
@@ -1125,7 +1125,7 @@ const LANDINGS = {
     /* fond « invités qui dégustent des sushis » (Jean-Luc, 2026-12-07) : baguettes, sushi trempé dans la sauce soja, noir et blanc éclairci,
        fondus enchaînés comme /grand-large ; JAMAIS de couteau ni le sushiman du bandeau du haut (sources data/credits-videos-sushi.md) */
     mer: { video: '/site/v/saveurs/fond-sushi.mp4', tel: '/site/v/saveurs/fond-sushi-tel.mp4', poster: '/site/v/saveurs/fond-sushi.jpg', classe: 'page-moisson' },
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur japonais sur Paris et l’Île-de-France', 'Sushis, makis et plateaux à partager', 'Livraison 7 j/7', 'Cocktails · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur japonais sur Paris et l’Île-de-France', 'Sushis, makis et plateaux à partager', 'Livraison 7 j/7', 'Cocktails · anniversaires · séminaires · entreprises'],
     avis: ['mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169', 'mt_55207'],
     avisTitre: 'Ce que nos clients disent de nous',
     equipe: {
@@ -1148,7 +1148,7 @@ const LANDINGS = {
        (serveur au plateau au milieu des invités, invités en costume qui prennent des petits fours ; sources data/credits-videos-cocktails-buffets.md) ;
        classe page-cbf : contenu qui apparaît en fondu par-dessus la vidéo (fin de public/css/site.css) */
     mer: { video: '/site/v/cocktails/fond-petits-fours.mp4', tel: '/site/v/cocktails/fond-petits-fours-tel.mp4', poster: '/site/v/cocktails/fond-petits-fours.jpg', classe: 'page-cbf' },
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur français sur Paris et l’Île-de-France', 'Canapés, verrines, mini-burgers et petits fours', 'Livraison 7 j/7', 'Anniversaires · mariages · cocktails d’entreprise'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur français sur Paris et l’Île-de-France', 'Canapés, verrines, mini-burgers et petits fours', 'Livraison 7 j/7', 'Anniversaires · mariages · cocktails d’entreprise'],
     avis: ['mt_44818', 'mt_45461', 'mt_55647', 'mt_45061', 'mt_46233', 'mt_41523'],
     avisTitre: 'Ils ont trinqué avec nous',
     equipe: {
@@ -1185,7 +1185,7 @@ const LANDINGS = {
     uniteSurtitre: 'Notre carte',
     uniteTitre: 'Composez votre repas : entrée, plat, dessert',
     voir: 'Voir la carte',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Cuisine française préparée à Villebon-sur-Yvette', 'Bœuf bourguignon, blanquette, magret, Saint-Jacques', 'À la portion, dès 5 parts', 'Livraison 7 j/7'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Cuisine française préparée à Villebon-sur-Yvette', 'Bœuf bourguignon, blanquette, magret, Saint-Jacques', 'À la portion, dès 5 parts', 'Livraison 7 j/7'],
     /* avis du site qui parlent de repas, de mariages, de communions et de baptêmes (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_49389', 'mt_59324', 'mt_51843', 'mt_55207', 'mt_59255', 'mt_44855'],
     avisTitre: 'Ils se sont mis à table avec nous',
@@ -1309,7 +1309,7 @@ const LANDINGS = {
     /* fond « ambiance mer » (Jean-Luc, 2026-12-06) : vraie vidéo sous-marine en gris clair derrière toute la page (sources data/credits-videos-mer.md) */
     mer: { video: '/site/v/mer/fond-mer.mp4', poster: '/site/v/mer/fond-mer.jpg' },
     voir: 'Composer mon plateau',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Ouvert et dressé le jour même', 'Huîtres Gillardeau, homard de Bretagne, caviar', 'Sur glace pilée, avec citrons et rince-doigts', 'Livraison 7 j/7'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Ouvert et dressé le jour même', 'Huîtres Gillardeau, homard de Bretagne, caviar', 'Sur glace pilée, avec citrons et rince-doigts', 'Livraison 7 j/7'],
     /* avis du site sur la fraîcheur et la qualité des produits (ids mt_ = data/avis-magnolia.json) ; 51843 cite les huîtres */
     avis: ['mt_51843', 'mt_56173', 'mt_49389', 'mt_45281', 'mt_49904', 'mt_55207'],
     avisTitre: 'Ils ont goûté notre fraîcheur',
@@ -1346,7 +1346,7 @@ const LANDINGS = {
     voir: 'Voir le matériel',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Livré, installé et repris après la fête', 'Tables, chaises, tentes, vaisselle, sono, jeux', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · fêtes'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Livré, installé et repris après la fête', 'Tables, chaises, tentes, vaisselle, sono, jeux', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · fêtes'],
     /* avis du site qui parlent de location : matériel, tireuse, tentes, sono, nappes et verres, chafing-dish (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_45427', 'mt_26635', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
     avisTitre: 'Ils ont loué leur matériel chez nous',
@@ -1393,7 +1393,7 @@ const LANDINGS = {
     uniteSurtitre: 'Par spécialité',
     uniteTitre: 'Toutes nos recettes végétariennes et véganes',
     voir: 'Voir nos buffets végétariens',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     /* avis du site sur des buffets variés, libanais (mezzés) et « tout le monde s'est régalé » (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_56616', 'mt_27762', 'mt_45455', 'mt_39996', 'mt_54332', 'mt_43443'],
     avisTitre: 'Tous leurs invités se sont régalés',
