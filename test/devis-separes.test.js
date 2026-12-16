@@ -31,7 +31,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
   let buf = null, portail = '1001 Salles', email = 'claire@client.test', phrase = 'Faites-moi aussi une proposition pour le traiteur.', lieuLu = 'Loft de Tito';
   const iaAsk = async p => {
     if (/Tu tries la boîte mail/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Loft de Tito + cocktail', portail, aRepondre: true, client: { prenom: 'claire', nom: 'dupont', email, tel: '06 11 22 33 44' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: lieuLu, prestations: 'Faites-moi aussi une proposition pour le traiteur : un cocktail dînatoire' });
-    return JSON.stringify({ articles: [{ slug: buf.slug, qte: 40 }] });
+    return JSON.stringify({ articles: [{ slug: buf.slug, qte: 40, demande: 'buffet' }] });
   };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;

@@ -4495,6 +4495,9 @@ ${texteAppel}`;
       const compact = IA.catalogueCompact(c);
       const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
+      /* garde-fou (Jean-Luc 2026-12-16, « on va perdre tous nos clients ») : une ligne que l'IA ne rattache à aucune demande écrite
+         du client ne part jamais dans le devis. Seule exception : le devis traiteur complémentaire ABC/1001 Salles (indicatif). */
+      if (!indicatif) articles = articles.filter(a => a.demande);
       manquants = indicatif ? [] : IA.introuvables(rep);
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
