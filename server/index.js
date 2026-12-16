@@ -3890,11 +3890,19 @@ ${texteAppel}`;
     return clientId;
   }
   /* commande prise au téléphone → demande « Téléphone (IA) » prise en charge (visible dans Suivi client) */
+  /* ce que contient la prestation, écrit sous la ligne du devis préparé par l'IA (Jean-Luc 2026-12-16 : « un plateau de fruits de mer
+     à 95 € sans le détail, le client ne sait pas ce qu'il a ») : la description de la fiche, sans le gras, en 350 caractères au plus */
+  const compositionProduit = p => {
+    const t = String(p?.description || p?.sousPhoto || '').replace(/\*\*/g, '').replace(/^\s*[-•]\s*/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length <= 350) return t;
+    const coupe = t.slice(0, 350), fin = Math.max(coupe.lastIndexOf('. '), coupe.lastIndexOf(' ; '));
+    return fin > 120 ? coupe.slice(0, fin + 1).trim() : coupe.replace(/\s+\S*$/, '') + '…';
+  };
   async function demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: kmIn, texte, ctx, c, T, intro, source, sauver = true }) {
     /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
     const lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
       return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, unite: a.unite, qte: a.qte, prixCents: a.prixCents, supCents: 0, supplements: est.supplements,
-        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: '', note: a.note, personnel: null, pack: null }; });
+        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: compositionProduit(p), note: a.note, personnel: null, pack: null }; });
     if (f.serveurs && lignes[0]) lignes[0].personnel = { nb: f.serveurs, heures: Math.max(T.personnel?.minHeures || 4, +f.heures || 0) };
     if (lignes[0] && f.vaisselle && (T.packs || []).some(x => x.id === f.vaisselle)) lignes[0].pack = { id: f.vaisselle, nb: +f.invites || lignes[0].qte };
     const km = Math.min(2000, Math.max(0, Math.round(+kmIn || 0)));

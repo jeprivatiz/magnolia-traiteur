@@ -245,5 +245,8 @@ test('Devis estimatif : une seule case « Plateaux de fruits de mer » = un seul
     const v = (await call('/api/admin/devis/' + d.devisAuto.devisId)).j, dv = v.devis || v;
     assert.deepEqual((dv.lignes || []).filter(x => x.produit).map(x => x.produit), [plateau]);
     assert.ok(!(dv.lignes || []).some(x => x.personnel), 'pas de personnel');
+    /* la composition de la fiche est écrite sous la ligne (Jean-Luc : « on ne sait pas ce qu'il y a dans les 95 € ») */
+    if (plateau === 'plateau-fruits-de-mer-pour-2') assert.match(dv.lignes.find(x => x.produit === plateau).detail, /12 huîtres de pleine mer, 6 crevettes roses/);
+    else assert.ok(dv.lignes.find(x => x.produit === plateau).detail, 'composition sous la ligne');
   } finally { srv.close(); }
 });
