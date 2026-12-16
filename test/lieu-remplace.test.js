@@ -17,7 +17,9 @@ test('outils : règle, prix TTC, texte', () => {
   assert.equal(LR.remplacement(L, L[1]), null, 'lieu sans règle');
   assert.equal(LR.remplacement(L, { ...L[0], remplacePar: 'masque' }), null, 'jamais vers un lieu masqué');
   assert.equal(LR.prixTtcCents(L[1]), 264000, 'le prix TTC affiché, pas 2 200 €');
-  assert.equal(LR.prixTtcCents({ prixTexte: '1 200 €' }), 120000);
+  assert.equal(LR.prixTtcCents({ prixTexte: '1 200 €' }), 144000, 'sans précision = HT, + 20 % de TVA');
+  assert.equal(LR.prixTtcCents({ prixTexte: 'À partir de 1 500 € HT' }), 180000);
+  assert.equal(LR.prixHtCents({ prixTexte: '2 400 € TTC' }), 200000);
   assert.equal(LR.prixTtcCents({ prixTexte: 'Sur devis' }), null);
   assert.match(LR.message({ ...r, texte: 'Désolés.' }, { ttc: '2 640,00 €', date: 'samedi 6 mars 2027', invites: 40 }), /^Désolés\.\n\nVotre devis pour « Le Loft de Tito » le samedi 6 mars 2027 \(40 invités\) : 2 640,00 € TTC\./);
 });

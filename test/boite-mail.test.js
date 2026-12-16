@@ -89,7 +89,7 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(t1.client.nom, 'Gilles HEBERT');
     const dv = (await call('/api/admin/devis/' + t1.ia.devis.devisId)).j;
     assert.equal(dv.statut, 'envoye');
-    assert.ok(dv.lignes.some(l => l.produit === 'lieu-' + lieu.slug && l.puCents === 120000), 'tarif du lieu sur le devis');
+    assert.ok(dv.lignes.some(l => l.produit === 'lieu-' + lieu.slug && l.puCents === 144000), 'tarif du lieu sur le devis, en TTC (1 200 € HT + 20 %)');
     const dem = (await call('/api/admin/demandes/' + t1.demandeId)).j;
     assert.equal(dem.devisAuto.envoye, true);
     assert.ok(!dem.priseEnCharge, 'reste dans Demandes de devis');

@@ -34,19 +34,33 @@ function remplacement(lieux, lieu) {
 /* ce qui est noté sur la demande et le devis (étiquette de Nouvelles opportunités, historique) */
 const trace = (r, at = new Date().toISOString()) => ({ deSlug: r.de.slug, de: nomCourt(r.de.nom), parSlug: r.par.slug, par: r.par.nom, at });
 
-/* prix du lieu pour la ligne du devis (les prix des devis sont TTC) : le montant tel qu'il est écrit dans « Prix affiché » :
-   « À partir de 2 640 € TTC » → 2 640 € TTC (et non 2 200 €) ; « 1 200 € » → 1 200 € (comme avant) ; « Sur devis » → null */
-function prixTtcCents(l) {
-  if (+l?.prixCents > 0) return Math.round(+l.prixCents);
+/* prix d'un lieu (Jean-Luc 2026-12-16 : « le total ne tient pas compte de la TVA ») : les lignes des devis sont TTC (TVA des lieux 20 %).
+   « Prix affiché » :  « 2 640 € TTC » → 2 640 € TTC ;  « 1 500 € HT » ou « 1 500 € » (sans précision = HT, comme l'indique le Tableau des lieux)
+   → 1 800 € TTC sur le devis ;  « Sur devis » → null. Avant, « 1 500 € » partait à 1 500 € TTC et « 2 388 € TTC » à 1 990 € TTC : il manquait la TVA. */
+const TVA_LIEU = 20;
+function montantAffiche(l) {
   const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(l?.prixTexte || ''));
   if (!m) return null;
   const n = +m[1].replace(/[\s  .]/g, '');
-  return n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
+  return n > 0 ? { cents: n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0), ttc: /TTC/i.test(l.prixTexte) } : null;
 }
+function prixTtcCents(l) {
+  if (+l?.prixCents > 0) return Math.round(+l.prixCents);
+  const a = montantAffiche(l);
+  return a ? (a.ttc ? a.cents : Math.round(a.cents * (1 + TVA_LIEU / 100))) : null;
+}
+/* le même prix, hors taxes (Tableau des lieux, Barbara) */
+function prixHtCents(l) {
+  if (+l?.prixCents > 0) return Math.round(+l.prixCents / (1 + TVA_LIEU / 100));
+  const a = montantAffiche(l);
+  return a ? (a.ttc ? Math.round(a.cents / (1 + TVA_LIEU / 100)) : a.cents) : null;
+}
+/* prix d'achat du lieu : saisi HT sur la fiche (coutCents), mais les prix d'achat des lignes de devis sont TTC comme les prix de vente */
+const achatTtcCents = l => (l?.coutCents == null || l.coutCents === '' ? null : Math.round(+l.coutCents * (1 + TVA_LIEU / 100)));
 
 /* ligne « Privatisation · … » du devis (même forme que celle de la Boîte mail) */
 const ligneLieu = (l, puCents) => ({ ...(+l.capacite > 0 ? { capaciteMax: +l.capacite } : {}), designation: 'Privatisation · ' + l.nom,
-  detail: [l.ville, l.capacite ? 'jusqu’à ' + l.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: puCents || 0, coutCents: l.coutCents ?? null, tva: 20, produit: 'lieu-' + l.slug });
+  detail: [l.ville, l.capacite ? 'jusqu’à ' + l.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: puCents || 0, coutCents: achatTtcCents(l), tva: TVA_LIEU, produit: 'lieu-' + l.slug });
 
 /* texte de l'e-mail qui accompagne le devis (après « Bonjour Prénom, ») */
 const message = (r, { ttc = '', date = '', invites = 0, sansAdresse = false } = {}) => `${r.texte}\n\nVotre devis pour « ${r.par.nom} »${date ? ' le ' + date : ''}${invites ? ' (' + invites + ' invités)' : ''} : ${ttc} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
@@ -85,4 +99,4 @@ async function migrerBoreas(store) {
   return { fait: ok };
 }
 
-module.exports = { migrerBoreas, TEXTE_BOREAS, migrer2, remplacement, message, trace, prixTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
+module.exports = { migrerBoreas, TEXTE_BOREAS, migrer2, remplacement, message, trace, prixTtcCents, prixHtCents, achatTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
