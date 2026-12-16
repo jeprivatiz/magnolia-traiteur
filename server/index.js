@@ -3306,8 +3306,10 @@ ${texteAppel}`;
     /* pastille T / L / T + L (Jean-Luc, 2026-12-15) : recalculée à chaque lecture, anciens devis compris */
     const cT = await cat.get(), trouverT = slug => cT.bySlug.get(slug);
     const tlDe = d => SECTIONS.typeDevis(coll === 'devis' ? d : { lignes: (d.lignes || []).map(l => ({ ...l, produit: l.slug, designation: l.titre })), evenement: d.evenement }, trouverT, cT.lieux);
-    return docs.map(d => ({ ...d, tl: tlDe(d), canalAuto: coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId)),
-      provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }));
+    /* demande de lieu 1001 Salles / ABC Salles : toujours « L », jamais « T », même avec le devis traiteur indicatif joint (Jean-Luc 2026-12-16) */
+    return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId));
+      return { ...d, tl: DSEP.portailLieu(canalAuto) ? 'L' : tlDe(d), canalAuto,
+        provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }; });
   }
   A.get('/sources', wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store').json({ sources: await SOURCES.liste() });
@@ -4414,13 +4416,41 @@ ${texteAppel}`;
     const rmp = LREMP.remplacement(c.lieux, lieuDemande), lieuRemplace = rmp ? LREMP.trace(rmp, now) : null;
     /* prix du lieu en TTC, comme toutes les lignes des devis (« À partir de 2 640 € TTC » → 2 640 € TTC sur le devis) */
     const lieu = rmp ? rmp.par : lieuDemande, prixLieu = lieu ? LREMP.prixTtcCents(lieu) : null;
+    /* 1001 Salles / ABC Salles = portails de SALLES (Jean-Luc 2026-12-16, Mael Genevois) :
+       - le devis principal est TOUJOURS le lieu ; le traiteur n'est jamais déduit de « une salle pour un cocktail » ;
+       - le nom du lieu est forcément dans la demande : s'il manque ou n'est pas l'un des nôtres → AUCUN devis, « Nom du lieu introuvable » sur la fiche ;
+       - le client n'a pas demandé de traiteur → on peut joindre un devis traiteur COMPLÉMENTAIRE, à titre indicatif (cocktail, boissons,
+         gâteau si anniversaire), au cas où il en aurait besoin. */
+    const portailSalle = DSEP.portailLieu(BM.nomPortail(an.portail));
+    const salleSeule = portailSalle && !DSEP.traiteurExplicite(texte);
+    if (salleSeule) { f.serveurs = ''; f.vaisselle = ''; }
+    if (portailSalle && !lieu) {
+      const pNom = PB.nomPortail(BM.nomPortail(an.portail));
+      const raison = an.lieu ? `lieu « ${an.lieu} » introuvable dans nos lieux (si c’est l’un des nôtres, ajoutez ce nom dans « Autres noms » de sa fiche)` : `nom du lieu introuvable dans la demande ${pNom} (il devrait toujours y être) : ouvrir l’e-mail`;
+      const demande = await demandeCommandeIa({ f, nom: cl?.nom || nom, clientId, canalIa: canal, articles: [], km: 0, texte, ctx: IA_CTX, c, T,
+        intro: `Demande reçue par e-mail (${pNom}) : `, source: 'E-mail (boîte partagée)' });
+      const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd;
+      const trace = { portail: pNom, nomLu: an.lieu || '', at: now };
+      await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, lieuIntrouvable: trace, devisAuto: { essaye: now, envoye: false, raisons: [raison], boite: true } });
+      audit(IA_CTX, 'demande portail sans lieu reconnu (aucun devis)', 'demandes/' + demande.id, `${pNom} · ${an.lieu || 'nom du lieu absent'}`);
+      const ct = { nom: cl?.nom || nom, tel: cl?.tel || f.tel, email: cl?.email || f.email };
+      alerterDemande({ ...demande, contact: ct }, { envoye: false, raisons: [raison] }, `📍 ${pNom} : nom du lieu introuvable (${ct.nom || 'client'})`,
+        `<p>Un e-mail de <b>${esc(pNom)}</b> est arrivé${an.lieu ? ` pour « <b>${esc(an.lieu)}</b> », que nous ne trouvons pas dans nos lieux` : ' <b>sans nom de lieu reconnu</b>'}. Aucun devis n’a été fait.</p><p>Client : <b>${esc(ct.nom || '')}</b> ${ct.tel ? '· ' + esc(ct.tel) + ' ' : ''}${ct.email ? '· ' + esc(ct.email) : ''}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a></p>`,
+        `Magnolia : demande ${pNom} de ${ct.nom || 'un client'}, nom du lieu introuvable, aucun devis fait. Voir l'e-mail dans le back-office.`).catch(() => null);
+      return { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', envoye: false, raisons: [raison], lieuIntrouvable: true };
+    }
     /* prestations demandées : l'IA compose la commande dans le catalogue (comme « Devis avec l'IA ») */
+    const indicatif = salleSeule && !!lieu;
+    const anniv = /anniv/i.test([f.type, texte].join(' '));
+    const prestations = indicatif
+      ? `Proposition traiteur INDICATIVE pour ${+f.invites || 'les'} invités${f.type ? ' (' + f.type + ')' : ''} : un cocktail adapté au nombre de personnes, les boissons sans alcool (softs, eaux)${anniv ? ' et un gâteau d’anniversaire' : ''}. Rien d’autre.`
+      : an.prestations;
     let articles = [], manquants = [];
-    if (an.prestations) {
+    if (prestations) {
       const compact = IA.catalogueCompact(c);
-      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: f.budget, precisions: f.notes }, [an.prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
-      manquants = IA.introuvables(rep);
+      manquants = indicatif ? [] : IA.introuvables(rep);
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
     /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */
@@ -4449,13 +4479,23 @@ ${texteAppel}`;
     const sep = DSEP.aSeparer({ portail: BM.nomPortail(an.portail), lieu, lignes, trouver: slug => c.bySlug.get(slug) });
     const typeEv = String(f.type || 'événement').toLowerCase();
     await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now,
-      ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.' } : {}) });
+      ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + (indicatif ? ' Nous joignons aussi, à titre indicatif, un devis traiteur complémentaire, au cas où vous auriez besoin d’un traiteur.' : ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.') } : {}) });
     let dv = await store.get('devis/' + devisId), dv2 = null;
     if (sep) {
-      const id2 = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: DSEP.titres(lieu).traiteur, separe: 'traiteur',
-        intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition traiteur pour votre ${typeEv} à « ${lieu.nom} ». La location du lieu fait l’objet d’un devis séparé, envoyé en même temps.` });
+      const id2 = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: DSEP.titres(lieu, indicatif).traiteur, separe: 'traiteur',
+        intro: indicatif
+          ? `Madame, Monsieur, en complément de la location de « ${lieu.nom} », voici, simplement à titre indicatif, un devis traiteur adapté à ${+f.invites ? f.invites + ' invités' : 'votre ' + typeEv}, au cas où vous auriez besoin d’un traiteur. Il est entièrement facultatif et peut être modifié selon vos envies.`
+          : `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition traiteur pour votre ${typeEv} à « ${lieu.nom} ». La location du lieu fait l’objet d’un devis séparé, envoyé en même temps.` });
       const d2 = await store.get('devis/' + id2);
-      await store.set('devis/' + id2, { ...d2, lignes: sep.traiteur, evenement: ev, ticketId: ticket.id, canal, devisLieu: devisId, updatedAt: now });
+      /* cadeau du devis complémentaire (Jean-Luc 2026-12-16) : moins de 1 000 € TTC → une bouteille de champagne offerte, sinon un magnum,
+         sur une ligne à 0 € « offert(e) », annoncé dans la présentation du devis */
+      let l2 = sep.traiteur, intro2 = d2.intro;
+      if (indicatif) {
+        const cad = DSEP.cadeauChampagne(totaux({ ...d2, lignes: l2 }).ttcCents);
+        l2 = SECTIONS.ranger([...l2, cad.ligne], slug => c.bySlug.get(slug));
+        intro2 = `${d2.intro} Pour vous remercier de votre confiance, nous vous offrons ${cad.texte} : il figure dans ce devis, marqué « offert ».`;
+      }
+      await store.set('devis/' + id2, { ...d2, lignes: l2, intro: intro2, evenement: ev, ticketId: ticket.id, canal, devisLieu: devisId, updatedAt: now, ...(indicatif ? { indicatif: true } : {}) });
       await store.set('devis/' + devisId, { ...dv, devisTraiteur: id2 });
       dv = await store.get('devis/' + devisId); dv2 = await store.get('devis/' + id2);
     }
@@ -4497,13 +4537,13 @@ ${texteAppel}`;
     const envoyerDeux = async () => {
       const t1 = totaux(dv).ttcCents, t2 = totaux(dv2).ttcCents;
       const debut = rmp ? rmp.texte + '\n\n' : '';
-      const message = `${debut}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC). Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+      const message = `${debut}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. ${indicatif ? `Vous trouverez ci-dessous notre devis pour la location du lieu (${euros(t1)} TTC). Nous y joignons, simplement à titre indicatif, un devis traiteur complémentaire (${euros(t2)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable.` : `Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC).`} Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
       const { liens, ttcCents } = await envoyerDevisGroupe([dv, dv2], { canaux: ['email', ...(cl.tel ? ['sms'] : [])], message, ia: true, essaiA });
       for (const x of [dv, dv2]) audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + x.id, `${x.numero} (lieu + traiteur, envoi groupé)`);
       await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ...deux, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
       const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
       alerterDemande({ ...demande, contact: ct }, { envoye: true, ttcCents }, `✨ E-mail ${an.portail} : 2 devis (lieu ${dv.numero} + traiteur ${dv2.numero}) envoyés par l’IA à ${ct.nom}`,
-        `<p>Un e-mail de <b>${esc(an.portail)}</b> demandait le lieu <b>${esc(lieu.nom)}</b> et du traiteur : l’IA a fait <b>deux devis séparés</b>, envoyés ensemble au client : <b>${esc(dv.numero)}</b> (lieu seul, ${euros(t1)} TTC) et <b>${esc(dv2.numero)}</b> (traiteur seul, ${euros(t2)} TTC).</p>${rmp ? `<p>🔁 <b>${esc(rmp.mention)}</b></p>` : ''}<p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Devis du lieu</a> · <a href="${SITE}/admin#/devis/${dv2.id}">Devis traiteur</a></p>`,
+        `<p>Un e-mail de <b>${esc(an.portail)}</b> demandait le lieu <b>${esc(lieu.nom)}</b>${indicatif ? ' (sans demander de traiteur)' : ' et du traiteur'} : l’IA a fait <b>deux devis séparés</b>, envoyés ensemble au client : <b>${esc(dv.numero)}</b> (lieu seul, ${euros(t1)} TTC) et <b>${esc(dv2.numero)}</b> (traiteur ${indicatif ? 'complémentaire, à titre indicatif' : 'seul'}, ${euros(t2)} TTC).</p>${rmp ? `<p>🔁 <b>${esc(rmp.mention)}</b></p>` : ''}<p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Devis du lieu</a> · <a href="${SITE}/admin#/devis/${dv2.id}">Devis traiteur</a></p>`,
         `Magnolia : e-mail ${an.portail}, 2 devis (lieu ${dv.numero} + traiteur ${dv2.numero}, ${euros(ttcCents)}) envoyés par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: liens[0] }).catch(() => null);
       return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien: liens[0], lien2: liens[1], a: essaiA || cl.email, sms: !essaiA && !!cl.tel, ...(essaiA ? { essai: essaiA } : {}) };
     };

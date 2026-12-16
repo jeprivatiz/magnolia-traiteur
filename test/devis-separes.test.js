@@ -28,9 +28,9 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ds-'));
   const { createApp } = require('../server/index');
   const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
-  let buf = null, portail = '1001 Salles', email = 'claire@client.test';
+  let buf = null, portail = '1001 Salles', email = 'claire@client.test', phrase = 'Faites-moi aussi une proposition pour le traiteur.', lieuLu = 'Loft de Tito';
   const iaAsk = async p => {
-    if (/Tu tries la boîte mail/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Loft de Tito + cocktail', portail, aRepondre: true, client: { prenom: 'claire', nom: 'dupont', email, tel: '06 11 22 33 44' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: 'Loft de Tito', prestations: 'Faites-moi aussi une proposition pour le traiteur : un cocktail dînatoire' });
+    if (/Tu tries la boîte mail/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Loft de Tito + cocktail', portail, aRepondre: true, client: { prenom: 'claire', nom: 'dupont', email, tel: '06 11 22 33 44' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: lieuLu, prestations: 'Faites-moi aussi une proposition pour le traiteur : un cocktail dînatoire' });
     return JSON.stringify({ articles: [{ slug: buf.slug, qte: 40 }] });
   };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
@@ -43,7 +43,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     return { status: r.status, j };
   };
   const recevoir = async (id, cle) => {
-    const item = { MessageId: `<${id}@portail.test>`, From: { Name: portail, Address: 'noreply@' + portail.replace(/\W/g, '').toLowerCase() + '.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour Loft de Tito ' + id, RawTextBody: `Nouvelle demande via ${portail}\nLieu : Loft de Tito\nClient : Claire Dupont, ${email}\nAnniversaire, 40 personnes\nFaites-moi aussi une proposition pour le traiteur.`, Attachments: [] };
+    const item = { MessageId: `<${id}@portail.test>`, From: { Name: portail, Address: 'noreply@' + portail.replace(/\W/g, '').toLowerCase() + '.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour Loft de Tito ' + id, RawTextBody: `Nouvelle demande via ${portail}\nLieu : Loft de Tito\nClient : Claire Dupont, ${email}\nAnniversaire, 40 personnes\n${phrase}`, Attachments: [] };
     assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200);
     for (let i = 0; i < 100; i++) {
       const L = (await call('/api/admin/boite')).j, x = (L.liste || []).find(t => (t.sujet || '').endsWith(id));
@@ -75,7 +75,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     assert.equal(d2.titre, 'Proposition traiteur');
     assert.equal(d1.demandeId, d2.demandeId, 'même opportunité');
     assert.equal(d1.statut, 'envoye'); assert.equal(d2.statut, 'envoye');
-    assert.equal(d1.tl, 'L'); assert.equal(d2.tl, 'T');
+    assert.equal(d1.tl, 'L'); assert.equal(d2.tl, 'L', 'demande 1001 Salles : toujours L (Jean-Luc 2026-12-16)');
     const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /\[ESSAI/.test(o.payload.subject) && /Vos 2 devis/.test(o.payload.subject));
     assert.equal(mails.length, 1, 'un seul e-mail pour les deux devis');
     const h = mails[0].payload.htmlContent;
@@ -95,6 +95,46 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     assert.ok(!t2.ia.devis.separes && !t2.ia.devis.devis2Id, JSON.stringify(t2.ia.devis));
     const d3 = (await call('/api/admin/devis/' + t2.ia.devis.devisId)).j;
     assert.equal(d3.tl, 'TL');
+
+    /* ABC Salles, « une salle pour un cocktail » sans demander de traiteur (Jean-Luc 2026-12-16) : devis du lieu + devis traiteur
+       COMPLÉMENTAIRE à titre indicatif, avec le champagne offert ; pastille L partout */
+    portail = 'ABC Salles'; email = 'mael@client.test'; phrase = 'Nous cherchons une salle pour organiser un cocktail dansant.';
+    const t3 = await recevoir('c3', cle);
+    assert.ok(t3.ia.devis.separes, JSON.stringify(t3.ia.devis));
+    const d4 = (await call('/api/admin/devis/' + t3.ia.devis.devisId)).j, d5 = (await call('/api/admin/devis/' + t3.ia.devis.devis2Id)).j;
+    assert.deepEqual(d4.lignes.filter(l => l.type !== 'titre' && !l.note).map(l => l.produit), ['lieu-' + tito.slug], 'devis 1 = le lieu seul');
+    assert.equal(d5.titre, 'Devis traiteur complémentaire, à titre indicatif');
+    assert.equal(d5.indicatif, true);
+    assert.match(d5.intro, /à titre indicatif/); assert.match(d5.intro, /nous vous offrons (une bouteille|un magnum) de champagne/);
+    const cad = d5.lignes.find(l => l.cadeau);
+    assert.ok(cad && /champagne/i.test(cad.designation) && /offert/.test(cad.designation) && cad.puCents === 0, JSON.stringify(d5.lignes));
+    assert.equal(d4.tl, 'L'); assert.equal(d5.tl, 'L', 'jamais T pour une demande ABC Salles');
+    const dm = (await call('/api/admin/demandes/' + d4.demandeId)).j;
+    assert.equal(dm.tl, 'L');
+    const mail3 = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /Vos 2 devis/.test(o.payload.subject)).pop();
+    assert.match(mail3.payload.htmlContent, /simplement à titre indicatif, un devis traiteur complémentaire/);
+
+    /* ABC Salles sans lieu reconnu : AUCUN devis, « Nom du lieu introuvable » sur la demande */
+    lieuLu = 'Château inconnu';
+    const t4 = await recevoir('d4', cle);
+    assert.equal(t4.ia.devis.envoye, false); assert.ok(t4.ia.devis.lieuIntrouvable && !t4.ia.devis.devisId, JSON.stringify(t4.ia.devis));
+    const dm4 = (await call('/api/admin/demandes/' + t4.ia.devis.demandeId)).j;
+    assert.equal(dm4.lieuIntrouvable.portail, 'ABC Salles'); assert.equal(dm4.lieuIntrouvable.nomLu, 'Château inconnu');
+    assert.equal((dm4.lignes || []).length, 0, 'aucun produit traiteur inventé');
+    assert.ok(!(await app.locals.store.list('devis')).some(x => x.data?.demandeId === dm4.id), 'aucun devis');
     if (process.env.MG_GARDER) await new Promise(r => setTimeout(r, +process.env.MG_GARDER));
   } finally { srv.close(); }
+});
+
+/* 1001 Salles / ABC Salles = portails de salles : traiteur seulement si le client l'écrit lui-même (Jean-Luc 2026-12-16, Mael Genevois) */
+test('traiteur demandé explicitement : jamais déduit de « cocktail », « dîner », « événement dansant »', () => {
+  const T = DS.traiteurExplicite;
+  assert.equal(T('Demande ABC Salles #6711011. De 40 à 60 personnes debout. Date impérative (19/12/2026). Durée : 1 jour. Événement dansant, hébergement et budget non communiqués.'), false);
+  assert.equal(T('Nous cherchons une salle pour organiser un cocktail de 80 personnes'), false);
+  assert.equal(T('Salle pour un dîner dansant, repas assis, champagne à minuit'), false);
+  assert.equal(T('Traiteur : non\nRestauration : non'), false);
+  assert.equal(T('Pas besoin de traiteur, nous avons déjà le nôtre'), false);
+  assert.equal(T('Trouvez aussi votre traiteur sur 1001 Traiteurs !'), false);
+  assert.equal(T('Faites-moi aussi une proposition pour le traiteur.'), true);
+  assert.equal(T('Pouvez-vous aussi gérer la restauration ?'), true);
 });

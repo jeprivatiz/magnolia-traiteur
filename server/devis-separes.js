@@ -34,6 +34,29 @@ function aSeparer({ portail, lieu, lignes, trouver }) {
   return aDesLignes(c.lieu) && aDesLignes(c.traiteur) ? c : null;
 }
 
-const titres = lieu => ({ lieu: `Location du lieu « ${lieu.nom} »`, traiteur: 'Proposition traiteur' });
+/* Le client a-t-il LUI-MÊME demandé du traiteur ? (Jean-Luc, 2026-12-16, Mael Genevois / ABC Salles : « elle demande normalement
+   qu'une salle ») 1001 Salles et ABC Salles ne proposent pas de traiteur : sur ces portails, l'IA ne compose une commande que si
+   le client écrit lui-même « traiteur », « restauration », « nourriture »… Les lignes « non », « pas de », « sans », « aucun »
+   (cases du formulaire du portail) et les pieds de page du portail ne comptent pas. */
+const MOTS_TRAITEUR = /\b(traiteurs?|restauration|catering|prestations?\s+culinaires?|nourriture|plateaux?[\s-]repas)\b/i;
+/* « une salle pour un cocktail / un dîner / un repas » décrit l'ÉVÉNEMENT, pas une demande de traiteur (Jean-Luc 2026-12-16) :
+   ces mots ne comptent pas, seuls « traiteur », « restauration », « nourriture »… écrits par le client comptent. */
+const NEGATION = /\b(non|aucune?|pas\s+(de|d['’]|besoin)|sans|ni|n['’]?\s*\S+\s+pas|inutile|d[ée]j[àa]\s+(un|une|le|notre|mon))\b|:\s*(-|—|0|non)\s*$/i;
+const PIED_PORTAIL = /(1001|abc)[\s.-]*(salles|traiteurs?)|abcsalles|d[ée]sinscri|newsletter|conditions\s+g[ée]n[ée]rales|trouvez|d[ée]couvrez/i;
+function traiteurExplicite(texte) {
+  return String(texte || '').split(/\r?\n|(?<=[.!?])\s+/).some(l => MOTS_TRAITEUR.test(l) && !NEGATION.test(l) && !PIED_PORTAIL.test(l));
+}
 
-module.exports = { portailLieu, couper, aSeparer, titres, PORTAILS_LIEU };
+/* indicatif : le client n'a demandé que la salle ; le devis traiteur est un complément facultatif (Jean-Luc 2026-12-16) */
+const titres = (lieu, indicatif = false) => ({ lieu: `Location du lieu « ${lieu.nom} »`, traiteur: indicatif ? 'Devis traiteur complémentaire, à titre indicatif' : 'Proposition traiteur' });
+
+/* champagne offert avec le devis traiteur complémentaire (Jean-Luc 2026-12-16) : < 1 000 € TTC → bouteille, sinon magnum */
+const SEUIL_MAGNUM_CENTS = 100000;
+function cadeauChampagne(ttcCents) {
+  const magnum = +ttcCents >= SEUIL_MAGNUM_CENTS;
+  const nom = magnum ? 'Magnum de champagne André Diligent (1,5 L)' : 'Bouteille de champagne André Diligent (75 cl)';
+  return { magnum, texte: magnum ? 'un magnum de champagne' : 'une bouteille de champagne',
+    ligne: { designation: `🍾 ${nom} · offert${magnum ? '' : 'e'}`, detail: 'Cadeau de Magnolia Traiteur', qte: 1, unite: 'cadeau', puCents: 0, coutCents: null, tva: 20, cadeau: true } };
+}
+
+module.exports = { cadeauChampagne, SEUIL_MAGNUM_CENTS, portailLieu, traiteurExplicite, couper, aSeparer, titres, PORTAILS_LIEU };
