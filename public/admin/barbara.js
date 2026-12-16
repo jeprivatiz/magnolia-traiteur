@@ -851,7 +851,11 @@
     if (B.pause) finPause(); /* une question (puce, carte…) = la pause est finie */
     B.derniere = Date.now();
     finMorceaux(); /* une autre question : les morceaux pas encore donnés sont abandonnés */
-    var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: (m.docs && m.docs.length ? '[📎 ' + m.docs.map(function (d) { return d.nom; }).join(', ') + '] ' : '') + m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
+    /* fenêtre d'historique qui avance par paquets de 8 messages (8 à 16 messages envoyés) : le début reste identique d'une question
+       à l'autre, le serveur d'IA le relit en cache au lieu de le refacturer en entier (coût, 2026-12-16) */
+    var tous = B.msgs.filter(function (m) { return !m.erreur; });
+    var debut = tous.length <= 16 ? 0 : Math.floor((tous.length - 8) / 8) * 8;
+    var historique = tous.slice(debut).map(function (m) { return { role: m.role, texte: (m.docs && m.docs.length ? '[📎 ' + m.docs.map(function (d) { return d.nom; }).join(', ') + '] ' : '') + m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
     B.msgs.push(Object.assign({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto }, o.docs && o.docs.length ? { docs: o.docs } : {}));
     B.attente = true; redessiner(); sauver();
     var tEnvoi = Date.now(), dejaDit = '';

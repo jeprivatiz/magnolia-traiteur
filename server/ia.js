@@ -61,8 +61,17 @@ function createIa({ env = process.env, ask, chat, log = console, conso, sante } 
     /* cache gardé 1 h (et pas 5 min) pour les outils et le début du prompt : Barbara est souvent rouverte après une pause */
     const outils = (tools || []).map((t, i, L) => i === L.length - 1 ? { ...t, cache_control: { type: 'ephemeral', ttl: '1h' } } : t);
     const sys = Array.isArray(system) ? system.map(b => b.cache_control ? { ...b, cache_control: { type: 'ephemeral', ttl: '1h' } } : b) : system;
-    const msgs = (messages || []).map((m, i, L) => {
-      const blocs = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content || []).map(b => { const { cache_control, ...x } = b; return x; });
+    /* repères de cache : 4 au plus par appel (outils, prompt système, fin de la partie stable de la conversation, dernier message).
+       Un repère posé par l'appelant dans la conversation (Barbara : fin des documents + historique) est gardé s'il reste de la place. */
+    const L0 = messages || [];
+    let place = 4 - (outils.length ? 1 : 0) - (Array.isArray(sys) ? sys.filter(b => b.cache_control).length : 0) - 1;
+    const garder = new Set();
+    for (let i = L0.length - 2; i >= 0 && place > 0; i--) {
+      const c = L0[i].content;
+      if (Array.isArray(c) && c.some(b => b && b.cache_control)) { garder.add(i); place--; }
+    }
+    const msgs = L0.map((m, i, L) => {
+      const blocs = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content || []).map(b => { if (garder.has(i)) return b; const { cache_control, ...x } = b; return x; });
       if (i === L.length - 1 && blocs.length) blocs[blocs.length - 1] = { ...blocs[blocs.length - 1], cache_control: { type: 'ephemeral' } };
       return { ...m, content: blocs };
     });

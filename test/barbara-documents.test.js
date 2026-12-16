@@ -87,7 +87,8 @@ test('Barbara reçoit le document, le garde pour la conversation et propose des 
     };
     const r1 = await call('/api/admin/barbara', { method: 'POST', body: { message: 'Fais-en des tâches', documents: [up.j.id] } });
     assert.equal(r1.status, 200, JSON.stringify(r1.j));
-    const envoye = vus[0].messages[vus[0].messages.length - 1].content;
+    /* les documents sont en tête de la conversation (même place à chaque question, relus en cache), la question à la fin */
+    const envoye = vus[0].messages.flatMap(m => [].concat(m.content));
     assert.ok(Array.isArray(envoye));
     assert.match(envoye.map(b => b.text || '').join('\n'), /Document joint par la personne : « liste\.xlsx »[\s\S]*L2 : Appeler le fleuriste \| 2026-12-15[\s\S]*Fais-en des tâches/);
     assert.ok(vus[0].tools.some(t => t.name === 'proposer_taches_liste'));
@@ -104,7 +105,8 @@ test('Barbara reçoit le document, le garde pour la conversation et propose des 
     scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Le brief parle d’un cocktail.' }] });
     const r2 = await call('/api/admin/barbara', { method: 'POST', body: { message: 'Résume', historique: [{ role: 'user', texte: '[📎 liste.xlsx] Fais-en des tâches' }, { role: 'assistant', texte: 'Je les ajoute ?' }], documents: [up.j.id, pdf.j.id, img.j.id, 'doc_inconnu123'] } });
     assert.equal(r2.status, 200);
-    const blocs = vus[0].messages[vus[0].messages.length - 1].content;
+    const blocs = vus[0].messages.flatMap(m => [].concat(m.content));
+    assert.ok(vus[0].messages[0].content.some(b => b.type === 'document'), 'documents en tête de la conversation (même place à chaque question)');
     assert.ok(blocs.some(b => b.type === 'document' && b.source.media_type === 'application/pdf'));
     assert.ok(blocs.some(b => b.type === 'image' && b.source.media_type === 'image/png'));
     assert.ok(!blocs.some(b => /liste\.xlsx/.test(b.text || '') && /Appeler le fleuriste/.test(b.text || '')), 'seulement les 3 derniers documents');

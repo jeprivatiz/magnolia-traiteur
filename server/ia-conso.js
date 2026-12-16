@@ -54,9 +54,10 @@ function coutUsd(model, u = {}) {
   return u.speed === 'fast' ? usd * 2 : usd;
 }
 
-const vide = () => ({ n: 0, lu: 0, ecrit: 0, usd: 0 });
-function ajoute(t, e) { t.n += 1; t.lu += e.lu; t.ecrit += e.ecrit; t.usd = Math.round((t.usd + e.usd) * 1e6) / 1e6; return t; }
-function fusion(a, b) { return { n: a.n + b.n, lu: a.lu + b.lu, ecrit: a.ecrit + b.ecrit, usd: Math.round((a.usd + b.usd) * 1e6) / 1e6 }; }
+/* cache : jetons relus dans la mémoire d'Anthropic (20 fois moins chers) ; rapide : échanges en vitesse rapide (prix × 2) — 2026-12-16, pour voir d'où vient le coût */
+const vide = () => ({ n: 0, lu: 0, ecrit: 0, usd: 0 }); /* cache et rapide : absents des jours comptés avant le 2026-12-16 */
+function ajoute(t, e) { t.n += 1; t.lu += e.lu; t.ecrit += e.ecrit; t.cache = (t.cache || 0) + (e.cache || 0); t.rapide = (t.rapide || 0) + (e.rapide ? 1 : 0); t.usd = Math.round((t.usd + e.usd) * 1e6) / 1e6; return t; }
+function fusion(a, b) { return { n: a.n + b.n, lu: a.lu + b.lu, ecrit: a.ecrit + b.ecrit, ...(a.cache != null || b.cache != null ? { cache: (a.cache || 0) + (b.cache || 0), rapide: (a.rapide || 0) + (b.rapide || 0) } : {}), usd: Math.round((a.usd + b.usd) * 1e6) / 1e6 }; }
 
 function createConso({ store, log = console, env = process.env }) {
   const als = new AsyncLocalStorage();
@@ -73,6 +74,8 @@ function createConso({ store, log = console, env = process.env }) {
     const e = {
       lu: (usage.input_tokens || 0) + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0),
       ecrit: usage.output_tokens || 0,
+      cache: usage.cache_read_input_tokens || 0,
+      rapide: usage.speed === 'fast',
       usd: coutUsd(model, usage),
     };
     const u = quoi || usageDe(c.chemin || '');

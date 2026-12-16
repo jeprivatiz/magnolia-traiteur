@@ -1085,7 +1085,9 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       ctx.saisies = { devisId: str(saisies.devisId, 80), champs: ch };
     }
     const msgs = [];
-    for (const m of (Array.isArray(historique) ? historique : []).slice(-12)) {
+    /* coût (Jean-Luc 2026-12-16, « 45 € hier ») : l'écran envoie une fenêtre d'historique qui n'avance que par paquets de 8 messages,
+       pour que le début de la conversation reste identique d'une question à l'autre et soit relu en cache (20 fois moins cher) */
+    for (const m of (Array.isArray(historique) ? historique : []).slice(-16)) {
       const role = m?.role === 'assistant' ? 'assistant' : 'user', t = str(m?.texte, 4000);
       if (!t) continue;
       if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + t; else msgs.push({ role, content: t });
@@ -1108,8 +1110,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const docs = (Array.isArray(documents) ? documents : []).filter(d => d && !d.perdu && (d.texte != null || d.bloc));
     const perdus = (Array.isArray(documents) ? documents : []).filter(d => d && d.perdu).length;
     if (perdus) q += `\n\n[${perdus} document(s) joint(s) plus tôt ne sont plus disponibles (gardés 7 jours) : si la question les concerne, demande à la personne de les renvoyer avec le trombone 📎.]`;
-    if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
-    if (docs.length) { const der = msgs[msgs.length - 1]; der.content = [...blocsPourIa(docs), { type: 'text', text: der.content }]; }
+    /* documents joints (📎) : toujours à la même place, en tête de la conversation (et plus collés à chaque nouvelle question),
+       pour qu'ils soient relus en cache au lieu d'être repayés en entier à chaque question */
+    if (docs.length) msgs.unshift({ role: 'user', content: [...blocsPourIa(docs), { type: 'text', text: '[Documents joints à cette conversation avec le trombone 📎 : sers-t’en quand la question les concerne.]' }] });
+    /* fin de la partie qui ne change pas d'une question à l'autre (documents + historique) : repère de cache */
+    if (msgs.length) { const der = msgs[msgs.length - 1]; const blocs = typeof der.content === 'string' ? [{ type: 'text', text: der.content }] : der.content; blocs[blocs.length - 1] = { ...blocs[blocs.length - 1], cache_control: { type: 'ephemeral' } }; der.content = blocs; }
     const memo = memoR?.texte || '', equipe = (eqR?.equipe || []).map(u => u.nom);
     const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
     /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
@@ -1126,7 +1131,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
        et va lire le détail avec l'outil anciennes_conversations quand on y revient */
     const conv7 = (convR && convR.conversations) || [];
     const ligneConv = conv7.length ? `\nSujets de vos conversations des 7 derniers jours avec cette personne (le détail avec l’outil anciennes_conversations) :\n${conv7.map(c => `- ${c.jour} : ${c.titre}`).join('\n')}` : '';
-    const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + ligneEcran + ligneConv + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
+    const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }];
+    /* coût (2026-12-16) : l'heure, l'écran ouvert et les dossiers évoqués changent à chaque question ; placés dans le prompt système,
+       ils obligeaient à repayer tout l'historique à chaque question. Ils vont maintenant avec la question elle-même. */
+    const contexte = '[Contexte du moment, ajouté par le back-office]\n' + ligneHeure + ligneEcran + ligneConv + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '');
+    msgs.push({ role: 'user', content: [{ type: 'text', text: contexte }, { type: 'text', text: q }] });
     /* éclair (défaut) = Opus fiable en vitesse rapide d'Anthropic ; rapide = Sonnet ; fiable seul = Opus vitesse normale */
     /* point du matin : toutes les données sont déjà jointes, peu à réfléchir → effort bas (1ers mots plus tôt, 2026-12-13 : 7 s mesurées) */
     const rapide = viteR?.rapide === true, eclair = !rapide && viteR?.eclair !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0, premierMot = 0;

@@ -100,3 +100,31 @@ test('Barbara : vitesse rapide refusée par le compte → même réponse en vite
     assert.equal(fx.recus.filter(b => b.speed === 'fast').length, 1, 'un seul essai en rapide, puis on n’insiste plus');
   } finally { srv.close(); fx.srv.close(); }
 });
+
+/* coût (Jean-Luc 2026-12-16 : « 45 € hier, alors qu'on n'est que deux en test ») : l'heure n'est plus dans le prompt système,
+   le début de la conversation (documents + historique) garde la même forme d'une question à l'autre et porte un repère de cache,
+   4 repères au plus par appel (limite d'Anthropic). */
+test('Barbara : historique relu en cache d’une question à l’autre (heure sortie du prompt système)', async () => {
+  const fx = await fauxAnthropic();
+  const { srv, call } = await lancer(fx);
+  const sansCache = x => JSON.parse(JSON.stringify(x, (k, v) => k === 'cache_control' ? undefined : v));
+  const reperes = b => JSON.stringify(b).split('"cache_control"').length - 1;
+  try {
+    const H = [{ role: 'user', texte: 'Bonjour Barbara' }, { role: 'assistant', texte: 'Bonjour Jean-Luc.' }, { role: 'user', texte: 'Le devis Dupont ?' }, { role: 'assistant', texte: 'Il est envoyé.' }];
+    await (await call('/api/admin/barbara', { method: 'POST', body: { message: 'Et le devis Martin ?', historique: H } })).json();
+    await (await call('/api/admin/barbara', { method: 'POST', body: { message: 'Et le devis Durand ?', historique: [...H, { role: 'user', texte: 'Et le devis Martin ?' }, { role: 'assistant', texte: 'Vous n’avez aucun rendez-vous aujourd’hui.' }] } })).json();
+    assert.equal(fx.recus.length, 4);
+    const [b1, , b2] = fx.recus;
+    for (const b of fx.recus) {
+      assert.ok(reperes(b) <= 4, 'au plus 4 repères de cache : ' + reperes(b));
+      assert.doesNotMatch(JSON.stringify(b.system), /Nous sommes le|il est \d\d:\d\d/, 'l’heure n’est plus dans le prompt système');
+    }
+    /* 1re question : repère à la fin de l'historique (message 4), l'heure arrive avec la question */
+    assert.ok(b1.messages[3].content.at(-1).cache_control, 'repère à la fin de l’historique');
+    assert.match(JSON.stringify(b1.messages[4].content), /Nous sommes le[\s\S]*Et le devis Martin/);
+    /* 2e question : les 4 premiers messages sont identiques au caractère près → relus en cache */
+    assert.deepEqual(sansCache(b2.messages.slice(0, 4)), sansCache(b1.messages.slice(0, 4)));
+    assert.ok(b2.messages[5].content.at(-1).cache_control, 'nouveau repère à la fin du nouvel historique');
+    assert.deepEqual(sansCache(b2.system), sansCache(b1.system), 'prompt système identique');
+  } finally { srv.close(); fx.srv.close(); }
+});

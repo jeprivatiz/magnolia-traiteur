@@ -90,7 +90,7 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     scenario = outil('proposer_bons', { devis: String(+num.match(/\d+$/)[0]) });
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'le ' + num, ecran: '#/prepa/' + id } })).j;
     assert.equal(r.dossier?.devisId, id, JSON.stringify(retour));
-    assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : l’écran Bon de commande/);
+    assert.match(JSON.stringify(vus[vus.length - 1].messages), /Écran ouvert à côté de toi : l’écran Bon de commande/);
     /* case tapée à la main sur la page de gauche (Jean-Luc : « qu'elle détecte ce qu'on a tapé à l'écran ») : comptée comme dite */
     scenario = outil('proposer_bons', { devisId: id });
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: '[Tapé à l’écran] Départ du laboratoire : 16 h 30', ecran: '#/prepa/' + id, saisies: { devisId: id, champs: { 'horaires.depart': '16 h 30', 'contactSurPlace': 'Marcel 06 12 34 56 78' } } } })).j;
