@@ -306,3 +306,36 @@ test('Devis estimatif : le type d’événement « Cocktail » ne devient jamais
     assert.equal(z.d.devisAuto.envoye, false);
   } finally { srv.close(); }
 });
+
+/* Jean-Luc 2026-12-16 (devis libanais à 1 500 €) : « le client ne peut pas signer sans savoir ce qu'on va lui donner ».
+   Formule à choix vendue sans les choix → ce qu'elle comprend sous la ligne + bandeau « votre commercial vous rappellera… »
+   sur la page du devis et dans l'e-mail. */
+test('Formule à choix sans les choix : détail sous la ligne + bandeau « votre commercial vous rappellera »', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let tache = null;
+  const iaAsk = async p => /compose sa commande/.test(p) ? JSON.stringify({ articles: [{ slug: 'buffet-libanais-6-mezzes-1-plat', qte: 40, note: '', demande: 'buffet libanais' }], introuvables: [] }) : '{}';
+  const app = await createApp({ iaAsk, surConseil: t => { tache = t; }, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'nadia', nomFamille: 'karam', email: 'nadia@example.test', tel: '0611220000', evenement: 'Mariage', date, invites: '40', cp: '91140', budget: 'Je verrai selon le devis', page: '/', pageNom: 'Accueil', envies: [], message: 'Un buffet libanais pour 40 personnes', conseil: true, lignes: [] } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    await tache;
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const l = (await call('/api/admin/demandes')).j;
+    const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
+    assert.equal(d.devisAuto.envoye, true, JSON.stringify(d.devisAuto));
+    const v = (await call('/api/admin/devis/' + d.devisAuto.devisId)).j, dv = v.devis || v;
+    const ligne = dv.lignes.find(x => x.produit === 'buffet-libanais-6-mezzes-1-plat');
+    assert.equal(ligne.choixAFaire, true);
+    assert.match(ligne.detail, /À choisir avec vous : 6 mezzés au choix \(parmi \d+\)/);
+    const page = await (await fetch(base + '/devis/' + dv.token)).text();
+    assert.match(page, /class="devis-choix"/); assert.match(page, /Votre commercial Magnolia vous rappellera pour choisir avec vous vos entrées, plats et desserts, puis vous envoyer le devis définitif\./);
+    assert.match(page, /6 mezzés au choix/);
+    await new Promise(ok => setTimeout(ok, 200));
+    const mail = (await call('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'nadia@example.test');
+    assert.match(mail.payload.htmlContent, /Votre commercial Magnolia vous rappellera pour choisir avec vous/);
+  } finally { srv.close(); }
+});

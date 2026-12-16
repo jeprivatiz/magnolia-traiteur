@@ -31,6 +31,7 @@ const PROMOS = require('./promos');
 const SECTIONS = require('../public/js/devis-sections.js');
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
 const STRICT = require('./demande-stricte');
+const FCHOIX = require('./formule-choix');
 const { lignesVendues, estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
@@ -3893,8 +3894,10 @@ ${texteAppel}`;
   /* commande prise au téléphone → demande « Téléphone (IA) » prise en charge (visible dans Suivi client) */
   /* ce que contient la prestation, écrit sous la ligne du devis préparé par l'IA (Jean-Luc 2026-12-16 : « un plateau de fruits de mer
      à 95 € sans le détail, le client ne sait pas ce qu'il a ») : la description de la fiche, sans le gras, en 350 caractères au plus */
+  /* l'IA n'a noté aucun choix du client pour cette formule */
+  const sansChoix = (a, choix) => !String(a.note || '').trim() && !(Array.isArray(choix) ? choix.length : choix && Object.keys(choix).length);
   const compositionProduit = p => {
-    const t = String(p?.description || p?.sousPhoto || '').replace(/\*\*/g, '').replace(/^\s*[-•]\s*/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    const t = (Array.isArray(p?.description) ? p.description.join(' ') : String(p?.description || p?.sousPhoto || '')).replace(/\*\*/g, '').replace(/^\s*[-•]\s*/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').trim();
     if (t.length <= 350) return t;
     const coupe = t.slice(0, 350), fin = Math.max(coupe.lastIndexOf('. '), coupe.lastIndexOf(' ; '));
     return fin > 120 ? coupe.slice(0, fin + 1).trim() : coupe.replace(/\s+\S*$/, '') + '…';
@@ -3903,7 +3906,7 @@ ${texteAppel}`;
     /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
     const lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
       return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, unite: a.unite, qte: a.qte, prixCents: a.prixCents, supCents: 0, supplements: est.supplements,
-        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: compositionProduit(p), note: a.note, personnel: null, pack: null }; });
+        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: [compositionProduit(p), sansChoix(a, choix) ? FCHOIX.aChoisir(p) : ''].filter(Boolean).join(' '), ...(sansChoix(a, choix) && FCHOIX.aChoisir(p) ? { choixAFaire: true } : {}), note: a.note, personnel: null, pack: null }; });
     if (f.serveurs && lignes[0]) lignes[0].personnel = { nb: f.serveurs, heures: Math.max(T.personnel?.minHeures || 4, +f.heures || 0) };
     if (lignes[0] && f.vaisselle && (T.packs || []).some(x => x.id === f.vaisselle)) lignes[0].pack = { id: f.vaisselle, nb: +f.invites || lignes[0].qte };
     const km = Math.min(2000, Math.max(0, Math.round(+kmIn || 0)));
@@ -4137,7 +4140,7 @@ ${texteAppel}`;
       return `<div style="border:1px solid #e3d9c4;border-radius:10px;padding:14px 16px;margin:12px 0"><p style="margin:0 0 4px"><b>${esc(nom)}</b> · devis ${esc(d.numero)}</p><p style="margin:0 0 10px">${euros(totaux(d).ttcCents)} TTC${d.validiteJusquau ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Consulter ${plusieurs ? 'cette proposition' : 'mon devis'}</a></div>`; };
     const lieuxH = c ? lieuxMailHtml(c, { lignes: liste.flatMap(d => d.lignes || []), evenement: liste[0].evenement }) : '';
     const photosH = c ? photosMailHtml(c, liste.length === 1 || liste[0].photosDevis ? liste[0] : { ...liste[0], lignes: liste.flatMap(d => d.lignes || []) }) : '';
-    const html = `<p>Bonjour ${prenom},</p>${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
+    const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
     const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
     const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n');
     const sms = plusieurs ? `Magnolia Traiteur : vos ${liste.length} devis sont prêts. ${liste.map((d, i) => `${d.titre || 'Proposition ' + LETTRES[i]} (${euros(totaux(d).ttcCents)}) : ${SITE}/devis/${d.token}`).join(' · ')}`
@@ -4197,7 +4200,7 @@ ${texteAppel}`;
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';

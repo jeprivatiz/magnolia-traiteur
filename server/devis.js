@@ -202,7 +202,7 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       detail: [l.resume, l.note ? 'Note : ' + l.note : ''].filter(Boolean).join(' — '),
       qte: Number(l.qte) || 1, unite: l.unite || p?.unite || '',
       ...promoPu((l.prixCents ?? p?.prixCents ?? 0) + (l.supCents || 0)), coutCents: coutLigne(l, p),
-      tva: p?.tva ?? 10, produit: l.slug, ...(produitPersonnel(p) ? { personnel: true } : {}),
+      tva: p?.tva ?? 10, produit: l.slug, ...(produitPersonnel(p) ? { personnel: true } : {}), ...(l.choixAFaire ? { choixAFaire: true } : {}),
     });
     for (const x of supplementsParPart(l, p)) {
       out.push({ designation: x.ligne || 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} ${x.unite || 'part'}${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: x.unite || 'part', ...promoPu(x.puCents), coutCents: x.coutCents, tva: x.tva ?? p?.tva ?? 10, supplement: x.id });
