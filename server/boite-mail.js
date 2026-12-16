@@ -468,41 +468,76 @@ function routes(app, A, deps) {
      L'IA n'est jamais comptée comme commerciale. `suiviOpp` retient le dernier nom recopié : un changement fait à la main sur le ticket
      est gardé tant que l'opportunité ne change pas de commercial. */
   const equipier = n => { n = String(n || '').trim(); return n && !/^(site|client|IA)\b/i.test(n) ? n : ''; };
-  /* opportunité d'un ticket : la demande qu'il a créée (demandeId) ; sinon, pour une copie d'un e-mail envoyé par Magnolia
-     (alerte équipe « ✨ E-mail 1001 salles : 2 devis… », catégorie Interne, cas Jean-Luc 2026-12-16), le lien
-     « admin#/demandes/<id> » ou le numéro de devis (D-2026-0052) écrits dedans. Résultat retenu dans `oppId` ;
-     `oppCherche` = nombre de messages déjà lus sans rien trouver (on recherche seulement si un nouveau message arrive). */
-  async function oppDe(t) {
-    if (t.demandeId) return { id: t.demandeId };
-    if (t.oppId) return { id: t.oppId };
-    const nb = (t.messages || []).length;
-    if (t.oppCherche === nb) return null;
-    const txt = [t.sujet, ...(t.messages || []).filter(m => m.sens !== 'systeme').map(m => [m.sujet, m.texte, m.extrait, typeof m.html === 'string' ? m.html : ''].join(' '))].join(' ');
-    let id = (txt.match(/#\/demandes\/([\w-]{1,40})/) || [])[1] || '';
-    if (id && !(await store.get('demandes/' + id))) id = '';
-    if (!id) {
-      const nums = [...new Set(txt.match(/\bD-\d{4}-\d{2,6}\b/g) || [])];
-      if (nums.length) { const dv = (await store.list('devis')).map(x => x.data).find(x => x && nums.includes(x.numero) && x.demandeId); id = dv?.demandeId || ''; }
+  /* opportunité d'un ticket, pour TOUS les genres de tickets (Jean-Luc 2026-12-16, tickets 1121 et 1122) :
+     1) la demande que le ticket a créée (demandeId) ;
+     2) une référence écrite dans l'e-mail : lien « admin#/demandes/<id> » ou « #/devis/<id> », lien client « /devis/<jeton> »,
+        n° de devis D-2026-0052 (alertes équipe, copies des devis envoyés, transferts) ;
+     3) sinon une adresse e-mail du fil (expéditeur, destinataires, copie, fiche client reliée) = e-mail du client d'une opportunité
+        (copie d'un devis envoyé depuis Teamleader ou Gmail, sans lien vers le back-office). Plusieurs opportunités pour ce client :
+        celle dont la date d'événement est écrite dans l'e-mail, sinon la plus récente. Nos propres adresses ne comptent pas.
+     Les références écrites sont lues une fois par nouveau message (`oppRefs`) ; le rapprochement, lui, est refait à chaque lecture,
+     pour suivre une opportunité créée ou reprise après l'arrivée de l'e-mail. */
+  const MOIS_FR = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+  const p2 = n => String(n).padStart(2, '0');
+  function refsDe(t) {
+    const M = (t.messages || []).filter(m => m.sens !== 'systeme');
+    const txt = [t.sujet, ...M.map(m => [m.sujet, m.texte, m.extrait, typeof m.html === 'string' ? m.html : ''].join(' '))].join(' ');
+    const tous_ = re => [...new Set([...txt.matchAll(re)].map(x => x[1]))].slice(0, 20);
+    const nu = txt.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const dates = new Set();
+    for (const x of nu.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) dates.add(x[2] + '-' + x[3]);
+    for (const x of nu.matchAll(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.]\d{2,4})?\b/g)) if (+x[1] <= 31 && +x[2] >= 1 && +x[2] <= 12) dates.add(p2(x[2]) + '-' + p2(x[1]));
+    for (const x of nu.matchAll(new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS_FR.join('|')})`, 'g'))) dates.add(p2(MOIS_FR.indexOf(x[2]) + 1) + '-' + p2(x[1]));
+    const mails = new Set([t.clientEmail, t.de?.email, ...M.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
+    return { n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
+      nums: tous_(/\b(D-\d{4}-\d{2,6})\b/g), mails: [...mails].slice(0, 30), dates: [...dates].slice(0, 40) };
+  }
+  /* tout ce qu'il faut pour relier les tickets aux opportunités, préparé une fois par lecture de la liste */
+  let indexCache = null; /* gardé 5 s : la liste et son compteur se rechargent souvent */
+  const indexOpp = () => { if (!indexCache || Date.now() - indexCache.at > 5000) indexCache = { at: Date.now(), p: construireIndexOpp().catch(e => { indexCache = null; throw e; }) }; return indexCache.p; };
+  async function construireIndexOpp() {
+    const C = await cat.get().catch(() => ({})), R = C?.reglages || {}, c = await config();
+    const nous = new Set([lower(R.email), 'infos@magnoliatraiteur.fr', lower(env.MAIL_FROM), ...(c.boites || []).map(b => lower(b.adresse))].filter(Boolean));
+    const dem = new Map((await store.list('demandes')).map(x => x.data).filter(d => d && d.id).map(d => [d.id, d]));
+    const dvs = (await store.list('devis')).map(x => x.data).filter(d => d && d.demandeId);
+    const parNum = new Map(dvs.map(d => [d.numero, d.demandeId])), parTok = new Map(dvs.filter(d => d.token).map(d => [d.token, d.demandeId])), parId = new Map(dvs.map(d => [d.id, d.demandeId]));
+    const parMail = new Map();
+    for (const d of dem.values()) {
+      if (d.type === 'contact' || d.archive || d.classee) continue;
+      /* e-mail de la fiche client lu seulement pour les opportunités ouvertes (le fichier clients peut faire 60 000 fiches) */
+      const ecl = d.clientId ? lower((await store.get('clients/' + d.clientId))?.email) : '';
+      for (const e of new Set([lower(d.contact?.email), ecl].filter(Boolean))) { if (!parMail.has(e)) parMail.set(e, []); parMail.get(e).push(d); }
     }
-    return { id, cherche: nb };
+    return { nous, dem, parNum, parTok, parId, parMail };
+  }
+  function oppDe(t, r, I) {
+    if (t.demandeId && I.dem.has(t.demandeId)) return t.demandeId;
+    for (const id of r.ids) if (I.dem.has(id)) return id;
+    for (const k of r.dvIds) if (I.parId.has(k)) return I.parId.get(k);
+    for (const k of r.tokens) if (I.parTok.has(k)) return I.parTok.get(k);
+    for (const k of r.nums) if (I.parNum.has(k)) return I.parNum.get(k);
+    const cand = [...new Map(r.mails.filter(e => !I.nous.has(e)).flatMap(e => I.parMail.get(e) || []).map(d => [d.id, d])).values()];
+    if (!cand.length) return '';
+    const date = d => String(d.evenement?.date || '').slice(5, 10);
+    const bonne = cand.filter(d => date(d) && r.dates.includes(date(d)));
+    return ((bonne.length ? bonne : cand).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || {}).id || '';
   }
   /* écrit un petit changement sur la version la plus fraîche du ticket (jamais par-dessus une analyse en cours) */
   const retoucher = async (id, f) => { const x = await lireT(id); if (!x) return null; const n = f(x); await store.set(COL + '/' + id, n); return n; };
-  async function suiviOpportunite(t) {
+  async function suiviOpportunite(t, I) {
     if (!t || t.supprime || t.enCours) return t;
-    const o = await oppDe(t);
-    if (!o) return t;
-    if (!o.id) return (await retoucher(t.id, x => ({ ...x, oppCherche: o.cherche }))) || t;
-    if (!t.demandeId && t.oppId !== o.id) t = (await retoucher(t.id, x => ({ ...x, oppId: o.id }))) || t;
-    const d = await store.get('demandes/' + o.id);
+    const nb = (t.messages || []).filter(m => m.sens !== 'systeme').length;
+    if (t.oppRefs?.n !== nb) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
+    const id = oppDe(t, t.oppRefs, I);
+    if (id !== (t.oppId || '')) t = (await retoucher(t.id, x => ({ ...x, oppId: id }))) || t;
+    const d = id ? await store.get('demandes/' + id) : null; /* toujours la version du moment (l'index peut avoir 5 s) */
     const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';
     if (!qui || qui === (t.suiviOpp || '')) return t;
-    /* updatedAt inchangé : l'ordre de la liste ne bouge pas */
-    /* la ligne du fil (par = le commercial) arrête aussi le chronomètre du ticket : la demande est en main */
+    /* updatedAt inchangé : l'ordre de la liste ne bouge pas ; la ligne du fil (par = le commercial) arrête aussi le chronomètre */
     return (await retoucher(t.id, x => ({ ...x, responsable: qui, suiviOpp: qui, ...(x.statut === 'nouveau' ? { statut: 'en_cours' } : {}),
       messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: `${qui} a pris l’opportunité : « Suivi par » mis à jour tout seul`, par: qui }] }))) || t;
   }
-  const tous = async () => Promise.all((await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime).map(suiviOpportunite));
+  const tous = async () => { const L = (await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime); const I = await indexOpp(); return Promise.all(L.map(t => suiviOpportunite(t, I))); };
   const cherche = (t, q) => { const h = pourRecherche([t.numero, t.sujet, t.de?.nom, t.de?.email, t.clientNom, t.clientEmail, t.boite, t.responsable, t.portail, t.ia?.resume, CATEGORIES[t.categorie], ...(t.messages || []).map(m => (m.texte || '').slice(0, 3000) + ' ' + (m.de?.email || ''))].join(' ')); return q.every(w => h.includes(w)); };
   A.get('/boite', wrap(async (req, res) => {
     const c = await config(), L = await tous();
@@ -629,7 +664,7 @@ function routes(app, A, deps) {
   A.get('/boite/:id', wrap(async (req, res) => {
     if (!idOk(req.params.id)) return res.status(404).json({ error: 'Ticket introuvable.' });
     let t = await lireT(req.params.id);
-    if (t && !t.supprime) t = await suiviOpportunite(t);
+    if (t && !t.supprime) t = await suiviOpportunite(t, await indexOpp());
     if (!t || (t.supprime && !req.ctx.droits?.admin)) return res.status(404).json({ error: 'Ticket introuvable.' });
     /* ticket supprimé : l'Administrateur le lit (Équipe & activité › Supprimés), sans le marquer lu */
     if (t.supprime) return res.set('Cache-Control', 'no-store').json({ ...(await vue(t, req)), supprime: true, supprimePar: t.supprimePar || '', supprimeLe: t.supprimeLe || '' });
