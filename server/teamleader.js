@@ -16,7 +16,7 @@ const idOk = id => /^[\w-]{1,40}$/.test(String(id || ''));
 
 /* même règle que « Nouvelles opportunités › À traiter » (aTraiterSrv dans server/index.js, aTraiter dans admin.js) */
 const aTraiter = (d, devis) => d.type !== 'contact' && !d.classee && !d.priseEnCharge
-  && (d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && devis.some(x => x.demandeId === d.id && x.auto))) && !devis.some(x => x.demandeId === d.id && !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
+  && (d.remiseNouvelle || d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && devis.some(x => x.demandeId === d.id && x.auto))) && !devis.some(x => x.demandeId === d.id && !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
 /* e-mail encore ouvert dans la boîte (pas clôturé, ou avec un « ! ») */
 const ticketOuvert = t => !t.supprime && !t.archive && !t.teamleader && (t.statut !== 'cloture' || t.suspens);
 /* opportunité venue de la boîte mail (donc aussi reçue par Teamleader) */

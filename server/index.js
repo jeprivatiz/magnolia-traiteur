@@ -2519,7 +2519,7 @@ async function createApp(opts = {}) {
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && devisDe(d.id).some(x => x.auto))) && !devisDe(d.id).some(x => !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
+    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.remiseNouvelle || d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && devisDe(d.id).some(x => x.auto))) && !devisDe(d.id).some(x => !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomDe(d.commercial) || nomDe(m?.commercial); };
     const demById = new Map(demandesTous.map(d => [d.id, d]));
     const comDevis = v => nomDe(v.commercial) || (v.demandeId && demById.has(v.demandeId) ? nomDe(demById.get(v.demandeId).commercial) : '');
@@ -4761,6 +4761,26 @@ ${texteAppel}`;
     }
     audit(req.ctx, oui ? 'opportunités archivées' : 'opportunités désarchivées', 'demandes', n + ' fiche' + (n > 1 ? 's' : ''));
     res.json({ ok: true, n });
+  }));
+  /* « ↩ Remettre en Nouvelles opportunités » (Jean-Luc, 2026-12-16) : la fiche quitte « Opportunités en cours » et redevient
+     une nouvelle opportunité sans commercial. Rien n'est perdu : devis, notes, discussion et historique restent.
+     Le champ `remiseNouvelle` la garde dans « Nouvelles opportunités » jusqu'à la prochaine prise en charge. */
+  A.post('/actions/remettre-nouvelle/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get('demandes/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'demandes', req.params.id))) return res.status(404).json({ error: 'Opportunité introuvable.' });
+    if (d.type === 'contact') return res.status(400).json({ error: 'Ce message n’est pas une opportunité.' });
+    const qui = req.ctx.name || req.ctx.email || '', now = new Date().toISOString();
+    const { priseEnCharge: _p, archive: _a, classee: _c, ...suite } = d;
+    suite.remiseNouvelle = { at: now, par: qui, ancienCommercial: d.commercial || '' };
+    suite.commercial = '';
+    suite.remises = [...(d.remises || []), { at: now, par: qui, ancienCommercial: d.commercial || '' }];
+    await store.set('demandes/' + d.id, suite);
+    if (d.clientId) {
+      const c = await store.get('clients/' + d.clientId);
+      if (c) await store.set('clients/' + d.clientId, { ...c, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: `↩ Opportunité ${d.ref || ''} remise dans « Nouvelles opportunités »${d.commercial ? ` (elle était suivie par ${d.commercial})` : ''}.`, par: qui }] });
+    }
+    audit(req.ctx, 'opportunité remise en Nouvelles opportunités', 'demandes/' + d.id, d.ref || '');
+    res.json({ ok: true });
   }));
   A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
     const d = await store.get('demandes/' + req.params.id);
