@@ -13,7 +13,7 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
   const sms = [], mails = [];
   const brevo = { live: false, sendSms: async o => { sms.push(o); return { ok: true }; }, sendEmail: async o => { mails.push(o); return { ok: true }; } };
   let scenario = null, sysVu = '', premier = '';
-  const iaChat = async ({ system, messages }) => { sysVu = [].concat(system).map(b => b.text ?? b).join('\n'); premier = typeof messages[0].content === 'string' ? messages[0].content : ''; return scenario(messages); };
+  const iaChat = async ({ system, messages }) => { sysVu = [].concat(system).map(b => b.text ?? b).join('\n'); premier = [].concat(messages[0].content).map(b => b.text ?? '').join('\n'); return scenario(messages); };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat, brevo, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;

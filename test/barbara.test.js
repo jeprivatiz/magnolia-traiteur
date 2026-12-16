@@ -39,7 +39,7 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '**Bonjour.** Une nouvelle demande : Martine Dupont, mariage de 80 personnes. Je vous ouvre la demande ?' }] });
     const b = await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
     assert.equal(b.status, 200, JSON.stringify(b.j));
-    const premier = vus[0].messages[0].content;
+    const premier = [].concat(vus[0].messages[0].content).map(b => b.text ?? b).join('\n');
     assert.match(premier, /Situation du jour/);
     assert.match(premier, /Martine DUPONT/, 'la nouvelle demande est dans la situation');
     assert.match(premier, /pageAccueil/, 'état du site joint');
@@ -82,7 +82,7 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     assert.equal(p.j.propositions.length, 1);
     assert.equal(p.j.propositions[0].email, 'martine@example.test');
     assert.equal((await st.list('_outbox')).length, avant, 'aucun envoi sans confirmation');
-    assert.match(vus[vus.length - 1].system, /c_dup/, 'dossiers évoqués rappelés à Barbara');
+    assert.match(JSON.stringify(vus[vus.length - 1].messages), /c_dup/, 'dossiers évoqués rappelés à Barbara');
 
     /* 4) la personne dit oui : envoi + note dans l'historique */
     const e = await call('/api/admin/barbara/envoyer', { method: 'POST', body: { canal: 'email', clientId: 'c_dup', sujet: 'Votre mariage', texte: 'Bonjour Martine' } });
@@ -104,13 +104,13 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
     let k = vus.length;
     await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
-    assert.match(vus[k].messages[0].content, /Zoé AUTRE/, 'l’administrateur voit tout');
+    assert.match(JSON.stringify(vus[k].messages[0].content), /Zoé AUTRE/, 'l’administrateur voit tout');
     const cookieChef = cookie; cookie = '';
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'romain@magnolia.test', password: 'provisoire-123' } })).status, 200);
     k = vus.length;
     const rb = await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
     assert.equal(rb.status, 200, JSON.stringify(rb.j));
-    const vuR = vus[k].messages[0].content;
+    const vuR = JSON.stringify(vus[k].messages[0].content);
     assert.match(vuR, /Paul LEROY/, 'ses opportunités');
     assert.match(vuR, /Martine DUPONT/, 'les non attribuées');
     assert.ok(!/Zoé AUTRE|D-3/.test(vuR), 'jamais celles d’un autre commercial');

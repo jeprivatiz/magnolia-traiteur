@@ -60,7 +60,8 @@ test('Barbara : sujets des 7 derniers jours dans le prompt, outil anciennes_conv
     await S.call('/api/admin/barbara/conversations', { id: 'encours1', jour: jour(0), msgs: [{ role: 'user', texte: 'Conversation en cours' }, { role: 'assistant', texte: '…' }] });
     const r = await S.call('/api/admin/barbara', { message: 'Tu te souviens de la péniche ?', convId: 'encours1' });
     assert.equal(r.status, 200);
-    const sys = [].concat(S.vus[0].system).map(b => b.text ?? b).join('\n');
+    /* l'heure et les sujets récents vont avec la question (et plus dans le prompt système, pour le cache) */
+    const sys = [].concat(S.vus[0].system).map(b => b.text ?? b).join('\n') + JSON.stringify(S.vus[0].messages);
     assert.match(sys, /Sujets de vos conversations des 7 derniers jours/);
     assert.match(sys, /Quel est le prix de la péniche Daphné/);
     assert.doesNotMatch(sys, /Relance le client Durand/, 'plus vieille que 7 jours : seulement via l’outil');

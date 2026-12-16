@@ -1384,7 +1384,7 @@ function nomPropre(v) {
     const detail = (obj, tot) => {
       const l = Object.entries(obj).sort((a, b) => b[1].usd - a[1].usd);
       if (!l.length) return '<p class="muted sm">Rien pour cette période.</p>';
-      return `<table class="iac-t"><thead><tr><th></th><th>Échanges</th><th>Coût</th><th></th></tr></thead><tbody>${l.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbFr(v.n)}</td><td><b>${eurCourt(v.usd, t)}</b></td><td><i class="iac-barre" style="--p:${tot ? Math.max(2, Math.round(v.usd / tot * 100)) : 0}%"></i></td></tr>`).join('')}</tbody></table>`;
+      return `<table class="iac-t"><thead><tr><th></th><th>Échanges</th><th title="Part de ce que l’IA relit qui vient de sa mémoire (cache), 20 fois moins chère. Plus c’est haut, mieux c’est.">Relu en mémoire</th><th>Coût</th><th></th></tr></thead><tbody>${l.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbFr(v.n)}</td><td title="${v.rapide ? nbFr(v.rapide) + ' échange(s) en vitesse rapide (prix × 2)' : ''}">${v.lu && v.cache != null ? Math.round(v.cache / v.lu * 100) + ' %' : '—'}</td><td><b>${eurCourt(v.usd, t)}</b></td><td><i class="iac-barre" style="--p:${tot ? Math.max(2, Math.round(v.usd / tot * 100)) : 0}%"></i></td></tr>`).join('')}</tbody></table>`;
     };
     const per = IAC.per;
     const PER = [['aujourdhui', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['semaineDerniere', 'La semaine dernière'], ['mois', 'Ce mois-ci'], ['moisDernier', 'Le mois dernier'], ['tout', 'Depuis le début']];
