@@ -178,7 +178,10 @@ function catalogueCompact(c) {
 function promptProduits(fiche, texte, compact, tarifs, anciens = []) {
   return `Tu es conseiller commercial chez Magnolia Traiteur. À partir de la demande du client, compose sa commande en choisissant UNIQUEMENT des prestations de la liste ci-dessous (une ligne par prestation : identifiant | titre | rubrique | prix TTC / unité | minimum | choix possibles).
 Règles :
-- Reprends d'abord ce que le client a demandé explicitement (plats, buffets, quantités). S'il reste vague (« un buffet antillais pour 40 »), propose la formule la plus adaptée et les quantités pour ses invités.
+- RÈGLE ABSOLUE (Jean-Luc) : le devis ne contient QUE ce que le client demande. JAMAIS de devis « à tiroirs », long et cher : n'ajoute aucune entrée, salade, dessert, pâtisserie, gâteau, pièce montée, boisson, animation, autre spécialité ni aucun complément qu'il n'a pas demandé. « Un couscous pour 50 personnes » = UNE ligne de couscous (la formule la plus simple, ex. Couscous 1 viande) pour 50, rien d'autre.
+- S'il reste vague sur la formule (« un buffet antillais pour 40 »), choisis UNE formule de ce qu'il demande et les quantités pour ses invités.
+- demande : pour chaque article, les mots du client (ou la case cochée) auxquels il répond, ex. « couscous pour 50 personnes ». Un article sans demande du client n'a rien à faire dans le devis.
+- suggestions : tes autres idées utiles (entrées, desserts, boissons…), 3 identifiants de prestations au maximum, qui NE vont PAS dans le devis (on les cite seulement dans l'e-mail). Liste vide si rien.
 - Quantité : pour une prestation « par personne », mets le nombre d'invités ; pour une prestation à la pièce ou à la portion, une quantité raisonnable pour le nombre d'invités ; JAMAIS moins que le minimum indiqué.
 - Ne propose pas le personnel, la livraison ni la vaisselle (déjà gérés à part : personnel ${euro(tarifs.personnel?.heureCents || 4188)} TTC/h, livraison au km aller-retour selon le total de la commande : ${LIVR.tranches(tarifs).map(t => `${t.libelle} → ${t.prix}`).join(', ')} ; hors Île-de-France : sur consultation).
 - Si le client donne un budget, respecte-le autant que possible.
@@ -186,10 +189,10 @@ Règles :
 - note : les choix du client pour cette prestation (ex. « entrées : accras, boudins »), sinon "". Pour un plat « supplément … la part » (ex. coq roussi), écris le nombre de parts : « plats : colombo de poulet × 20, coq roussi × 20 » (le supplément est ajouté tout seul sur le devis).
 - pourquoi : raison courte en français (12 mots maximum).
 - introuvables : tout ce que le client demande EXPLICITEMENT (plat, boisson, matériel, appareil, animation, service…) et qui n'est PAS dans la liste. Ne le remplace JAMAIS par une prestation différente : écris-le simplement dans "introuvables" (ex. « appareil à raclette »). Les envies vagues (« quelque chose de festif ») n'y vont pas. Liste vide si tout est trouvé.
-${anciens.length ? `- Voici d'anciens devis de Magnolia qui ressemblent à cette demande (les signés ont plu à un client) : si l'un d'eux correspond bien, PARS DE CE DEVIS (mêmes prestations), adapte les quantités au nombre d'invités et à la demande, retire ce que le client ne veut pas, ajoute ce qu'il demande en plus. Indique son numéro dans "base" ; sinon "base" vaut "".
+${anciens.length ? `- Voici d'anciens devis de Magnolia qui ressemblent à cette demande (les signés ont plu à un client) : si l'un d'eux correspond bien, PARS DE CE DEVIS mais garde SEULEMENT ses prestations qui répondent à la demande du client (jamais le reste), adapte les quantités au nombre d'invités, ajoute ce qu'il demande en plus. Indique son numéro dans "base" ; sinon "base" vaut "".
 Anciens devis proches :
 ${anciens.map(a => `${a.numero} (${a.statut}${a.modele ? ', modèle' : ''}${a.type ? ', ' + a.type : ''}${a.invites ? ', ' + a.invites + ' invités' : ''}) : ${a.lignes.map(l => l.slug + ' × ' + l.qte).join(', ')}`).join('\n')}
-` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":""}],"introuvables":[]} (20 articles maximum).
+` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":"","demande":""}],"introuvables":[],"suggestions":[]} (20 articles maximum).
 
 Client : ${JSON.stringify(fiche)}
 
@@ -204,6 +207,14 @@ ${compact.texte}`;
 function introuvables(rep) {
   const l = Array.isArray(rep?.introuvables) ? rep.introuvables : [];
   return [...new Set(l.map(x => str(typeof x === 'string' ? x : x?.nom || x?.titre || '', 80)).filter(Boolean))].slice(0, 10);
+}
+
+/* idées de l'IA hors devis (réponse de promptProduits) → titres de prestations visibles du catalogue, jamais un texte inventé ;
+   elles vont dans l'e-mail, jamais dans le devis (Jean-Luc 2026-12-16, D-2026-0055) */
+function suggestions(rep, visibles, exclus = []) {
+  const ok = new Map(visibles.map(p => [p.slug, p])), non = new Set(exclus);
+  const l = Array.isArray(rep?.suggestions) ? rep.suggestions : [];
+  return [...new Set(l.map(x => str(typeof x === 'string' ? x : x?.slug, 160)).filter(x => ok.has(x) && !non.has(x)))].slice(0, 3).map(x => ok.get(x).titre);
 }
 
 /* fiche lue par l'IA → valeurs propres et sûres */
@@ -226,7 +237,7 @@ function nettoyerArticles(liste, c, visibles) {
     const p = ok.get(str(x?.slug, 160)); if (!p || vus.has(p.slug)) return null; vus.add(p.slug);
     const min = Math.max(1, +p.min || 1);
     return { slug: p.slug, titre: p.titre, rubrique: c.rubriques.find(r => r.slug === p.rubrique)?.nom || '', unite: p.unite || '', prixCents: p.prixCents ?? null, min,
-      qte: Math.max(min, Math.min(100000, Math.round(+x.qte || min))), note: str(x.note, 300), pourquoi: str(x.pourquoi, 140), photo: p.photos?.[0]?.src || '' };
+      qte: Math.max(min, Math.min(100000, Math.round(+x.qte || min))), note: str(x.note, 300), pourquoi: str(x.pourquoi, 140), demande: str(x.demande, 160), photo: p.photos?.[0]?.src || '' };
   }).filter(Boolean).slice(0, 25);
 }
 
@@ -359,4 +370,4 @@ function nettoyerEmail(j, site = '') {
   return { objet: str(j?.objet, 120), titre: str(j?.titre, 120), corps: str(j?.corps, 6000).replace(/\r/g, ''), bouton: { texte: str(b.texte, 40), lien: /^https?:\/\//.test(lien) || lien.startsWith('/') ? lien : site + '/contact' } };
 }
 
-module.exports = { introuvables, erreurIa, promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
+module.exports = { introuvables, suggestions, erreurIa, promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
