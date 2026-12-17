@@ -155,3 +155,45 @@ test('raison « pas d’e-mail du client » retirée de la ligne rouge quand l�
   /* seule raison : la ligne ne garde que le début */
   assert.equal(EP2.raisonsPropres({ raison: 'Devis préparé, pas envoyé : pas d’e-mail du client dans le message' }).raison, 'Devis préparé, pas envoyé');
 });
+
+test('Péniche Notre-Dame passée à 200 personnes : raison de capacité retirée, devis d’Achille envoyé au client', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-nd-'));
+  const { createApp } = require('../server/index');
+  const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
+  const iaAsk = async p => /Tu tries la boîte mail/.test(p) ? JSON.stringify({ categorie: 'devis', resume: 'Péniche', portail: 'ABC Salles', aRepondre: true, client: { prenom: 'achille', nom: 'de curel', email: '' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 150 }, lieu: 'Péniche Notre-Dame de Paris', prestations: '' }) : JSON.stringify({ articles: [] });
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  const client = app => { const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+    const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+    return { srv, call }; };
+  let app = await createApp({ env, iaAsk, noTimers: true, log });
+  let { srv, call } = client(app), tid;
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get(), nd = c.lieux.find(l => l.slug === 'peniche-notre-dame-de-paris');
+    assert.ok(nd, 'lieu présent'); 
+    const v = (await call('/api/admin/lieux/' + nd.slug)).j;
+    await call('/api/admin/lieux/' + nd.slug, { method: 'PUT', body: { ...v, prixTexte: '3 000 €', capacite: 140, statut: 'visible' } });
+    const cle = (await call('/api/admin/boite/reglages')).j.url.split('/').pop();
+    await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false, essai: false } });
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<nd@abc.test>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'infos@magnoliatraiteur.fr' }], Subject: 'Nouvelle demande de réservation - La Péniche de Notre Dame de Paris', RawTextBody: ABC.replace('client.essai@exemple.test', 'achille.nd@exemple.test') }] } });
+    let L; for (let i = 0; i < 100; i++) { L = (await call('/api/admin/boite-non-recus')).j; if (L.liste?.length) break; await new Promise(r => setTimeout(r, 50)); }
+    assert.equal(L.liste.length, 1); tid = L.liste[0].ticketId;
+    assert.equal(L.liste[0].envoyable, false);
+    assert.match(L.liste[0].raisons.join(' '), /150 invités pour « (La )?Péniche Notre-Dame de Paris » \(140 personnes maximum\)/);
+    assert.doesNotMatch(L.liste[0].raisons.join(' '), /pas d.e-mail/, 'adresse trouvée dès la réception');
+    await app.locals.store.delete('_migr/capaciteNotreDame200'); await app.locals.store.flush?.();
+  } finally { srv.close(); }
+  app = await createApp({ env, iaAsk, noTimers: true, log });
+  ({ srv, call } = client(app));
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    assert.equal((await app.locals.catalogue.get()).lieux.find(l => l.slug === 'peniche-notre-dame-de-paris').capacite, 200);
+    const mig = await app.locals.store.get('_migr/capaciteNotreDame200');
+    assert.equal(mig.envoye?.a, 'achille.nd@exemple.test', JSON.stringify(mig));
+    const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.nd@exemple.test'));
+    assert.equal(mails.length, 1);
+    const t = await app.locals.store.get('tickets/' + tid);
+    assert.doesNotMatch(t.raison || '', /invités pour/);
+  } finally { srv.close(); }
+});
