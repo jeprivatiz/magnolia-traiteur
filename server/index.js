@@ -4835,8 +4835,9 @@ ${texteAppel}`;
       texte = `📨 Devis ${devis[0].numero} envoyé au client ${cl.email}${canaux.includes('sms') ? ' (e-mail + SMS)' : ''} par ${par}.`;
     }
     const t2 = await store.get('tickets/' + t.id);
-    await store.set('tickets/' + t.id, { ...t2, suspens: false, raison: '', statut: 'attente', updatedAt: now, ia: { ...t2.ia, devis: { ...t2.ia.devis, renvoye: { par, at: now, a: cl.email } } },
-      messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte }] });
+    /* devis parti au client = e-mail clôturé tout seul (Jean-Luc 2026-12-17), il revient si le client répond */
+    await store.set('tickets/' + t.id, { ...t2, suspens: false, raison: '', statut: 'cloture', updatedAt: now, ia: { ...t2.ia, devis: { ...t2.ia.devis, renvoye: { par, at: now, a: cl.email } } },
+      messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte: texte + ' ' + BM.CLOTURE_AUTO }] });
     if (r.demandeId) { const dm = await store.get('demandes/' + r.demandeId); if (dm) await store.set('demandes/' + dm.id, { ...dm, devisAuto: { ...(dm.devisAuto || {}), renvoye: { par, at: now, a: cl.email } } }); }
     return { texte, a: cl.email };
   }
@@ -8635,6 +8636,24 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/rappelsStatuer1', { at: now, archives, laisses });
       console.log(`[demarrage] rappels « en attente d'être statuée » archivés : ${archives.join(', ') || 'aucun'}`);
     } catch (e) { console.error('[demarrage] rappels à statuer', e); }
+  }
+  /* Clôture des e-mails déjà traités (Jean-Luc, 2026-12-17 : « ouiiiii ») : e-mails de la boîte dont le devis est VRAIMENT parti au client
+     (envoi de l'IA hors essai, ou « 📨 Envoyer au client ») et restés « En attente du client » → clôturés UNE fois. Jamais supprimés,
+     toujours reliés à l'opportunité ; rien n'est envoyé ; un e-mail avec « ! », en mode essai ou où le client a réécrit reste ouvert. */
+  if (!(await store.get('_migr/clotureDevisEnvoyes1'))) {
+    try {
+      const now = new Date().toISOString(), clotures = [];
+      for (const { id, data: t } of await store.list('tickets')) {
+        if (!t || t.supprime || t.archive || t.suspens || t.statut !== 'attente') continue;
+        const r = t.ia?.devis;
+        if (!r || !((r.envoye && !r.essai) || r.renvoye)) continue;
+        await store.set('tickets/' + id, { ...t, statut: 'cloture', updatedAt: now,
+          messages: [...(t.messages || []), { id: 'clot1', at: now, sens: 'systeme', texte: '✅ Devis déjà parti au client : ' + BM.CLOTURE_AUTO }] });
+        clotures.push(t.numero || id);
+      }
+      await store.set('_migr/clotureDevisEnvoyes1', { at: now, clotures });
+      console.log(`[demarrage] e-mails clôturés (devis parti au client) : ${clotures.join(', ') || 'aucun'}`);
+    } catch (e) { console.error('[demarrage] clôture devis envoyés', e); }
   }
   /* Relances 1001 Salles « Vous avez un nouveau message » (Jean-Luc, 2026-12-17 : « oui je veux bien » = archivées aussi) : celles déjà
      reçues et clôturées sont archivées UNE fois. Rien d'autre n'est touché, rien n'est envoyé ; fil où l'équipe a écrit ou relié à une
