@@ -5770,7 +5770,7 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli">${voir === 'todo' && !msg && tlOn ? `<label class="da-selc" title="Sélectionner"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>` : ''}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}</div>${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
+          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
           ${c.tel ? `<div class="qs-li">📞 <a href="tel:${esc(tel(c.tel))}">${esc(c.tel)}</a></div>` : ''}
@@ -5985,6 +5985,17 @@ function nomPropre(v) {
   const tlOpp = (d, main) => tlPastille(main ? main.tl : d?.tl);
   /* demande 1001 Salles / ABC Salles sans lieu reconnu (Jean-Luc 2026-12-16) : aucun devis fait, à traiter à la main */
   const lieuIntrouvableTag = d => { const p = d.lieuIntrouvable; return `<div class="or-tag or-pb"><span>📍 Nom du lieu introuvable · ${esc(p.portail)}</span><small>${p.nomLu ? 'Lieu lu dans l’e-mail : « ' + esc(p.nomLu) + ' », pas dans nos lieux' : 'Aucun nom de lieu trouvé dans la demande (il devrait toujours y être)'} · aucun devis fait · ouvrir l’e-mail</small></div>`; };
+  /* lieux tout en haut des cartes d'opportunités (Jean-Luc, 2026-12-17) : « Lieu choisi par le client » (calculé par le serveur, lieuxChoisis)
+     et « Lieu envoyé » = lieux des devis déjà envoyés (lieuxNoms, comme la carte du lieu sur le devis) : le commercial le voit sans ouvrir la fiche */
+  function lieuxOppHtml(d, dvL) {
+    const k = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const uniq = a => a.filter((x, i) => x && a.findIndex(y => k(y) === k(x)) === i);
+    const ch = uniq(d?.lieuxChoisis || []);
+    const env = uniq((dvL || []).filter(v => v.demandeId === d.id && ((v.statut && v.statut !== 'brouillon') || v.envoyeLe)).flatMap(v => v.lieuxNoms || []));
+    if (!ch.length && !env.length) return '';
+    const bloc = (cls, ico, lib, L) => `<div class="op-lieu ${cls}" title="${esc(lib)} : ${esc(L.join(', '))}"><small>${ico} ${lib}</small><b>${L.map(esc).join(' · ')}</b></div>`;
+    return `<div class="op-lieux">${ch.length ? bloc('op-ch', '📍', ch.length > 1 ? 'Lieux choisis par le client' : 'Lieu choisi par le client', ch) : ''}${env.length ? bloc('op-env', '📨', env.length > 1 ? 'Lieux envoyés' : 'Lieu envoyé', env) : ''}</div>`;
+  }
   function origineTag(d) { return d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineTag0(d); }
   function origineTag0(d) {
     if (!d || d.type === 'contact') return '';
@@ -6302,7 +6313,7 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(o.d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}</div>${badge(o)}
+          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
           ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.tel ? `<div class="qs-li">📞 ${esc(c.tel)}</div>` : c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
