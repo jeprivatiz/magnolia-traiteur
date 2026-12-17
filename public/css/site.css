@@ -3224,3 +3224,6 @@ html.cons-ouvert { overflow: hidden; }
   .ent-form .env-obl > div { gap: 6px; }
   .ent-form .env-obl .cons-env span { padding: 6px 11px; font-size: .8rem; }
 }
+/* « Besoin d'un traiteur ? −10 % » : bandeau de l'offre dans la fenêtre Demander un devis (lien de l'e-mail d'un lieu 1001/ABC Salles) */
+.cons-offre { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #f6ecd6; border: 1px solid #e0c48f; color: #3b2f17; font-size: .92rem; line-height: 1.45; }
+.cons-envies.cons-manque { outline: 2px solid #a2312b; outline-offset: 6px; border-radius: 8px; }
