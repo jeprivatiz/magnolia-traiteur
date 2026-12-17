@@ -5912,6 +5912,16 @@ function nomPropre(v) {
     /* clic sur un lien de l'e-mail (Jean-Luc, 2026-12-17) : avant, le cadre partait vers la page du client et restait blanc.
        « Consulter mon devis » montre maintenant ici le devis tel qu'il a été envoyé (copie figée de cet envoi, sans compter
        une visite du client) ; les autres liens s'ouvrent dans un nouvel onglet. Le cadre n'exécute aucun script. */
+    /* e-mails en page complète (<!doctype html>…, gabarit MRL.cadre : devis envoyés seuls) : restaient blancs dans le cadre chez
+       Jean-Luc (2026-12-17), alors que les e-mails sans en-tête (« Vos 2 devis ») s'affichaient. On montre le même contenu
+       sans l'enveloppe : le corps de l'e-mail, avec le style de son <body>, comme les e-mails qui s'affichent bien. */
+    const enFragment = h => {
+      if (!/<html[\s>]|<body[\s>]|<!doctype/i.test(h)) return h;
+      try {
+        const doc = new DOMParser().parseFromString(h, 'text/html'), st = doc.body.getAttribute('style') || '';
+        return `<div style="${esc(st)}">${doc.body.innerHTML}</div>`;
+      } catch { return h; }
+    };
     const devisDuLien = (href, at) => {
       const tok = (String(href).match(/\/devis\/([\w-]{8,})/) || [])[1], d = tok && r.devis.find(x => x.token === tok);
       if (!d) return null;
@@ -5938,7 +5948,7 @@ function nomPropre(v) {
       /* « Fermer l’aperçu » dans la page du devis : retour à l'e-mail */
       const retour = e => { if (!md.isConnected) return removeEventListener('message', retour); if (e.origin === location.origin && e.data === 'mg-fermer-apercu' && e.source === dv?.querySelector('iframe').contentWindow) { dv.hidden = true; f.hidden = false; } };
       addEventListener('message', retour);
-      f.srcdoc = m.html || `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`;
+      f.srcdoc = m.html ? enFragment(m.html) : `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`;
     });
     md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
   }
