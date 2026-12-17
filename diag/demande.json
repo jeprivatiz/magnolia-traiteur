@@ -1,8 +1,0 @@
-{
- "nonce": "mxrgy4sb694f0fb7",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA0HAEQ4QjUsvZNXQUEgko\nTrxwjzLoQq1ttlUnSyWsFOeJkeYmGULxzGIfCqL8vyTufQqWBdc3DwZ+NvKFV8DC\nsAyxIL5qvvJLQOyCId/NPSKAMn1kfxbUDW4fuxu3MtlG/zDnlhn49GhRX2cbTmtt\nOaCKT7MdLt9rF+uC40v9Bnql6j9xBRTT+wpwmCiSaUVLkyvnh3COQP36SEE9qGft\nWDa5pOSUVPhhuvTT3VSQLeypv4Mm4vO2bjwdvXx6inXTPdZRRuxORH2mSPl84CCP\nhAUjYkDavXYv5KyVBo399AinYZE5Yewuw55UIzocxYp3mabQdDJBwlBjDjFZkDt2\n2ZoGEpFzafeB35FofKMUnn6+/60Pd0ca/bi87cKuchbw2Dt+ryic+Ge3LbIvD/U6\nDf3YtKT25LBKTtm8cnoTg5aAwTZM9NOr45gSgKfeJj6kUmXaegeL3xtUlb/68T7T\nWSKOMaYOaWUJo52Z1EmdhlkcKWv7oajsPG8nNZXWgwsf4Z+Ita/WWfDrlwPHWIdu\ncUCck+OLsSudiaWURf7AmjMuRsKGcUdHeovjvJ6Xu/GpsZwYgrgJX1egAGpgVnUp\nwxdGFhJRYCBexO9yMSwDYkABdypp7wam3GuiEXY/wQmqHT3unCYcF6tiPSVSIHFL\nuWxGzHfebLD4RY4cxuUCffcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "cherche:devis:Bihan",
-  "cherche:demandes:Bihan"
- ]
-}
