@@ -2200,6 +2200,41 @@ async function createApp(opts = {}) {
     await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
     res.json({ ok: true });
   }));
+  /* « Rappelez-moi » → la demande est aussi une OPPORTUNITÉ (Jean-Luc, 2026-12-17 : la bande rouge apparaissait sur le tableau de bord
+     mais rien dans les opportunités quand le devis avait été fait à la main, sans demande du site).
+     - devis sans opportunité : une opportunité est créée et reliée au devis ; « Opportunités en cours » au nom du commercial du devis,
+       ou « Nouvelles opportunités » si le devis n'a pas de commercial ;
+     - opportunité archivée ou classée : elle ressort ; pas encore prise en charge : elle remonte dans « Nouvelles opportunités ». */
+  async function opportuniteDuRappel(devisId) {
+    const d = await store.get('devis/' + devisId);
+    const r = (d?.rappels || []).find(x => !x.traiteLe);
+    if (!d || !r) return null;
+    const marque = { at: r.at, par: 'le client', rappel: true, devis: d.numero || '' };
+    const ex = d.demandeId ? await store.get('demandes/' + d.demandeId) : null;
+    if (ex) {
+      if (ex.type === 'contact' || ex.statut === 'refuse') return ex.id;
+      const { archive: _a, classee: _c, ...suite } = ex;
+      if (!ex.priseEnCharge) suite.remiseNouvelle = marque;
+      if (ex.archive || ex.classee || !ex.priseEnCharge) await store.set('demandes/' + ex.id, suite);
+      return ex.id;
+    }
+    const cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
+    const com = equipier(d.commercial?.nom || '');
+    const id = 'd_' + rid(8), ref = await prochainNumero(store, 'demande'), ev = d.evenement || {};
+    const demande = {
+      id, ref, type: 'devis', source: 'Devis · 📞 Rappelez-moi', clientId: d.clientId || null,
+      contact: { nom: nomPropre(cl?.nom || d.clientNom || '') || 'Client', email: cl?.email || '', tel: cl?.tel || '', societe: cl?.societe || '' },
+      evenement: { type: ev.type || '', date: ev.date || '', invites: +ev.invites || 0, cp: ev.cp || '', ville: ev.ville || '', adresse: ev.adresse || '', horaire: ev.horaire || '' },
+      lignes: [], sousTotalCents: 0, totalEstimeCents: totaux(d).ttcCents,
+      message: `📞 Le client demande à être rappelé suite à son devis ${d.numero || ''}.`, statut: 'devis_envoye',
+      historique: [{ at: r.at, statut: 'devis_envoye', par: 'client' }], createdAt: r.at, commercial: com,
+      ...(com ? { priseEnCharge: { at: r.at, par: com, quoi: 'devis fait par ' + com } } : { remiseNouvelle: marque }),
+    };
+    await store.set('demandes/' + id, demande);
+    const frais = await store.get('devis/' + d.id);
+    if (frais && !frais.demandeId) await store.set('devis/' + d.id, { ...frais, demandeId: id });
+    return id;
+  }
   /* « 📞 Rappelez-moi » sur la page du devis (Jean-Luc, 2026-12-08) : demande gardée sur le devis (rappels[]), bandeau rouge clignotant
      « Le client demande à être rappelé » dans le back-office jusqu'au « ✔ Rappelé », et alerte au commercial du devis (e-mail + SMS) */
   app.post('/api/devis/:token/rappel', sameSite, json, wrap(async (req, res) => {
@@ -2214,6 +2249,7 @@ async function createApp(opts = {}) {
     const now = new Date().toISOString();
     await store.set('devis/' + d.id, { ...d, rappels: [...(d.rappels || []), { at: now, nom }] });
     if (cl) await store.set('clients/' + cl.id, { ...cl, derniereActivite: now });
+    await opportuniteDuRappel(d.id).catch(e => console.error('[rappel] opportunité', e));
     const com = await commercialDuDevis(d);
     const t = totaux(d), lien = `${SITE}/admin#/clients/${d.clientId || ''}`;
     const sujet = `📞 ${nom} demande à être rappelé(e) suite au devis ${d.numero}`;
@@ -3555,6 +3591,7 @@ ${texteAppel}`;
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; const ajouts = [...new Set((Array.isArray(P.ajouts) ? P.ajouts : []).map(x => s(x, 600)).filter(DP.bonne))].slice(0, 30); data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (ajouts.length) data.photosDevis.ajouts = ajouts; if (!data.photosDevis.masque && !data.photosDevis.choix.length && !ajouts.length) delete data.photosDevis; } /* + photos téléchargées pour ce devis (ajouts, 2026-12-08) */ /* photos sous le devis (2026-12-02) */
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
+      if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
     if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; } /* « 📦 Archiver » : changé seulement par son bouton */
@@ -5290,6 +5327,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     return n;
   }
   app.locals.rappelsRdv = rappelsRdv;
+  app.locals.opportuniteDuRappel = opportuniteDuRappel;
 
   /* ---------- anniversaires des clients : rappel sur le tableau de bord et dans l'agenda, message de vœux par e-mail ou SMS ---------- */
   function prochainAnniv(naissance, ref = new Date()) {
@@ -8432,6 +8470,14 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
+  /* demandes de rappel déjà en attente sur un devis sans opportunité (Mczillen, D-2026-0065) : opportunité créée une fois (Jean-Luc, 2026-12-17) */
+  if (!(await store.get('_migr/rappelsOpp1'))) {
+    try {
+      let n = 0;
+      for (const x of await store.list('devis')) { const d = x.data; if (d && (d.rappels || []).some(r => !r.traiteLe)) { await opportuniteDuRappel(d.id); n++; } }
+      await store.set('_migr/rappelsOpp1', { at: new Date().toISOString(), n });
+    } catch (e) { console.error('[demarrage] rappels → opportunités', e); }
+  }
   if (!(await store.get('_migr/triPrix1'))) {
     try {
       const { RUB_PRIX } = require('./catalogue'); let n = 0;
