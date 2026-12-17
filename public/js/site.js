@@ -1417,8 +1417,9 @@
     document.addEventListener('click', e => { if (e.target.closest?.('[data-conseil-ouvrir]')) { e.preventDefault(); ouvrir(); } else if (e.target.closest?.('[data-conseil-fermer]')) fermer(); });
     consDlg.addEventListener('click', e => { if (e.target === consDlg) fermer(); }); /* clic à côté de la fenêtre */
     consDlg.addEventListener('close', () => document.documentElement.classList.remove('cons-ouvert'));
-    if (location.hash === '#demander-un-devis') ouvrir();
-    consForm.addEventListener('input', e => e.target.classList?.remove('cons-manque'));
+    /* lien « Demander mon devis traiteur −10 % » de l'e-mail d'un lieu (1001/ABC Salles) : fenêtre déjà remplie, ouverte d'office */
+    if (location.hash === '#demander-un-devis' || consDlg.hasAttribute('data-conseil-auto')) ouvrir();
+    consForm.addEventListener('input', e => { e.target.classList?.remove('cons-manque'); if (e.target.name === 'envies' || e.target.name === 'message') $('.cons-envies', consForm)?.classList.remove('cons-manque'); });
     consForm.addEventListener('submit', async e => {
       e.preventDefault();
       $$('.cons-manque', consForm).forEach(x => x.classList.remove('cons-manque'));
@@ -1429,6 +1430,14 @@
         if (m) m.textContent = libs.length ? 'Merci d’indiquer ' + (libs.length > 1 ? libs.slice(0, -1).join(', ') + ' et ' + libs.at(-1) : libs[0]) + '.' : 'Merci de vérifier les cases en rouge.';
         (manque[0] || consForm.querySelector(':invalid'))?.focus();
         if (!manque.length) consForm.reportValidity();
+        return;
+      }
+      /* jamais de demande vide (Jean-Luc 2026-12-17) : au moins une case cochée, ou quelques mots sur ce qu'il veut */
+      if (!new FormData(consForm).getAll('envies').length && String(consForm.message?.value || '').trim().length < 15) {
+        const fs = $('.cons-envies', consForm), m = $('[data-cons-err]', consForm);
+        fs?.classList.add('cons-manque');
+        if (m) m.textContent = 'Dites-nous ce que vous souhaitez : cochez au moins une case (cocktail, buffet, gâteau…) ou écrivez-le en quelques mots. C’est ce qui nous permet de vous envoyer un vrai devis.';
+        fs?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         return;
       }
       const btn = $('[data-send]', consForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';

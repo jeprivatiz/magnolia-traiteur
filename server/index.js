@@ -20,6 +20,7 @@ const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
 const LSIM = require('./lieux-similaires');
+const OTS = require('./offre-traiteur-salle'); /* « Besoin d'un traiteur ? −10 % » dans l'e-mail du lieu 1001/ABC Salles (Jean-Luc 2026-12-17) */
 const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
 const LOPP = require('./lieux-opportunite'); /* lieux en haut des cartes d'opportunités */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
@@ -1822,7 +1823,14 @@ async function createApp(opts = {}) {
     const budgetC = (conseil || choixPage) && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
     const enviesC = conseil || choixPage ? [...new Set((Array.isArray(b.envies) ? b.envies : [b.envies]).map(x => views.ENVIES_ANCIENNES[x] || x).filter(x => (conseil ? views.ENVIES_CONSEIL : views.ENVIES_FORMULAIRES).includes(x)))] : [];
     /* demande vide = impossible de faire un devis (R-2026-0076, 2026-12-16) : au moins une envie cochée, ou un message qui dit ce qu'il veut */
-    if (choixPage && !enviesC.length && s(b.message, 3000).length < 15) return res.status(400).json({ error: 'Dites-nous ce que vous souhaitez : cochez au moins une case (buffet, cocktail, gâteau…). C’est ce qui nous permet de vous envoyer un vrai premier devis.', envies: true });
+    /* « Demander un devis » aussi (Jean-Luc 2026-12-17, offre traiteur −10 % des lieux 1001/ABC Salles) : jamais de demande vide */
+    if ((choixPage || conseil) && !enviesC.length && s(b.message, 3000).length < 15) return res.status(400).json({ error: 'Dites-nous ce que vous souhaitez : cochez au moins une case (buffet, cocktail, gâteau…). C’est ce qui nous permet de vous envoyer un vrai premier devis.', envies: true });
+    /* offre « −10 % sur le traiteur » du lien de l'e-mail d'un lieu (1001/ABC Salles) : vérifiée sur le devis du lieu, encore valable */
+    let offreT = null;
+    if (conseil && /^[\w-]{8,80}$/.test(s(b.offre, 80))) {
+      const dl = await devisParToken(s(b.offre, 80));
+      if (dl && OTS.valide(dl.offreTraiteur)) offreT = { ...dl.offreTraiteur, devisLieu: dl.id, numeroLieu: dl.numero };
+    }
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv && !conseil) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture || p?.bientot); /* « bientôt disponible » : pas encore commandable */
@@ -1950,7 +1958,7 @@ async function createApp(opts = {}) {
       ...(cadeauR ? { cadeau: cadeauR } : {}),
       ...(offreR && (remiseR || livR || cadeauR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
-      ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
+      ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, ...(offreT ? { offreTraiteur: offreT } : {}), message: [offreT ? `🎁 Offre traiteur −${offreT.pct} % (lieu « ${offreT.lieu} » réservé via ${offreT.numeroLieu}, valable jusqu’au ${dateFr(offreT.jusqu)})` : '', enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
       ...(choixPage ? { budget: budgetC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
       createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : conseil ? 'Site · Demander un devis' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
@@ -3618,6 +3626,7 @@ ${texteAppel}`;
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; const ajouts = [...new Set((Array.isArray(P.ajouts) ? P.ajouts : []).map(x => s(x, 600)).filter(DP.bonne))].slice(0, 30); data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (ajouts.length) data.photosDevis.ajouts = ajouts; if (!data.photosDevis.masque && !data.photosDevis.choix.length && !ajouts.length) delete data.photosDevis; } /* + photos téléchargées pour ce devis (ajouts, 2026-12-08) */ /* photos sous le devis (2026-12-02) */
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
+      if (before?.offreTraiteur) data.offreTraiteur = before.offreTraiteur; else delete data.offreTraiteur; /* « Besoin d'un traiteur ? −10 % » : posé par la boîte mail */
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
@@ -4198,6 +4207,13 @@ ${texteAppel}`;
       : `<tr><td width="64%" rowspan="2" valign="top" style="padding-right:6px">${im(L[0], 286)}</td><td width="36%" valign="top" style="padding-bottom:6px">${im(L[1], 140)}</td></tr><tr><td width="36%" valign="top">${L[2] ? im(L[2], 140) : ''}</td></tr>`;
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background:#f6f1e8;border:1px solid #d9c6a2;border-radius:6px;border-collapse:separate"><tr><td style="padding:10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${photos}</table></td></tr><tr><td style="padding:2px 16px 14px">${cap}</td></tr></table>`;
   }
+  /* « Besoin d'un traiteur ? −10 % » (Jean-Luc 2026-12-17) : devis du lieu 1001/ABC Salles qui porte l'offre, tant qu'elle est valable */
+  function offreTraiteurMail(c, liste) {
+    const d = liste.find(x => OTS.valide(x?.offreTraiteur));
+    if (!d) return { html: '', texte: '' };
+    const o = { token: d.token, site: SITE, note: c.reglages?.avisGoogle?.note || '4,9', nbAvis: views.nbAvisSite(c) };
+    return { html: OTS.html(d.offreTraiteur, o), texte: OTS.texte(d.offreTraiteur, o) };
+  }
   function messageDevis(cl, liste, msg, R, c = null) {
     const prenom = esc(cl.prenom || prenomDe(cl.nom));
     const plusieurs = liste.length > 1, ev = liste[0].evenement || {};
@@ -4208,9 +4224,10 @@ ${texteAppel}`;
     const photosH = c ? photosMailHtml(c, liste.length === 1 || liste[0].photosDevis ? liste[0] : { ...liste[0], lignes: liste.flatMap(d => d.lignes || []) }) : '';
     /* « Ces lieux pourraient aussi vous plaire » (Jean-Luc 2026-12-17) : lieux du même genre, moins chers, gardés sur le devis du lieu */
     const simL = c ? LSIM.duDevis(c, liste) : [];
-    const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}${LSIM.html(simL, SITE)}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
+    const offre = c ? offreTraiteurMail(c, liste) : { html: '', texte: '' };
+    const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}${offre.html}${LSIM.html(simL, SITE)}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
     const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
-    const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n') + LSIM.texte(simL, SITE);
+    const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n') + offre.texte + LSIM.texte(simL, SITE);
     const sms = plusieurs ? `Magnolia Traiteur : vos ${liste.length} devis sont prêts. ${liste.map((d, i) => `${d.titre || 'Proposition ' + LETTRES[i]} (${euros(totaux(d).ttcCents)}) : ${SITE}/devis/${d.token}`).join(' · ')}`
       : `Magnolia Traiteur : votre devis ${liste[0].numero} (${euros(totaux(liste[0]).ttcCents)} TTC) est prêt. Consultez-le en ligne : ${SITE}/devis/${liste[0].token}`;
     return { sujet, html, text, sms };
@@ -4268,8 +4285,8 @@ ${texteAppel}`;
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
-      text: `Votre devis ${d.numero} : ${lien}` + LSIM.texte(LSIM.duDevis(c, [d]), SITE) });
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
     const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
@@ -4568,8 +4585,10 @@ ${texteAppel}`;
       return { demandeId: demande.id, ref: demande.ref, clientId, clientNom: cl?.nom || '', envoye: false, raisons: [raison], lieuIntrouvable: true };
     }
     /* prestations demandées : l'IA compose la commande dans le catalogue (comme « Devis avec l'IA ») */
-    const indicatif = salleSeule && !!lieu;
-    const prestations = indicatif ? promptIndicatif(f, texte) : an.prestations;
+    /* le devis traiteur complémentaire « à titre indicatif » (PR #1473) est REMPLACÉ (Jean-Luc 2026-12-17, « le pavé −10 % seul ») par le pavé
+       « Besoin d'un traiteur ? −10 % » de l'e-mail du lieu : le client choisit lui-même ce qu'il veut. Salle seule → aucune prestation chiffrée. */
+    const indicatif = false;
+    const prestations = salleSeule ? '' : an.prestations;
     let articles = [], manquants = [];
     if (prestations) {
       const compact = IA.catalogueCompact(c);
@@ -4609,7 +4628,9 @@ ${texteAppel}`;
     /* 1001 Salles / ABC Salles (Jean-Luc 2026-12-17) : 2 ou 3 lieux du même genre, assez grands et moins chers, montrés dans l'e-mail
        (« Ces lieux pourraient aussi vous plaire »), gardés sur le devis du lieu ; jamais de devis en plus */
     const similaires = portailSalle && lieu ? LSIM.choisir(c.lieux, lieu, { invites: f.invites, exclure: rmp ? [rmp.de] : [] }).map(l => l.slug) : [];
-    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now, ...(similaires.length ? { similaires } : {}),
+    /* « Besoin d'un traiteur ? −10 % » (Jean-Luc 2026-12-17) : posé sur le devis du lieu, montré dans l'e-mail */
+    const offreTraiteur = portailSalle && lieu ? OTS.poser({ lieu, dateEvt: f.date, now }) : null;
+    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now, ...(similaires.length ? { similaires } : {}), ...(offreTraiteur ? { offreTraiteur } : {}),
       ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + (indicatif ? ' Nous joignons aussi, à titre indicatif, un devis traiteur complémentaire, au cas où vous auriez besoin d’un traiteur.' : ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.') } : {}) });
     let dv = await store.get('devis/' + devisId), dv2 = null;
     if (sep) {
@@ -4726,7 +4747,7 @@ ${texteAppel}`;
       const precochees = new Set(views.enviesDePage(demande.pageOrigine?.chemin || ''));
       const cochees = envies.filter(x => !precochees.has(x)), parPage = envies.filter(x => precochees.has(x));
       /* le message enregistré commence par « Envies : … » et « Budget : … » (repris à part ci-dessus) : on garde ses vrais mots */
-      const sesMots = String(demande.message || '').split('\n').filter(l => !/^(Envies|Budget) : /.test(l)).join('\n').trim();
+      const sesMots = String(demande.message || '').split('\n').filter(l => !/^(Envies|Budget) : |^🎁 Offre traiteur/.test(l)).join('\n').trim();
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site (contexte seulement).` : '',
         sesMots ? 'Message du client (c’est SA demande) : ' + sesMots : '',
         cochees.length ? 'Cases que le client a cochées lui-même : ' + cochees.join(', ') + '.' + (cochees.some(x => views.ENVIES_IA[x]) ? ' (' + cochees.filter(x => views.ENVIES_IA[x]).map(x => views.ENVIES_IA[x]).join(' ; ') + ')' : '') : '',
@@ -4735,7 +4756,7 @@ ${texteAppel}`;
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
         'Devis estimatif : mets SEULEMENT ce que le client demande dans son message, dans ses choix sur le site ou dans les cases qu’il a cochées lui-même (une seule prestation, la plus simple, par case). Si son message nomme un plat (ex. « un couscous »), le devis contient ce plat et RIEN d’autre. Tes autres idées vont dans "suggestions", jamais dans "articles".'].filter(Boolean).join('\n');
-      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: String(demande.message || '').split('\n').filter(l => !/^🎁 Offre traiteur/.test(l)).join('\n') }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       const tous = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
       /* garde-fou : une ligne que l'IA ne rattache à aucune demande du client n'entre pas dans le devis, elle devient une idée de l'e-mail */
       /* garde-fou du serveur (server/demande-stricte.js) : seulement ce que le client a vraiment demandé ; le reste devient une idée de l'e-mail */
@@ -4760,9 +4781,13 @@ ${texteAppel}`;
     let lignes = d.lignes || [];
     if (!articles.length && serveurs) { const h = Math.max(T.personnel?.minHeures || 4, 4); lignes.push({ designation: T.personnel?.label || 'Personnel de service', detail: `${serveurs} pers. × ${h} h`, qte: serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
+    /* « −10 % sur le traiteur » promis dans l'e-mail du lieu 1001/ABC Salles (Jean-Luc 2026-12-17) : appliqué ligne par ligne
+       (jamais sur la livraison ni le personnel), annoncé dans la présentation du devis */
+    const offreT = OTS.valide(demande.offreTraiteur) ? demande.offreTraiteur : null;
+    if (offreT) lignes = OTS.appliquer(lignes, offreT.pct);
     const sansAdresse = articles.length > 0 && !(km > 0) && !LIVR.horsZone(e.cp);
     if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
-    await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now });
+    await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now, ...(offreT ? { offreTraiteur: { pct: offreT.pct, lieu: offreT.lieu, devisLieu: offreT.devisLieu, applique: true }, intro: d.intro + ` Comme promis, ${OTS.phrase(offreT)} : ils sont déjà déduits sur chaque ligne de ce devis.` } : {}) });
     const dv = await store.get('devis/' + devisId);
     const r = [...controleMarge(dv)];
     if (!lignesVendues(dv.lignes).length) r.push(SANS_PRESTATION);
@@ -4772,7 +4797,7 @@ ${texteAppel}`;
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(ct.tel ? ['sms'] : [])], ia: true,
       /* le SEUL e-mail du client (Jean-Luc, 2026-12-16) : il reprend l'essentiel de l'ancien accusé de réception et le met à l'aise :
          une première proposition, retravaillée avec lui, on le rappelle (pas une commande en ligne) */
-      message: `Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
+      message: `Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. ${offreT ? ` Vos ${offreT.pct} % de réduction sur le traiteur sont déjà appliqués.` : ''} Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
     audit(IA_CTX, 'devis estimatif envoyé (Demander un devis)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], conseil: true, estimatif: true } });
     await prevenir(`✨ Devis estimatif ${dv.numero} envoyé par l’IA à ${ct.nom} : à rappeler`, `<p>L’IA a préparé le devis estimatif <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé au client, par e-mail${ct.tel ? ' et SMS' : ''}.</p><p><b>${demande.conseil ? 'Le client veut être conseillé : merci' : 'Merci'} de le rappeler</b> pour ajuster son devis.</p><p><a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
@@ -8958,6 +8983,23 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   const apercu = req => 'apercu' in req.query && (req.ctx.role === 'manager' || req.ctx.role === 'collab');
   const bandeauApercu = (html, masque) => html.replace(/(<body[^>]*>)/, `$1<div class="apercu-bo" role="status"><span><b>Aperçu de l’équipe</b> · ${masque ? `cette page est <em>masquée</em> : les clients ne la voient pas encore` : 'voici la page telle que vos clients la voient'}</span><button type="button" onclick="window.close()">Fermer l’aperçu</button></div>`);
   app.get('/', page((c, req) => views.home(c, req)));
+  /* « Demander mon devis traiteur −10 % » (e-mail du devis d'un lieu 1001/ABC Salles, Jean-Luc 2026-12-17) : l'accueil, avec la fenêtre
+     « Demander un devis » ouverte et déjà remplie (prénom, nom, téléphone, e-mail, événement, date, invités, code postal du lieu).
+     Offre expirée : la fenêtre reste remplie, sans la réduction. Jamais indexée (données du client). */
+  app.get('/traiteur-salle/:token', page(async (c, req, res, next) => {
+    if (!/^[\w-]{8,80}$/.test(req.params.token)) return next();
+    const d = await devisParToken(req.params.token);
+    if (!d || !d.offreTraiteur) return next();
+    const cl = (d.clientId && await store.get('clients/' + d.clientId)) || {};
+    const w = String(cl.nom || '').trim().split(/\s+/).filter(Boolean);
+    let i = w.findIndex((x, k) => k >= 1 && /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR')); if (i < 1) i = Math.min(1, w.length);
+    const e = d.evenement || {}, o = d.offreTraiteur, demain = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const prefill = { prenom: cl.prenom || w.slice(0, i).join(' '), nomFamille: cl.nomFamille || w.slice(i).join(' '), tel: cl.tel || '', email: cl.email || '',
+      evenement: e.type || '', date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && e.date >= demain ? e.date : '', invites: +e.invites > 0 ? String(e.invites) : '', cp: o.cp || '' };
+    res.set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'no-store');
+    req.conseilSalle = { prefill, offre: OTS.valide(o) ? { token: req.params.token, pct: o.pct, jusqu: o.jusqu, lieu: o.lieu } : null };
+    return views.home(c, req);
+  }));
   app.get('/boutique', page((c, req, res) => {
     /* plusieurs univers choisis dans le pavé de recherche de l'accueil : /boutique?u=carte-magnolia,douceurs */
     const choix = String(req.query.u || '').split(',').map(x => x.trim()).filter(Boolean);

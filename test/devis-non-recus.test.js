@@ -57,10 +57,10 @@ test('Boîte mail : devis ABC Salles préparé (réponse auto coupée) → list�
     for (let i = 0; i < 100; i++) { L = (await call('/api/admin/boite-non-recus')).j.liste; if (L?.length) break; await new Promise(r => setTimeout(r, 50)); }
     assert.equal(L.length, 1, JSON.stringify(L));
     assert.equal(L[0].cas, 'bloque'); assert.equal(L[0].envoyable, true, JSON.stringify(L[0]));
-    assert.equal(L[0].devis.length, 2, 'lieu + traiteur indicatif');
+    assert.equal(L[0].devis.length, 1, 'le lieu seul (plus de devis traiteur indicatif, 2026-12-17)');
     const r = await call(`/api/admin/boite-non-recus/${L[0].ticketId}/envoyer`, { method: 'POST', body: {} });
     assert.equal(r.status, 200, JSON.stringify(r.j)); assert.equal(r.j.a, 'claire@client.test');
-    const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /Vos 2 devis/.test(o.payload.subject) && !/ESSAI/.test(o.payload.subject));
+    const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /Votre devis/.test(o.payload.subject) && !/ESSAI/.test(o.payload.subject));
     assert.equal(mails.length, 1);
     assert.equal((await call('/api/admin/boite-non-recus')).j.liste.length, 0, 'plus dans la liste une fois envoyé');
     assert.equal((await call(`/api/admin/boite-non-recus/${L[0].ticketId}/envoyer`, { method: 'POST', body: {} })).status, 409, 'pas deux fois');

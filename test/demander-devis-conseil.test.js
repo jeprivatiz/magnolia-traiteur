@@ -301,9 +301,9 @@ test('Devis estimatif : le type d’événement « Cocktail » ne devient jamais
     }
     assert.match(prompt, /TYPE d'événement .* n'est JAMAIS un produit/);
     assert.match(prompt, /"typeEvenement_PAS_un_produit":"Cocktail"/);
-    /* rien coché, rien écrit : pas de devis (le type « Cocktail » seul ne suffit pas) */
-    const z = await essai(({ cocktail }) => [cocktail], { page: '/', pageNom: 'Accueil', envies: [] });
-    assert.equal(z.d.devisAuto.envoye, false);
+    /* rien coché, rien écrit : la demande est refusée (Jean-Luc 2026-12-17 : jamais de demande vide, le type « Cocktail » seul ne suffit pas) */
+    const z = await call('/api/demandes', { method: 'POST', body: { prenom: 'jean', nomFamille: 'luc', email: 'jl@example.test', tel: '0658226969', evenement: 'Cocktail', date, invites: '56', cp: '94140', conseil: true, lignes: [], message: '', page: '/', envies: [] } });
+    assert.equal(z.status, 400); assert.match(z.j.error, /cochez au moins une case/);
   } finally { srv.close(); }
 });
 

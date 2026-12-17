@@ -284,7 +284,7 @@ ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir
 </footer>
 ${path === '/' ? '' : `<button type="button" class="retour" data-retour aria-label="Revenir à la page précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Page précédente</span></button>`}
 ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" class="partage" data-partage aria-label="Partager cette page">${icon.share}<span>Partager</span></button>`}
-${avecConseil ? conseilModal(c, { page: path, nom: conseil?.nom || '', evenement: conseil?.evenement || '' }) : ''}
+${avecConseil ? conseilModal(c, { page: path, nom: conseil?.nom || '', evenement: conseil?.evenement || '', prefill: conseil?.prefill || null, offre: conseil?.offre || null }) : ''}
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 <script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs), packs: (R.tarifs?.packs || []).map(({ coutCents, ...pk }) => pk) /* prix d'achat des packs jamais côté client */ }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
@@ -558,25 +558,29 @@ const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="bt
 /* « Vous ne trouvez pas ? » + Demander un devis : accueil, fenêtre Rechercher, page de résultats (Jean-Luc 2026-12-10) ;
    sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
 const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
-function conseilModal(c, { page = '', nom = '', evenement = '' } = {}) {
+/* prefill : formulaire déjà rempli (lien « Demander mon devis traiteur −10 % » de l'e-mail d'un lieu 1001/ABC Salles, Jean-Luc 2026-12-17) ;
+   offre : { token, pct, jusqu, lieu } → bandeau doré + champ caché, la fenêtre s'ouvre toute seule */
+function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, offre = null } = {}) {
   const R = c.reglages, tel = (R.telephone || '').replace(/\s/g, '');
   const evts = R.evenements || [];
-  return `<dialog class="cons" data-conseil aria-labelledby="cons-t"><div class="cons-in">
+  const P = prefill || {}, v = k => P[k] ? ` value="${esc(P[k])}"` : '';
+  if (P.evenement && evts.includes(P.evenement)) evenement = P.evenement;
+  return `<dialog class="cons" data-conseil aria-labelledby="cons-t"${prefill ? ' data-conseil-auto' : ''}><div class="cons-in">
   <button type="button" class="cons-x" data-conseil-fermer aria-label="Fermer">×</button>
-  <div class="cons-h"><p class="eyebrow">Être conseillé</p><h2 id="cons-t">Demander un devis</h2><p>Plusieurs prestations, une grande réception, ou simplement envie d’en parler ? Dites-nous ce qui vous ferait plaisir : vous recevez tout de suite un devis estimatif par e-mail, puis un commercial Magnolia vous contacte pour l’ajuster avec vous.</p></div>
+  <div class="cons-h"><p class="eyebrow">Être conseillé</p><h2 id="cons-t">Demander un devis</h2><p>Plusieurs prestations, une grande réception, ou simplement envie d’en parler ? Dites-nous ce qui vous ferait plaisir : vous recevez tout de suite un devis estimatif par e-mail, puis un commercial Magnolia vous contacte pour l’ajuster avec vous.</p>${offre ? `<p class="cons-offre">🎁 <b>−${esc(offre.pct)} % sur votre traiteur</b>${offre.lieu ? ` pour votre réception à « ${esc(offre.lieu)} »` : ''}, jusqu’au ${esc(new Date(offre.jusqu + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }))}. Vos coordonnées sont déjà remplies : cochez ce qui vous fait envie, la réduction sera appliquée sur votre devis.</p>` : ''}</div>
   <form class="card-form cons-f" data-conseil-form novalidate>
-    <div class="f2 cons-2"><label>Prénom <i class="obl">*</i><input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2 data-lib="votre prénom"></label><label>Nom <i class="obl">*</i><input name="nomFamille" data-lib="votre nom" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">
-    <div class="f2"><label>Téléphone <i class="obl">*</i><input type="tel" name="tel" required autocomplete="tel" data-lib="votre téléphone"></label><label>E-mail <i class="obl">*</i><input type="email" name="email" required autocomplete="email" data-lib="un e-mail valide"></label></div>
-    <div class="f2 cons-2"><label>Type d’événement <i class="obl">*</i><select name="evenement" required data-lib="le type d’événement"><option value="">Choisissez…</option>${evts.map(e => `<option${e === evenement ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Date <i class="obl">*</i><input type="date" name="date" required data-lib="la date"></label></div>
-    <div class="f2 cons-2"><label>Invités <i class="obl">*</i><input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre d’invités" data-lib="le nombre d’invités"></label><label>Code postal du lieu <i class="obl">*</i><input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015" autocomplete="postal-code" required data-lib="le code postal du lieu (5 chiffres)" title="Code postal à 5 chiffres, pour calculer les frais de livraison"></label></div>
+    <div class="f2 cons-2"><label>Prénom <i class="obl">*</i><input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2 data-lib="votre prénom"${v('prenom')}></label><label>Nom <i class="obl">*</i><input name="nomFamille" data-lib="votre nom" required maxlength="60" autocomplete="family-name" data-nom2${v('nomFamille')}></label></div><input type="hidden" name="nom">
+    <div class="f2"><label>Téléphone <i class="obl">*</i><input type="tel" name="tel" required autocomplete="tel" data-lib="votre téléphone"${v('tel')}></label><label>E-mail <i class="obl">*</i><input type="email" name="email" required autocomplete="email" data-lib="un e-mail valide"${v('email')}></label></div>
+    <div class="f2 cons-2"><label>Type d’événement <i class="obl">*</i><select name="evenement" required data-lib="le type d’événement"><option value="">Choisissez…</option>${evts.map(e => `<option${e === evenement ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Date <i class="obl">*</i><input type="date" name="date" required data-lib="la date"${v('date')}></label></div>
+    <div class="f2 cons-2"><label>Invités <i class="obl">*</i><input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre d’invités" data-lib="le nombre d’invités"${v('invites')}></label><label>Code postal du lieu <i class="obl">*</i><input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015" autocomplete="postal-code" required data-lib="le code postal du lieu (5 chiffres)" title="Code postal à 5 chiffres, pour calculer les frais de livraison"${v('cp')}></label></div>
     <div class="cons-projet"><span class="cons-projet-t">Dites-nous en quelques mots ce que vous souhaitez<button type="button" class="mic cons-mic" data-dictee data-cible="message" aria-label="Dicter ce que vous souhaitez">${icon.mic}<span>Dicter</span></button></span><small>Écrivez ou dictez : c’est ce qui nous sert à préparer votre premier devis estimatif.</small><small class="cons-aide" data-dictee-aide hidden>🎤 Touchez le micro du clavier (en bas, à droite de la barre d’espace), puis parlez.</small><textarea name="message" id="cons-msg" aria-label="Dites-nous en quelques mots ce que vous souhaitez" rows="4" maxlength="3000" placeholder="${esc(nom ? `Ex. : ${nom.toLowerCase().startsWith('buffet') ? 'un ' + nom.toLowerCase() : nom} pour 60 invités, avec des serveurs et les boissons.` : 'Ex. : mariage de 120 invités, cocktail puis buffet, serveurs, DJ et boissons.')}"></textarea></div>
     <label>Budget<select name="budget">${BUDGETS_CONSEIL.map(b => `<option${b === 'Je verrai selon le devis' ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     <fieldset class="cons-envies"><legend>Ce qui vous ferait plaisir <small class="muted">(plusieurs choix possibles)</small></legend><div>${ENVIES_CONSEIL.map(e => `<label class="cons-env"><input type="checkbox" name="envies" value="${esc(e)}"${enviesDePage(page).includes(e) ? ' checked' : ''}><span>${esc(e)}</span></label>`).join('')}</div></fieldset>
-    <input type="hidden" name="page" value="${esc(page)}"><input type="hidden" name="pageNom" value="${esc(nom)}">
+    <input type="hidden" name="page" value="${esc(page)}"><input type="hidden" name="pageNom" value="${esc(nom)}">${offre ? `<input type="hidden" name="offre" value="${esc(offre.token)}">` : ''}
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
-    <button class="btn btn-vert wide" data-send>Recevoir mon devis estimatif</button>
+    <button class="btn btn-vert wide" data-send>${offre ? `Recevoir mon devis traiteur −${esc(offre.pct)} %` : 'Recevoir mon devis estimatif'}</button>
     <p class="cons-tel">Ou appelez-nous : <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
   </form></div></dialog>`;
 }
@@ -683,7 +687,7 @@ ${require('./blog-pages').encart(c)}
 ${avisBloc(c)}
 <section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>`;
   const schema = { '@context': 'https://schema.org', '@type': 'Caterer', '@id': '#magnolia', name: R.nom, telephone: R.telephone, email: R.email, address: { '@type': 'PostalAddress', streetAddress: '15 rue de Norvège', postalCode: '91140', addressLocality: 'Villebon-sur-Yvette', addressCountry: 'FR' }, areaServed: 'Île-de-France', aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.9', reviewCount: 800 } };
-  return layout(c, { body, schema, bodyClass: noel ? 'home fetes' : 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
+  return layout(c, { body, schema, bodyClass: noel ? 'home fetes' : 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>`, ...(req?.conseilSalle ? { conseil: req.conseilSalle } : {}) });
 }
 
 /* Grand bandeau photo en haut des pages d'arrivée (publicité Google Ads) : photo ou vidéo, titre, texte, boutons, ligne de confiance.
@@ -2954,7 +2958,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
-  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
+  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, nbAvisSite, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,

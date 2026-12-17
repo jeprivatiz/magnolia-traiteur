@@ -96,23 +96,17 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     const d3 = (await call('/api/admin/devis/' + t2.ia.devis.devisId)).j;
     assert.equal(d3.tl, 'TL');
 
-    /* ABC Salles, « une salle pour un cocktail » sans demander de traiteur (Jean-Luc 2026-12-16) : devis du lieu + devis traiteur
-       COMPLÉMENTAIRE à titre indicatif, avec le champagne offert ; pastille L partout */
+    /* ABC Salles, « une salle pour un cocktail » sans demander de traiteur : devis du LIEU seul (Jean-Luc 2026-12-17 : plus de devis traiteur
+       indicatif, remplacé par le pavé « Besoin d'un traiteur ? −10 % » de l'e-mail) ; pastille L */
     portail = 'ABC Salles'; email = 'mael@client.test'; phrase = 'Nous cherchons une salle pour organiser un cocktail dansant.';
     const t3 = await recevoir('c3', cle);
-    assert.ok(t3.ia.devis.separes, JSON.stringify(t3.ia.devis));
-    const d4 = (await call('/api/admin/devis/' + t3.ia.devis.devisId)).j, d5 = (await call('/api/admin/devis/' + t3.ia.devis.devis2Id)).j;
-    assert.deepEqual(d4.lignes.filter(l => l.type !== 'titre' && !l.note).map(l => l.produit), ['lieu-' + tito.slug], 'devis 1 = le lieu seul');
-    assert.equal(d5.titre, 'Devis traiteur complémentaire, à titre indicatif');
-    assert.equal(d5.indicatif, true);
-    assert.match(d5.intro, /à titre indicatif/); assert.match(d5.intro, /nous vous offrons (une bouteille|un magnum) de champagne/);
-    const cad = d5.lignes.find(l => l.cadeau);
-    assert.ok(cad && /champagne/i.test(cad.designation) && /offert/.test(cad.designation) && cad.puCents === 0, JSON.stringify(d5.lignes));
-    assert.equal(d4.tl, 'L'); assert.equal(d5.tl, 'L', 'jamais T pour une demande ABC Salles');
+    assert.ok(!t3.ia.devis.separes && !t3.ia.devis.devis2Id, JSON.stringify(t3.ia.devis));
+    const d4 = (await call('/api/admin/devis/' + t3.ia.devis.devisId)).j;
+    assert.deepEqual(d4.lignes.filter(l => l.type !== 'titre' && !l.note).map(l => l.produit), ['lieu-' + tito.slug], 'le lieu seul');
+    assert.equal(d4.tl, 'L'); assert.equal(d4.offreTraiteur?.pct, 10);
     const dm = (await call('/api/admin/demandes/' + d4.demandeId)).j;
     assert.equal(dm.tl, 'L');
-    const mail3 = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && /Vos 2 devis/.test(o.payload.subject)).pop();
-    assert.match(mail3.payload.htmlContent, /simplement à titre indicatif, un devis traiteur complémentaire/);
+    assert.ok(!(await app.locals.store.list('devis')).some(x => x.data?.demandeId === d4.demandeId && x.data.id !== d4.id), 'aucun devis traiteur');
 
     /* ABC Salles sans lieu reconnu : AUCUN devis, « Nom du lieu introuvable » sur la demande */
     lieuLu = 'Château inconnu';
