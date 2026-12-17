@@ -386,7 +386,8 @@ function routes(app, A, deps) {
     const boite = (boites.find(b => [...a, ...cc].includes(lower(b.adresse))) || boites.find(b => rcpt.some(r => r.split('@')[0] === localDe(b.adresse))) || boites.find(b => b.principale) || {}).adresse || a[0] || '';
     const sujet = str(item.Subject, 300) || '(sans objet)';
     const html = String(item.RawHtmlBody || '').slice(0, 400000);
-    const texte = str(item.RawTextBody || htmlVersTexte(html), 60000);
+    /* blancs resserrés AVANT la coupe à 60 000 caractères : un texte de portail plein de lignes vides perdait sa fin (les coordonnées) */
+    const texte = str(texteNet(item.RawTextBody) || htmlVersTexte(html), 60000);
     const at = (() => { const d = Date.parse(item.SentAtDate || ''); return Number.isNaN(d) ? new Date().toISOString() : new Date(d).toISOString(); })();
     const refs = [...ids(item.InReplyTo), ...ids(entete(item, 'References'))];
     let t = null;
