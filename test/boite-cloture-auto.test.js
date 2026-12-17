@@ -70,6 +70,21 @@ test('boîte mail : devis parti au client → clôturé, réponse du client → 
     assert.equal(t1.suspens, true);
     assert.ok((await call('/api/admin/boite')).j.liste.some(x => x.id === t1.id), 'de retour dans la boîte');
 
+    /* 2 bis) copie de notre alerte équipe (« Interne ») reliée à l'opportunité : archivée toute seule, une seule fois */
+    const now0 = new Date().toISOString();
+    await app.locals.store.set('tickets/t_alerte', { id: 't_alerte', numero: 950, createdAt: now0, updatedAt: now0, statut: 'nouveau', categorie: 'interne', sujet: 'Magnolia : nouvelle demande',
+      messages: [{ id: 'z', at: now0, sens: 'entrant', de: { email: 'infos@magnoliatraiteur.fr' }, texte: 'L’IA a envoyé le devis. Ouvrir la demande : https://site/admin#/demandes/' + t1.demandeId }] });
+    await app.locals.store.set('tickets/t_alerte2', { id: 't_alerte2', numero: 951, createdAt: now0, updatedAt: now0, statut: 'nouveau', categorie: 'interne', sujet: 'Magnolia : autre alerte', messages: [{ id: 'z', at: now0, sens: 'entrant', texte: 'Alerte sans opportunité' }] });
+    await new Promise(r => setTimeout(r, 5100)); /* index des opportunités gardé 5 s */
+    L = (await call('/api/admin/boite')).j;
+    assert.ok(!L.liste.some(x => x.id === 't_alerte'), 'alerte reliée à l’opportunité : sortie de la boîte');
+    assert.ok(L.liste.some(x => x.id === 't_alerte2'), 'alerte sans opportunité : reste');
+    let al = await app.locals.store.get('tickets/t_alerte');
+    assert.equal(al.archive, true); assert.ok(al.archiveAuto); assert.ok(al.messages.some(m => m.texte === BM.ARCHIVE_INTERNE));
+    assert.ok((await call('/api/admin/boite?seg=archives')).j.liste.some(x => x.id === 't_alerte'));
+    await call('/api/admin/boite/t_alerte/action', { method: 'POST', body: { quoi: 'desarchiver' } });
+    assert.ok((await call('/api/admin/boite')).j.liste.some(x => x.id === 't_alerte'), 'désarchivée à la main : elle reste');
+
     /* 3) reprise : anciens e-mails « En attente du client » */
     const st = app.locals.store, now = new Date().toISOString();
     const base0 = { createdAt: now, updatedAt: now, sujet: 'x', categorie: 'devis', messages: [{ id: 'a', at: now, sens: 'entrant', texte: 'x' }] };
