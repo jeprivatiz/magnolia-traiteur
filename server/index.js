@@ -18,6 +18,7 @@ const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
 const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
+const LOPP = require('./lieux-opportunite'); /* lieux en haut des cartes d'opportunités */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
@@ -3367,8 +3368,13 @@ ${texteAppel}`;
     const cT = await cat.get(), trouverT = slug => cT.bySlug.get(slug);
     const tlDe = d => SECTIONS.typeDevis(coll === 'devis' ? d : { lignes: (d.lignes || []).map(l => ({ ...l, produit: l.slug, designation: l.titre })), evenement: d.evenement }, trouverT, cT.lieux);
     /* demande de lieu 1001 Salles / ABC Salles : toujours « L », jamais « T », même avec le devis traiteur indicatif joint (Jean-Luc 2026-12-16) */
+    /* lieux en haut des cartes d'opportunités (Jean-Luc, 2026-12-17) : « Lieu choisi par le client » (demandes) et lieux de chaque devis (« Lieu envoyé ») */
+    const trouverL = nom => require('./boite-mail').trouverLieu(cT.lieux, nom);
+    const dvParDem = new Map();
+    if (coll === 'demandes') for (const { data: v } of await store.list('devis')) if (v?.demandeId) { if (!dvParDem.has(v.demandeId)) dvParDem.set(v.demandeId, []); dvParDem.get(v.demandeId).push(v); }
+    const lieuxDe = d => { try { return coll === 'demandes' ? { lieuxChoisis: LOPP.lieuxChoisis(d, dvParDem.get(d.id) || [], cT.lieux || [], trouverL) } : { lieuxNoms: views.lieuxDuDevis(cT, d).map(l => l.nom) }; } catch { return {}; } };
     return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId));
-      return { ...d, tl: DSEP.portailLieu(canalAuto) ? 'L' : tlDe(d), canalAuto,
+      return { ...d, ...lieuxDe(d), tl: DSEP.portailLieu(canalAuto) ? 'L' : tlDe(d), canalAuto,
         provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }; });
   }
   A.get('/sources', wrap(async (req, res) => {
@@ -3957,6 +3963,7 @@ ${texteAppel}`;
     const demande = {
       id, ref, type: 'devis', source: source || 'Téléphone (IA)', ...(canalIa ? { canal: canalIa } : {}), clientId, contact: { nom, email: f.email, tel: f.tel, societe: f.societe },
       evenement: { type: f.type, date: f.date, invites: +f.invites || 0, cp: f.cp, ville: f.ville, adresse: f.adresse, horaire: f.horaire },
+      ...(f.lieu ? { lieuDemande: s(f.lieu, 160) } : {}), /* lieu demandé par le client (« Lieu choisi par le client » sur les cartes) */
       livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC,
       message: [f.notes, (intro || 'Commande préparée avec l’IA à partir de : ') + s(texte, 6000)].filter(Boolean).join('\n\n'), statut: 'demande',
