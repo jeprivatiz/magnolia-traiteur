@@ -7546,9 +7546,9 @@ function nomPropre(v) {
         ? `<tr class="t obs${i === lignes.length - 1 ? ' obs-bas' : ''}" data-i="${i}"><td class="h" title="Déplacer">⋮⋮</td><td colspan="9"><span class="obs-l">💬 Observation <small>sans prix · jamais dans la marge · ${String(l.designation || '').trim() ? 'visible par le client' : 'laissée vide : rien n’apparaît sur le devis du client'}</small></span><textarea data-f="designation" rows="2" placeholder="Ex. : une seule personne de service prise au lieu des 2 recommandées · Caution à prévoir à la livraison du matériel">${esc(l.designation)}</textarea></td><td><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`
         : l.type === 'titre'
         ? `<tr class="t" data-i="${i}"><td class="h">⋮⋮</td><td colspan="9"><input data-f="designation" value="${esc(l.designation)}" placeholder="Titre de section"></td><td><button type="button" class="x" data-del>×</button></td></tr>`
-        : `<tr data-i="${i}" class="${l.coutCents && l.puCents < l.coutCents ? 'neg' : ''}"><td class="h c-h" title="Déplacer">⋮⋮</td><td class="c-des"><input data-f="designation" value="${esc(l.designation)}"><input data-f="detail" class="sub" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)"></td>
+        : `<tr data-i="${i}" class="${l.coutCents && l.puCents < l.coutCents && !(l.remisePct >= 100) ? 'neg' : ''}"><td class="h c-h" title="Déplacer">⋮⋮</td><td class="c-des"><input data-f="designation" value="${esc(l.designation)}"><input data-f="detail" class="sub" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)"></td>
            <td class="c-qte" data-l="Qté"><input data-f="qte" class="num" value="${esc(l.qte)}" inputmode="decimal"></td><td class="c-un" data-l="Unité"><select data-f="unite">${[...new Set([l.unite, ...UNITES])].map(u => `<option${u === l.unite ? ' selected' : ''}>${esc(u || '')}</option>`).join('')}</select></td>
-           <td class="c-pu" data-l="PU TTC"><input data-f="puCents" class="num" value="${fromCents(l.puBaseCents ?? l.puCents)}" inputmode="decimal"></td><td class="rem" data-l="Remise"><span class="remi"><input data-f="remisePct" class="num pct" value="${l.remisePct ? String(l.remisePct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal" aria-label="Remise en %"> %</span>${l.remisePct ? `<small>= ${euros(l.puCents)}</small>` : ''}</td><td class="mg" data-l="Marge 🔒">${margeCase(l)}</td><td class="c-ach" data-l="Achat HT 🔒"><input data-f="coutCents" class="num${l.coutCents == null && +l.qte ? ' manq' : ''}" value="${fromCents(achatHt(l.coutCents, l.tva ?? 10))}" inputmode="decimal" placeholder="manquant" title="Prix d’achat HT à l’unité"></td>
+           <td class="c-pu" data-l="PU TTC"><input data-f="puCents" class="num" value="${fromCents(l.puBaseCents ?? l.puCents)}" inputmode="decimal"></td><td class="rem" data-l="Remise"><span class="remi"><input data-f="remisePct" class="num pct" value="${l.remisePct ? String(l.remisePct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal" aria-label="Remise en %"> %</span>${l.remisePct ? `<small>= ${l.remisePct >= 100 ? 'Offert' : euros(l.puCents)}</small>` : ''}<button type="button" class="lnk off-b" data-offrir title="Offrir cette ligne au client : 0 €, « Offert » sur son devis, le prix d’achat reste dans la marge">${l.remisePct >= 100 ? '↩ Ne plus offrir' : '🎁 Offrir'}</button></td><td class="mg" data-l="Marge 🔒">${margeCase(l)}</td><td class="c-ach" data-l="Achat HT 🔒"><input data-f="coutCents" class="num${l.coutCents == null && +l.qte ? ' manq' : ''}" value="${fromCents(achatHt(l.coutCents, l.tva ?? 10))}" inputmode="decimal" placeholder="manquant" title="Prix d’achat HT à l’unité"></td>
            <td class="c-tva" data-l="TVA"><select data-f="tva">${[5.5, 10, 20].map(t => `<option value="${t}"${+l.tva === t ? ' selected' : ''}>${String(t).replace('.', ',')} %</option>`).join('')}</select></td><td class="n tot" data-l="Total TTC">${euros(Math.round((l.puCents || 0) * (+l.qte || 0)))}</td><td class="c-del"><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`).join('');
       if (cases && !peut('admin')) lignes.forEach((l, i) => { /* 🔒 livraison : seul un administrateur la change, l'offre ou la retire */
         if (l.type === 'titre') return;
@@ -7628,11 +7628,12 @@ function nomPropre(v) {
         const pc = Math.min(100, nombre(e.target.value));
         if (pc) { if (l.puBaseCents == null) l.puBaseCents = l.puCents || 0; l.remisePct = pc; l.puCents = Math.round(l.puBaseCents * (1 - pc / 100)); }
         else { if (l.puBaseCents != null) l.puCents = l.puBaseCents; delete l.puBaseCents; delete l.remisePct; }
+        if (pc >= 100) l.offert = true; else delete l.offert;
       } else if (f === 'puCents' && l.remisePct) { l.puBaseCents = toCents(e.target.value) || 0; l.puCents = Math.round(l.puBaseCents * (1 - l.remisePct / 100)); }
       else l[f] = f === 'coutCents' ? achatTtc(toCents(e.target.value), l.tva ?? 10) : f === 'puCents' ? toCents(e.target.value) : f === 'tva' ? +e.target.value : f === 'qte' ? parseFloat(String(e.target.value).replace(',', '.')) || 0 : e.target.value;
       const mgc = tr.querySelector('td.mg'); if (mgc && l.type !== 'titre') mgc.innerHTML = margeCase(l);
       const cell = tr.querySelector('td.tot'); if (cell && l.type !== 'titre') cell.textContent = euros(Math.round((l.puCents || 0) * (+l.qte || 0)));
-      tr.classList.toggle('neg', !!(l.coutCents && l.puCents < l.coutCents));
+      tr.classList.toggle('neg', !!(l.coutCents && l.puCents < l.coutCents && !(l.remisePct >= 100)));
       if (e.target.tagName === 'SELECT') draw(); else draw(false);
       dirty();
     });
@@ -7646,6 +7647,12 @@ function nomPropre(v) {
         if (b) { b.focus(); try { b.select(); } catch { /* select : pas de sélection */ } }
       });
     });
+    /* 🎁 Offrir une ligne (Jean-Luc 2026-12-17, petit pack d'un devis de mairie) = remise de 100 % : 0 € et « Offert » pour le client,
+       prix barré gardé, prix d'achat compté dans la marge ; le serveur ne la bloque plus comme « vendue sous son coût » */
+    body.addEventListener('click', e => { const b = e.target.closest('[data-offrir]'); if (!b) return; const l = lignes[+b.closest('[data-i]').dataset.i]; if (!l) return;
+      if (l.remisePct >= 100) { if (l.puBaseCents != null) l.puCents = l.puBaseCents; delete l.puBaseCents; delete l.remisePct; delete l.offert; }
+      else { if (l.puBaseCents == null) l.puBaseCents = l.puCents || 0; l.remisePct = 100; l.puCents = 0; l.offert = true; }
+      draw(); dirty(); });
     body.addEventListener('click', e => { if (e.target.closest('[data-del]')) { lignes.splice(+e.target.closest('[data-i]').dataset.i, 1); draw(); dirty(); } });
     /* déplacer une ligne en la glissant */
     let from = null;
