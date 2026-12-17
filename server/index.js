@@ -8454,6 +8454,17 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/smsCourt1', { at: new Date().toISOString(), change: !!neuf });
     } catch (e) { console.error('[demarrage] SMS courts', e); }
   }
+  /* E-mails des portails déjà reçus sans adresse du client (Jean-Luc 2026-12-17) : adresse retrouvée dans l'e-mail, recopiée UNE fois
+     (ticket, demande, fiche client, devis) ; rien n'est envoyé. Voir server/emails-portails.js. */
+  if (!(await store.get('_migr/emailsPortails1'))) {
+    try {
+      const R0 = (await cat.get()).reglages || {}, cb = (await store.get('_boite/config')) || {};
+      const nous = new Set([R0.email, 'infos@magnoliatraiteur.fr', process.env.MAIL_FROM, ...(cb.boites || []).map(b => b.adresse)].filter(Boolean).map(x => String(x).trim().toLowerCase()));
+      const r = await require('./emails-portails').reprendre({ store, nous });
+      await store.set('_migr/emailsPortails1', { at: new Date().toISOString(), vus: r.vus, trouves: r.trouves, introuvables: r.introuvables });
+      console.log(`[demarrage] e-mails des portails retrouvés : ${r.trouves.length} / ${r.vus} (introuvables : ${r.introuvables.join(', ') || 'aucun'})`);
+    } catch (e) { console.error('[demarrage] e-mails des portails', e); }
+  }
   /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
      e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */
   if (!(await store.get('_migr/relances1001'))) {
