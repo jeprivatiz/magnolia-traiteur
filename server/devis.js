@@ -154,11 +154,15 @@ function coutLigne(l, p) {
   return cout;
 }
 
-/* marge négative bloquée : une ligne vendue sous son coût, ou un total sous le coût total */
+/* ligne offerte au client (bouton « 🎁 Offrir » ou remise de 100 %, Jean-Luc 2026-12-17) : 0 € pour le client,
+   son prix d'achat reste compté dans la marge ; geste commercial voulu, donc pas bloqué comme « vendu sous son coût » */
+const estOffert = l => !!(l && l.type !== 'titre' && (l.offert || +l.remisePct >= 100));
+
+/* marge négative bloquée : une ligne vendue sous son coût (sauf ligne offerte), ou un total sous le coût total */
 function controleMarge(doc) {
   const erreurs = [];
   for (const l of doc.lignes || []) {
-    if (l.type === 'titre' || estLivraison(l)) continue;
+    if (l.type === 'titre' || estLivraison(l) || estOffert(l)) continue;
     if (l.coutCents != null && l.coutCents > 0 && (l.puCents || 0) < l.coutCents) erreurs.push(`« ${l.designation} » est vendu sous son coût.`);
   }
   const t = totaux({ ...doc, lignes: (doc.lignes || []).filter(l => !estLivraison(l)) }); /* livraison offerte/remisée : charge assumée, hors contrôle */
@@ -291,7 +295,7 @@ function verrouPersonnel(avant, lignes, catalogue = {}, tarifs = {}) {
   return (lignes || []).map(l => {
     if (!estPersonnel(l, bySlug)) return l;
     const n = { ...l, personnel: true };
-    delete n.puBaseCents; delete n.remisePct;
+    delete n.puBaseCents; delete n.remisePct; delete n.offert;
     const a = anciens.get(id(l));
     if (a) { Object.assign(n, { puCents: a.puCents, coutCents: a.coutCents, tva: a.tva }); if (a.remisePct) Object.assign(n, { puBaseCents: a.puBaseCents, remisePct: a.remisePct }); return n; }
     const p = bySlug.get(l.produit);
@@ -367,4 +371,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
