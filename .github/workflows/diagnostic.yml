@@ -1,0 +1,44 @@
+name: Lecture seule des données (Claude)
+
+# Les fils Claude lisent les vraies données du site SANS rien modifier (Jean-Luc, 2026-12-17).
+# Déclenché quand une branche pousse diag/demande.json (requêtes + clé publique de Claude).
+# Aucun secret : le serveur vérifie le jeton OIDC signé par GitHub (dépôt, workflow, push).
+# La réponse est CHIFFRÉE par le serveur avec la clé publique de Claude : le dépôt étant public, rien de lisible
+# n'apparaît ni dans les journaux ni dans la branche diag-reponse/<branche>. Voir server/diagnostic.js et scripts/diag.js.
+on:
+  push:
+    paths:
+      - diag/demande.json
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: diag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lire:
+    if: github.repository == 'jeprivatiz/magnolia-traiteur'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Lecture (réponse chiffrée)
+        run: node scripts/diag-action.js
+      - name: Déposer la réponse chiffrée
+        if: hashFiles('diag-out/reponse.json') != ''
+        env:
+          JETON: ${{ github.token }}
+        run: |
+          B="diag-reponse/${GITHUB_REF_NAME}"
+          cd diag-out
+          git init -q
+          git checkout -q -b "$B"
+          git add reponse.json
+          git -c user.name=magnolia-bot -c user.email=magnolia-bot@users.noreply.github.com commit -qm "Réponse chiffrée (lecture seule)"
+          git push -qf "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}" "$B"

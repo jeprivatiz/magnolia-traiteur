@@ -6718,3 +6718,13 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .op-lieu b{display:block;font-size:14px;font-weight:700;overflow-wrap:anywhere}
 .op-ch{background:#fbf1d9;color:#6b4c0f;border:1px solid #e8cf8f}
 .op-env{background:#e4f1ea;color:#1d4d35;border:1px solid #a9d1bb}
+
+/* 📨 Envois à valider (2026-12-17) */
+.eav-l { list-style: none; padding: 0; margin: 0; }
+.eav-it { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
+.eav-it .ck { margin-top: 3px; }
+.eav-c { flex: 1; min-width: 0; }
+.eav-c p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.eav-fr { width: 100%; height: 420px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; margin-top: 6px; }
+.eav-sms { white-space: pre-wrap; background: #f6f3ea; border-radius: 8px; padding: 10px 12px; margin-top: 6px; font: inherit; }
+.eav-bt { position: sticky; bottom: 0; background: var(--creme, #faf7f0); padding: 12px 0; gap: 10px; flex-wrap: wrap; }
