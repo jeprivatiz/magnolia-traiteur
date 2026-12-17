@@ -8489,12 +8489,34 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
         const dm = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
         if (!dm || dm.priseEnCharge || dm.classee || dm.archivee) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: dm ? 'opportunité déjà prise par un commercial' : 'pas d’opportunité' }); continue; }
         if (!e.envoyable) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: (e.raisons || []).filter(r => !DNR.INTERRUPTEUR.test(r)).join(' ; ') || e.texte }); continue; }
-        try { const r = await envoyerNonRecu(t, { par: 'l’IA (adresse retrouvée)' }); envoyes.push({ numero: x.numero, client: e.client, a: r.a }); }
+        try { const r = await envoyerNonRecu(t, { par: 'IA' }); envoyes.push({ numero: x.numero, client: e.client, a: r.a }); }
         catch (err) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: 'erreur d’envoi : ' + err.message }); }
       }
       await store.set('_migr/emailsPortailsEnvoi1', { at: new Date().toISOString(), envoyes, nonEnvoyes });
       console.log(`[demarrage] devis envoyés après adresse retrouvée : ${envoyes.length} ; pas envoyés : ${nonEnvoyes.length}`);
     } catch (e) { console.error('[demarrage] envoi après adresse retrouvée', e); }
+  }
+  /* Correction (Jean-Luc 2026-12-17, 05:32 : « je ne vois plus les opportunités ABC Salles qui étaient dans les nouvelles ») : les envois
+     des reprises du 17/12 étaient faits au nom de « l’IA (adresse retrouvée) » / « Jean-Luc (demandé, envoyé par l’IA) ». Ces textes n'étant
+     pas reconnus comme « l'IA », l'envoi a PRIS l'opportunité à ce faux commercial : elle a quitté Nouvelles opportunités pour
+     Opportunités en cours. Ici, UNE fois : prise en charge et commercial retirés → elles reviennent dans Nouvelles opportunités
+     (devis envoyé, à appeler). Les envois suivants se font au nom de « IA » (jamais commercial, signature « L’équipe Magnolia »). */
+  if (!(await store.get('_migr/repriseIaPrise1'))) {
+    try {
+      const FAUX = /^(l’IA \(adresse retrouvée\)|Jean-Luc \(demandé, envoyé par l’IA\))$/;
+      const nomC = c => typeof c === 'string' ? c : c?.nom || '';
+      const rendues = [];
+      for (const { id, data: d } of await store.list('demandes')) {
+        if (!d || !(FAUX.test(d.priseEnCharge?.par || '') || FAUX.test(nomC(d.commercial)))) continue;
+        const { priseEnCharge, ...reste } = d;
+        await store.set('demandes/' + id, { ...reste, commercial: FAUX.test(nomC(d.commercial)) ? '' : d.commercial, ...(FAUX.test(priseEnCharge?.par || '') ? {} : { priseEnCharge }) });
+        rendues.push(d.ref || id);
+      }
+      for (const { id, data: v } of await store.list('devis')) if (v && FAUX.test(nomC(v.commercial))) await store.set('devis/' + id, { ...v, commercial: null });
+      for (const { id, data: t } of await store.list('tickets')) if (t && (FAUX.test(t.responsable || '') || FAUX.test(t.suiviOpp || ''))) await store.set('tickets/' + id, { ...t, responsable: FAUX.test(t.responsable || '') ? '' : t.responsable, suiviOpp: FAUX.test(t.suiviOpp || '') ? '' : t.suiviOpp });
+      await store.set('_migr/repriseIaPrise1', { at: new Date().toISOString(), rendues });
+      console.log(`[demarrage] opportunités rendues à Nouvelles opportunités : ${rendues.join(', ') || 'aucune'}`);
+    } catch (e) { console.error('[demarrage] reprise IA prise', e); }
   }
   /* Péniche Notre-Dame de Paris = 200 personnes debout maximum (Jean-Luc 2026-12-17 : « j'ai déjà fait des prestations là-bas ») au lieu des
      140 repris de l'ancien site ; la raison « N invités pour « … » (140 personnes maximum) » disparaît des demandes où N ≤ 200, et le devis
@@ -8522,7 +8544,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
           const dm1 = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
           if (dm1 && (dm1.priseEnCharge || dm1.classee || dm1.archivee)) { out.pasEnvoye = { numero: t.numero, raison: 'opportunité déjà prise ou classée' }; continue; }
           if (!e.envoyable) { out.pasEnvoye = { numero: t.numero, raison: e.manque || (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') || e.texte }; continue; }
-          try { const x = await envoyerNonRecu(t1, { par: 'Jean-Luc (demandé, envoyé par l’IA)' }); out.envoye = { numero: t.numero, a: x.a }; }
+          try { const x = await envoyerNonRecu(t1, { par: 'IA' }); out.envoye = { numero: t.numero, a: x.a }; }
           catch (err) { out.pasEnvoye = { numero: t.numero, raison: 'erreur d’envoi : ' + err.message }; }
         }
       }
@@ -8551,7 +8573,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
         const dm = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
         if (!dm || dm.priseEnCharge || dm.classee || dm.archivee) { nonEnvoyes.push({ numero: num, client: e.client, raison: dm ? 'opportunité déjà prise par un commercial' : 'pas d’opportunité' }); continue; }
         if (!e.envoyable) { nonEnvoyes.push({ numero: num, client: e.client, raison: e.manque || (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') || e.texte }); continue; }
-        try { const x = await envoyerNonRecu(t1, { par: 'l’IA (adresse retrouvée)' }); envoyes.push({ numero: num, client: e.client, a: x.a }); }
+        try { const x = await envoyerNonRecu(t1, { par: 'IA' }); envoyes.push({ numero: num, client: e.client, a: x.a }); }
         catch (err) { nonEnvoyes.push({ numero: num, client: e.client, raison: 'erreur d’envoi : ' + err.message }); }
       }
       const m0 = (await store.get('_migr/emailsPortailsEnvoi1')) || {};
