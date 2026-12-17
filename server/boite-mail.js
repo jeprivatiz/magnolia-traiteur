@@ -24,6 +24,11 @@ const estRelancePortail = (texte, sujet = '') => {
   const t = String(texte || '') + ' ' + String(sujet || '');
   return /vous rappelons que vous avez re[çc]u un message/i.test(t) || /non consult[ée] depuis plus de 24/i.test(t);
 };
+/* rappel 1001 Salles « Demande en attente d'être statuée » (« Nous vous rappelons que vous avez reçu une demande pour un(e) … prévu(e)
+   pour le … il y a 72 heures ») : l'équipe a déjà répondu au client → archivé d'office, sans IA, sans opportunité, sans recherche
+   d'adresse, sans aucun envoi (Jean-Luc, 2026-12-17) */
+const estRappelAStatuer = (texte, sujet = '') => /en attente d[’']?\s*[êe]tre statu[ée]e/i.test(String(sujet || ''))
+  || /vous rappelons que vous avez re[çc]u une demande pour/i.test(String(texte || ''));
 
 /* portails qui nous transmettent des demandes : nom = valeur de la liste « Origine du contact » quand elle existe */
 const PORTAILS = [
@@ -445,6 +450,11 @@ function routes(app, A, deps) {
     const connu = clConnu ? 'fiche client' + (clConnu.nom ? ' « ' + clConnu.nom + ' »' : '') : '';
     if (m.spam >= 7 && !reponse && !connu) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
     if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
+    if (!forcerDevis && estRappelAStatuer(texteMail(m), m.sujet)) {
+      const note = { texte: `🗄 Rappel « Demande en attente d’être statuée »${t.portail ? ' de ' + nomPortail(t.portail) : ''} : le client a déjà eu sa réponse, e-mail archivé automatiquement (aucune opportunité, rien d’envoyé).` };
+      if (t.demandeId || t.ia?.devis) return maj({}, note);
+      return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true }, note);
+    }
     if (!forcerDevis && estRelancePortail(texteMail(m), m.sujet)) {
       const note = { texte: `🔕 Simple relance${t.portail ? ' de ' + nomPortail(t.portail) : ' du portail'} (message non consulté) : classée automatiquement, aucune opportunité créée.` };
       /* relance arrivée dans le fil d'une vraie demande : le fil garde son état */
@@ -897,4 +907,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
