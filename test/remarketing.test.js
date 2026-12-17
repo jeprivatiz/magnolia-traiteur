@@ -101,6 +101,21 @@ test('parcours : sélection abandonnée, deux relances, reprise avec l’offre, 
     assert.equal(apres.statut, 'converti'); assert.equal(apres.apresRelance, true); assert.equal(apres.demandeId, d.id);
     liste = (await call('/api/admin/remarketing')).j;
     assert.equal(liste.stats.demandesApres, 1); assert.equal(liste.stats.relances, 1); assert.equal(liste.stats.taux, 100);
+    /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : offre promo du site + offre de la relance → la plus avantageuse seule */
+    const auj = new Date().toISOString().slice(0, 10), fin = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+    const pr15 = await call('/api/admin/promos', { method: 'POST', body: { type: 'pct', valeur: '15', portee: 'tout', cibles: [], debut: auj, fin, statut: 'active' } });
+    assert.equal(pr15.status, 200, JSON.stringify(pr15.j));
+    const corpsD = email => ({ nom: 'Alexandra Martin', email, tel: '0612345678', evenement: 'Anniversaire', date: '2027-06-12', invites: 30, cp: '91140', ville: 'Villebon-sur-Yvette', rgpd: 'on', lignes: [ligne], reprise: doc.code });
+    assert.equal((await call('/api/demandes', { method: 'POST', sansCookie: true, body: corpsD('cumul1@exemple.fr') })).status, 200);
+    const dc1 = (await store.list('demandes')).map(x => x.data).find(x => x.contact?.email === 'cumul1@exemple.fr');
+    assert.equal(dc1.lignes[0].promo?.pct, 15, '−15 % du site, plus avantageux');
+    assert.ok(!(dc1.promoMontants || []).some(x => x.id === 'relance'), 'jamais les −10 % de la relance en plus');
+    assert.ok(dc1.offreEcartee && !dc1.relance, JSON.stringify(dc1.offreEcartee));
+    assert.equal((await call('/api/admin/promos', { method: 'POST', body: { id: pr15.j.id, type: 'pct', valeur: '5', portee: 'tout', cibles: [], debut: auj, fin, statut: 'active' } })).status, 200);
+    assert.equal((await call('/api/demandes', { method: 'POST', sansCookie: true, body: corpsD('cumul2@exemple.fr') })).status, 200);
+    const dc2 = (await store.list('demandes')).map(x => x.data).find(x => x.contact?.email === 'cumul2@exemple.fr');
+    assert.ok(!dc2.lignes[0].promo, 'pas de −5 % du site');
+    assert.equal(dc2.promoMontants.find(x => x.id === 'relance').cents, Math.round(p.prixCents * qte * 0.10), '−10 % de la relance seuls');
     /* aperçu et essai depuis le back-office */
     const ap = (await call('/api/admin/remarketing/apercu', { method: 'POST', body: { i: 1, etape: liste.reglages.etapes[1] } })).j;
     assert.match(ap.html, /Alexandra/); assert.match(ap.sms.texte, /STOP au 36173$/);

@@ -3227,3 +3227,7 @@ html.cons-ouvert { overflow: hidden; }
 /* « Besoin d'un traiteur ? −10 % » : bandeau de l'offre dans la fenêtre Demander un devis (lien de l'e-mail d'un lieu 1001/ABC Salles) */
 .cons-offre { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #f6ecd6; border: 1px solid #e0c48f; color: #3b2f17; font-size: .92rem; line-height: 1.45; }
 .cons-envies.cons-manque { outline: 2px solid #a2312b; outline-offset: 6px; border-radius: 8px; }
+/* promotions non cumulables (Jean-Luc 2026-12-17) */
+.promo-cumul { margin: 0 auto 10px; font-size: .78rem; color: rgba(246, 241, 232, .66); }
+.sel-cumul { margin: 6px 0 0; font-size: .82rem; color: #6b6255; }
+.dv-cumul { margin: 6px 0 0; font-size: .85rem; color: #6b6255; font-style: italic; }

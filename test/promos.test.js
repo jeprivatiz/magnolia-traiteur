@@ -16,8 +16,19 @@ test('calcul : meilleure remise en %, minimum de commande, montant offert, perso
   const anti = { id: 'x', type: 'pct', valeur: 15, portee: 'specialites', cibles: ['buffet-antillais'] };
   const L = [{ slug: 'a', qte: 10, prixCents: 1000 }, { slug: 'b', qte: 20, prixCents: 2000 }, { slug: 's', qte: 4, prixCents: 4188 }];
   const r = PROMOS.calculer(L, [tout, anti], c);
-  assert.equal(r.lignes[0].remiseCents, 1000); assert.equal(r.lignes[0].pct, 10);
-  assert.equal(r.lignes[1].remiseCents, 6000); assert.equal(r.lignes[1].pct, 15, 'la plus forte remise');
+  /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : une seule offre par commande, la plus avantageuse :
+     −15 % antillais = 60 € > −10 % partout = 10 + 40 = 50 € → seulement l'offre antillaise */
+  assert.equal(r.lignes[0], null, 'pas de 2e offre sur les cocktails');
+  assert.equal(r.lignes[1].remiseCents, 6000); assert.equal(r.lignes[1].pct, 15, 'la plus avantageuse');
+  assert.equal(r.totalCents, 6000);
+  const r2 = PROMOS.calculer(L, [tout, { ...anti, valeur: 11 }], c);
+  assert.equal(r2.lignes[0].pct, 10); assert.equal(r2.lignes[1].pct, 10, '−10 % partout (50 €) > −11 % antillais (44 €) : jamais 10 + 11');
+  const r3 = PROMOS.calculer(L, [tout, { id: 'e', type: 'eur', valeur: 2000, portee: 'tout', cibles: [] }], c);
+  assert.equal(r3.totalCents, 5000); assert.deepEqual(r3.montants, [], 'pas de 20 € en plus des 10 %');
+  assert.equal(PROMOS.meilleureOffre(5000, { type: 'pct', cents: 6000 }), 'perso');
+  assert.equal(PROMOS.meilleureOffre(5000, { type: 'pct', cents: 4000 }), 'promo');
+  assert.equal(PROMOS.meilleureOffre(5000, { type: 'cadeau', cents: 0 }), 'promo');
+  assert.equal(PROMOS.meilleureOffre(0, { type: 'livraison', cents: 3000 }), 'perso');
   assert.equal(r.lignes[2], null, 'personnel non remisé');
   assert.equal(PROMOS.calculer(L, [{ ...anti, minCents: 50000 }], c).totalCents, 0, 'minimum non atteint');
   const m = PROMOS.calculer(L, [{ id: 'e', type: 'eur', valeur: 2000, portee: 'tout', cibles: [], minCents: 30000 }], c);

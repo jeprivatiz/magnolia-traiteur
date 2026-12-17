@@ -33,25 +33,25 @@
   const promoVise = (p, l) => !l.lieu && l.prixCents != null && (p.tout ? !(p.sauf || []).includes(l.slug) : (p.slugs || []).includes(l.slug));
   const promoBase = l => l.prixCents == null ? 0 : (l.prixCents + (l.supCents || 0)) * (+l.qte || 0) + (l.supplements || []).reduce((s, x) => s + x.n * x.puCents, 0);
   const promoApres = (l, pct) => Math.round((l.prixCents + (l.supCents || 0)) * (1 - pct / 100)) * (+l.qte || 0) + (l.supplements || []).reduce((s, x) => s + x.n * Math.round(x.puCents * (1 - pct / 100)), 0);
+  /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : une seule offre promo, la plus avantageuse (même calcul que server/promos.js) */
   function promoCalc(lignes) {
     const assiette = p => lignes.reduce((s, l) => s + (promoVise(p, l) ? promoBase(l) : 0), 0);
     const ok = p => !p.minCents || assiette(p) >= p.minCents;
-    const pcts = PROMOS.filter(p => p.type === 'pct' && ok(p));
-    const parLigne = lignes.map(l => {
-      let best = null;
-      for (const p of pcts) if (promoVise(p, l) && (!best || p.valeur > best.valeur)) best = p;
-      if (!best) return null;
-      const r = promoBase(l) - promoApres(l, best.valeur);
-      return r > 0 ? { p: best, pct: best.valeur, remiseCents: r } : null;
-    });
-    const montants = PROMOS.filter(p => p.type === 'eur' && ok(p)).map(p => {
-      const reste = lignes.reduce((s, l, i) => s + (promoVise(p, l) ? promoBase(l) - (parLigne[i]?.remiseCents || 0) : 0), 0);
-      return { p, cents: Math.min(p.valeur, reste) };
-    }).filter(x => x.cents > 0);
+    const seule = p => {
+      if (p.type === 'pct') {
+        const parLigne = lignes.map(l => { if (!promoVise(p, l)) return null; const r = promoBase(l) - promoApres(l, p.valeur); return r > 0 ? { p, pct: p.valeur, remiseCents: r } : null; });
+        return { lignes: parLigne, montants: [], totalCents: parLigne.reduce((s, x) => s + (x?.remiseCents || 0), 0) };
+      }
+      const cents = Math.min(p.valeur, assiette(p)), m = cents > 0 ? [{ p, cents }] : [];
+      return { lignes: lignes.map(() => null), montants: m, totalCents: cents > 0 ? cents : 0 };
+    };
+    let best = { lignes: lignes.map(() => null), montants: [], totalCents: 0 };
+    for (const p of PROMOS.filter(p => (p.type === 'pct' || p.type === 'eur') && ok(p))) { const r = seule(p); if (r.totalCents > best.totalCents) best = r; }
     /* offres pas encore atteintes (minimum de commande) : pour dire au client combien il manque */
     const manque = PROMOS.filter(p => p.minCents && !ok(p) && lignes.some(l => promoVise(p, l))).map(p => ({ p, cents: p.minCents - assiette(p) }));
-    return { lignes: parLigne, montants, manque, totalCents: parLigne.reduce((s, x) => s + (x?.remiseCents || 0), 0) + montants.reduce((s, x) => s + x.cents, 0) };
+    return { ...best, manque };
   }
+  const promoVide = pc => ({ lignes: pc.lignes.map(() => null), montants: [], manque: pc.manque, totalCents: 0 });
   const toast = (msg, lien) => {
     const t = $('[data-toast]'); if (!t) return;
     t.innerHTML = esc(msg) + (lien ? ` <a href="${lien[1]}">${esc(lien[0])}</a>` : '');
@@ -1088,6 +1088,17 @@
     if (!/^[\w-]{12,40}$/.test(pcle)) { pcle = nouvelleCle(); store.set('mg_panier', pcle); }
     let rmk = store.get('mg_reprise', null), envoye = false;
     const offreR = () => rmk?.offre && Date.parse(rmk.offre.jusquau) > Date.now() ? rmk.offre : null;
+    /* offre promo du site OU offre personnelle du lien, jamais les deux (Jean-Luc 2026-12-17) : la plus avantageuse, comme le serveur */
+    const offreChoisie = items => {
+      const pc = promoCalc(items), oR = offreR();
+      if (!oR || !pc.totalCents) return pc;
+      const base0 = items.reduce((t, l) => t + (lineTotal(l) || 0), 0);
+      if (base0 < (oR.minCents || 0)) return pc;
+      const L = window.MGLivr, fp0 = L && L.fraisPlateaux && items.every(l => +l.minCmd > 0) ? L.fraisPlateaux(km, base0) : null;
+      const cents = oR.type === 'pct' ? Math.round(base0 * oR.valeur / 100) : oR.type === 'eur' ? Math.min(base0, oR.valeur)
+        : oR.type === 'livraison' ? (hors ? 0 : fp0 && !fp0.devis ? fp0.fraisCents : km * (L ? L.kmCents(T, base0) : 100)) : 0;
+      return oR.type !== 'cadeau' && cents > pc.totalCents ? promoVide(pc) : { ...pc, persoEcartee: true };
+    };
     let tSave = 0, dernierEnvoi = '';
     const sauverMaintenant = () => {
       tSave = 0;
@@ -1194,7 +1205,7 @@
       if (!items.length) {
         list.innerHTML = `<div class="empty"><h2>Votre sélection est vide</h2><p>Un cocktail, un buffet du monde, un DJ ? Tout commence dans la boutique.</p><a class="btn btn-vert" href="/boutique">Voir la boutique</a></div>`;
       } else {
-        const pc = promoCalc(items);
+        const pc = offreChoisie(items);
         list.innerHTML = items.map((l, i) => {
           const t = lineTotal(l), pr = pc.lignes[i];
           const pk = (T.packs || []).find(x => x.id === l.pack?.id);
@@ -1210,15 +1221,19 @@
             <b class="sel-p">${t == null ? 'Sur devis' : pr ? `<s>${euros(t)}</s>${euros(t - pr.remiseCents)}<small class="sel-pr">🎁 −${String(pr.pct).replace('.', ',')} %</small>` : euros(t)}</b></article>`;
         }).join('') + '<p class="row"><a class="lnk" href="/boutique">+ Ajouter une autre prestation</a></p>';
       }
-      const pcal = promoCalc(items), brut = items.reduce((s, l) => s + (lineTotal(l) || 0), 0), sub0 = brut - pcal.totalCents;
-      /* offre d'une relance (remarketing) : même calcul que le serveur (POST /api/demandes) */
-      const oR = offreR(), okR = oR && sub0 >= (oR.minCents || 0);
+      const pcal = offreChoisie(items), brut = items.reduce((s, l) => s + (lineTotal(l) || 0), 0), sub0 = brut - pcal.totalCents;
+      /* offre d'une relance (remarketing) : même calcul que le serveur (POST /api/demandes) ; non cumulable avec l'offre promo */
+      const oR = pcal.persoEcartee ? null : offreR(), okR = oR && sub0 >= (oR.minCents || 0);
       const remR = okR && oR.type === 'pct' ? Math.round(sub0 * oR.valeur / 100) : okR && oR.type === 'eur' ? Math.min(sub0, oR.valeur) : 0, livR = okR && oR.type === 'livraison';
       const sub = sub0 - remR;
       const br = $('[data-sel-rmk]'); if (br) { br.hidden = !remR; $('[data-sel-rmk-v]').textContent = '− ' + euros(remR); }
       const bp = $('[data-sel-promo]');
       if (bp) { bp.hidden = !pcal.totalCents; $('[data-sel-promo-v]').textContent = '− ' + euros(pcal.totalCents); }
       const mq = pcal.manque[0], hint = $('[data-sel-promo-hint]') || (() => { const x = document.createElement('p'); x.className = 'small sel-promo-hint'; x.dataset.selPromoHint = ''; $('.sel-tot')?.after(x); return x; })();
+      /* promotions non cumulables (Jean-Luc 2026-12-17) : on le dit dès qu'une offre s'applique */
+      const cu = $('[data-sel-cumul]') || (() => { const x = document.createElement('p'); x.className = 'sel-cumul'; x.dataset.selCumul = ''; $('.sel-tot')?.after(x); return x; })();
+      cu.hidden = !(pcal.totalCents || remR || livR || pcal.persoEcartee);
+      cu.textContent = pcal.persoEcartee ? '🎁 Votre offre personnelle n’est pas cumulable avec l’offre promo en cours : nous appliquons la plus avantageuse pour vous.' : 'Offres non cumulables avec d’autres promotions : une seule offre s’applique par commande.';
       hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
       /* plateaux repas seuls, livrés à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30) */
@@ -2007,6 +2022,7 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
         <h2 id="promo-t">${esc(p.titre)}</h2>
         <p class="promo-txt">${esc(p.texte)}</p>
         ${reste ? `<p class="promo-reste">${esc(reste)}</p>` : ''}
+        <p class="promo-cumul">Offre non cumulable avec d’autres promotions.</p>
         <a class="promo-go" href="${esc(p.lien)}" data-pgo>${esc(p.bouton)} <span aria-hidden="true">→</span></a>
         <button type="button" class="promo-tard" data-pf>Plus tard</button>
       </div></div>`;

@@ -20,13 +20,19 @@ function poser({ lieu, dateEvt, now = new Date() }) {
 const valide = (o, now = new Date()) => !!(o && +o.pct > 0 && /^\d{4}-\d{2}-\d{2}$/.test(o.jusqu || '') && o.jusqu >= jour(now));
 
 /* lignes du devis traiteur : −pct % sur la nourriture, les boissons et le matériel ; jamais sur la livraison, le personnel,
-   un lieu, un cadeau ni une ligne déjà plus remisée */
+   un lieu ni un cadeau. PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : si des lignes portent déjà une offre promo, on garde
+   SEULEMENT la plus avantageuse des deux (l'offre promo telle quelle, ou −pct % partout à la place). */
+const eligible = l => l && l.type !== 'titre' && !l.livraison && !l.personnel && !l.cadeau && !/^lieu-/.test(l.produit || '') && +(l.puBaseCents ?? l.puCents) > 0;
 function appliquer(lignes, pct) {
-  return (lignes || []).map(l => {
-    if (!l || l.type === 'titre' || l.livraison || l.personnel || l.cadeau || /^lieu-/.test(l.produit || '') || !(+l.puCents > 0)) return l;
-    if (+l.remisePct >= pct) return l;
-    const base = l.puBaseCents ?? l.puCents;
-    return { ...l, puBaseCents: base, remisePct: pct, puCents: Math.round(base * (1 - pct / 100)), offreTraiteur: true };
+  const L = lignes || [], q = l => Number(l.qte) || 0;
+  const remisee = l => eligible(l) && +l.remisePct > 0 && l.puBaseCents != null;
+  const promoTot = L.filter(remisee).reduce((t, l) => t + (l.puBaseCents - l.puCents) * q(l), 0);
+  const otsTot = L.filter(eligible).reduce((t, l) => t + Math.round((l.puBaseCents ?? l.puCents) * pct / 100) * q(l), 0);
+  if (promoTot > 0 && promoTot >= otsTot) return L;
+  return L.map(l => {
+    if (!eligible(l)) return l;
+    const { promo, ...x } = l, base = l.puBaseCents ?? l.puCents;
+    return { ...x, puBaseCents: base, remisePct: pct, puCents: Math.round(base * (1 - pct / 100)), offreTraiteur: true };
   });
 }
 
@@ -46,11 +52,11 @@ function html(o, { token, site, note, nbAvis }) {
     + `<p style="margin:6px 0 8px;font:700 22px/1.3 Georgia,'Times New Roman',serif;color:#fff">Besoin d’un traiteur ? <span style="color:#e0c48f">−${o.pct} % pour vous</span></p>`
     + `<p style="margin:0 0 10px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Cocktail dînatoire, buffets antillais, libanais, italien ou chinois, plateaux de fruits de mer, gâteaux, open bar et personnel de service : nous livrons et installons tout${o.lieu ? ` à « ${esc(o.lieu)} »` : ''}, vous n’avez plus qu’à profiter de vos invités.</p>`
     + `<p style="margin:0 0 16px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Parce que vous réservez votre lieu chez nous, <b style="color:#fff">${o.pct} % de réduction sur le traiteur</b>, jusqu’au ${esc(dateFr(o.jusqu))}. Cochez ce qui vous fait envie : votre devis arrive aussitôt, réduction déjà appliquée.</p>`
-    + `<a href="${esc(href)}" style="background:#b08a4f;color:#fff;padding:13px 22px;text-decoration:none;border-radius:6px;display:inline-block;font:700 15px Arial,Helvetica,sans-serif">Demander mon devis traiteur −${o.pct} %</a>`
+    + `<p style="margin:0 0 14px;font:12px/1.4 Arial,Helvetica,sans-serif;color:#c9d6cf">Offre non cumulable avec d’autres promotions.</p><a href="${esc(href)}" style="background:#b08a4f;color:#fff;padding:13px 22px;text-decoration:none;border-radius:6px;display:inline-block;font:700 15px Arial,Helvetica,sans-serif">Demander mon devis traiteur −${o.pct} %</a>`
     + `</td></tr></table>${avisLigne({ note, nbAvis, site })}`;
 }
 const texte = (o, { token, site, note, nbAvis }) => valide(o) && token
-  ? `\n\nBesoin d’un traiteur ? ${o.pct} % de réduction sur le traiteur jusqu’au ${dateFr(o.jusqu)}. Demandez votre devis : ${lien(site, token)}\n★★★★★ ${note || '4,9'} sur Google${nbAvis ? ' · ' + nbAvis.replace(/^p/, 'P') + ' avis de nos clients' : ''}.`
+  ? `\n\nBesoin d’un traiteur ? ${o.pct} % de réduction sur le traiteur jusqu’au ${dateFr(o.jusqu)}. Offre non cumulable avec d’autres promotions. Demandez votre devis : ${lien(site, token)}\n★★★★★ ${note || '4,9'} sur Google${nbAvis ? ' · ' + nbAvis.replace(/^p/, 'P') + ' avis de nos clients' : ''}.`
   : '';
 
 /* phrase des devis traiteur et des alertes */
