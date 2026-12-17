@@ -176,7 +176,7 @@ function message(etape, x, { offre, lien, finOffre }) {
   const premiere = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
   const vs = { ...v, offre: RMK.texteOffre(offre, true) };
   return {
-    email: { objet: premiere(remplir(etape.objet).trim()), titre: premiere(remplir(etape.titre).trim()), corps: remplir(etape.corps), bouton: etape.bouton ? { texte: etape.bouton, lien } : null, photo: '' },
+    email: { objet: premiere(remplir(etape.objet).trim()), titre: premiere(remplir(etape.titre).trim()), corps: remplir(etape.corps) + (offre && offre.type !== 'aucune' ? '\n\nOffre non cumulable avec d’autres promotions.' : ''), bouton: etape.bouton ? { texte: etape.bouton, lien } : null, photo: '' },
     sms: String(etape.sms || '').replace(/\{(prenom|date_anniv|offre|date_fin|lien|souvenir|age)\}/gi, (m, k) => (k.toLowerCase() === 'souvenir' ? '' : vs[k.toLowerCase()] ?? '')).replace(/^\s*,\s*/, '').trim(),
   };
 }

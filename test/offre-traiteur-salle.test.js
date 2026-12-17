@@ -19,7 +19,11 @@ test('offre : 30 jours, jamais après l’événement ; −10 % sauf livraison, 
   const L = OTS.appliquer([{ type: 'titre', designation: 'Buffet' }, { designation: 'Buffet', qte: 50, puCents: 2000 }, { designation: 'Livraison', livraison: true, puCents: 100 },
     { designation: 'Serveur', personnel: true, puCents: 4188 }, { designation: 'Champagne', cadeau: true, puCents: 0 }, { designation: 'Promo', puBaseCents: 1000, puCents: 800, remisePct: 20 }], 10);
   assert.equal(L[1].puCents, 1800); assert.equal(L[1].puBaseCents, 2000); assert.equal(L[1].remisePct, 10);
-  assert.equal(L[2].puCents, 100); assert.equal(L[3].puCents, 4188); assert.equal(L[5].puCents, 800, 'déjà plus remisé');
+  assert.equal(L[2].puCents, 100); assert.equal(L[3].puCents, 4188); assert.equal(L[5].puCents, 900, 'non cumulable : la promo de 20 % (0 €) cède la place aux −10 % partout');
+  const P = [{ designation: 'Cocktail', qte: 100, puBaseCents: 2000, puCents: 1600, remisePct: 20, promo: { id: 'x' } }, { designation: 'Gâteau', qte: 1, puCents: 3000 }];
+  assert.deepEqual(OTS.appliquer(P, 10), P, 'promo plus avantageuse : gardée seule, pas de −10 % en plus');
+  const P2 = OTS.appliquer([{ designation: 'Cocktail', qte: 1, puBaseCents: 2000, puCents: 1900, remisePct: 5, promo: { id: 'x' } }, { designation: 'Buffet', qte: 50, puCents: 2000 }], 10);
+  assert.ok(P2.every(l => l.remisePct === 10 && !l.promo), 'les −10 % remplacent la promo, jamais 15 %');
   const h = OTS.html(o, { token: 'abcdefgh12', site: 'https://x.fr', note: '4,9', nbAvis: 'plus de 650' });
   assert.match(h, /Besoin d’un traiteur/); assert.match(h, /https:\/\/x\.fr\/traiteur-salle\/abcdefgh12/);
   assert.match(h, /4,9<\/b> sur Google/); assert.match(h, /Plus de 650 avis<\/b> de nos clients/);

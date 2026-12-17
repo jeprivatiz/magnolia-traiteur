@@ -155,26 +155,39 @@ function pourSite(c, now) {
    Renvoie { lignes: [{ promo, pct, remiseCents } | null], montants: [{ id, nom, cents, tva }], totalCents } */
 const baseLigne = l => l.prixCents == null ? 0 : (l.prixCents + (l.supCents || 0)) * (Number(l.qte) || 0) + (l.supplements || []).reduce((s, x) => s + x.n * x.puCents, 0);
 const apresPct = (l, pct) => Math.round((l.prixCents + (l.supCents || 0)) * (1 - pct / 100)) * (Number(l.qte) || 0) + (l.supplements || []).reduce((s, x) => s + x.n * Math.round(x.puCents * (1 - pct / 100)), 0);
+/* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17 : « s'il y a 10 % sur les cocktails et qu'on offre 10 % à un client, il ne peut pas
+   avoir 20 % ») : une seule offre promo par commande, celle qui fait gagner le plus au client ; jamais deux offres additionnées. */
 function calculer(lignes, promos, c) {
   const vise = (p, l) => !l.lieu && l.prixCents != null && concerne(p, c.bySlug.get(l.slug));
   const assiette = p => lignes.reduce((s, l) => s + (vise(p, l) ? baseLigne(l) : 0), 0);
   const ok = p => !p.minCents || assiette(p) >= p.minCents;
-  const pcts = promos.filter(p => p.type === 'pct' && ok(p));
-  const parLigne = lignes.map(l => {
-    let best = null;
-    for (const p of pcts) if (vise(p, l) && (!best || p.valeur > best.valeur)) best = p;
-    if (!best) return null;
-    const remiseCents = baseLigne(l) - apresPct(l, best.valeur);
-    return remiseCents > 0 ? { promo: { id: best.id, nom: textes(best, c).titre }, pct: best.valeur, remiseCents } : null;
-  });
-  const montants = promos.filter(p => p.type === 'eur' && ok(p)).map(p => {
-    const vis = lignes.map((l, i) => [l, i]).filter(([l]) => vise(p, l));
-    const reste = vis.reduce((s, [l, i]) => s + baseLigne(l) - (parLigne[i]?.remiseCents || 0), 0);
-    const tva = c.bySlug.get(vis[0]?.[0].slug)?.tva ?? 10;
-    return { id: p.id, nom: textes(p, c).titre, cents: Math.min(p.valeur, reste), tva };
-  }).filter(x => x.cents > 0);
-  const totalCents = parLigne.reduce((s, x) => s + (x?.remiseCents || 0), 0) + montants.reduce((s, x) => s + x.cents, 0);
-  return { lignes: parLigne, montants, totalCents };
+  const seule = p => {
+    if (p.type === 'pct') {
+      const parLigne = lignes.map(l => {
+        if (!vise(p, l)) return null;
+        const remiseCents = baseLigne(l) - apresPct(l, p.valeur);
+        return remiseCents > 0 ? { promo: { id: p.id, nom: textes(p, c).titre }, pct: p.valeur, remiseCents } : null;
+      });
+      return { lignes: parLigne, montants: [], totalCents: parLigne.reduce((s, x) => s + (x?.remiseCents || 0), 0) };
+    }
+    const vis = lignes.filter(l => vise(p, l)), cents = Math.min(p.valeur, assiette(p));
+    const m = cents > 0 ? [{ id: p.id, nom: textes(p, c).titre, cents, tva: c.bySlug.get(vis[0]?.slug)?.tva ?? 10 }] : [];
+    return { lignes: lignes.map(() => null), montants: m, totalCents: m.reduce((s, x) => s + x.cents, 0) };
+  };
+  let best = { lignes: lignes.map(() => null), montants: [], totalCents: 0 };
+  for (const p of promos.filter(p => (p.type === 'pct' || p.type === 'eur') && ok(p))) { const r = seule(p); if (r.totalCents > best.totalCents) best = r; }
+  return best;
 }
 
-module.exports = { PAGES_POPUP, pagesConcernees, photoDe, normaliser, erreurs, etat, enCours, specialites, concerne, produitsConcernes, libellePortee, textes, lien, pourSite, calculer, dateLongue, jourParis, baseLigne };
+/* une offre promo du site ET une offre personnelle (relance, anniversaire, traiteur −10 %…) : on garde seulement la plus avantageuse
+   pour le client. promoCents = remise de l'offre promo ; perso = { type: pct|eur|livraison|cadeau, cents } (cents = valeur en euros,
+   frais de livraison épargnés pour « livraison » ; un cadeau n'a pas de montant : une vraie remise passe devant). Renvoie 'promo' ou 'perso'. */
+function meilleureOffre(promoCents, perso) {
+  if (!perso) return 'promo';
+  if (!(promoCents > 0)) return 'perso';
+  if (perso.type === 'cadeau') return 'promo';
+  return (perso.cents || 0) > promoCents ? 'perso' : 'promo';
+}
+const NON_CUMULABLE = 'Offre non cumulable avec d’autres promotions.';
+
+module.exports = { meilleureOffre, NON_CUMULABLE, PAGES_POPUP, pagesConcernees, photoDe, normaliser, erreurs, etat, enCours, specialites, concerne, produitsConcernes, libellePortee, textes, lien, pourSite, calculer, dateLongue, jourParis, baseLigne };
