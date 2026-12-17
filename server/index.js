@@ -3755,6 +3755,9 @@ ${texteAppel}`;
       if (before.statut === 'accepte') return res.status(400).json({ error: `Le devis ${before.numero} est signé : il ne peut pas être effacé.` });
       if ((await store.list('factures')).some(f => f.data.devisId === id)) return res.status(400).json({ error: `Le devis ${before.numero} a une facture : il ne peut pas être effacé.` });
     }
+    /* une opportunité dont un devis est signé reste (effacement groupé de Nouvelles opportunités, Jean-Luc 2026-12-17) */
+    if (coll === 'demandes' && before && (await store.list('devis')).some(x => x.data?.demandeId === id && x.data.statut === 'accepte'))
+      return res.status(400).json({ error: `L’opportunité ${before.ref || ''} a un devis signé : elle ne peut pas être effacée.` });
     if (before) await store.set('_corbeille/' + coll + '-' + id + '-' + Date.now(), { path: coll + '/' + id, data: before, par: req.ctx.name, at: new Date().toISOString() });
     await store.delete(coll + '/' + id);
     cat.invalidate();
