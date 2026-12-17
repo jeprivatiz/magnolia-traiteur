@@ -4783,7 +4783,7 @@ ${texteAppel}`;
     const cf = await BOITE.config();
     /* « 📧 adresses manquantes » (Jean-Luc 2026-12-17) : combien n'ont rien reçu faute d'adresse e-mail, et le bilan de la reprise */
     const m1 = await store.get('_migr/emailsPortails1'), m2 = await store.get('_migr/emailsPortailsEnvoi1');
-    const adresses = { manquantes: liste.filter(DNR.sansAdresse).length, retrouvees: (m1?.trouves || []).length, introuvables: (m1?.introuvables || []).length,
+    const adresses = { manquantes: liste.filter(DNR.sansAdresse).length, retrouvees: (m1?.trouves || []).length, introuvables: (m1?.introuvables || []).length, introuvablesListe: (m1?.introuvables || []).filter(x => x && x.numero),
       envoyes: (m2?.envoyes || []).length, nonEnvoyes: (m2?.nonEnvoyes || []) };
     res.set('Cache-Control', 'no-store').json({ jours, liste, essai: cf.essai !== false, auto: cf.auto !== false, adresses });
   }));
@@ -8472,7 +8472,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const nous = new Set([R0.email, 'infos@magnoliatraiteur.fr', process.env.MAIL_FROM, ...(cb.boites || []).map(b => b.adresse)].filter(Boolean).map(x => String(x).trim().toLowerCase()));
       const r = await require('./emails-portails').reprendre({ store, nous });
       await store.set('_migr/emailsPortails1', { at: new Date().toISOString(), vus: r.vus, trouves: r.trouves, introuvables: r.introuvables });
-      console.log(`[demarrage] e-mails des portails retrouvés : ${r.trouves.length} / ${r.vus} (introuvables : ${r.introuvables.join(', ') || 'aucun'})`);
+      console.log(`[demarrage] e-mails des portails retrouvés : ${r.trouves.length} / ${r.vus} (introuvables : ${r.introuvables.map(x => x.numero || x).join(', ') || 'aucun'})`);
     } catch (e) { console.error('[demarrage] e-mails des portails', e); }
   }
   /* … puis, à la demande de Jean-Luc (2026-12-17 : « quand tu auras mis les adresses, fais partir les mails aux clients qui sont dans
@@ -8495,6 +8495,38 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/emailsPortailsEnvoi1', { at: new Date().toISOString(), envoyes, nonEnvoyes });
       console.log(`[demarrage] devis envoyés après adresse retrouvée : ${envoyes.length} ; pas envoyés : ${nonEnvoyes.length}`);
     } catch (e) { console.error('[demarrage] envoi après adresse retrouvée', e); }
+  }
+  /* 2e passage (Jean-Luc 2026-12-17, 05:52 : Achille DE CUREL affichait encore « pas d'e-mail du client ») : la 1re reprise ne retirait pas
+     cette raison de la ligne rouge ; ici : raisons nettoyées partout où l'adresse est connue, nouvelle recherche (avec ce qui a été lu, noté
+     sur le ticket si rien n'est trouvé), puis envoi au client comme ci-dessus pour tout devis que seule l'adresse bloquait. */
+  if (!(await store.get('_migr/emailsPortails2'))) {
+    try {
+      const EPm = require('./emails-portails'), R0 = (await cat.get()).reglages || {}, cb = (await store.get('_boite/config')) || {};
+      const nous = new Set([R0.email, 'infos@magnoliatraiteur.fr', process.env.MAIL_FROM, ...(cb.boites || []).map(b => b.adresse)].filter(Boolean).map(x => String(x).trim().toLowerCase()));
+      const r = await EPm.reprendre({ store, nous });
+      const nettoyes = await EPm.nettoyer({ store });
+      const m1 = await store.get('_migr/emailsPortails1');
+      const aEnvoyer = [...new Set([...(m1?.trouves || []).map(x => x.numero), ...r.trouves.map(x => x.numero), ...nettoyes])];
+      const envoyes = [], nonEnvoyes = [];
+      const tickets = (await store.list('tickets')).map(y => y.data).filter(Boolean);
+      for (const num of aEnvoyer) {
+        const t = tickets.find(y => y.numero === num || y.id === num);
+        if (!t) continue;
+        const t1 = await store.get('tickets/' + t.id), e = await etatNonRecu(t1);
+        if (!e) continue; /* déjà reçu, traité, clôturé */
+        const dm = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
+        if (!dm || dm.priseEnCharge || dm.classee || dm.archivee) { nonEnvoyes.push({ numero: num, client: e.client, raison: dm ? 'opportunité déjà prise par un commercial' : 'pas d’opportunité' }); continue; }
+        if (!e.envoyable) { nonEnvoyes.push({ numero: num, client: e.client, raison: e.manque || (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') || e.texte }); continue; }
+        try { const x = await envoyerNonRecu(t1, { par: 'l’IA (adresse retrouvée)' }); envoyes.push({ numero: num, client: e.client, a: x.a }); }
+        catch (err) { nonEnvoyes.push({ numero: num, client: e.client, raison: 'erreur d’envoi : ' + err.message }); }
+      }
+      const m0 = (await store.get('_migr/emailsPortailsEnvoi1')) || {};
+      const fus = (a, b) => [...(a || []).filter(x => !(b || []).some(y => y.numero === x.numero)), ...(b || [])];
+      await store.set('_migr/emailsPortailsEnvoi1', { ...m0, at: new Date().toISOString(), envoyes: [...(m0.envoyes || []), ...envoyes], nonEnvoyes: fus((m0.nonEnvoyes || []).filter(x => !envoyes.some(y => y.numero === x.numero)), nonEnvoyes) });
+      await store.set('_migr/emailsPortails1', { ...(m1 || {}), trouves: [...(m1?.trouves || []), ...r.trouves], introuvables: r.introuvables });
+      await store.set('_migr/emailsPortails2', { at: new Date().toISOString(), trouves: r.trouves, introuvables: r.introuvables, nettoyes, envoyes, nonEnvoyes });
+      console.log(`[demarrage] adresses 2e passage : retrouvées ${r.trouves.length}, nettoyées ${nettoyes.length}, envoyés ${envoyes.length}, pas envoyés ${nonEnvoyes.length}, introuvables ${r.introuvables.length}`);
+    } catch (e) { console.error('[demarrage] adresses 2e passage', e); }
   }
   /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
      e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */

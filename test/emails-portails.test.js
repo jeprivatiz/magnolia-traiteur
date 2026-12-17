@@ -60,7 +60,8 @@ test('reprise des e-mails déjà reçus : adresse recopiée sur ticket, demande,
   const r = await EP.reprendre({ store, nous: new Set(['infos@magnoliatraiteur.fr']) });
   assert.equal(r.vus, 2);
   assert.deepEqual(r.trouves.map(x => [x.numero, x.email]), [['B-0001', 'client.essai@exemple.test']]);
-  assert.deepEqual(r.introuvables, ['B-0002']);
+  assert.deepEqual(r.introuvables.map(x => x.numero), ['B-0002']);
+  assert.match((await store.get('tickets/t2')).messages.at(-1).texte, /introuvable.*adresses vues : aucune/);
   const t1 = await store.get('tickets/t1');
   assert.equal(t1.clientEmail, 'client.essai@exemple.test');
   assert.match(t1.messages.at(-1).texte, /retrouvée.*Rien n’a été envoyé/);
@@ -135,4 +136,22 @@ test('reprise complète : demande ABC Salles d’avant la correction, au redéma
     assert.ok(t.messages.some(m => /Adresse e-mail du client retrouvée/.test(m.texte)));
     assert.ok(t.messages.some(m => /envoy.* au client achille\.client@exemple\.test/.test(m.texte)), t.messages.map(m => m.texte).join('\n'));
   } finally { srv.close(); }
+});
+
+test('raison « pas d’e-mail du client » retirée de la ligne rouge quand l’adresse est connue', async () => {
+  const EP2 = require('../server/emails-portails');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ep3-'));
+  const { FileStore } = require('../server/store');
+  const store = new FileStore(path.join(dir, 'db.json'));
+  await store.set('demandes/d1', { id: 'd1', devisAuto: { raisons: ['pas d’e-mail du client dans le message', '150 invités pour « La Péniche » (capacité 120)'] } });
+  await store.set('tickets/t1', { id: 't1', numero: 1192, clientEmail: 'client.essai@exemple.test', raison: 'Devis préparé, pas envoyé : pas d’e-mail du client dans le message ; 150 invités pour « La Péniche » (capacité 120)',
+    ia: { devis: { demandeId: 'd1', raisons: ['pas d’e-mail du client dans le message', '150 invités pour « La Péniche » (capacité 120)'] } }, messages: [] });
+  assert.deepEqual(await EP2.nettoyer({ store }), [1192]);
+  const t = await store.get('tickets/t1');
+  assert.equal(t.raison, 'Devis préparé, pas envoyé : 150 invités pour « La Péniche » (capacité 120)');
+  assert.deepEqual(t.ia.devis.raisons, ['150 invités pour « La Péniche » (capacité 120)']);
+  assert.deepEqual((await store.get('demandes/d1')).devisAuto.raisons, ['150 invités pour « La Péniche » (capacité 120)']);
+  assert.deepEqual(await EP2.nettoyer({ store }), [], 'une seule fois');
+  /* seule raison : la ligne ne garde que le début */
+  assert.equal(EP2.raisonsPropres({ raison: 'Devis préparé, pas envoyé : pas d’e-mail du client dans le message' }).raison, 'Devis préparé, pas envoyé');
 });
