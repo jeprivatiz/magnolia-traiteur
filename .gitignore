@@ -4,3 +4,4 @@ var/
 uploads/
 *.log
 .DS_Store
+diag-out/

@@ -12,6 +12,8 @@ const bcrypt = require('bcryptjs');
 const STAND_BAR_DESC = 'Tout le matériel nécessaire pour monter un bar à cocktails à la hauteur de vos envies, pour le plaisir de vos invités : une table avec son nappage, des verres, une vasque, la décoration, ainsi qu’une planche, des couteaux et un shaker pour préparer les cocktails.';
 const { createStore } = require('./store');
 const { createBrevo, isEmail, normPhone } = require('./brevo');
+const EAV = require('./envois-a-valider');
+const DIAG = require('./diagnostic');
 const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
@@ -125,7 +127,16 @@ async function createApp(opts = {}) {
   await importerAvisAncienSite(store, { log });
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);
-  const brevo = opts.brevo || createBrevo({ env, store, log });
+  /* Envois à valider (Jean-Luc, 2026-12-17) : pendant le démarrage, les reprises (_migr) n'envoient rien aux clients ;
+     leurs e-mails / SMS sont retenus dans « 📨 Envois à valider » jusqu'au clic « Envoyer » (server/envois-a-valider.js) */
+  const GARDE = EAV.creerGarde({ brevo: opts.brevo || createBrevo({ env, store, log }), store, log });
+  const brevo = GARDE.brevo;
+  GARDE.demarrer();
+  if (!store._getBrut) {
+    store._getBrut = store.get.bind(store);
+    store.get = async p => { const v = await store._getBrut(p); if (v == null && typeof p === 'string' && p.startsWith('_migr/')) store._surMigr?.(p.slice(6)); return v; };
+  }
+  store._surMigr = nom => GARDE.noterReprise(nom);
   const iaConso = CONSO.createConso({ store, log, env }); /* compteur des dépenses de l'IA (Jean-Luc, 2026-12-11) */
   const SANTE = require('./barbara-sante').createSante({ store, env, log, brevo }); /* pannes et crédits des services de Barbara (2026-12-13) */
   const ia = IA.createIa({ env, ask: opts.iaAsk, chat: opts.iaChat, log, conso: iaConso, sante: SANTE });
@@ -1570,6 +1581,10 @@ async function createApp(opts = {}) {
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
+  /* Lecture seule des données pour Claude (Jean-Luc, 2026-12-17) : appelée par le workflow GitHub diagnostic.yml (jeton OIDC
+     de GitHub vérifié, réponse chiffrée, aucune écriture). Coupure dans Outils. Voir server/diagnostic.js. */
+  const diagTries = limiter(30, 10 * 60e3);
+  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log })));
   /* ---------- fichiers statiques ---------- */
   app.get('/sante', wrap(async (req, res) => {
     const c = await cat.get();
@@ -5954,6 +5969,24 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
      Résumé en français simple de ce qui part tout seul quand une demande arrive (site ou boîte mail partagée), lu dans les VRAIS
      réglages du moment (interrupteurs allumés/éteints, délais, seuils, lieux remplacés) pour rester à jour sans rien réécrire. */
   /* visible de toute l'équipe (Jean-Luc, 2026-12-15) : aucun prix d'achat ni secret dans la réponse */
+  /* 📨 Envois à valider (Jean-Luc, 2026-12-17) : e-mails / SMS des reprises retenus au démarrage, envoyés seulement après « Envoyer » */
+  A.get('/envois-a-valider/nombre', wrap(async (req, res) => res.json({ n: req.ctx.droits?.admin ? await EAV.nombre(store) : 0 })));
+  A.get('/envois-a-valider', peut('admin'), wrap(async (req, res) => {
+    const l = await EAV.lister(store);
+    res.json({ attente: l.filter(x => x.statut === 'attente').length, elements: l.slice(0, 300).map(EAV.pourEcran) });
+  }));
+  A.post('/envois-a-valider/:action(envoyer|refuser)', peut('admin'), json, wrap(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un message.' });
+    const fait = await EAV.traiter(store, GARDE, ids, { envoyer: req.params.action === 'envoyer', par: req.ctx.name || req.ctx.email || '' });
+    res.json({ ok: true, fait, attente: await EAV.nombre(store) });
+  }));
+  /* 🔎 Lecture seule pour Claude : interrupteur + journal des lectures (Outils) */
+  A.get('/diag', peut('admin'), wrap(async (req, res) => res.json({ actif: await DIAG.actif(store, env), coupeParVariable: env.DIAG_OFF === '1', journal: await DIAG.journal(store) })));
+  A.post('/diag', peut('admin'), json, wrap(async (req, res) => {
+    await store.set('_reglages/diag', { actif: !!req.body?.actif, par: req.ctx.name || '', le: new Date().toISOString() });
+    res.json({ ok: true, actif: await DIAG.actif(store, env) });
+  }));
   A.get('/regles-envoi', wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages || {}, T = R.tarifs || {};
     const bx = (await store.get('_boite/config')) || {};
@@ -9057,6 +9090,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }
 
+  GARDE.terminer(); /* fin du démarrage : les envois redeviennent normaux */
+  store._surMigr = null;
   app.locals.store = store;
   app.locals.seoIa = () => lancerSeoIa() || Promise.resolve(0);
   app.locals.remplirSeo = remplirSeoCatalogue;

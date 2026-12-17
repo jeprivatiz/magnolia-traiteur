@@ -180,7 +180,7 @@ function nomPropre(v) {
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
+  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
   const PERSO = ['bilan-ads', 'estimation-romain', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
@@ -226,6 +226,7 @@ function nomPropre(v) {
     ['blog', 'Blog · reportages'],
     ['medias', 'Médiathèque'],
     ['regles-envoi', '📜 Règles d’envoi'], /* ce qui part tout seul quand une demande arrive, lu dans les vrais réglages ; visible de toute l'équipe, après Médiathèque (Jean-Luc, 2026-12-15) */
+    ['envois', '📨 Envois à valider'], /* e-mails / SMS des reprises de données retenus, partent seulement après « Envoyer » (Jean-Luc, 2026-12-17) */
     ['-'],
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
@@ -243,7 +244,7 @@ function nomPropre(v) {
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -291,12 +292,13 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
     if (CRM.includes(route)) mem.set('mg_crm_last', route);
     if (!cache.sources) await chargerSources();
+    if (cache.envoisNb == null && peut('admin')) { cache.envoisNb = 0; api(A + '/envois-a-valider/nombre').then(e => { cache.envoisNb = e.n || 0; $$('#side .chip[data-tab=envois] span').forEach(x => { x.textContent = cache.envoisNb || ''; }); }).catch(() => {}); }
     if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
     tcCompteur(); /* pastille « Mes tâches », remise à jour à chaque écran */
@@ -415,6 +417,40 @@ function nomPropre(v) {
      comme ça on saura exactement ce qu'on propose ou ce qu'on ne propose pas à nos clients. »
      Les interrupteurs, délais, seuils et lieux remplacés sont lus dans les vrais réglages (GET /regles-envoi) : la page reste à jour.
      Toute nouvelle règle d'envoi au client → l'ajouter ici. */
+  /* 📨 Envois à valider (Jean-Luc, 2026-12-17) : e-mails / SMS que les reprises de données voulaient envoyer aux clients.
+     Rien n'est parti : on voit le destinataire et le message exact, on coche, puis « Envoyer » ou « Ne pas envoyer ». */
+  async function envois() {
+    const d = await api(A + '/envois-a-valider');
+    cache.envoisNb = d.attente;
+    const att = d.elements.filter(x => x.statut === 'attente'), faits = d.elements.filter(x => x.statut !== 'attente');
+    const lots = [...new Set(att.map(x => x.lot))];
+    const ligne = x => `<li class="eav-it"><label class="ck"><input type="checkbox" data-eav="${esc(x.id)}" checked></label>
+      <div class="eav-c"><p><b>${x.kind === 'sms' ? '💬 SMS' : '✉ E-mail'} à ${esc(x.nom ? x.nom + ' · ' : '')}${esc(x.a)}</b>${x.cc.length ? ` <small class="muted">copie : ${esc(x.cc.join(', '))}</small>` : ''}</p>
+      ${x.objet ? `<p>Objet : <b>${esc(x.objet)}</b></p>` : ''}${x.pj.length ? `<p class="muted sm">📎 ${esc(x.pj.join(', '))}</p>` : ''}
+      <p class="muted sm">Reprise : ${esc(x.reprise || 'démarrage')} · ${esc(dateH(x.at))}${x.resultat && x.resultat !== 'pas envoyé (refusé)' ? ` · <span class="err">dernier essai : ${esc(x.resultat)}</span>` : ''}</p>
+      <details><summary>Voir le message</summary>${x.html ? `<iframe class="eav-fr" sandbox="" srcdoc="${esc(x.html)}"></iframe>` : `<pre class="eav-sms">${esc(x.texte)}</pre>`}</details></div></li>`;
+    return page('📨 Envois à valider', '', `<section class="box"><p>Quand une <b>reprise de données</b> est faite sur le serveur (correction en masse après une mise en ligne), elle n’envoie <b>plus rien</b> aux clients toute seule. Les e-mails et SMS qu’elle voudrait envoyer attendent ici : vous voyez à qui et quoi, puis vous décidez.</p>
+      <p class="muted sm">Les envois habituels ne passent pas par ici : devis automatique d’une nouvelle demande, boutons des commerciaux, alertes à l’équipe. Attention : dans le CRM, un devis retenu ici peut déjà apparaître comme « envoyé » ; le client ne l’a reçu qu’après « Envoyer ».</p></section>
+      ${att.length ? lots.map(l => `<section class="box eav-lot"><h2>${esc(l)} · ${att.filter(x => x.lot === l).length} message(s) en attente</h2><ul class="eav-l">${att.filter(x => x.lot === l).map(ligne).join('')}</ul></section>`).join('')
+        + `<div class="row eav-bt"><button class="btn" data-eavgo="envoyer">📨 Envoyer les messages cochés</button><button class="btn ghost" data-eavgo="refuser">✖ Ne pas envoyer les messages cochés</button><button class="lnk sm" data-eavtout>Tout cocher / décocher</button></div>`
+        : '<section class="box"><p class="okbox">Aucun message en attente : rien à valider.</p></section>'}
+      ${faits.length ? `<section class="box"><h2>Déjà décidé</h2><ul class="journal">${faits.slice(0, 100).map(x => `<li>${x.statut === 'envoye' ? '✅ Envoyé' : '✖ Pas envoyé'} · ${x.kind === 'sms' ? 'SMS' : 'e-mail'} à ${esc(x.nom || x.a)}${x.objet ? ' · « ' + esc(x.objet) + ' »' : ''} <span class="muted">· ${esc(x.par)} le ${esc(dateH(x.le))}${x.statut === 'envoye' && x.resultat !== 'envoyé' ? ' · ' + esc(x.resultat) : ''}</span></li>`).join('')}</ul></section>` : ''}`);
+  }
+  envois.after = () => {
+    $('[data-eavtout]')?.addEventListener('click', () => { const l = $$('[data-eav]'), tout = l.every(x => x.checked); l.forEach(x => { x.checked = !tout; }); });
+    $$('[data-eavgo]').forEach(b => b.addEventListener('click', async () => {
+      const ids = $$('[data-eav]').filter(x => x.checked).map(x => x.dataset.eav), env = b.dataset.eavgo === 'envoyer';
+      if (!ids.length) return toast('Cochez au moins un message.', true);
+      if (!confirm(env ? `Envoyer ${ids.length} message(s) aux clients maintenant ?` : `Ne pas envoyer ${ids.length} message(s) ? Ils ne partiront jamais.`)) return;
+      b.disabled = true;
+      try {
+        const r = await api(A + '/envois-a-valider/' + b.dataset.eavgo, { method: 'POST', body: { ids } });
+        const err = r.fait.filter(x => x.statut === 'attente');
+        toast(env ? `${r.fait.length - err.length} message(s) envoyé(s)${err.length ? `, ${err.length} en erreur (restent en attente)` : ''}.` : `${r.fait.length} message(s) écarté(s).`, !!err.length);
+        cache.envoisNb = r.attente; render();
+      } catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+  };
   async function reglesEnvoi() {
     const d = await api(A + '/regles-envoi');
     const etat = (on, oui = 'Allumé', non = 'Coupé') => `<span class="pill re-etat" style="--c:${on ? '#2e7d32' : '#c62828'}">${on ? '🟢 ' + oui : '🔴 ' + non}</span>`;
@@ -481,6 +517,7 @@ function nomPropre(v) {
     const ou = box('📋 Où vont les demandes', li([
       `Toute nouvelle demande (site ou boîte mail) arrive dans <b>Nouvelles opportunités</b>, avec sa provenance en gros (portail, e-mail, site) et une étiquette : 🛒 sélection produit par produit (faite par le client sur le site), 📥 demande reçue par e-mail (produits proposés par l’IA), 💬 demande de conseil, ✨ devis estimatif de l’IA, 🔁 lieu remplacé.`,
       `Elle y reste, même si l’IA a déjà envoyé le devis ou laissé un brouillon, jusqu’à ce qu’un commercial clique <b>« 👤 Je prends ce client »</b> (ou fasse une première action : devis, note, appel, rendez-vous). Elle passe alors dans <b>ses Opportunités en cours</b>.`,
+      `<b>Correction en masse des données</b> (reprise faite par une mise en ligne) : elle n’envoie <b>jamais rien</b> aux clients toute seule. Ses e-mails et SMS attendent dans <b>📨 Envois à valider</b> : ils ne partent qu’après le clic « Envoyer » d’un administrateur.`,
       `Une demande ou un e-mail supprimé n’est jamais vraiment effacé : il part dans <b>Équipe & activité › 🗑 Supprimés</b>, que seul l’administrateur voit.`,
     ]) + `<p>${ch('#/demandes', 'Nouvelles opportunités')}</p>`);
     /* 🔀 Jour de la bascule (Jean-Luc, 2026-12-15) : pendant la période parallèle, Teamleader répond aux demandes ; le jour J,
@@ -3390,8 +3427,10 @@ function nomPropre(v) {
     const relances = s.aRelancer.sort((a, b) => b.jours - a.jours).map(d => `<li><a class="db-row" href="#/devis/${d.id}"><span class="db-jours${d.jours >= 7 ? ' chaud' : ''}"><b>${d.jours}</b>j</span><span class="db-t"><b>${esc(d.client || '—')}</b><small>${esc(d.numero)} · envoyé le ${dateFr(d.envoyeLe, { day: 'numeric', month: 'short' })}${!SV.o && d.commercial ? ' · ' + esc(d.commercial) : ''}</small></span><span class="db-r"><b>${eurosRond(d.montantCents)}</b><span class="db-go">Relancer ${ico('arrow')}</span></span></a></li>`).join('');
     const disque = peut('admin') ? await api(A + '/actions/disque/alerte').catch(() => null) : null;
     const alerteDisque = disque && !disque.ok ? `<a class="errbox db-disque" href="#/outils">⚠ ${disque.baseErreur ? 'La base de données n’arrive plus à s’enregistrer : disque du serveur plein.' : `Disque du serveur presque plein : ${tailleFr(disque.libre)} libres sur ${tailleFr(disque.total)}.`} <b>Ouvrir Outils › Espace disque</b></a>` : '';
+    const nbEnv = peut('admin') ? (await api(A + '/envois-a-valider/nombre').catch(() => ({ n: 0 }))).n : 0;
+    const alerteEnvois = nbEnv ? `<a class="errbox db-disque" href="#/envois">📨 ${nbEnv} message${nbEnv > 1 ? 's' : ''} aux clients attend${nbEnv > 1 ? 'ent' : ''} votre validation (reprise de données) : rien n’est parti. <b>Voir et envoyer ›</b></a>` : '';
     return `<div class="db">
-      ${alerteDisque}${rappelsHtml(rap)}
+      ${alerteDisque}${alerteEnvois}${rappelsHtml(rap)}
       <section class="db-hero">
         <div class="db-hero-in">
           <p class="db-jour">${esc(auj)}</p>
@@ -12800,9 +12839,25 @@ function nomPropre(v) {
       <div class="row">${[['catalogue', 'Catalogue'], ['demandes', 'Demandes'], ['clients', 'Clients'], ['devis', 'Devis'], ['factures', 'Factures'], ['reglements', 'Règlements']].filter(([k]) => peut('factures') || !['factures', 'reglements'].includes(k)).map(([k, l]) => `<a class="btn ghost sm" href="${A}/actions/export/${k}">⬇ ${l}</a>`).join('')}${peut('prix') ? '<label class="btn sm up">⬆ Mettre à jour le catalogue<input type="file" accept=".csv,text/csv" hidden data-importcat></label>' : ''}</div><div id="impres"></div></section>` : ''}
       ${peut('outils') ? `<section class="box" id="modeles-emails"><h2>✉ Modèles d’e-mails et de relance</h2><p class="muted sm">Les modèles « E-mail » apparaissent dans « Choisissez un modèle… » des tickets de la Boîte mail partagée et dans les relances des devis. Mots remplacés tout seuls : {prenom} {nom} {evenement} {date} {invites} {numero} {lien} {montant}</p>${mods.map(m => `<form class="mod" data-id="${m.id}"><div class="g3"><label>Nom<input name="nom" value="${esc(m.nom)}"></label><label>Canal<select name="canal"><option value="email">E-mail</option><option value="sms"${m.canal === 'sms' ? ' selected' : ''}>SMS</option></select></label><label>Sujet<input name="sujet" value="${esc(m.sujet || '')}"></label></div><textarea name="texte" rows="5">${esc(m.texte)}</textarea><div class="row"><button class="btn ghost sm">Enregistrer</button><button type="button" class="btn ghost sm" data-delm="${m.id}">🗑 Supprimer</button></div></form>`).join('')}<button class="btn ghost" data-newm>+ Nouveau modèle</button></section>
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
+      ${peut('admin') ? `<section class="box" id="diag-claude"><h2>🔎 Lecture seule pour Claude</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box ed" id="espace-disque"><h2>💾 Espace disque du serveur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
+  }
+  /* Outils › 🔎 Lecture seule pour Claude (Jean-Luc, 2026-12-17) : Claude lit les vraies données pour vérifier avant et après
+     une correction ; il ne peut rien modifier. Interrupteur + liste de ce qu'il a lu. */
+  async function diagClaude() {
+    const box = $('#diag-claude'); if (!box) return;
+    let d; try { d = await api(A + '/diag'); } catch (e) { box.innerHTML = `<h2>🔎 Lecture seule pour Claude</h2><p class="errbox">${esc(e.message)}</p>`; return; }
+    box.innerHTML = `<h2>🔎 Lecture seule pour Claude</h2>
+      <p>Claude peut <b>lire</b> les demandes, e-mails de la boîte partagée, devis et réglages pour vérifier ses corrections sur vos vraies données. Il ne peut <b>rien modifier ni envoyer</b>. Les mots de passe, accès et coordonnées bancaires ne sont jamais lus ; les e-mails et téléphones des clients lui arrivent masqués (je…@gmail.com, 06 •• •• •• 92).</p>
+      <label class="me-bb"><span class="iac-sw"><input type="checkbox" data-diagsw${d.actif ? ' checked' : ''}${d.coupeParVariable ? ' disabled' : ''}><i></i></span>${d.actif ? '🟢 Lecture autorisée' : '🔴 Lecture coupée'}</label>
+      ${d.coupeParVariable ? '<p class="muted sm">Coupée par la variable DIAG_OFF du serveur.</p>' : ''}
+      <h3>Dernières lectures</h3>${d.journal.length ? `<ul class="journal">${d.journal.map(j => `<li>${esc(dateH(j.at))} · ${esc(j.requetes.join(' · '))}</li>`).join('')}</ul>` : '<p class="muted sm">Aucune lecture pour l’instant.</p>'}`;
+    $('[data-diagsw]', box)?.addEventListener('change', async e => {
+      try { await api(A + '/diag', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Lecture autorisée.' : 'Lecture coupée.'); diagClaude(); }
+      catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; }
+    });
   }
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08, server/remise-zero.js) : 1) sauvegarde complète 2) EFFACER 3) vérification */
   async function rzero() {
@@ -12892,7 +12947,7 @@ function nomPropre(v) {
     });
   }
   outils.after = () => {
-    rzero(); espaceDisque();
+    rzero(); espaceDisque(); diagClaude();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];

@@ -88,7 +88,7 @@ test('« 📭 » : adresse retrouvée → la raison « pas d’e-mail » ne bloq
   assert.equal(DNR.etatTicket(t2, { devis, client: { email: 'client.essai@exemple.test' } }).envoyable, false);
 });
 
-test('reprise complète : demande ABC Salles d’avant la correction, au redémarrage l’adresse est retrouvée et le devis part au client', async () => {
+test('reprise complète : demande ABC Salles d’avant la correction, au redémarrage l’adresse est retrouvée et le devis part au client après validation', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ep2-'));
   const { createApp } = require('../server/index');
   const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
@@ -126,6 +126,12 @@ test('reprise complète : demande ABC Salles d’avant la correction, au redéma
   ({ srv, call } = client(app));
   try {
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    /* règle du 2026-12-17 : une reprise au démarrage n'envoie rien toute seule ; le message attend dans « 📨 Envois à valider » */
+    const ret = (await call('/api/admin/envois-a-valider')).j;
+    const a = ret.elements.filter(x => x.statut === 'attente' && x.a === 'achille.client@exemple.test');
+    assert.equal(a.length, 1, 'retenu, à valider');
+    assert.equal((await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.client@exemple.test')).length, 0, 'rien de parti avant « Envoyer »');
+    assert.equal((await call('/api/admin/envois-a-valider/envoyer', { method: 'POST', body: { ids: a.map(x => x.id) } })).status, 200);
     const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.client@exemple.test'));
     assert.equal(mails.length, 1, 'un seul e-mail au client');
     assert.doesNotMatch(mails[0].payload.subject, /ESSAI/);
@@ -163,7 +169,7 @@ test('raison « pas d’e-mail du client » retirée de la ligne rouge quand l�
   assert.equal(EP2.raisonsPropres({ raison: 'Devis préparé, pas envoyé : pas d’e-mail du client dans le message' }).raison, 'Devis préparé, pas envoyé');
 });
 
-test('Péniche Notre-Dame passée à 200 personnes : raison de capacité retirée, devis d’Achille envoyé au client', async () => {
+test('Péniche Notre-Dame passée à 200 personnes : raison de capacité retirée, devis d’Achille envoyé au client après validation', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-nd-'));
   const { createApp } = require('../server/index');
   const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
@@ -198,6 +204,12 @@ test('Péniche Notre-Dame passée à 200 personnes : raison de capacité retiré
     assert.equal((await app.locals.catalogue.get()).lieux.find(l => l.slug === 'peniche-notre-dame-de-paris').capacite, 200);
     const mig = await app.locals.store.get('_migr/capaciteNotreDame200');
     assert.equal(mig.envoye?.a, 'achille.nd@exemple.test', JSON.stringify(mig));
+    /* règle du 2026-12-17 : une reprise au démarrage n'envoie rien toute seule ; le message attend dans « 📨 Envois à valider » */
+    const ret = (await call('/api/admin/envois-a-valider')).j;
+    const a = ret.elements.filter(x => x.statut === 'attente' && x.a === 'achille.nd@exemple.test');
+    assert.equal(a.length, 1, 'retenu, à valider');
+    assert.equal((await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.nd@exemple.test')).length, 0, 'rien de parti avant « Envoyer »');
+    assert.equal((await call('/api/admin/envois-a-valider/envoyer', { method: 'POST', body: { ids: a.map(x => x.id) } })).status, 200);
     const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.nd@exemple.test'));
     assert.equal(mails.length, 1);
     const t = await app.locals.store.get('tickets/' + tid);
