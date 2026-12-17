@@ -1,0 +1,8 @@
+{
+ "nonce": "mxr89pvaaff46351",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAotoKkHE+7jkixYUhAHZD\na+rvsyM+fZ0wjv/ersLV2ZmU68FwUJUy/kYayWBqb1972ACr8XHukNNZcZUZNhEa\nkIZdQXBiqQmFlyIQVVk4oaA1E2Ag5mQ7+4Ch6ntcN+biJs04x14RpHyLSjK7ttbx\nPpoMhHeRvbYfbCzb4t7I4ugRiLj0qhd/NgP0H5phbI+GK9K4aqj6zdvkgeRcgGtO\n1uDT8lRCCzoVc9d2ZJeJFZRCqtEeaMtvkE3SPEbCWAnofJxg7hKRaRkrhvQkwTJ7\nrYvL52P0NN+2xysDZADnNBNuiK5LzEHGzXLgOJ1Ajqf7vxW3n0nYeK2YPgiKIdy/\nJap/iK78NI1vEXiNS5mQMecpG9IDn6oetAgBqeMh8ehbfxLRzUaPbJBF+VBy5xW7\nFx4hJxcdclJ5xYPMeBB8tgEYOL2wz5ul6KKzZcpF5KZhMKi7Q3epyjCFuW1jGJZm\nPic3BlEnB15xTaJlADzgaikaMiTkBcBh0V4U5+EcpySt1M1fyP95+0k1C+I4XIhS\n7cF8Gr3B+98wbVIKTAaRoBOFo+KAilK+e0bsdQHJMQiyDVQcQ3E17fZ+hOOBZWcT\nSaEQrVIxazAZq7mrWseotoq3dPtR6seCHB45zfo+3tLj8FRDF7zQG8+M4HGBVLr3\nr3a8e3DPKpQjcTGv6wxFJ5kCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:_barbaraAvatar",
+  "doc:site/reglages"
+ ]
+}
