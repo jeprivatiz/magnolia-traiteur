@@ -64,7 +64,7 @@ test('ABC Salles → e-mail du lieu avec −10 % → formulaire pré-rempli → 
     const item = { MessageId: '<loft@abcsalles.com>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour ' + nomLieu, RawTextBody: `Nouvelle demande ABC Salles\nLieu : ${nomLieu}\nClient : Claire Dupont, claire@client.test\nAnniversaire, 60 personnes`, Attachments: [] };
     assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200);
     let t = null;
-    for (let i = 0; i < 100; i++) { const L = (await call('/api/admin/boite')).j; t = L.liste?.[0] && (await call('/api/admin/boite/' + L.liste[0].id)).j; if (t && !t.enCours && t.ia?.devis) break; await new Promise(r => setTimeout(r, 50)); }
+    for (let i = 0; i < 100; i++) { const L = (await call('/api/admin/boite?seg=tous')).j; t = L.liste?.[0] && (await call('/api/admin/boite/' + L.liste[0].id)).j; if (t && !t.enCours && t.ia?.devis) break; await new Promise(r => setTimeout(r, 50)); }
     assert.equal(t.ia.devis.envoye, true, JSON.stringify(t.ia.devis));
     const dv = (await call('/api/admin/devis/' + t.ia.devis.devisId)).j;
     assert.equal(dv.offreTraiteur?.pct, 10); assert.equal(dv.offreTraiteur.cp, '75018');

@@ -46,7 +46,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     const item = { MessageId: `<${id}@portail.test>`, From: { Name: portail, Address: 'noreply@' + portail.replace(/\W/g, '').toLowerCase() + '.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour Loft de Tito ' + id, RawTextBody: `Nouvelle demande via ${portail}\nLieu : Loft de Tito\nClient : Claire Dupont, ${email}\nAnniversaire, 40 personnes\n${phrase}`, Attachments: [] };
     assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200);
     for (let i = 0; i < 100; i++) {
-      const L = (await call('/api/admin/boite')).j, x = (L.liste || []).find(t => (t.sujet || '').endsWith(id));
+      const L = (await call('/api/admin/boite?seg=tous')).j, x = (L.liste || []).find(t => (t.sujet || '').endsWith(id));
       const t = x && (await call('/api/admin/boite/' + x.id)).j;
       if (t && !t.enCours && t.ia?.devis) return t;
       await new Promise(r => setTimeout(r, 50));
