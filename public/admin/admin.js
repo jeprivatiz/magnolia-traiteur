@@ -5842,6 +5842,13 @@ function nomPropre(v) {
     for (const d of L) { const [k, det] = srcOpp(d), m = dcpMontant(d), S = parS[k]; S.n++; S.ca += m.ttc; S.marge += m.marge; S.partiel = S.partiel || m.partiel; ca += m.ttc; marge += m.marge; partiel = partiel || m.partiel; if (det) S.det.set(det, (S.det.get(det) || 0) + 1); }
     return { total: L.length, ca, marge, partiel, parS };
   }
+  /* deux grandes cases à droite de la Période (Jean-Luc, 2026-12-17) : chiffre d'affaires généré et marge de la période choisie */
+  const dcpTot = liste => {
+    const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
+    const lib = DCP.per === 'perso' ? (du === au ? 'du ' + dateFr(du) : `du ${dateFr(du)} au ${dateFr(au)}`) : ({ aujourdhui: 'd’aujourd’hui', hier: 'd’hier', semaine: 'de la semaine', mois: 'du mois', moisDernier: 'du mois dernier', moisAvant: 'du mois d’avant', annee: 'de l’année' }[DCP.per] || 'du mois');
+    return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} TTC</b><small>${r.total} demande${r.total > 1 ? 's' : ''}, signé ou non</small></div>
+      <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
+  };
   const dcpHtml = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
@@ -5851,11 +5858,11 @@ function nomPropre(v) {
   };
   const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span></div>
+        <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span><div class="dcp-tots" data-dcptot>${dcpTot(liste)}</div></div>
       <div data-dcpres>${dcpHtml(liste)}</div>
       <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant TTC par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></section>`;
   const dcpBrancher = liste => {
-    const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); };
+    const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); const t = $('[data-dcptot]'); if (t) t.innerHTML = dcpTot(liste); };
     const choisir = k => { demandes.src = demandes.src === k ? '' : k; demandes.srcVoir = !!demandes.src; DSEL.clear(); render(); };
     const zr = $('[data-dcpres]');
     zr?.addEventListener('click', e => { const t = e.target.closest('[data-dcpk]'); if (t) choisir(t.dataset.dcpk); });
