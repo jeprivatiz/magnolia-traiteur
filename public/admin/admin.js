@@ -5790,6 +5790,60 @@ function nomPropre(v) {
   /* une demande dont l'IA n'a laissé qu'un brouillon (Boîte mail partagée, réponse auto coupée ou incomplète) reste ici tant que personne n'y a touché (Jean-Luc, 2026-12-15) */
   const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.remiseNouvelle || d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && dv.some(x => x.demandeId === d.id && x.auto))) && !dv.some(x => x.demandeId === d.id && !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
   const DMR = { etat: undefined, segId: '' }; /* filtre par règles des Nouvelles opportunités */
+  /* « 📊 Opportunités reçues par source » (Jean-Luc, 2026-12-17) : combien de demandes sont arrivées de 1001 Salles, ABC Salles,
+     Google Ads, par e-mail, par le site ou autrement, sur une période au choix. Compte TOUTES les demandes reçues (traitées ou non),
+     par date de réception ; les simples messages (page Contact) ne sont pas comptés. Période mémorisée (mg_dem_cpt). */
+  const SRC_OPP = [['1001', '1001 Salles', '🏛'], ['abc', 'ABC Salles', '🏛'], ['ads', 'Google Ads', '📢'], ['mail', 'E-mail', '✉'], ['site', 'Site internet', '🌐'], ['autre', 'Autres', '➕']];
+  const srcOpp = d => {
+    const c = canalDe(d), p = String(d.provenance || '').trim(), t = c + ' ' + p + ' ' + (d.source || '');
+    if (/1001[\s.-]*salles/i.test(t)) return ['1001', ''];
+    if (/abc[\s.-]*salles/i.test(t)) return ['abc', ''];
+    if (/google[\s-]*ads|adwords/i.test(c + ' ' + p)) return ['ads', ''];
+    if (/^e-?mail\b/i.test(c) || (!c && /^e-?mail\b/i.test(d.source || ''))) return ['mail', /gmail/i.test(d.source || '') ? 'boîte Gmail d’un commercial' : 'boîte mail partagée'];
+    if (c === 'Site' || d.visite || (!d.source && (d.historique || [])[0]?.par === 'site')) return ['site', p && p !== 'Site' ? p : 'Direct'];
+    return ['autre', c || (d.source ? String(d.source).replace(/^back-office$/i, 'Créée par l’équipe') : 'Non indiqué')];
+  };
+  const DCP_PER = [['aujourdhui', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois-ci'], ['moisDernier', 'Le mois dernier'], ['moisAvant', 'Le mois d’avant'], ['annee', 'Cette année'], ['perso', 'Choisir les dates : du … au …']];
+  const DCP = (() => { try { return { per: 'mois', du: '', au: '', ...JSON.parse(localStorage.getItem('mg_dem_cpt') || '{}') }; } catch { return { per: 'mois', du: '', au: '' }; } })();
+  const jourL = x => { const z = new Date(x); return isNaN(z) ? '' : z.toLocaleDateString('sv-SE'); }; /* AAAA-MM-JJ à l'heure de Paris (navigateur) */
+  function dcpBornes(o = DCP, auj = new Date()) {
+    const j = (y, m, d) => jourL(new Date(y, m, d)), Y = auj.getFullYear(), M = auj.getMonth(), D = auj.getDate();
+    switch (o.per) {
+      case 'aujourdhui': return [j(Y, M, D), j(Y, M, D)];
+      case 'hier': return [j(Y, M, D - 1), j(Y, M, D - 1)];
+      case 'semaine': { const lun = D - ((auj.getDay() + 6) % 7); return [j(Y, M, lun), j(Y, M, D)]; }
+      case 'moisDernier': return [j(Y, M - 1, 1), j(Y, M, 0)];
+      case 'moisAvant': return [j(Y, M - 2, 1), j(Y, M - 1, 0)];
+      case 'annee': return [j(Y, 0, 1), j(Y, M, D)];
+      case 'perso': return [o.du || j(Y, M, 1), o.au || j(Y, M, D)];
+      default: return [j(Y, M, 1), j(Y, M, D)];
+    }
+  }
+  function dcpCalcul(liste, du, au) {
+    const L = liste.filter(d => d && d.type !== 'contact' && !d.supprime && (x => x >= du && x <= au)(jourL(d.createdAt)));
+    const parS = Object.fromEntries(SRC_OPP.map(([k]) => [k, { n: 0, det: new Map() }]));
+    for (const d of L) { const [k, det] = srcOpp(d); parS[k].n++; if (det) parS[k].det.set(det, (parS[k].det.get(det) || 0) + 1); }
+    return { total: L.length, parS };
+  }
+  const dcpHtml = liste => {
+    const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
+    const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    const tuile = ([k, nom, ico]) => { const s = r.parS[k], det = [...s.det].sort((a, b) => b[1] - a[1]);
+      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
+    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`} : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''}</p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
+  };
+  const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
+      <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span></div>
+      <div data-dcpres>${dcpHtml(liste)}</div>
+      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés.</p></section>`;
+  const dcpBrancher = liste => {
+    const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); };
+    $('[data-dcpper]')?.addEventListener('change', e => { DCP.per = e.target.value; const sp = $('.dcp-dates'); if (sp) sp.hidden = DCP.per !== 'perso';
+      if (DCP.per === 'perso') { const [a, b] = dcpBornes(); DCP.du = DCP.du || a; DCP.au = DCP.au || b; $('[data-dcpdu]').value = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
+    $('[data-dcpdu]')?.addEventListener('change', e => { DCP.du = e.target.value; if (DCP.au && DCP.du > DCP.au) { DCP.au = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
+    $('[data-dcpau]')?.addEventListener('change', e => { DCP.au = e.target.value; if (DCP.du && DCP.au < DCP.du) { DCP.du = DCP.au; $('[data-dcpdu]').value = DCP.du; } maj(); });
+  };
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
     if (id) return demande(id);
@@ -5805,6 +5859,7 @@ function nomPropre(v) {
     DMR.fiches = () => list0.filter(d => d.type !== 'contact' && aTraiter(d, dv)).map(ficheDem);
     const list = list0.filter(d => !DMR.etat || d.type === 'contact' || RG.tester(ficheDem(d), DMR.etat)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     DMR.n = list0.filter(d => d.type !== 'contact' && aTraiter(d, dv)).length;
+    demandes.tous = list0; /* pour le compteur par source (toutes les demandes, sans le filtre par règles) */
     cache.devisL = dv;
     const todo = list.filter(d => aTraiter(d, dv)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todo.includes(d) && !msgs.includes(d));
     badgeNouvelles(todo.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
@@ -5858,6 +5913,7 @@ function nomPropre(v) {
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Opportunités en cours », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
+      ${dcpBox(list0)}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
       ${voir === 'todo' && todo.length && tlOn ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span><button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button></div>` : ''}
@@ -5866,6 +5922,7 @@ function nomPropre(v) {
   }
   demandes.after = id => {
     if (id) return demande.after(id);
+    dcpBrancher(demandes.tous || []);
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; DSEL.clear(); render(); }));
