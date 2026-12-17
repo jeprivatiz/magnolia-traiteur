@@ -8496,6 +8496,40 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       console.log(`[demarrage] devis envoyés après adresse retrouvée : ${envoyes.length} ; pas envoyés : ${nonEnvoyes.length}`);
     } catch (e) { console.error('[demarrage] envoi après adresse retrouvée', e); }
   }
+  /* Péniche Notre-Dame de Paris = 200 personnes debout maximum (Jean-Luc 2026-12-17 : « j'ai déjà fait des prestations là-bas ») au lieu des
+     140 repris de l'ancien site ; la raison « N invités pour « … » (140 personnes maximum) » disparaît des demandes où N ≤ 200, et le devis
+     d'Achille DE CUREL (ABC Salles), que Jean-Luc a demandé d'envoyer, part s'il ne lui manque plus rien. Une seule fois. */
+  if (!(await store.get('_migr/capaciteNotreDame200'))) {
+    try {
+      const L = (await store.list('lieux')).find(x => x.data && (x.data.slug === 'peniche-notre-dame-de-paris' || (/notre[\s-]*dame/i.test(x.data.nom || '') && /p[ée]niche/i.test(x.data.nom || ''))));
+      const out = { lieu: L?.data?.slug || null, avant: L?.data?.capacite ?? null, nettoyes: [], envoye: null, pasEnvoye: null };
+      if (L) {
+        await store.set('lieux/' + L.id, { ...L.data, capacite: 200, capaciteDebout: 200 });
+        cat.invalidate?.();
+        const nomL = String(L.data.nom || ''), RE = /^(\d+) invités pour « (.+?) » \(\d+ personnes maximum\)$/;
+        const vieille = x => { const m = String(x || '').match(RE); return !!m && +m[1] <= 200 && (m[2] === nomL || (/notre[\s-]*dame/i.test(m[2]) && /p[ée]niche/i.test(m[2]))); };
+        for (const { id, data: t } of await store.list('tickets')) {
+          if (!t || t.supprime || !(t.ia?.devis?.raisons || []).some(vieille)) continue;
+          const raisons = t.ia.devis.raisons.filter(x => !vieille(x));
+          const pre = (String(t.raison || '').match(/^([^:«]*?)\s:\s/) || [])[1];
+          const raison = raisons.length ? (pre ? pre + ' : ' : '') + raisons.join(' ; ') : '';
+          await store.set('tickets/' + id, { ...t, raison, ia: { ...t.ia, devis: { ...t.ia.devis, raisons } }, updatedAt: new Date().toISOString() });
+          const dm = t.ia.devis.demandeId ? await store.get('demandes/' + t.ia.devis.demandeId) : null;
+          if (dm?.devisAuto?.raisons) await store.set('demandes/' + dm.id, { ...dm, devisAuto: { ...dm.devisAuto, raisons: dm.devisAuto.raisons.filter(x => !vieille(x)) } });
+          out.nettoyes.push(t.numero || id);
+          const t1 = await store.get('tickets/' + id), e = await etatNonRecu(t1);
+          if (!e || !/curel/i.test(e.client || t.clientNom || '')) continue;
+          const dm1 = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
+          if (dm1 && (dm1.priseEnCharge || dm1.classee || dm1.archivee)) { out.pasEnvoye = { numero: t.numero, raison: 'opportunité déjà prise ou classée' }; continue; }
+          if (!e.envoyable) { out.pasEnvoye = { numero: t.numero, raison: e.manque || (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') || e.texte }; continue; }
+          try { const x = await envoyerNonRecu(t1, { par: 'Jean-Luc (demandé, envoyé par l’IA)' }); out.envoye = { numero: t.numero, a: x.a }; }
+          catch (err) { out.pasEnvoye = { numero: t.numero, raison: 'erreur d’envoi : ' + err.message }; }
+        }
+      }
+      await store.set('_migr/capaciteNotreDame200', { at: new Date().toISOString(), ...out });
+      console.log('[demarrage] Péniche Notre-Dame 200 personnes', JSON.stringify(out));
+    } catch (e) { console.error('[demarrage] Péniche Notre-Dame 200', e); }
+  }
   /* 2e passage (Jean-Luc 2026-12-17, 05:52 : Achille DE CUREL affichait encore « pas d'e-mail du client ») : la 1re reprise ne retirait pas
      cette raison de la ligne rouge ; ici : raisons nettoyées partout où l'adresse est connue, nouvelle recherche (avec ce qui a été lu, noté
      sur le ticket si rien n'est trouvé), puis envoi au client comme ci-dessus pour tout devis que seule l'adresse bloquait. */
