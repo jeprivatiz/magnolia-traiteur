@@ -14,20 +14,27 @@ test('choix : même genre, assez grand, moins cher, jamais masqué / indisponibl
     { slug: 'p1', nom: 'P1', type: 'Péniche à quai', capacite: 200, prixTexte: '2 388 € TTC' },
     { slug: 'p2', nom: 'P2', type: 'Péniche à quai', capacite: 180, prixTexte: '3 480 € TTC' },
     { slug: 'petite', nom: 'Trop petite', type: 'Péniche à quai', capacite: 50, prixTexte: '1 490 € TTC' },
-    { slug: 'chere', nom: 'Plus chère', type: 'Péniche à quai', capacite: 300, prixTexte: '12 000 € TTC' },
+    { slug: 'proche', nom: 'Un peu plus chère', type: 'Péniche à quai', capacite: 300, prixTexte: '12 000 € TTC' },
+    { slug: 'chere', nom: 'Bien plus chère', type: 'Péniche à quai', capacite: 300, prixTexte: '14 000 € TTC' },
     { slug: 'masque', nom: 'Masquée', type: 'Péniche à quai', capacite: 200, prixTexte: '2 000 € TTC', statut: 'masque' },
     { slug: 'indispo', nom: 'Indisponible', type: 'Péniche à quai', capacite: 200, prixTexte: '2 000 € TTC', remplacePar: 'p1' },
     { slug: 'sansprix', nom: 'Sans prix', type: 'Péniche à quai', capacite: 200, prixTexte: 'Sur devis' },
     { slug: 'nav', nom: 'Navigante', type: 'Bateau navigant', capacite: 200, prixTexte: '1 000 € TTC' },
     { slug: 'loft', nom: 'Loft', type: 'Loft', capacite: 200, prixTexte: '900 € TTC' },
   ];
-  assert.deepEqual(LS.choisir(L, L[0], { invites: 130 }).map(l => l.slug), ['p1', 'p2', 'nav'], 'même type d’abord, puis bateau navigant ; jamais le loft');
-  assert.deepEqual(LS.choisir(L, L[0], { invites: 130, exclure: ['p1'] }).map(l => l.slug), ['p2', 'nav']);
-  assert.deepEqual(LS.choisir(L, L[1], { invites: 130 }).map(l => l.slug), ['nav'], 'seulement moins cher');
+  assert.deepEqual(LS.choisir(L, L[0], { invites: 130 }).map(l => l.slug), ['p1', 'p2', 'proche', 'nav'], 'même type d’abord (jusqu’à +25 %), puis bateau navigant ; jamais le loft ni la bien plus chère');
+  assert.deepEqual(LS.choisir(L, L[0], { invites: 130, exclure: ['p1'] }).map(l => l.slug), ['p2', 'proche', 'nav']);
+  assert.deepEqual(LS.choisir(L, L[1], { invites: 130 }).map(l => l.slug), ['nav'], 'même tarif ou moins cher (+25 % au plus)');
   assert.deepEqual(LS.choisir(L, { ...L[0], prixTexte: 'Sur devis' }, { invites: 130 }), [], 'lieu demandé sans prix : rien');
   assert.deepEqual(LS.choisir(L, { ...L[0], type: '' }, { invites: 130 }), [], 'lieu sans type : rien');
   assert.equal(LS.html([], 'https://x.fr'), '');
   const h = LS.html(LS.choisir(L, L[0], { invites: 130 }), 'https://x.fr');
+  /* ancien devis ABC Salles sans champ similaires : calculé d'après sa ligne de lieu */
+  const c = { lieux: L };
+  assert.deepEqual(LS.duDevis(c, [{ canal: 'ABC salles', statut: 'envoye', evenement: { invites: 130 }, lignes: [{ produit: 'lieu-demande' }] }]).map(l => l.slug), ['p1', 'p2', 'proche', 'nav']);
+  assert.deepEqual(LS.duDevis(c, [{ canal: 'Site', statut: 'envoye', evenement: { invites: 130 }, lignes: [{ produit: 'lieu-demande' }] }]), [], 'pas les demandes du site');
+  assert.deepEqual(LS.duDevis(c, [{ canal: 'ABC salles', statut: 'accepte', evenement: { invites: 130 }, lignes: [{ produit: 'lieu-demande' }] }]), [], 'pas un devis signé');
+  assert.deepEqual(LS.duDevis(c, [{ canal: '1001 Salles', separe: 'traiteur', lignes: [{ produit: 'lieu-demande' }] }]), [], 'pas le devis traiteur');
   assert.match(h, /Ces lieux pourraient aussi vous plaire/);
   assert.match(h, /https:\/\/x\.fr\/lieux\/p1/);
   assert.match(h, /À partir de <b>2 388 € TTC<\/b>/);
@@ -63,8 +70,8 @@ test('Boîte mail : ABC Salles pour une péniche → cadre des péniches moins c
     await poser(pen[2], { prixTexte: 'À partir de 3 500 € TTC', capacite: 80 });
     await poser(pen[3], { prixTexte: 'À partir de 1 500 € TTC', capacite: 35 });     /* trop petite pour 60 */
     await poser(pen[4], { prixTexte: 'À partir de 4 000 € TTC', capacite: 200 });
-    for (const l of pen.slice(5)) await poser(l, { prixTexte: 'À partir de 9 500 € TTC' }); /* plus chères */
-    for (const l of c.lieux.filter(l => l.type === 'Bateau navigant')) await poser(l, { prixTexte: 'À partir de 9 900 € TTC' });
+    for (const l of pen.slice(5)) await poser(l, { prixTexte: 'À partir de 12 000 € TTC' }); /* plus chères */
+    for (const l of c.lieux.filter(l => l.type === 'Bateau navigant')) await poser(l, { prixTexte: 'À partir de 12 900 € TTC' });
     await poser(loft, { prixTexte: 'À partir de 1 000 € TTC', capacite: 200 });       /* moins cher mais pas une péniche */
     nomLieu = pen[0].nom;
     const reg = (await call('/api/admin/boite/reglages')).j, cle = reg.url.split('/').pop();
@@ -86,6 +93,14 @@ test('Boîte mail : ABC Salles pour une péniche → cadre des péniches moins c
     assert.match(h, /À partir de <b>2 400 € TTC<\/b>/);
     assert.match(mails[0].payload.textContent || '', /Ces lieux pourraient aussi vous plaire/);
     if (process.env.MG_CAPTURE) fs.writeFileSync(process.env.MG_CAPTURE, h);
+    /* page du devis : vignettes cliquables, aussi pour un devis fait avant la règle (sans champ similaires) */
+    const page = await (await fetch(base + '/devis/' + dv.token)).text();
+    assert.match(page, /Ces lieux pourraient aussi vous plaire/);
+    for (const l of [pen[1], pen[2], pen[4]]) assert.ok(page.includes('href="/lieux/' + l.slug + '"'), l.nom);
+    if (process.env.MG_CAPTURE) fs.writeFileSync(process.env.MG_CAPTURE + '-page.html', page);
+    const brut = await app.locals.store.get('devis/' + dv.id); delete brut.similaires; await app.locals.store.set('devis/' + dv.id, brut);
+    assert.match(await (await fetch(base + '/devis/' + dv.token)).text(), /Ces lieux pourraient aussi vous plaire/, 'ancien devis : calculé à la volée');
+    await app.locals.store.set('devis/' + dv.id, { ...brut, similaires: dv.similaires });
     /* enregistrement du devis au back-office : le cadre reste */
     assert.equal((await call('/api/admin/devis/' + dv.id, { method: 'PUT', body: { ...dv, similaires: undefined } })).status, 200);
     assert.deepEqual((await call('/api/admin/devis/' + dv.id)).j.similaires, dv.similaires);
