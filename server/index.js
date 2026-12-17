@@ -4781,7 +4781,11 @@ ${texteAppel}`;
     const L = (await store.list('tickets')).map(x => x.data).filter(t => t && !t.supprime && String(t.createdAt || '') >= depuis);
     const liste = (await Promise.all(L.map(etatNonRecu))).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const cf = await BOITE.config();
-    res.set('Cache-Control', 'no-store').json({ jours, liste, essai: cf.essai !== false, auto: cf.auto !== false });
+    /* « 📧 adresses manquantes » (Jean-Luc 2026-12-17) : combien n'ont rien reçu faute d'adresse e-mail, et le bilan de la reprise */
+    const m1 = await store.get('_migr/emailsPortails1'), m2 = await store.get('_migr/emailsPortailsEnvoi1');
+    const adresses = { manquantes: liste.filter(DNR.sansAdresse).length, retrouvees: (m1?.trouves || []).length, introuvables: (m1?.introuvables || []).length,
+      envoyes: (m2?.envoyes || []).length, nonEnvoyes: (m2?.nonEnvoyes || []) };
+    res.set('Cache-Control', 'no-store').json({ jours, liste, essai: cf.essai !== false, auto: cf.auto !== false, adresses });
   }));
   A.post('/boite-non-recus/:id/envoyer', sameSite, json, wrap(async (req, res) => {
     const id = String(req.params.id || '');
@@ -4790,8 +4794,15 @@ ${texteAppel}`;
     const e = await etatNonRecu(t);
     if (!e) return res.status(409).json({ error: 'Rien à envoyer : le client a déjà reçu son devis, ou l’e-mail a été traité.' });
     if (!e.envoyable) return res.status(409).json({ error: e.manque ? 'Pas d’e-mail du client : ouvrez la demande pour le compléter.' : 'Ce devis doit d’abord être complété : ' + (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') });
+    const { texte } = await envoyerNonRecu(t, { par: req.ctx.name || '', ctx: req.ctx });
+    audit(req.ctx, 'devis non reçu envoyé au client', 'tickets/' + t.id, `${e.client} · ${texte}`);
+    res.json({ ok: true, a: e.email, texte });
+  }));
+  /* envoi au client du devis (ou de l'e-mail « petit budget ») resté bloqué ; utilisé par le bouton « 📨 Envoyer au client »
+     et par la reprise des adresses retrouvées (Jean-Luc 2026-12-17) */
+  async function envoyerNonRecu(t, { par = '', ctx = null } = {}) {
     const r = t.ia.devis, devis = await devisDuTicket(r), cl = await store.get('clients/' + (r.clientId || t.clientId));
-    const par = req.ctx.name || '', canaux = ['email', ...(cl.tel ? ['sms'] : [])], now = new Date().toISOString();
+    const canaux = ['email', ...(cl.tel ? ['sms'] : [])], now = new Date().toISOString();
     let texte;
     if (r.petitBudget) {
       /* e-mail « petit budget » (2 devis indicatifs de nos premiers prix + « Demander un devis »), comme l'envoi automatique */
@@ -4802,7 +4813,7 @@ ${texteAppel}`;
       await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: r.demandeId, replyTo: R.email, subject: m.subject, html: m.html, text: m.text });
       texte = `📨 E-mail « petit budget »${devis.length ? ' avec les devis ' + devis.map(d => d.numero).join(' et ') : ''} envoyé au client ${cl.email} par ${par}.`;
     } else if (devis.length > 1) {
-      await envoyerDevisGroupe(devis, { canaux, par, ctx: req.ctx });
+      await envoyerDevisGroupe(devis, { canaux, par, ...(ctx ? { ctx } : {}) });
       texte = `📨 Devis ${devis.map(d => d.numero).join(' et ')} envoyés au client ${cl.email}${canaux.includes('sms') ? ' (+ SMS)' : ''} par ${par}.`;
     } else {
       await envoyerDevis(devis[0], { canaux, par });
@@ -4812,9 +4823,8 @@ ${texteAppel}`;
     await store.set('tickets/' + t.id, { ...t2, suspens: false, raison: '', statut: 'attente', updatedAt: now, ia: { ...t2.ia, devis: { ...t2.ia.devis, renvoye: { par, at: now, a: cl.email } } },
       messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte }] });
     if (r.demandeId) { const dm = await store.get('demandes/' + r.demandeId); if (dm) await store.set('demandes/' + dm.id, { ...dm, devisAuto: { ...(dm.devisAuto || {}), renvoye: { par, at: now, a: cl.email } } }); }
-    audit(req.ctx, 'devis non reçu envoyé au client', 'tickets/' + t.id, `${e.client} · ${devis.map(d => d.numero).join(', ')}`);
-    res.json({ ok: true, a: cl.email, texte });
-  }));
+    return { texte, a: cl.email };
+  }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 
@@ -8464,6 +8474,27 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/emailsPortails1', { at: new Date().toISOString(), vus: r.vus, trouves: r.trouves, introuvables: r.introuvables });
       console.log(`[demarrage] e-mails des portails retrouvés : ${r.trouves.length} / ${r.vus} (introuvables : ${r.introuvables.join(', ') || 'aucun'})`);
     } catch (e) { console.error('[demarrage] e-mails des portails', e); }
+  }
+  /* … puis, à la demande de Jean-Luc (2026-12-17 : « quand tu auras mis les adresses, fais partir les mails aux clients qui sont dans
+     Nouvelle opportunité »), UNE fois : les devis restés bloqués faute d'adresse partent au client, si la demande est encore dans
+     Nouvelles opportunités (personne ne l'a prise, ni classée) et si le devis n'a pas d'autre raison d'attendre (lieu sans tarif…). */
+  if (!(await store.get('_migr/emailsPortailsEnvoi1'))) {
+    try {
+      const m1 = await store.get('_migr/emailsPortails1'), envoyes = [], nonEnvoyes = [];
+      for (const x of m1?.trouves || []) {
+        const t = (await store.list('tickets')).map(y => y.data).find(y => y && (y.numero === x.numero || y.id === x.numero));
+        if (!t) continue;
+        const e = await etatNonRecu(t);
+        if (!e) continue; /* déjà reçu, traité, clôturé */
+        const dm = e.demandeId ? await store.get('demandes/' + e.demandeId) : null;
+        if (!dm || dm.priseEnCharge || dm.classee || dm.archivee) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: dm ? 'opportunité déjà prise par un commercial' : 'pas d’opportunité' }); continue; }
+        if (!e.envoyable) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: (e.raisons || []).filter(r => !DNR.INTERRUPTEUR.test(r)).join(' ; ') || e.texte }); continue; }
+        try { const r = await envoyerNonRecu(t, { par: 'l’IA (adresse retrouvée)' }); envoyes.push({ numero: x.numero, client: e.client, a: r.a }); }
+        catch (err) { nonEnvoyes.push({ numero: x.numero, client: e.client, raison: 'erreur d’envoi : ' + err.message }); }
+      }
+      await store.set('_migr/emailsPortailsEnvoi1', { at: new Date().toISOString(), envoyes, nonEnvoyes });
+      console.log(`[demarrage] devis envoyés après adresse retrouvée : ${envoyes.length} ; pas envoyés : ${nonEnvoyes.length}`);
+    } catch (e) { console.error('[demarrage] envoi après adresse retrouvée', e); }
   }
   /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
      e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */

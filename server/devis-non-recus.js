@@ -40,7 +40,9 @@ function etatTicket(t, { devis = [], client = null, demande = null } = {}) {
     return { ...base, cas: 'essai', texte: `${pb ? 'E-mail « petit budget »' : dv.length > 1 ? 'Les 2 devis sont partis' : 'Le devis est parti'} en mode essai à ${r.essai}, pas au client.`,
       raisons: [], envoyable: ok, petitBudget: pb, devis: dv, ...(client?.email ? {} : { manque: 'pas d’e-mail du client' }) };
   }
-  const raisons = (r.raisons || []).filter(Boolean);
+  /* adresse du client retrouvée depuis (Jean-Luc 2026-12-17) : la raison « pas d'e-mail » ne bloque plus */
+  const SANS_MAIL = /pas d.e-?mail du client/i;
+  const raisons = (r.raisons || []).filter(Boolean).filter(x => !(client?.email && SANS_MAIL.test(x)));
   const vraies = raisons.filter(x => !INTERRUPTEUR.test(x));
   if (!dv.length && !pb) return { ...base, cas: 'aucun', texte: 'Aucun devis préparé.', raisons, envoyable: false, refaire: false, devis: [] };
   const ok = !vraies.length && !!client?.email;
@@ -48,4 +50,7 @@ function etatTicket(t, { devis = [], client = null, demande = null } = {}) {
     raisons, envoyable: ok, petitBudget: pb, devis: dv, ...(client?.email ? {} : { manque: 'pas d’e-mail du client' }) };
 }
 
-module.exports = { etatTicket, recuParClient, INTERRUPTEUR };
+/* une demande que le client n'a pas reçue À CAUSE d'une adresse e-mail manquante (compteur demandé par Jean-Luc, objectif 0) */
+const sansAdresse = e => !!e && (!e.email || /pas d.e-?mail du client/i.test((e.raisons || []).join(' ')));
+
+module.exports = { etatTicket, sansAdresse, recuParClient, INTERRUPTEUR };

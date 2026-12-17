@@ -71,3 +71,68 @@ test('reprise des e-mails déjà reçus : adresse recopiée sur ticket, demande,
   /* deuxième passage : plus rien à faire */
   assert.equal((await EP.reprendre({ store })).trouves.length, 0);
 });
+
+test('« 📭 » : adresse retrouvée → la raison « pas d’e-mail » ne bloque plus ; compteur des adresses manquantes', () => {
+  const DNR = require('../server/devis-non-recus');
+  const t = { id: 't1', numero: 'B-1', portail: 'ABC salles', categorie: 'devis', statut: 'nouveau', messages: [], ia: { devis: { envoye: false, demandeId: 'd1', devisId: 'v1', raisons: ['pas d’e-mail du client dans le message', 'réponse automatique coupée'] } } };
+  const devis = [{ id: 'v1', numero: 'D-2026-0001', statut: 'brouillon' }];
+  const avant = DNR.etatTicket(t, { devis, client: { nom: 'Achille DE CUREL', email: '' } });
+  assert.equal(avant.envoyable, false);
+  assert.equal(DNR.sansAdresse(avant), true);
+  const apres = DNR.etatTicket(t, { devis, client: { nom: 'Achille DE CUREL', email: 'client.essai@exemple.test' } });
+  assert.equal(apres.envoyable, true);
+  assert.equal(DNR.sansAdresse(apres), false);
+  /* une autre vraie raison bloque toujours */
+  const t2 = { ...t, ia: { devis: { ...t.ia.devis, raisons: ['pas d’e-mail du client dans le message', 'lieu sans tarif'] } } };
+  assert.equal(DNR.etatTicket(t2, { devis, client: { email: 'client.essai@exemple.test' } }).envoyable, false);
+});
+
+test('reprise complète : demande ABC Salles d’avant la correction, au redémarrage l’adresse est retrouvée et le devis part au client', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ep2-'));
+  const { createApp } = require('../server/index');
+  const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
+  /* l'IA « d'avant » : nom lu, adresse ratée */
+  const iaAsk = async p => /Tu tries la boîte mail/.test(p) ? JSON.stringify({ categorie: 'devis', resume: 'Loft de Tito', portail: 'ABC Salles', aRepondre: true, client: { prenom: 'achille', nom: 'de curel', email: '' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: 'Loft de Tito', prestations: '' }) : JSON.stringify({ articles: [] });
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  const client = app => { const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+    const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+    return { srv, call }; };
+  let app = await createApp({ env, iaAsk, noTimers: true, log });
+  let { srv, call } = client(app);
+  let tid;
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get(), tito = c.lieux.find(l => /tito/i.test(l.slug));
+    const tv = (await call('/api/admin/lieux/' + tito.slug)).j;
+    await call('/api/admin/lieux/' + tito.slug, { method: 'PUT', body: { ...tv, prixTexte: 'À partir de 2 640 € TTC', capacite: 80, statut: 'visible' } });
+    const cle = (await call('/api/admin/boite/reglages')).j.url.split('/').pop();
+    await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false, essai: false } });
+    /* e-mail reçu sans adresse lisible (simule l'état d'avant) */
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<ep2@abc.test>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'infos@magnoliatraiteur.fr' }], Subject: 'Nouvelle demande de réservation - ABC Salles', RawTextBody: 'Nouvelle demande\nLieu : Loft de Tito\nOrganisateur : Achille De Curel' }] } });
+    let L; for (let i = 0; i < 100; i++) { L = (await call('/api/admin/boite-non-recus')).j; if (L.liste?.length) break; await new Promise(r => setTimeout(r, 50)); }
+    assert.equal(L.liste.length, 1); tid = L.liste[0].ticketId;
+    assert.equal(L.adresses.manquantes, 1, 'compté : pas reçu faute d’adresse');
+    /* le vrai e-mail contenait l'adresse tout en bas, après le CSS et les lignes vides */
+    const st = app.locals.store, t = await st.get('tickets/' + tid);
+    t.messages[0].texte = ABC.replace('client.essai@exemple.test', 'achille.client@exemple.test');
+    await st.set('tickets/' + tid, t);
+    await st.delete('_migr/emailsPortails1'); await st.delete('_migr/emailsPortailsEnvoi1');
+    await st.flush?.();
+  } finally { srv.close(); }
+  /* redémarrage = mise en ligne */
+  app = await createApp({ env, iaAsk, noTimers: true, log });
+  ({ srv, call } = client(app));
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const mails = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.client@exemple.test'));
+    assert.equal(mails.length, 1, 'un seul e-mail au client');
+    assert.doesNotMatch(mails[0].payload.subject, /ESSAI/);
+    const L = (await call('/api/admin/boite-non-recus')).j;
+    assert.equal(L.liste.length, 0);
+    assert.deepEqual([L.adresses.manquantes, L.adresses.retrouvees, L.adresses.envoyes], [0, 1, 1]);
+    const t = await app.locals.store.get('tickets/' + tid);
+    assert.ok(t.messages.some(m => /Adresse e-mail du client retrouvée/.test(m.texte)));
+    assert.ok(t.messages.some(m => /envoy.* au client achille\.client@exemple\.test/.test(m.texte)), t.messages.map(m => m.texte).join('\n'));
+  } finally { srv.close(); }
+});
