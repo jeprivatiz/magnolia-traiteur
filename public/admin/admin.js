@@ -5829,16 +5829,20 @@ function nomPropre(v) {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
     const tuile = ([k, nom, ico]) => { const s = r.parS[k], det = [...s.det].sort((a, b) => b[1] - a[1]);
-      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
+      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
     return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`} : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''}</p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
   };
   const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span></div>
       <div data-dcpres>${dcpHtml(liste)}</div>
-      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés.</p></section>`;
+      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></section>`;
   const dcpBrancher = liste => {
-    const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); };
+    const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); };
+    const choisir = k => { demandes.src = demandes.src === k ? '' : k; demandes.srcVoir = !!demandes.src; DSEL.clear(); render(); };
+    const zr = $('[data-dcpres]');
+    zr?.addEventListener('click', e => { const t = e.target.closest('[data-dcpk]'); if (t) choisir(t.dataset.dcpk); });
+    zr?.addEventListener('keydown', e => { const t = e.target.closest('[data-dcpk]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(t.dataset.dcpk); } });
     $('[data-dcpper]')?.addEventListener('change', e => { DCP.per = e.target.value; const sp = $('.dcp-dates'); if (sp) sp.hidden = DCP.per !== 'perso';
       if (DCP.per === 'perso') { const [a, b] = dcpBornes(); DCP.du = DCP.du || a; DCP.au = DCP.au || b; $('[data-dcpdu]').value = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
     $('[data-dcpdu]')?.addEventListener('change', e => { DCP.du = e.target.value; if (DCP.au && DCP.du > DCP.au) { DCP.au = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
@@ -5863,7 +5867,12 @@ function nomPropre(v) {
     cache.devisL = dv;
     const todo = list.filter(d => aTraiter(d, dv)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todo.includes(d) && !msgs.includes(d));
     badgeNouvelles(todo.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
-    const voir = demandes.voir || 'todo', shown = voir === 'done' ? done : voir === 'msg' ? msgs : todo;
+    /* clic sur une case du compteur par source (Jean-Luc, 2026-12-17) : la liste montre ces opportunités-là (période choisie, traitées ou non) ;
+       « À traiter » (ou un nouveau clic sur la case) revient à la liste habituelle */
+    const SF = SRC_OPP.some(([k]) => k === demandes.src) ? demandes.src : '';
+    const [sfDu, sfAu] = dcpBornes();
+    const parSrc = SF ? list0.filter(d => d.type !== 'contact' && !d.supprime && (x => x >= sfDu && x <= sfAu)(jourL(d.createdAt)) && srcOpp(d)[0] === SF).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
+    const voir = SF ? 'src' : demandes.voir || 'todo', shown = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : todo;
     const tel = t => String(t || '').replace(/[^\d+]/g, '');
     const action = d => {
       if (d.type === 'contact') return `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traité : classer</button>`;
@@ -5916,6 +5925,7 @@ function nomPropre(v) {
       ${dcpBox(list0)}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
+      ${SF ? `<div class="dcp-filtre"><span>Affichage : <b>${esc((SRC_OPP.find(([k]) => k === SF) || [])[1] || '')}</b> · ${sfDu === sfAu ? 'le ' + esc(dateFr(sfDu)) : 'du ' + esc(dateFr(sfDu)) + ' au ' + esc(dateFr(sfAu))} · <b>${parSrc.length}</b> opportunité${parSrc.length > 1 ? 's' : ''}, traitées ou non</span><button type="button" class="btn sm" data-voir="todo">← Revenir à « À traiter »</button></div>` : ''}
       ${voir === 'todo' && todo.length && tlOn ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span><button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button></div>` : ''}
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
         : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
@@ -5923,9 +5933,10 @@ function nomPropre(v) {
   demandes.after = id => {
     if (id) return demande.after(id);
     dcpBrancher(demandes.tous || []);
+    if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
-    $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; DSEL.clear(); render(); }));
+    $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
     /* « ✅ Déjà traité dans Teamleader » : une carte, plusieurs cartes cochées, ou annulation (Jean-Luc, 2026-12-15) */
     const majSel = () => { const n = $('[data-danb]'); if (n) n.textContent = DSEL.size; const b = $('[data-tllot]'); if (b) b.disabled = !DSEL.size; };
     $$('[data-dasel]').forEach(c => c.addEventListener('change', () => { c.checked ? DSEL.add(c.dataset.dasel) : DSEL.delete(c.dataset.dasel); majSel(); }));
