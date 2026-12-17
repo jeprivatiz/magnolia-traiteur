@@ -140,6 +140,23 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(LA.find(x => /envoyé par l’IA/.test(x.sujet)).responsable, 'Romain GOUJON', 'alerte reliée par le n° de devis');
     assert.equal(LA.find(x => x.sujet === 'Nouvelle demande').responsable, 'Romain GOUJON', 'alerte reliée par le lien du back-office');
     assert.equal(LA.find(x => x.sujet === 'Point de la semaine').responsable, '', 'e-mail sans opportunité : rien');
+    /* fiche du client sur la ligne (Jean-Luc 2026-12-17) : nos alertes montrent le client, son téléphone, sa demande et le devis envoyé (👁 copie figée) */
+    const fa = LA.find(x => x.sujet === 'Nouvelle demande').fiche;
+    assert.equal(fa.nom, 'Gilles HEBERT', 'le client, jamais « Magnolia Traiteur »');
+    assert.equal(fa.tel, '06 12 34 56 78');
+    assert.equal(fa.oppId, t1.demandeId);
+    assert.equal(fa.invites, 30);
+    assert.equal(fa.devis.length, 1);
+    assert.equal(fa.devis[0].numero, dv.numero);
+    assert.equal(fa.devis[0].envoye, true);
+    assert.equal(fa.devis[0].genre, 'Lieu');
+    assert.equal(fa.devis[0].ttcCents, 144000);
+    assert.ok(fa.devis[0].envoi >= 0, 'œil = copie figée de l’envoi');
+    assert.equal((await call(`/api/admin/devis/${dv.id}/apercu?envoi=${fa.devis[0].envoi}`)).status, 200);
+    const f1 = LA.find(x => x.id === t1.id).fiche;
+    assert.equal(f1.nom, 'Gilles HEBERT');
+    assert.equal(f1.demande, 'Demande de tarif pour un anniversaire');
+    assert.equal(LA.find(x => x.sujet === 'Point de la semaine').fiche.nom, '', 'alerte sans client : texte de l’alerte seulement');
     /* copie d'un devis envoyé depuis Teamleader / Gmail, sans lien ni n° de devis (ticket 1122) : reliée par l'e-mail du client destinataire + la date */
     const [aa, mm, jj] = dans3mois.split('-');
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [

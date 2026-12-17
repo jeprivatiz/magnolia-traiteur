@@ -320,6 +320,46 @@ function chronoTicket(t) {
   if (ouvert && aTraiter) return { depuis: ouvert };
   return dernier;
 }
+/* ---------- fiche du client sur chaque ligne de la liste (Jean-Luc 2026-12-17) ----------
+   « On ne sait pas ce qu'il y a sans ouvrir » : nom du client, téléphone à appeler, contenu de sa demande, devis faits
+   (montant, envoyé ou non) avec l'œil qui ouvre le devis TEL QU'ENVOYÉ (copie figée du dernier envoi).
+   Pour nos propres alertes (« Interne », expéditeur Magnolia Traiteur), le client est celui de l'opportunité reliée, jamais Magnolia. */
+const resumeDevis = d => {
+  const env = d.envois || [];
+  let n = -1; for (let i = env.length - 1; i >= 0; i--) if (env[i]?.version) { n = i; break; }
+  let ttc = 0; try { ttc = require('./devis').totaux(d).ttcCents; } catch (_) { /* devis abîmé : montant inconnu */ }
+  return { id: d.id, numero: d.numero || '', ttcCents: ttc, statut: d.statut || '', envoye: !!(env.length || d.envoyeLe), envoyeLe: (env[env.length - 1] || {}).at || d.envoyeLe || '', envoi: n,
+    lieu: d.evenement?.lieu || '', genre: genreDevis(d) };
+};
+/* « Lieu » (privatisation seule), « Traiteur », « Lieu + traiteur » : pour lire d'un coup d'œil les 2 devis séparés des portails */
+function genreDevis(d) {
+  const L = (d.lignes || []).filter(l => l.type !== 'titre' && (l.puCents || l.produit));
+  const lieu = L.filter(l => /^lieu-/.test(l.produit || '') || /^Privatisation\b/.test(l.designation || '')).length;
+  return !L.length ? '' : lieu === L.length ? 'Lieu' : lieu ? 'Lieu + traiteur' : 'Traiteur';
+}
+const TEL_RE = /(?:\+33\s?|0)[1-9](?:[\s.\-]?\d{2}){4}/;
+/* texte d'une de nos alertes, sans les liens du bas ni la ligne « Vous recevez cette alerte… » */
+function texteAlerte(tx) {
+  return String(tx || '').replace(/\s+/g, ' ').replace(/\s*(Merci de rappeler le client|Ouvrir l’e-mail|Ouvrir la demande|Vous recevez cette alerte)[\s\S]*$/i, '').replace(/\s+([,.)])/g, '$1').replace(/\(\s+/g, '(').trim();
+}
+function ficheTicket(t, d, devisL, nous) {
+  const an = t.ia?.analyse || {}, c = an.client || {}, ev = { ...(an.evenement || {}), ...Object.fromEntries(Object.entries(d?.evenement || {}).filter(([, v]) => v)) };
+  const interne = t.categorie === 'interne';
+  const entrant = (t.messages || []).find(m => m.sens === 'entrant') || {};
+  const brut = entrant.texte || entrant.extrait || (typeof entrant.html === 'string' ? htmlVersTexte(entrant.html) : '');
+  const pasNous = e => e && !(nous || new Set()).has(lower(e)) && !/magnolia/i.test(e) ? e : '';
+  const nomIa = [c.prenom, c.nom].filter(Boolean).join(' ').trim();
+  const nom = d?.contact?.nom || (interne ? '' : t.clientNom || nomIa) || (interne ? (String(t.sujet || '').match(/(?:à|:)\s+([A-ZÀ-Ý][\wÀ-ÿ'’-]+(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'’-]+){1,3})\s*(?:[:,]|$)/) || [])[1] || '' : '');
+  const tel = d?.contact?.tel || c.tel || (interne || t.portail ? ((brut.match(TEL_RE) || [])[0] || '') : '');
+  const email = pasNous(d?.contact?.email) || pasNous(t.clientEmail) || pasNous(c.email) || (interne ? mailsDe(brut).find(pasNous) : '') || '';
+  let demande = interne ? texteAlerte(brut) : (t.ia?.resume || '');
+  if (!demande && d?.message) demande = String(d.message).split(/\n\s*\n|Demande reçue par e-mail/)[0].replace(/\s+/g, ' ').trim();
+  if (demande.length > 420) demande = demande.slice(0, 417).replace(/\s+\S*$/, '') + '…';
+  const lieu = an.lieu || (devisL || []).map(x => x.lieu).find(Boolean) || '';
+  const fiche = { nom: str(nom, 120), tel: str(tel, 40), email: str(email, 200), demande, oppId: d?.id || '', ref: d?.ref || '',
+    type: str(ev.type, 60), date: str(ev.date, 10), invites: +ev.invites || 0, lieu: str(lieu, 120), prestations: str(an.prestations, 200), devis: (devisL || []).slice(0, 4) };
+  return fiche.nom || fiche.tel || fiche.demande || fiche.devis.length ? fiche : null;
+}
 const ligneListe = t => ({
   chrono: chronoTicket(t),
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
@@ -571,7 +611,11 @@ function routes(app, A, deps) {
       const ecl = d.clientId ? lower((await store.get('clients/' + d.clientId))?.email) : '';
       for (const e of new Set([lower(d.contact?.email), ecl].filter(Boolean))) { if (!parMail.has(e)) parMail.set(e, []); parMail.get(e).push(d); }
     }
-    return { nous, dem, parNum, parTok, parId, parMail };
+    /* devis de chaque opportunité, pour la fiche de la liste (Jean-Luc 2026-12-17 : 👁 le devis envoyé au client) */
+    const parDem = new Map();
+    for (const d of dvs) { if (!parDem.has(d.demandeId)) parDem.set(d.demandeId, []); parDem.get(d.demandeId).push(resumeDevis(d)); }
+    for (const l of parDem.values()) l.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+    return { nous, dem, parNum, parTok, parId, parMail, parDem };
   }
   function oppDe(t, r, I) {
     if (t.demandeId && I.dem.has(t.demandeId)) return t.demandeId;
@@ -616,7 +660,8 @@ function routes(app, A, deps) {
     l.sort((a, b) => rang(a) - rang(b) || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
     const par = [10, 20, 50, 100].includes(+req.query.par) ? +req.query.par : 20, pages = Math.max(1, Math.ceil(l.length / par)), pg = Math.min(pages, Math.max(1, +req.query.page || 1));
     const actifs = L.filter(t => !t.archive);
-    res.set('Cache-Control', 'no-store').json({ liste: l.slice((pg - 1) * par, pg * par).map(ligneListe), total: l.length, page: pg, pages, par,
+    const I = await indexOpp(), avecFiche = t => ({ ...ligneListe(t), fiche: ficheTicket(t, t.oppId ? I.dem.get(t.oppId) : null, t.oppId ? I.parDem.get(t.oppId) : [], I.nous) });
+    res.set('Cache-Control', 'no-store').json({ liste: l.slice((pg - 1) * par, pg * par).map(avecFiche), total: l.length, page: pg, pages, par,
       compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(t => t.suspens).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(t => t.statut === 'en_cours').length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
       config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
   }));
@@ -907,4 +952,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
