@@ -2520,6 +2520,19 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvSepa: true });
   }
+  /* CGV : promotions non cumulables (Jean-Luc, 2026-12-17). Une fois, dans le texte en ligne, à la fin de l'article 3 « Prix »
+     (après la phrase de l'avenant si elle est intacte, sinon juste avant l'article 4) ; rien si le texte en parle déjà. */
+  const RCum = await store.get('site/reglages');
+  if (RCum && !RCum.cgvNonCumulable) {
+    const pid = slugify('/cgv'), pg = await store.get('pages/' + pid);
+    const L = "toute modification demandée par le client après la signature fait l'objet d'un avenant.";
+    const plus = "Les offres promotionnelles (offre promo du site, offre personnelle reçue par e-mail ou SMS, réduction sur le traiteur…) ne sont pas cumulables entre elles : une seule offre s'applique par commande, la plus avantageuse pour le client.";
+    if (pg?.texte && !/cumulables/.test(pg.texte)) {
+      const t = pg.texte.includes(L) ? pg.texte.replace(L, L + ' ' + plus) : /^Article 4 /m.test(pg.texte) ? pg.texte.replace(/^(Article 4 )/m, plus + '\n$1') : pg.texte.trimEnd() + '\n' + plus;
+      await store.set('pages/' + pid, { ...pg, texte: t });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvNonCumulable: true });
+  }
   /* recherche multicritère de la page Lieux (Jean-Luc, 2026-11-23) : type de lieu, département et événements repris
      des fiches du brouillon. Une fois, sans écraser ce qui a été saisi au back-office (Back-office > Lieux). */
   const RLx = await store.get('site/reglages');

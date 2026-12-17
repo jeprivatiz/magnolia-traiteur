@@ -122,7 +122,9 @@ function message(etape, p, { site, lien, finOffre }) {
   const premiere = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   const titre = premiere(remplir(etape.titre, v).trim());
   const resume = (p.resume || []).slice(0, 6).map(l => `- ${titreTexte(l.titre)}${l.qte ? ` : ${l.qte} ${l.unite || ''}`.trimEnd() : ''}`).join('\n');
-  const corps = remplir(etape.corps, v) + (resume ? `\n\n**Votre sélection${p.totalCents ? ` (${euros(p.totalCents)} TTC estimés)` : ''}**\n${resume}` : '');
+  /* promotions non cumulables (Jean-Luc 2026-12-17) : dit sous le texte dès qu'il y a une offre */
+  const cumul = etape.offre && etape.offre.type !== 'aucune' ? '\n\nOffre non cumulable avec d’autres promotions.' : '';
+  const corps = remplir(etape.corps, v) + cumul + (resume ? `\n\n**Votre sélection${p.totalCents ? ` (${euros(p.totalCents)} TTC estimés)` : ''}**\n${resume}` : '');
   return {
     email: { objet: premiere(remplir(etape.objet, v).trim()), titre, corps, bouton: etape.bouton ? { texte: etape.bouton, lien } : null, photo: (p.resume || []).find(l => l.photo)?.photo || '' },
     sms: remplir(etape.sms, vs).trim(),

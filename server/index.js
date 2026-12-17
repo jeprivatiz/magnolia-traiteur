@@ -1885,7 +1885,26 @@ async function createApp(opts = {}) {
       lieuRemp = lieuRemp || r;
     }
     /* offres promo en cours (Back-office > CRM > Offre promo) : remise calculée ici comme dans « Ma sélection », puis figée sur la demande */
-    const promo = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
+    let km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
+    /* une ville ou un code postal suffit pour les frais de livraison (Jean-Luc, 2026-12-15) : si la page n'a pas envoyé la distance,
+       le serveur la calcule lui-même (même calcul que le back-office) ; le nom de la rue n'est jamais nécessaire */
+    if (!km && !plat && b.type !== 'contact' && (/^\d{5}$/.test(s(b.cp, 5)) || s(b.ville, 80)) && !LIVR.horsZone(s(b.cp, 5))) km = await kmServeur(s(b.cp, 5), s(b.ville, 80), c.reglages).catch(() => 0);
+    const promoTout = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
+    /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : offre promo du site OU offre personnelle du lien (relance, anniversaire),
+       jamais les deux : on garde celle qui fait gagner le plus au client */
+    const offre0 = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
+    let offreEcartee = null, promo = promoTout;
+    if (offre0) {
+      const base0 = lignes.reduce((t, l) => t + l.totalCents, 0);
+      if (base0 >= (offre0.minCents || 0)) {
+        const seuls0 = !!(lignes.length && lignes.every(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)) > 0));
+        const fp0 = seuls0 ? LIVR.fraisPlateaux(km, base0) : null;
+        const cents = offre0.type === 'pct' ? Math.round(base0 * offre0.valeur / 100) : offre0.type === 'eur' ? Math.min(base0, offre0.valeur)
+          : offre0.type === 'livraison' ? (LIVR.horsZone(b.cp) ? 0 : fp0 && !fp0.devis ? fp0.fraisCents : km * LIVR.kmCents(T, base0)) : 0;
+        if (PROMOS.meilleureOffre(promoTout.totalCents, { type: offre0.type, cents }) === 'perso') promo = { lignes: lignes.map(() => null), montants: [], totalCents: 0 };
+        else offreEcartee = { nom: offre0.nom, raison: 'non cumulable : l’offre promo du site est plus avantageuse' };
+      }
+    }
     lignes.forEach((l, i) => { const x = promo.lignes[i]; if (x) { l.promo = { id: x.promo.id, nom: x.promo.nom, pct: x.pct, remiseCents: x.remiseCents }; l.totalCents -= x.remiseCents; } });
     const promoMontants = promo.montants;
     /* sacs individuels (Jean-Luc, 2026-12-08) : chaque plateau repas part dans son sac kraft marqué au prénom de la personne.
@@ -1903,7 +1922,7 @@ async function createApp(opts = {}) {
       });
       if (plat && manque.length) return res.status(400).json({ error: `Indiquez le prénom de chaque personne (un sac kraft individuel par plateau, marqué à son prénom) : ${manque.join(', ')}.` }); }
     /* offre du remarketing (lien « /r/<code> » d'une relance, Back-office > CRM > Remarketing) : montant offert ou livraison offerte */
-    const offreR = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
+    const offreR = offreEcartee ? null : offre0;
     let remiseR = 0;
     if (offreR && offreR.type !== 'livraison' && offreR.type !== 'cadeau') {
       const base = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
@@ -1912,10 +1931,6 @@ async function createApp(opts = {}) {
     }
     /* cadeau (relance « Un an après » : bouteille de champagne dès 300 €) : rien n'est retiré du prix, une ligne « offert » sur le devis */
     const cadeauR = offreR?.type === 'cadeau' && lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0) >= (offreR.minCents || 0) ? { nom: offreR.nom, texte: offreR.cadeau || '' } : null;
-    let km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
-    /* une ville ou un code postal suffit pour les frais de livraison (Jean-Luc, 2026-12-15) : si la page n'a pas envoyé la distance,
-       le serveur la calcule lui-même (même calcul que le back-office) ; le nom de la rue n'est jamais nécessaire */
-    if (!km && !plat && b.type !== 'contact' && (/^\d{5}$/.test(s(b.cp, 5)) || s(b.ville, 80)) && !LIVR.horsZone(s(b.cp, 5))) km = await kmServeur(s(b.cp, 5), s(b.ville, 80), c.reglages).catch(() => 0);
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
@@ -1955,7 +1970,7 @@ async function createApp(opts = {}) {
         : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + livC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
-      ...(cadeauR ? { cadeau: cadeauR } : {}),
+      ...(cadeauR ? { cadeau: cadeauR } : {}), ...(offreEcartee ? { offreEcartee } : {}),
       ...(offreR && (remiseR || livR || cadeauR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
       ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, ...(offreT ? { offreTraiteur: offreT } : {}), message: [offreT ? `🎁 Offre traiteur −${offreT.pct} % (lieu « ${offreT.lieu} » réservé via ${offreT.numeroLieu}, valable jusqu’au ${dateFr(offreT.jusqu)})` : '', enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
@@ -4783,11 +4798,13 @@ ${texteAppel}`;
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     /* « −10 % sur le traiteur » promis dans l'e-mail du lieu 1001/ABC Salles (Jean-Luc 2026-12-17) : appliqué ligne par ligne
        (jamais sur la livraison ni le personnel), annoncé dans la présentation du devis */
-    const offreT = OTS.valide(demande.offreTraiteur) ? demande.offreTraiteur : null;
-    if (offreT) lignes = OTS.appliquer(lignes, offreT.pct);
+    const offre0T = OTS.valide(demande.offreTraiteur) ? demande.offreTraiteur : null;
+    if (offre0T) lignes = OTS.appliquer(lignes, offre0T.pct);
+    /* non cumulable (Jean-Luc 2026-12-17) : si une offre promo déjà sur les lignes était plus avantageuse, elle reste seule */
+    const offreT = offre0T && lignes.some(l => l.offreTraiteur) ? offre0T : null;
     const sansAdresse = articles.length > 0 && !(km > 0) && !LIVR.horsZone(e.cp);
     if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
-    await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now, ...(offreT ? { offreTraiteur: { pct: offreT.pct, lieu: offreT.lieu, devisLieu: offreT.devisLieu, applique: true }, intro: d.intro + ` Comme promis, ${OTS.phrase(offreT)} : ils sont déjà déduits sur chaque ligne de ce devis.` } : {}) });
+    await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now, ...(offreT ? { offreTraiteur: { pct: offreT.pct, lieu: offreT.lieu, devisLieu: offreT.devisLieu, applique: true }, intro: d.intro + ` Comme promis, ${OTS.phrase(offreT)} : ils sont déjà déduits sur chaque ligne de ce devis (offre non cumulable avec d’autres promotions).` } : {}) });
     const dv = await store.get('devis/' + devisId);
     const r = [...controleMarge(dv)];
     if (!lignesVendues(dv.lignes).length) r.push(SANS_PRESTATION);
