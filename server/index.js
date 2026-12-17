@@ -1715,7 +1715,7 @@ async function createApp(opts = {}) {
     const notes = [];
     if (auClient) {
       const me = C.modeles.emails.find(m => m.id === rg.client.email), ms = C.modeles.sms.find(m => m.id === rg.client.sms);
-      if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
+      if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE, apres: views.avisMailHtml(await cat.get(), SITE) }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
       if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, demandeId: demande.id, content: await gaSmsClient(ms.texte, v), lien: false }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
     }
     const e = rg.equipe;
@@ -1768,7 +1768,7 @@ async function createApp(opts = {}) {
     if (gaMail || !isEmail(ct.email)) return;
     const R = (await cat.get()).reglages, prenom = p0 || prenomDe(ct.nom) || '';
     await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: `Magnolia Traiteur : votre demande ${demande.ref || ''} est bien reçue`.replace(/  +/g, ' '), replyTo: R.email,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenom)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien || SITE + '/espace-client'}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenom)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien || SITE + '/espace-client'}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }).replace('<!--pied-->', '<!--pied-->' + views.avisMailHtml(await cat.get(), SITE)),
       text: `Merci pour votre demande ${demande.ref || ''}. Votre espace : ${lien || SITE + '/espace-client'}` });
   }
 
@@ -1800,8 +1800,12 @@ async function createApp(opts = {}) {
       const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités'], [!/^\d{5}$/.test(s(b.cp, 5)), 'le code postal du lieu (5 chiffres)']].filter(x => x[0]).map(x => x[1]);
       if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
     }
-    const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
-    const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).map(x => views.ENVIES_ANCIENNES[x] || x).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
+    /* Anniversaire et Entreprises aussi (Jean-Luc 2026-12-17) : envies cochées + budget, pour un vrai premier devis */
+    const choixPage = ent || anniv;
+    const budgetC = (conseil || choixPage) && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
+    const enviesC = conseil || choixPage ? [...new Set((Array.isArray(b.envies) ? b.envies : [b.envies]).map(x => views.ENVIES_ANCIENNES[x] || x).filter(x => (conseil ? views.ENVIES_CONSEIL : views.ENVIES_FORMULAIRES).includes(x)))] : [];
+    /* demande vide = impossible de faire un devis (R-2026-0076, 2026-12-16) : au moins une envie cochée, ou un message qui dit ce qu'il veut */
+    if (choixPage && !enviesC.length && s(b.message, 3000).length < 15) return res.status(400).json({ error: 'Dites-nous ce que vous souhaitez : cochez au moins une case (buffet, cocktail, gâteau…). C’est ce qui nous permet de vous envoyer un vrai premier devis.', envies: true });
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv && !conseil) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture || p?.bientot); /* « bientôt disponible » : pas encore commandable */
@@ -1930,6 +1934,7 @@ async function createApp(opts = {}) {
       ...(offreR && (remiseR || livR || cadeauR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
       ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
+      ...(choixPage ? { budget: budgetC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
       createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : conseil ? 'Site · Demander un devis' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
       ...(visite ? { visite } : {}), /* page d'arrivée, campagne utm, identifiant de clic Google (Jean-Luc, 2026-12-04) */
@@ -5991,7 +5996,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (ch.regle) {
       const rg = ch.regle, me = ch.conf.modeles.emails.find(m => m.id === rg.client.email), ms = ch.conf.modeles.sms.find(m => m.id === rg.client.sms);
       out.clientBloque = p.situation === 'auto';
-      out.email = me ? { modele: me.nom, ...GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }) } : null;
+      out.email = me ? { modele: me.nom, ...GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE, apres: views.avisMailHtml(await cat.get(), SITE) }) } : null;
       if (ms) { const texte = await gaSmsClient(ms.texte, v); out.sms = { modele: ms.nom, texte, ...DIF.comptage(texte) }; }
       const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
       out.equipe = rg.equipe.message ? { texte: GA.remplir(rg.equipe.message, v).trim(), canal: rg.equipe.canal, destinataires: GA.destinataires(rg.equipe, ROUT.annuaire(R, users)) } : null;
@@ -6008,7 +6013,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       return res.json({ texte, ...cpt, lien: await lienSms().catch(() => ''), ...(!b.equipe && cpt.sms > 1 ? { envoye: await gaSmsClient(s(b.texte, 612), v) } : {}) });
     }
     const m = GA.modeleNet(b.modele, 'email', 0);
-    res.json(GA.emailClient({ modele: m, v, corpsHtml: DIF.corpsHtml, site: SITE }));
+    res.json(GA.emailClient({ modele: m, v, corpsHtml: DIF.corpsHtml, site: SITE, apres: views.avisMailHtml(await cat.get(), SITE) }));
   }));
   /* essai : le modèle part pour de vrai, avec les valeurs d'exemple, au portable / à l'e-mail tapé */
   A.post('/alertes-auto/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -6021,7 +6026,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     const to = s(b.email, 160) || (await store.get('_users/' + req.ctx.uid))?.email;
     if (!isEmail(to)) return res.status(400).json({ error: 'Tapez l’e-mail qui recevra l’essai.' });
-    const m = GA.emailClient({ modele: GA.modeleNet(b.modele, 'email', 0), v, corpsHtml: DIF.corpsHtml, site: SITE });
+    const m = GA.emailClient({ modele: GA.modeleNet(b.modele, 'email', 0), v, corpsHtml: DIF.corpsHtml, site: SITE, apres: views.avisMailHtml(await cat.get(), SITE) });
     const r = await brevo.sendEmail({ signature: req.ctx, to, subject: '[Essai] ' + m.objet, html: m.html, text: m.text, replyTo: R.email });
     if (r?.error || r?.skipped) return res.status(400).json({ error: 'E-mail non parti : ' + (r.error || r.skipped) });
     res.json({ ok: true, test: !!r?.test, to });

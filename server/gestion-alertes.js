@@ -302,13 +302,14 @@ function remplir(t, v) {
     .replace(/\{\{?\s*(\w+)\s*\}?\}/g, (m, k) => (k in v ? v[k] : m))
     .replace(/ +([,.)])/g, '$1').replace(/\( *\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/Bonjour\s+,/i, 'Bonjour,');
 }
-function emailClient({ modele, v, corpsHtml, site = '' }) {
+function emailClient({ modele, v, corpsHtml, site = '', apres = '' }) {
+  /* apres : bloc posé à la toute fin de la carte, après la signature (avis clients, Jean-Luc 2026-12-17) */
   const objet = remplir(modele.objet, v).trim(), corps = remplir(modele.corps, v);
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(objet)}</title></head>
 <body style="margin:0;padding:0;background:#f6f1e8"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3ddd2">
 <tr><td style="background:#1d3b2f;padding:22px 32px;text-align:center"><img src="${esc(site)}/brand/monogramme-email-clair.png" alt="Magnolia Traiteur" width="56" height="48" style="width:56px;height:48px;margin:0 auto 8px;display:block;border:0"><div style="font:400 28px/1.1 Georgia,'Times New Roman',serif;color:#ffffff">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#d9c49b;letter-spacing:3px">TRAITEUR</div></td></tr>
-<tr><td style="padding:30px 32px 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">${corpsHtml(corps)}<!--pied--></td></tr>
+<tr><td style="padding:30px 32px 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">${corpsHtml(corps)}<!--pied-->${apres}</td></tr>
 <tr><td style="background:#efe7da;padding:16px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661"><b style="color:#1d3b2f">Magnolia Traiteur</b> · <a href="${esc(site)}/" style="color:#5d6661">www.magnoliatraiteur.fr</a><br>Livraison 7 j/7 sur Paris et toute l’Île-de-France</td></tr>
 </table></td></tr></table></body></html>`;
   return { objet, html, text: corps.replace(/\*\*/g, '') };

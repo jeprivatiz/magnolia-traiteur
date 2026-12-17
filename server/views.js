@@ -532,6 +532,20 @@ const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA); /* choix affiché d'office : «
 const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Antillais', 'Paëlla', 'Chinois', 'Libanais', 'Couscous', 'Traiteur du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
 /* précision donnée à l'IA pour les bulles de spécialités (server/index.js, devisConseil) */
 const ENVIES_IA = { 'Antillais': 'Antillais = notre buffet antillais / spécialités antillaises', 'Paëlla': 'Paëlla = notre paëlla party (paëlla royale ou de la mer)', 'Chinois': 'Chinois = notre buffet chinois / spécialités chinoises', 'Libanais': 'Libanais = notre buffet libanais / spécialités libanaises', 'Couscous': 'Couscous = notre couscous party', 'Traiteur du monde': 'Traiteur du monde = nos Saveurs du monde (cuisines du monde)' };
+/* pages Anniversaire et Entreprises (Jean-Luc 2026-12-17, demande R-2026-0076 arrivée vide) : le client DOIT cocher au moins une envie,
+   sinon pas de vrai premier devis possible. Même liste que « Demander un devis », plus le petit-déjeuner pour les entreprises. */
+ENVIES_IA['Petit-déjeuner ou pause café'] = 'Petit-déjeuner ou pause café = nos petits-déjeuners (viennoiseries, boissons chaudes, jus)';
+const ENVIES_ANNIV = ENVIES_CONSEIL;
+const ENVIES_ENT = ['Petit-déjeuner ou pause café', 'Cocktail (pièces salées et sucrées)', 'Buffet', 'Repas servi à table', 'Traiteur du monde', 'Antillais', 'Paëlla', 'Chinois', 'Libanais', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
+const ENVIES_FORMULAIRES = [...new Set([...ENVIES_CONSEIL, ...ENVIES_ENT])];
+/* « Que souhaitez-vous ? » obligatoire + budget en mots + précisions, dans les formulaires Anniversaire et Entreprises.
+   La question reprend en direct le nombre d'invités et la date déjà tapés (site.js, data-env-q). */
+function choixEnviesHtml(liste, { qui = 'invités', exemple = '' } = {}) {
+  return `<fieldset class="cons-envies env-obl" data-envies><legend><span data-env-q data-qui="${esc(qui)}">Que souhaitez-vous pour votre événement ?</span> <i class="obl">*</i><small>Cochez au moins une case, plusieurs choix possibles : c’est ce qui nous permet de vous envoyer un vrai premier devis.</small></legend><div>${liste.map(e => `<label class="cons-env"><input type="checkbox" name="envies" value="${esc(e)}"><span>${esc(e)}</span></label>`).join('')}</div><p class="cons-err env-err" data-env-err role="alert"></p></fieldset>
+    <label>Budget<select name="budget">${BUDGETS_CONSEIL.map(b => `<option${b === 'Je verrai selon le devis' ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    <label>Précisez si vous le souhaitez <small class="muted">(plats, ambiance, allergies…)</small><textarea name="message" rows="3" maxlength="3000" placeholder="${esc(exemple)}"></textarea></label>
+    <p class="env-soi">Vous préférez choisir vous-même vos plats, avec les prix tout de suite ? <a class="lnk" href="/boutique">Composer ma sélection ${icon.arrow}</a></p>`;
+}
 /* anciennes demandes : « Cuisine du monde » devient « Traiteur du monde » */
 const ENVIES_ANCIENNES = { 'Cuisine du monde': 'Traiteur du monde' };
 /* cases déjà cochées selon la page d'arrivée */
@@ -2434,9 +2448,10 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label>Type d’événement<select name="evenement">${EVTS_ENT.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
     <div class="f2 ent-2"><label>Personnes<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre de personnes"></label><label>Date<input type="date" name="date" required></label></div>
     <div class="f2 ent-2"><label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75008"></label><label>Paiement souhaité<select name="paiement">${PAIEMENTS_ENT.map(x => `<option>${esc(x)}</option>`).join('')}</select></label></div>
-    <label>Votre projet <small class="muted">(facultatif)</small><textarea name="message" rows="4" maxlength="3000" placeholder="Ex. : cocktail pour 80 personnes à 18 h 30, avec 2 serveurs et du champagne."></textarea></label>
+    ${choixEnviesHtml(ENVIES_ENT, { qui: 'personnes', exemple: 'Ex. : cocktail à 18 h 30, avec 2 serveurs et du champagne.' })}
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <p class="cons-err" data-cons-err role="alert"></p>
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Questions fréquentes des entreprises</h2>${FAQ_ENT.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
@@ -2548,9 +2563,10 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label>Quel anniversaire ?<select name="evenement">${AGES_ANNIV.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
     <div class="f2 ent-2"><label>Invités<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="40" required aria-label="Nombre d’invités"></label><label>Date<input type="date" name="date" required></label></div>
     <label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015"></label>
-    <label>Vos envies <small class="muted">(facultatif)</small><textarea name="message" rows="4" maxlength="3000" placeholder="Ex. : les 50 ans de ma femme, 60 invités, buffet antillais, gâteau, un serveur et un DJ."></textarea></label>
+    ${choixEnviesHtml(ENVIES_ANNIV, { exemple: 'Ex. : les 50 ans de ma femme, buffet antillais avec accras, gâteau au chocolat, un serveur.' })}
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <p class="cons-err" data-cons-err role="alert"></p>
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Vos questions sur votre anniversaire</h2>${FAQ_ANNIV.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
@@ -2806,6 +2822,20 @@ function devisAvisHtml(c, retour) {
     ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p><blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</figcaption></figure>`).join('')}</div>` : ''}
     <p class="dv-avis-go"><a class="btn btn-or dv-avis-btn" href="${esc(href)}">⭐ Voir les centaines d’avis de nos clients</a><small>Un bouton vous ramène ensuite à votre devis.</small></p></section>`;
 }
+/* bloc avis à la fin des e-mails « votre demande est bien reçue » (Jean-Luc 2026-12-17 : « même s'ils reçoivent un seul mail,
+   ils sont rassurés sur le fait qu'on est professionnel »). Note Google 4,9 seule ; les « plus de 650 » avis sont ceux du SITE (PR #449). */
+function avisMailHtml(c, site = '') {
+  const G = c.reglages?.avisGoogle || {}, nb = nbAvisSite(c).replace(/^p/, 'P');
+  const v = (c.avis || []).filter(a => a.statut === 'vedette' && String(a.texte || '').length >= 60).slice(0, 2);
+  const q = a => `<tr><td style="padding:10px 0 0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#33413a">« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' '), 150))} »<br><span style="font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#8a6d3b;font-style:normal">★★★★★ ${esc(String(a.auteur || 'Client Magnolia').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</span></td></tr>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 10px;background:#f6f1e6;border:1px solid #e6dcc6;border-radius:10px"><tr><td style="padding:18px 20px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="78" valign="middle" style="font:700 34px/1 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(G.note || '4,9')}</td><td valign="middle" style="font:13px/1.4 Arial,Helvetica,sans-serif;color:#5d6661"><span style="color:#d4a017;font-size:17px;letter-spacing:1px">★★★★★</span><br>Note Google</td></tr></table>
+<p style="margin:12px 0 4px;font:700 17px/1.35 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(nb)} avis de nos clients</p>
+<p style="margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#33413a">Mariages, anniversaires, réceptions d’entreprise : ils nous ont confié leur événement et le racontent. Vous êtes entre de bonnes mains.</p>
+${v.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${v.map(q).join('')}</table>` : ''}
+<p style="margin:16px 0 0"><a href="${esc(site)}/temoignages" style="background:#b08a4f;color:#fff;padding:11px 20px;text-decoration:none;border-radius:6px;display:inline-block;font:700 14px Arial,Helvetica,sans-serif">⭐ Lire les avis de nos clients</a></p>
+</td></tr></table>`;
+}
 /* adresse de retour acceptée par /temoignages?retour= : seulement une page devis client ou l'aperçu équipe (jamais un autre site) */
 function retourDevisValide(u) {
   const s = String(u || '');
@@ -2924,7 +2954,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
-  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
+  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,

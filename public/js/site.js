@@ -1333,19 +1333,45 @@
     try { const r = await post('/api/demandes', { ...f, type: 'contact', lignes: [] }); conversion('contact', r.ref); contactForm.innerHTML = `<p class="ok">Merci, votre message est bien envoyé (référence ${esc(r.ref)}). Nous vous répondons vite.</p>`; }
     catch (err) { toast(err.message); }
   });
+  /* « Que souhaitez-vous ? » obligatoire sur les pages Anniversaire et Entreprises (Jean-Luc 2026-12-17 : plus de demande vide) :
+     la question reprend en direct le nombre de personnes et la date déjà tapés ; à l'envoi, sans case cochée, le cadre passe en rouge */
+  const enviesForm = form => {
+    const fs = $('[data-envies]', form), q = $('[data-env-q]', form);
+    if (!fs) return () => true;
+    const maj = () => {
+      if (!q) return;
+      const n = +form.invites?.value || 0, d = form.date?.value ? new Date(form.date.value + 'T12:00') : null;
+      const dt = d && !isNaN(d) ? d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+      q.textContent = n || dt ? `Pour ${n ? `vos ${n} ${q.dataset.qui || 'invités'}` : 'votre événement'}${dt ? ` le ${dt}` : ''}, que souhaitez-vous ?` : 'Que souhaitez-vous pour votre événement ?';
+    };
+    form.addEventListener('input', e => { if (e.target.name === 'invites' || e.target.name === 'date') maj(); if (e.target.name === 'envies' || e.target.name === 'message') { fs.classList.remove('cons-manque'); for (const m of form.querySelectorAll('[data-cons-err],[data-env-err]')) m.textContent = ''; } });
+    form.addEventListener('change', e => { if (e.target.name === 'date') maj(); });
+    maj();
+    return () => {
+      const ok = form.querySelectorAll('[name=envies]:checked').length || String(form.message?.value || '').trim().length >= 15;
+      if (ok) return true;
+      fs.classList.add('cons-manque');
+      const ee = $('[data-env-err]', form); if (ee) ee.textContent = 'Cochez au moins une case ci-dessus.';
+      const m = $('[data-cons-err]', form); if (m) m.textContent = 'Dites-nous ce que vous souhaitez : cochez au moins une case (buffet, cocktail, gâteau…). C’est ce qui nous permet de vous envoyer un vrai premier devis.';
+      fs.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
+    };
+  };
   /* page Entreprises : demande courte, sans sélection, marquée « Entreprise » dans le back-office (Jean-Luc 2026-11-28) */
   const entForm = $('[data-entreprise]');
   if (entForm) {
+    const entFormEnvies = enviesForm(entForm);
     const ed = entForm.querySelector('[name=date]'); if (ed) ed.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (c0[k] && entForm[k] && !entForm[k].value) entForm[k].value = c0[k]; nomVersCases(entForm); } catch { /* */ }
     entForm.addEventListener('submit', async e => {
       e.preventDefault();
       if (!entForm.checkValidity()) { entForm.reportValidity(); return; }
+      if (!entFormEnvies()) return;
       const btn = $('[data-send]', entForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(entForm));
       store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
       try {
-        const r = await post('/api/demandes', { ...f, entreprise: true, lignes: [] });
+        const r = await post('/api/demandes', { ...f, envies: new FormData(entForm).getAll('envies'), entreprise: true, lignes: [] });
         conversion('demande', r.ref);
         entForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> pour ${esc(f.societe)} est bien reçue. Votre devis arrive en quelques minutes. Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#besoins">Continuer à découvrir nos propositions</a></p></div>`;
         entForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1355,16 +1381,18 @@
   /* page Anniversaire : demande courte de particulier, sans sélection, marquée « Anniversaire » (Jean-Luc 2026-11-30) */
   const annForm = $('[data-anniversaire]');
   if (annForm) {
+    const annFormEnvies = enviesForm(annForm);
     const ad = annForm.querySelector('[name=date]'); if (ad) ad.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && annForm[k] && !annForm[k].value) annForm[k].value = c0[k]; nomVersCases(annForm); } catch { /* */ }
     annForm.addEventListener('submit', async e => {
       e.preventDefault();
       if (!annForm.checkValidity()) { annForm.reportValidity(); return; }
+      if (!annFormEnvies()) return;
       const btn = $('[data-send]', annForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(annForm));
       try { const c0 = store.get('mg_contact') || {}; store.set('mg_contact', { ...c0, nom: f.nom, email: f.email, tel: f.tel, cp: f.cp }); } catch { /* */ }
       try {
-        const r = await post('/api/demandes', { ...f, anniversaire: true, lignes: [] });
+        const r = await post('/api/demandes', { ...f, envies: new FormData(annForm).getAll('envies'), anniversaire: true, lignes: [] });
         conversion('demande', r.ref);
         annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Votre devis arrive en quelques minutes. Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
         annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
