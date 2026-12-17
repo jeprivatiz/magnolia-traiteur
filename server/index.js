@@ -8636,6 +8636,26 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       console.log(`[demarrage] rappels « en attente d'être statuée » archivés : ${archives.join(', ') || 'aucun'}`);
     } catch (e) { console.error('[demarrage] rappels à statuer', e); }
   }
+  /* Relances 1001 Salles « Vous avez un nouveau message » (Jean-Luc, 2026-12-17 : « oui je veux bien » = archivées aussi) : celles déjà
+     reçues et clôturées sont archivées UNE fois. Rien d'autre n'est touché, rien n'est envoyé ; fil où l'équipe a écrit ou relié à une
+     opportunité encore ouverte laissé tel quel. */
+  if (!(await store.get('_migr/relances1001Archive1'))) {
+    try {
+      const BMr = require('./boite-mail'), now = new Date().toISOString(), archives = [], laisses = [];
+      for (const { id, data: t } of await store.list('tickets')) {
+        if (!t || t.supprime || t.archive) continue;
+        const m0 = (t.messages || []).find(x => x.sens === 'entrant');
+        if (!m0 || !BMr.estRelancePortail(BMr.texteMail(m0), m0.sujet || t.sujet)) continue;
+        const dem = t.demandeId && await store.get('demandes/' + t.demandeId);
+        if ((t.messages || []).some(x => x.sens === 'sortant') || (dem && !dem.classee)) { laisses.push(t.numero || id); continue; }
+        await store.set('tickets/' + id, { ...t, categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true, updatedAt: now,
+          messages: [...t.messages, { id: 'r1001a', at: now, sens: 'systeme', texte: '🗄 Simple relance du portail (message non consulté) : archivée automatiquement, aucune opportunité, rien d’envoyé.' }] });
+        archives.push(t.numero || id);
+      }
+      await store.set('_migr/relances1001Archive1', { at: now, archives, laisses });
+      console.log(`[demarrage] relances « nouveau message » archivées : ${archives.join(', ') || 'aucune'}`);
+    } catch (e) { console.error('[demarrage] relances nouveau message', e); }
+  }
   /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
      e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */
   if (!(await store.get('_migr/relances1001'))) {
