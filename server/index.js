@@ -8617,6 +8617,25 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       console.log(`[demarrage] adresses 2e passage : retrouvées ${r.trouves.length}, nettoyées ${nettoyes.length}, envoyés ${envoyes.length}, pas envoyés ${nonEnvoyes.length}, introuvables ${r.introuvables.length}`);
     } catch (e) { console.error('[demarrage] adresses 2e passage', e); }
   }
+  /* Rappels 1001 Salles « Demande en attente d'être statuée » déjà reçus (Jean-Luc, 2026-12-17 : « tout ça, c'est à archiver directement ») :
+     archivés UNE fois dans la Boîte mail partagée. Rien d'autre n'est touché (opportunités, devis, fiches), rien n'est envoyé ;
+     un fil relié à une demande ou où l'équipe a écrit est laissé tel quel. */
+  if (!(await store.get('_migr/rappelsStatuer1'))) {
+    try {
+      const BMr = require('./boite-mail'), now = new Date().toISOString(), archives = [], laisses = [];
+      for (const { id, data: t } of await store.list('tickets')) {
+        if (!t || t.supprime || t.archive) continue;
+        const m0 = (t.messages || []).find(x => x.sens === 'entrant');
+        if (!m0 || !BMr.estRappelAStatuer(BMr.texteMail(m0), m0.sujet || t.sujet)) continue;
+        if (t.demandeId || t.ia?.devis || (t.messages || []).some(x => x.sens === 'sortant')) { laisses.push(t.numero || id); continue; }
+        await store.set('tickets/' + id, { ...t, categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true, updatedAt: now,
+          messages: [...t.messages, { id: 'rstat1', at: now, sens: 'systeme', texte: '🗄 Rappel « Demande en attente d’être statuée » : le client a déjà eu sa réponse, e-mail archivé automatiquement (aucune opportunité, rien d’envoyé).' }] });
+        archives.push(t.numero || id);
+      }
+      await store.set('_migr/rappelsStatuer1', { at: now, archives, laisses });
+      console.log(`[demarrage] rappels « en attente d'être statuée » archivés : ${archives.join(', ') || 'aucun'}`);
+    } catch (e) { console.error('[demarrage] rappels à statuer', e); }
+  }
   /* Relances 1001 Salles « message non consulté » (Jean-Luc, 2026-12-15) : celles déjà reçues sont classées UNE fois :
      e-mail clôturé dans la Boîte mail partagée, demande classée (« Déjà traitées »), devis brouillon de l'IA mis à la corbeille */
   if (!(await store.get('_migr/relances1001'))) {
