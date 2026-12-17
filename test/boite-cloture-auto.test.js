@@ -75,10 +75,13 @@ test('boîte mail : devis parti au client → clôturé, réponse du client → 
     await app.locals.store.set('tickets/t_alerte', { id: 't_alerte', numero: 950, createdAt: now0, updatedAt: now0, statut: 'nouveau', categorie: 'interne', sujet: 'Magnolia : nouvelle demande',
       messages: [{ id: 'z', at: now0, sens: 'entrant', de: { email: 'infos@magnoliatraiteur.fr' }, texte: 'L’IA a envoyé le devis. Ouvrir la demande : https://site/admin#/demandes/' + t1.demandeId }] });
     await app.locals.store.set('tickets/t_alerte2', { id: 't_alerte2', numero: 951, createdAt: now0, updatedAt: now0, statut: 'nouveau', categorie: 'interne', sujet: 'Magnolia : autre alerte', messages: [{ id: 'z', at: now0, sens: 'entrant', texte: 'Alerte sans opportunité' }] });
+    const refD = (await app.locals.store.get('demandes/' + t1.demandeId)).ref;
+    await app.locals.store.set('tickets/t_alerte3', { id: 't_alerte3', numero: 952, createdAt: now0, updatedAt: now0, statut: 'nouveau', categorie: 'interne', sujet: '⚠ Nouvelle demande ANNIVERSAIRE ' + refD + ' : Gilles HEBERT', messages: [{ id: 'z', at: now0, sens: 'entrant', texte: 'Devis à préparer à la main.' }] });
     await new Promise(r => setTimeout(r, 5100)); /* index des opportunités gardé 5 s */
     L = (await call('/api/admin/boite')).j;
     assert.ok(!L.liste.some(x => x.id === 't_alerte'), 'alerte reliée à l’opportunité : sortie de la boîte');
     assert.ok(L.liste.some(x => x.id === 't_alerte2'), 'alerte sans opportunité : reste');
+    assert.ok(!L.liste.some(x => x.id === 't_alerte3'), 'alerte qui cite la référence R- de l’opportunité : sortie aussi');
     let al = await app.locals.store.get('tickets/t_alerte');
     assert.equal(al.archive, true); assert.ok(al.archiveAuto); assert.ok(al.messages.some(m => m.texte === BM.ARCHIVE_INTERNE));
     assert.ok((await call('/api/admin/boite?seg=archives')).j.liste.some(x => x.id === 't_alerte'));

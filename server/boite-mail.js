@@ -600,7 +600,7 @@ function routes(app, A, deps) {
     for (const x of nu.matchAll(new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS_FR.join('|')})`, 'g'))) dates.add(p2(MOIS_FR.indexOf(x[2]) + 1) + '-' + p2(x[1]));
     const mails = new Set([t.clientEmail, t.de?.email, ...M.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
     return { n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
-      nums: tous_(/\b(D-\d{4}-\d{2,6})\b/g), mails: [...mails].slice(0, 30), dates: [...dates].slice(0, 40) };
+      nums: tous_(/\b(D-\d{4}-\d{2,6})\b/g), refs: tous_(/\b(R-\d{4}-\d{2,6})\b/g), mails: [...mails].slice(0, 30), dates: [...dates].slice(0, 40) };
   }
   /* tout ce qu'il faut pour relier les tickets aux opportunités, préparé une fois par lecture de la liste */
   let indexCache = null; /* gardé 5 s : la liste et son compteur se rechargent souvent */
@@ -610,6 +610,7 @@ function routes(app, A, deps) {
     const nous = new Set([lower(R.email), 'infos@magnoliatraiteur.fr', lower(env.MAIL_FROM), ...(c.boites || []).map(b => lower(b.adresse))].filter(Boolean));
     const dem = new Map((await store.list('demandes')).map(x => x.data).filter(d => d && d.id).map(d => [d.id, d]));
     const dvs = (await store.list('devis')).map(x => x.data).filter(d => d && d.demandeId);
+    const parRef = new Map([...dem.values()].filter(d => d.ref).map(d => [d.ref, d.id])); /* « R-2026-0084 » écrit dans nos alertes (Jean-Luc 2026-12-17) */
     const parNum = new Map(dvs.map(d => [d.numero, d.demandeId])), parTok = new Map(dvs.filter(d => d.token).map(d => [d.token, d.demandeId])), parId = new Map(dvs.map(d => [d.id, d.demandeId]));
     const parMail = new Map();
     for (const d of dem.values()) {
@@ -622,7 +623,7 @@ function routes(app, A, deps) {
     const parDem = new Map();
     for (const d of dvs) { if (!parDem.has(d.demandeId)) parDem.set(d.demandeId, []); parDem.get(d.demandeId).push(resumeDevis(d)); }
     for (const l of parDem.values()) l.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
-    return { nous, dem, parNum, parTok, parId, parMail, parDem };
+    return { nous, dem, parNum, parTok, parId, parMail, parDem, parRef };
   }
   function oppDe(t, r, I) {
     if (t.demandeId && I.dem.has(t.demandeId)) return t.demandeId;
@@ -630,6 +631,7 @@ function routes(app, A, deps) {
     for (const k of r.dvIds) if (I.parId.has(k)) return I.parId.get(k);
     for (const k of r.tokens) if (I.parTok.has(k)) return I.parTok.get(k);
     for (const k of r.nums) if (I.parNum.has(k)) return I.parNum.get(k);
+    for (const k of r.refs || []) if (I.parRef.has(k)) return I.parRef.get(k);
     const cand = [...new Map(r.mails.filter(e => !I.nous.has(e)).flatMap(e => I.parMail.get(e) || []).map(d => [d.id, d])).values()];
     if (!cand.length) return '';
     const date = d => String(d.evenement?.date || '').slice(5, 10);
@@ -641,7 +643,7 @@ function routes(app, A, deps) {
   async function suiviOpportunite(t, I) {
     if (!t || t.supprime || t.enCours) return t;
     const nb = (t.messages || []).filter(m => m.sens !== 'systeme').length;
-    if (t.oppRefs?.n !== nb) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
+    if (t.oppRefs?.n !== nb || !t.oppRefs.refs) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
     const id = oppDe(t, t.oppRefs, I);
     if (id !== (t.oppId || '')) t = (await retoucher(t.id, x => ({ ...x, oppId: id }))) || t;
     /* copie de NOTRE alerte équipe (« Interne ») reliée à une opportunité : la demande est déjà dans « Nouvelles opportunités »,
