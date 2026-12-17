@@ -19,6 +19,7 @@ const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
+const LSIM = require('./lieux-similaires');
 const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
 const LOPP = require('./lieux-opportunite'); /* lieux en haut des cartes d'opportunités */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
@@ -3617,6 +3618,7 @@ ${texteAppel}`;
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; const ajouts = [...new Set((Array.isArray(P.ajouts) ? P.ajouts : []).map(x => s(x, 600)).filter(DP.bonne))].slice(0, 30); data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (ajouts.length) data.photosDevis.ajouts = ajouts; if (!data.photosDevis.masque && !data.photosDevis.choix.length && !ajouts.length) delete data.photosDevis; } /* + photos téléchargées pour ce devis (ajouts, 2026-12-08) */ /* photos sous le devis (2026-12-02) */
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
+      if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
@@ -4204,9 +4206,11 @@ ${texteAppel}`;
       return `<div style="border:1px solid #e3d9c4;border-radius:10px;padding:14px 16px;margin:12px 0"><p style="margin:0 0 4px"><b>${esc(nom)}</b> · devis ${esc(d.numero)}</p><p style="margin:0 0 10px">${euros(totaux(d).ttcCents)} TTC${d.validiteJusquau ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Consulter ${plusieurs ? 'cette proposition' : 'mon devis'}</a></div>`; };
     const lieuxH = c ? lieuxMailHtml(c, { lignes: liste.flatMap(d => d.lignes || []), evenement: liste[0].evenement }) : '';
     const photosH = c ? photosMailHtml(c, liste.length === 1 || liste[0].photosDevis ? liste[0] : { ...liste[0], lignes: liste.flatMap(d => d.lignes || []) }) : '';
-    const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
+    /* « Ces lieux pourraient aussi vous plaire » (Jean-Luc 2026-12-17) : lieux du même genre, moins chers, gardés sur le devis du lieu */
+    const simL = c ? LSIM.duDevis(c, liste) : [];
+    const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}${LSIM.html(simL, SITE)}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
     const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
-    const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n');
+    const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n') + LSIM.texte(simL, SITE);
     const sms = plusieurs ? `Magnolia Traiteur : vos ${liste.length} devis sont prêts. ${liste.map((d, i) => `${d.titre || 'Proposition ' + LETTRES[i]} (${euros(totaux(d).ttcCents)}) : ${SITE}/devis/${d.token}`).join(' · ')}`
       : `Magnolia Traiteur : votre devis ${liste[0].numero} (${euros(totaux(liste[0]).ttcCents)} TTC) est prêt. Consultez-le en ligne : ${SITE}/devis/${liste[0].token}`;
     return { sujet, html, text, sms };
@@ -4264,8 +4268,8 @@ ${texteAppel}`;
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
-      text: `Votre devis ${d.numero} : ${lien}` });
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      text: `Votre devis ${d.numero} : ${lien}` + LSIM.texte(LSIM.duDevis(c, [d]), SITE) });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
     const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
@@ -4602,7 +4606,10 @@ ${texteAppel}`;
        envoyés ensemble dans un seul e-mail */
     const sep = DSEP.aSeparer({ portail: BM.nomPortail(an.portail), lieu, lignes, trouver: slug => c.bySlug.get(slug) });
     const typeEv = String(f.type || 'événement').toLowerCase();
-    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now,
+    /* 1001 Salles / ABC Salles (Jean-Luc 2026-12-17) : 2 ou 3 lieux du même genre, assez grands et moins chers, montrés dans l'e-mail
+       (« Ces lieux pourraient aussi vous plaire »), gardés sur le devis du lieu ; jamais de devis en plus */
+    const similaires = portailSalle && lieu ? LSIM.choisir(c.lieux, lieu, { invites: f.invites, exclure: rmp ? [rmp.de] : [] }).map(l => l.slug) : [];
+    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now, ...(similaires.length ? { similaires } : {}),
       ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + (indicatif ? ' Nous joignons aussi, à titre indicatif, un devis traiteur complémentaire, au cas où vous auriez besoin d’un traiteur.' : ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.') } : {}) });
     let dv = await store.get('devis/' + devisId), dv2 = null;
     if (sep) {
