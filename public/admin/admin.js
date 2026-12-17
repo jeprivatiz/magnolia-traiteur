@@ -5895,7 +5895,7 @@ function nomPropre(v) {
       return `<article class="qs-card qs-v2 da-card${d.statut === 'demande' && !d.vue ? ' new' : ''}${vRap ? ' rap' : ''}" data-href="#/demandes/${d.id}">
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
-        <div class="qs-col qs-cli">${voir === 'todo' && !msg && tlOn ? `<label class="da-selc" title="Sélectionner"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>` : ''}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
+        <div class="qs-col qs-cli">${`<label class="da-selc" title="Cocher pour archiver ou effacer plusieurs opportunités en une fois"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>`}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
@@ -5926,7 +5926,7 @@ function nomPropre(v) {
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
       ${SF ? `<div class="dcp-filtre"><span>Affichage : <b>${esc((SRC_OPP.find(([k]) => k === SF) || [])[1] || '')}</b> · ${sfDu === sfAu ? 'le ' + esc(dateFr(sfDu)) : 'du ' + esc(dateFr(sfDu)) + ' au ' + esc(dateFr(sfAu))} · <b>${parSrc.length}</b> opportunité${parSrc.length > 1 ? 's' : ''}, traitées ou non</span><button type="button" class="btn sm" data-voir="todo">← Revenir à « À traiter »</button></div>` : ''}
-      ${voir === 'todo' && todo.length && tlOn ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span><button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button></div>` : ''}
+      ${shown.length ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher (${shown.length})</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span>${voir === 'done' ? '' : `<button type="button" class="btn ghost sm" data-dalot="archiver"${DSEL.size ? '' : ' disabled'} title="Range les opportunités cochées dans « Déjà traitées » : rien n’est effacé ni envoyé">📦 Archiver</button>`}<button type="button" class="btn ghost sm da-eff" data-dalot="effacer"${DSEL.size ? '' : ' disabled'} title="Met les opportunités cochées à la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button>${voir === 'todo' && tlOn ? `<button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button>` : ''}</div>` : ''}
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
         : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
@@ -5938,7 +5938,25 @@ function nomPropre(v) {
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
     /* « ✅ Déjà traité dans Teamleader » : une carte, plusieurs cartes cochées, ou annulation (Jean-Luc, 2026-12-15) */
-    const majSel = () => { const n = $('[data-danb]'); if (n) n.textContent = DSEL.size; const b = $('[data-tllot]'); if (b) b.disabled = !DSEL.size; };
+    const majSel = () => { const n = $('[data-danb]'); if (n) n.textContent = DSEL.size; $$('[data-tllot],[data-dalot]').forEach(b => { b.disabled = !DSEL.size; }); };
+    /* « 📦 Archiver » / « 🗑 Effacer » plusieurs opportunités cochées (Jean-Luc, 2026-12-17 : nettoyer les demandes d'essai).
+       Archiver = « Déjà traitées » (classee) ; Effacer = corbeille, restaurable dans Équipe & activité › Supprimés ; rien n'est envoyé. */
+    $$('[data-dalot]').forEach(b => b.addEventListener('click', async () => {
+      const ids = [...DSEL], n = ids.length, eff = b.dataset.dalot === 'effacer';
+      if (!n) return;
+      if (eff && !confirm(`Effacer ${n} opportunité${n > 1 ? 's' : ''} ?\n\nElle${n > 1 ? 's partent' : ' part'} dans la corbeille : on peut ${n > 1 ? 'les' : 'la'} restaurer dans Équipe & activité › Supprimés.\nRien n’est envoyé au client. Une opportunité dont le devis est signé n’est pas effacée.`)) return;
+      b.disabled = true; let ok = 0; const refus = [];
+      for (const id of ids) {
+        try {
+          if (eff) await api(`${A}/demandes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          else { const d = await api(`${A}/demandes/${encodeURIComponent(id)}`); await api(`${A}/demandes/${d.id}`, { method: 'PUT', body: { ...d, classee: true } }); }
+          ok++;
+        } catch (err) { refus.push(err.message); }
+      }
+      DSEL.clear(); cache.nouvelles = null;
+      toast(`${ok} opportunité${ok > 1 ? 's' : ''} ${eff ? 'effacée' + (ok > 1 ? 's' : '') + ' (corbeille)' : 'archivée' + (ok > 1 ? 's' : '') + ' dans « Déjà traitées »'}.${refus.length ? ' Non traitée(s) : ' + refus.length + ' — ' + refus[0] : ''}`, !!refus.length);
+      render();
+    }));
     $$('[data-dasel]').forEach(c => c.addEventListener('change', () => { c.checked ? DSEL.add(c.dataset.dasel) : DSEL.delete(c.dataset.dasel); majSel(); }));
     $('[data-daall]')?.addEventListener('change', e => { $$('[data-dasel]').forEach(c => { c.checked = e.target.checked; c.checked ? DSEL.add(c.dataset.dasel) : DSEL.delete(c.dataset.dasel); }); majSel(); });
     const classerTl = async L => { try { const r = await api(A + '/teamleader/classer', { method: 'POST', body: { demandes: L } }); toast(`${r.demandes} opportunité(s) classée(s) « déjà traitée dans Teamleader »${r.tickets ? ` et ${r.tickets} e-mail(s) clôturé(s)` : ''}. Rien n’a été envoyé au client.`); DSEL.clear(); cache.nouvelles = null; render(); } catch (err) { toast(err.message, true); } };
