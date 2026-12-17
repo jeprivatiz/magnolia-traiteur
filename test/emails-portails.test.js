@@ -135,6 +135,13 @@ test('reprise complète : demande ABC Salles d’avant la correction, au redéma
     const t = await app.locals.store.get('tickets/' + tid);
     assert.ok(t.messages.some(m => /Adresse e-mail du client retrouvée/.test(m.texte)));
     assert.ok(t.messages.some(m => /envoy.* au client achille\.client@exemple\.test/.test(m.texte)), t.messages.map(m => m.texte).join('\n'));
+    /* l'opportunité reste dans Nouvelles opportunités (devis envoyé, à appeler) : l'IA ne la prend jamais à son nom (Jean-Luc 2026-12-17) */
+    const dm = await app.locals.store.get('demandes/' + t.ia.devis.demandeId);
+    assert.equal(dm.statut, 'devis_envoye');
+    assert.ok(!dm.priseEnCharge && !dm.commercial, JSON.stringify({ p: dm.priseEnCharge, c: dm.commercial }));
+    assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 1);
+    const mail = (await app.locals.store.list('_outbox')).map(x => x.data).find(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'achille.client@exemple.test'));
+    assert.doesNotMatch(mail.payload.htmlContent || '', /adresse retrouv|L’ia|Ia \(/i, 'signature normale « L’équipe Magnolia », pas un faux nom');
   } finally { srv.close(); }
 });
 
@@ -196,4 +203,24 @@ test('Péniche Notre-Dame passée à 200 personnes : raison de capacité retiré
     const t = await app.locals.store.get('tickets/' + tid);
     assert.doesNotMatch(t.raison || '', /invités pour/);
   } finally { srv.close(); }
+});
+
+test('opportunités prises par erreur au nom de « l’IA (adresse retrouvée) » : rendues à Nouvelles opportunités au redémarrage', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rp-'));
+  const { createApp } = require('../server/index');
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  let app = await createApp({ env, noTimers: true, log });
+  const st = app.locals.store;
+  await st.set('demandes/dA', { id: 'dA', ref: 'R-2026-0900', type: 'devis', statut: 'devis_envoye', commercial: 'l’IA (adresse retrouvée)', priseEnCharge: { at: '2026-12-17T04:50:00Z', par: 'l’IA (adresse retrouvée)', quoi: 'étape : devis_envoye' } });
+  await st.set('demandes/dB', { id: 'dB', ref: 'R-2026-0901', type: 'devis', statut: 'devis_envoye', commercial: 'Romain GOUJON', priseEnCharge: { at: '2026-12-17T04:50:00Z', par: 'Romain GOUJON' } });
+  await st.set('tickets/tA', { id: 'tA', numero: 1192, responsable: 'Jean-Luc (demandé, envoyé par l’IA)', suiviOpp: 'Jean-Luc (demandé, envoyé par l’IA)', messages: [] });
+  await st.delete('_migr/repriseIaPrise1'); await st.flush?.();
+  app = await createApp({ env, noTimers: true, log });
+  const a = await app.locals.store.get('demandes/dA'), b = await app.locals.store.get('demandes/dB'), t = await app.locals.store.get('tickets/tA');
+  assert.ok(!a.priseEnCharge && !a.commercial);
+  assert.equal(b.commercial, 'Romain GOUJON', 'une vraie prise en charge n’est pas touchée');
+  assert.ok(b.priseEnCharge);
+  assert.equal(t.responsable, '');
+  assert.deepEqual((await app.locals.store.get('_migr/repriseIaPrise1')).rendues, ['R-2026-0900']);
 });
