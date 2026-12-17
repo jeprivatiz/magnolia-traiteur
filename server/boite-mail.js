@@ -54,11 +54,65 @@ const noReply = e => /(?:^|[._-])(?:no-?reply|ne-?pas-?repondre|mailer-daemon|no
 function htmlVersTexte(html) {
   return String(html || '')
     .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<a\b[^>]*href\s*=\s*["']?\s*mailto:([^"'?\s>]+)[^>]*>([\s\S]*?)<\/a>/gi, (m, e, l) => (/@/.test(l) ? l : l + ' (' + e + ')'))
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d|table)>/gi, '\n').replace(/<li[^>]*>/gi, '• ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n))
     .replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+/* texte d'un e-mail lisible pour l'IA (Jean-Luc 2026-12-17, demandes ABC Salles sans e-mail) : la version « texte » de certains portails
+   commence par leurs règles CSS (« #outlook a { padding:0; } body {…} ») et met des dizaines de lignes vides entre chaque ligne ;
+   l'IA ne lisait que les 12 000 premiers caractères, l'adresse « Coordonnées du demandeur › Email : » pouvait se trouver au-delà.
+   → CSS retiré, blancs resserrés, entités HTML décodées. */
+function texteNet(t) {
+  let x = String(t || '').replace(/\r\n?/g, '\n');
+  x = x.replace(/@(?:media|supports|font-face|-ms-viewport|import)[^{};\n]*\{(?:[^{}]|\{[^{}]*\})*\}/gi, ' ').replace(/@import[^;\n]*;/gi, ' ');
+  for (let i = 0; i < 4; i++) x = x.replace(/(^|\n)[ \t]*[@#.:\w \t,*>+~\[\]="'()%-]{1,300}\{[^{}]*\}/g, (m, d) => (/[:;]|\{\s*\}/.test(m) ? d : m));
+  return x
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n))
+    .replace(/[ \t\u00a0\u200b]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const RE_MAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
+const mailsDe = t => [...new Set((String(t || '').match(RE_MAIL) || []).map(e => e.toLowerCase()))].filter(e => !/\.(png|jpe?g|gif|webp|svg|css|js)$/.test(e));
+/* texte d'un message reçu pour l'IA et les devis : la version texte nettoyée, ou celle tirée du HTML si elle est plus complète
+   (adresses e-mail qu'on ne trouve que dans le HTML, ou texte trop court) */
+function texteMail(m) {
+  const t = texteNet(m?.texte), h = texteNet(htmlVersTexte(m?.html));
+  if (!h) return t; if (!t) return h;
+  const mt = mailsDe(t), plusDansHtml = mailsDe(h).some(e => !mt.includes(e));
+  return plusDansHtml || t.length < h.length * 0.5 ? h : t;
+}
+/* adresses génériques des portails et des sites (contact@, noreply@, support@…) : jamais celle du client */
+const GENERIQUE = /^(?:no-?reply|ne-?pas-?repondre|donotreply|mailer-daemon|postmaster|bounces?|notifications?|contact|info|infos|support|service|serviceclient|service-client|hello|bonjour|commercial|pro|pros|partenaires?|equipe|team|admin|webmaster|newsletter|news|marketing|aide|help|dpo|rgpd|privacy|abuse|reservations?|demandes?|devis|messagerie)$/i;
+const domaineDe = e => String(e || '').split('@')[1] || '';
+/* l'adresse du CLIENT d'un e-mail reçu, et où on l'a trouvée (vérifiable dans l'e-mail) :
+   1) celle que l'IA a lue dans le message ; hors portail : l'adresse « Répondre à » puis l'expéditeur ;
+   2) la ligne « Email : … » / « E-mail : » / « Courriel : » du message ; 3) un lien mailto: du HTML ;
+   4) l'adresse « Répondre à » (Reply-To) ; 5) une autre adresse écrite dans le message (pas la nôtre, pas celle du portail ni une adresse générique).
+   Une adresse relais du portail (ex. reponse-123@portail.com) n'est prise qu'en dernier, marquée `relais`. */
+function emailClient({ m = {}, an = {}, portail = '', nous = new Set() }) {
+  const de = lower(m.de?.email), rdom = domaineDe(de);
+  const exclus = new Set([...nous, ...(portail ? [de] : []), ...(m.a || []), ...(m.cc || [])].map(lower).filter(Boolean));
+  const portailDom = d => !!d && (d === rdom || PORTAILS.some(p => p.re.test(d.replace(/[.-]/g, ' ')) || p.re.test(d)));
+  const ok = e => isEmail(e) && !exclus.has(e) && !noReply(e) && !GENERIQUE.test(e.split('@')[0]) && !/\.(png|jpe?g|gif|webp|svg)$/.test(e);
+  const tx = texteMail(m), html = String(m.html || '');
+  const cands = [];
+  const add = (e, source) => { e = lower(String(e || '').replace(/^mailto:/i, '').replace(/[.,;:)>\]]+$/, '')); if (ok(e) && !cands.some(c => c.email === e)) cands.push({ email: e, source, relais: portail ? portailDom(domaineDe(e)) : false }); };
+  add(an?.client?.email, 'lu par l’IA dans le message');
+  /* e-mail écrit directement par une personne : c'est elle le client (ou son adresse « Répondre à ») */
+  if (!portail) { add(m.replyTo, 'adresse « Répondre à » de l’e-mail'); add(de, 'expéditeur'); }
+  for (const x of tx.matchAll(/(?:e-?\s?mail|courriel|adresse\s+(?:e-?mail|électronique|electronique|mail))\s*(?:du\s+(?:client|demandeur|contact))?\s*[:：]\s*(?:<\s*)?(?:mailto:)?([^\s<>]+@[^\s<>]+)/gi)) add(x[1], 'ligne « Email : » du message');
+  for (const x of html.matchAll(/href\s*=\s*["']?\s*mailto:([^"'?\s>]+)/gi)) { let e = x[1]; try { e = decodeURIComponent(e); } catch (_) {} add(e, 'lien e-mail du message'); }
+  add(m.replyTo, 'adresse « Répondre à » de l’e-mail');
+  for (const e of mailsDe(tx)) add(e, 'adresse écrite dans le message');
+  return cands.find(c => !c.relais) || cands[0] || null;
+}
+/* téléphone écrit après « Téléphone : » / « Tél : » / « Portable : » (secours si l'IA ne l'a pas lu) */
+function telDuTexte(t) {
+  const x = String(t || '').match(/(?:t[ée]l[ée]phone|t[ée]l\.?|portable|mobile)\s*[:：]\s*(\+?[\d][\d .\-()]{7,20}\d)/i);
+  return x ? x[1].replace(/\s+/g, ' ').trim() : '';
 }
 /* texte tapé dans le back-office → HTML de l'e-mail */
 const texteVersHtml = t => String(t || '').trim().split(/\n{2,}/).map(p => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -103,7 +157,7 @@ function proteger(an, { reponse = false, connu = false } = {}) {
 }
 
 /* ---------- l'IA lit l'e-mail ---------- */
-function promptAnalyse({ de, a, sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '', connu = '' }) {
+function promptAnalyse({ de, a, replyTo = '', sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '', connu = '' }) {
   const L = (lieux || []).filter(l => l.statut !== 'masque').map(l => [l.nom, l.autresNoms ? String(l.autresNoms).replace(/\s*\n\s*/g, ', ') : '', l.ville, l.capacite ? l.capacite + ' pers.' : ''].filter(Boolean).join(' | '));
   return `Tu tries la boîte mail partagée de Magnolia Traiteur : traiteur événementiel à Villebon-sur-Yvette (91), livraison 7 j/7 à Paris et dans toute l'Île-de-France, cuisines du monde, cocktails, buffets, plateaux repas, personnel de service, et lieux de réception à privatiser. Aujourd'hui : ${aujourdhui}.
 Lis l'e-mail ci-dessous et réponds UNIQUEMENT avec un objet JSON, sans texte autour (chaîne vide, 0 ou null si l'info n'est pas donnée ; n'invente rien) :
@@ -120,7 +174,7 @@ Catégories :
 - spam : indésirable, arnaque ;
 - autre.
 RÈGLE ABSOLUE (une erreur ici fait perdre un e-mail important) : un e-mail écrit personnellement par une vraie personne qui s'adresse à Magnolia, ou une réponse à un échange en cours (« Re : », suite d'une conversation), n'est JAMAIS « prospection », « notification » ni « spam », même s'il parle de publicité, de Google Ads, de site internet, de marketing ou de partenariat : c'est un client, un prestataire ou un contact de travail → la catégorie métier qui convient, sinon « autre », avec aRepondre true. En cas de doute entre « prospection » et une autre catégorie : choisis l'autre catégorie.
-${connu ? 'Cet expéditeur est déjà connu de Magnolia (' + connu + ') : ce n’est donc pas de la prospection.\n' : ''}Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message, jamais celles du portail. S'il n'y en a pas, laisse vide.
+${connu ? 'Cet expéditeur est déjà connu de Magnolia (' + connu + ') : ce n’est donc pas de la prospection.\n' : ''}Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message (souvent sous « Coordonnées du demandeur » : Nom, Prénom, Email, Téléphone), jamais celles du portail (contact@, noreply@…). Cherche-les dans TOUT le message, jusqu'à la fin. S'il n'y en a vraiment pas, laisse vide.
 ${L.length ? `Nos lieux à privatiser (nom | autres noms | ville | capacité) : si le lieu demandé est l'un d'eux, écris son nom exact comme dans cette liste.
 ${L.join('\n')}
 ` : ''}${fil ? `Échanges précédents de ce dossier (du plus ancien au plus récent) :
@@ -129,7 +183,8 @@ ${L.join('\n')}
 E-mail reçu :
 De : ${de?.nom || ''} <${de?.email || ''}>
 À : ${(a || []).join(', ')}
-Objet : ${sujet || ''}
+${replyTo ? `Répondre à : ${replyTo}
+` : ''}Objet : ${sujet || ''}
 ${portail ? `Portail repéré : ${portail}\n` : ''}Texte :
 """${String(texte || '').slice(0, 12000)}"""`;
 }
@@ -389,7 +444,7 @@ function routes(app, A, deps) {
     const connu = clConnu ? 'fiche client' + (clConnu.nom ? ' « ' + clConnu.nom + ' »' : '') : '';
     if (m.spam >= 7 && !reponse && !connu) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
     if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
-    if (!forcerDevis && estRelancePortail(m.texte || htmlVersTexte(m.html), m.sujet)) {
+    if (!forcerDevis && estRelancePortail(texteMail(m), m.sujet)) {
       const note = { texte: `🔕 Simple relance${t.portail ? ' de ' + nomPortail(t.portail) : ' du portail'} (message non consulté) : classée automatiquement, aucune opportunité créée.` };
       /* relance arrivée dans le fil d'une vraie demande : le fil garde son état */
       if (t.demandeId || t.ia?.devis) return maj({}, note);
@@ -399,13 +454,18 @@ function routes(app, A, deps) {
     if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
     else {
       try {
-        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : (m.texte || htmlVersTexte(m.html)), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '', connu }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
+        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, replyTo: m.replyTo, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : texteMail(m), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '', connu }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
       } catch (e) { log.error?.('[boîte mail] analyse', e.message); an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, erreur: e.texte || e.message }; }
     }
     an = proteger(an, { reponse, connu: !!connu });
     const portail = t.portail || an.portail || '';
     /* client : celui écrit dans le message (portails), sinon l'expéditeur */
-    const emailCl = isEmail(an.client?.email) && !nous.has(an.client.email) ? an.client.email : (!portail && !noReply(m.de?.email) && !nous.has(m.de?.email) ? (isEmail(m.replyTo) && !nous.has(m.replyTo) ? m.replyTo : m.de?.email) : '');
+    /* adresse du client : lue par l'IA, sinon retrouvée dans le message (ligne « Email : », lien, « Répondre à »…) — avant le 2026-12-17,
+       pour un portail, seule l'adresse lue par l'IA comptait : une demande ABC Salles dont l'IA n'avait pas vu l'adresse restait sans e-mail */
+    const trouve = emailClient({ m, an, portail, nous });
+    const emailCl = trouve?.email || '';
+    if (trouve && trouve.email !== lower(an.client?.email)) an = { ...an, client: { ...(an.client || {}), email: trouve.email } };
+    if (!an.client?.tel) { const tel = telDuTexte(texteMail(m)); if (tel) an = { ...an, client: { ...(an.client || {}), tel } }; }
     /* nouvelle demande de devis dans un fil déjà traité (autre client, autre date ou autre lieu) : nouvelle demande + nouveau devis, client à retrouver */
     const anc = t.ia?.analyse || {}, norm1 = x => String(x || '').trim().toLowerCase();
     const autreDemande = !forcerDevis && an.categorie === 'devis' && !!(t.ia?.devis || t.demandeId) && (
@@ -422,11 +482,11 @@ function routes(app, A, deps) {
       catch (e) { log.warn?.('[boîte mail] fiche client', e.message); }
     }
     const premiere = (!t.ia?.devis && !t.demandeId) || autreDemande;
-    let patch = { categorie, portail, clientEmail: emailCl || t.clientEmail || '', ...(clientId ? { clientId, clientNom } : {}),
+    let patch = { categorie, portail, clientEmail: emailCl || t.clientEmail || '', ...(trouve ? { clientEmailSource: trouve.source + (trouve.relais ? ' (adresse relais du portail)' : '') } : {}), ...(clientId ? { clientId, clientNom } : {}),
       ia: { ...(t.ia || {}), resume: an.resume || t.ia?.resume || '', analyse: an, at: new Date().toISOString(), ...(an.erreur ? { erreur: an.erreur } : {}), ...(an.sansIa ? { sansIa: true } : {}) } };
     if (categorie === 'devis' && premiere) {
       let r;
-      try { r = await devisDepuisMail({ ticket: { ...t, ...patch, ...(autreDemande ? { clientId: clientId || null } : {}) }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false, petitBudget: c0.petitBudget || null }); }
+      try { r = await devisDepuisMail({ ticket: { ...t, ...patch, ...(autreDemande ? { clientId: clientId || null } : {}) }, an: { ...an, portail }, texte: texteMail(m), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false, petitBudget: c0.petitBudget || null }); }
       catch (e) { log.error?.('[boîte mail] devis', e); r = { envoye: false, raisons: ['erreur pendant la préparation du devis : ' + (e.texte || e.message)] }; }
       patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r, ...(autreDemande && t.ia?.devis ? { devisPrecedents: [...(t.ia.devisPrecedents || []), t.ia.devis] } : {}) } };
       if (r.petitBudget) { const pbT = `💶 Petit budget sur ${r.petitBudget.portail} (${r.petitBudget.budgetEur} €, moins de ${r.petitBudget.seuilEur} €) : pas de devis de lieu.`;
@@ -836,4 +896,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { chronoTicket, estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
