@@ -3208,3 +3208,19 @@ html.cons-ouvert { overflow: hidden; }
 .avis-depuis-devis .retour, .avis-depuis-devis .partage { display: none !important; }
 .avis-depuis-devis .avis-page { padding-bottom: 90px; }
 @media print { .avis-retour { display: none; } }
+
+/* « Que souhaitez-vous ? » obligatoire des pages Anniversaire et Entreprises (Jean-Luc 2026-12-17) */
+.ent-form .cons-envies.env-obl { margin: 6px 0 14px; padding: 14px 14px 16px; border: 1px solid #e3d7bf; border-radius: 12px; background: #fbf7ef; transition: border-color .2s, background .2s; }
+.ent-form .env-obl legend { float: left; width: 100%; font-size: 1rem; font-weight: 600; color: var(--vert); margin-bottom: 10px; }
+.ent-form .env-obl legend small { display: block; font-size: .8rem; font-weight: 400; color: #6b6a62; margin-top: 3px; }
+.ent-form .env-obl > div { clear: both; }
+.ent-form .cons-env { display: inline-flex; margin: 0; cursor: pointer; }
+.ent-form .cons-envies.cons-manque { border-color: #c0392b; background: #fdf1ef; box-shadow: 0 0 0 3px rgba(192, 57, 43, .12); }
+.ent-form .env-soi { font-size: .86rem; color: #5d6661; margin: 4px 0 12px; }
+.ent-form .env-soi .lnk { white-space: nowrap; }
+.ent-form .env-err { margin: 10px 0 0; font-size: .9rem; }
+@media (max-width: 640px) {
+  .ent-form .cons-envies.env-obl { padding: 12px 10px 14px; }
+  .ent-form .env-obl > div { gap: 6px; }
+  .ent-form .env-obl .cons-env span { padding: 6px 11px; font-size: .8rem; }
+}
