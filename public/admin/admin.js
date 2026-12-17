@@ -5906,22 +5906,14 @@ function nomPropre(v) {
       <p class="sm">${r.email ? `✉ ${esc(r.email)}` : ''}${r.tel ? ` · 📞 ${esc(r.tel)}` : ''}<br><span class="muted">${nCli ? `${nCli} message${nCli > 1 ? 's' : ''} envoyé${nCli > 1 ? 's' : ''} au client pour cette demande${nEq ? `, et ${nEq} SMS d’alerte à l’équipe (encadré${nEq > 1 ? 's' : ''} vert${nEq > 1 ? 's' : ''})` : ''}, le plus récent en haut. C’est exactement ce qui est parti, sans retouche.` : 'Aucun e-mail ni SMS n’est parti vers ce client pour cette demande.'}</span></p>${!msgs.length && o.vide ? o.vide : ''}
       ${r.devis.length ? `<p class="sm">${r.devis.map(x => `<a class="btn ghost sm" href="/devis/${esc(x.token)}" target="_blank" rel="noopener">👁 Ouvrir la page du devis ${esc(x.numero)} que voit le client</a>`).join(' ')}</p>` : ''}
       <div class="rc-l">${msgs.map((m, i) => `<section class="rc-i${m.equipe ? ' rc-eq' : ''}"><div class="rc-h">${m.equipe ? `<b>👥 SMS envoyé à l’équipe</b> (${esc(telJoli(m.a))}, pas au client)` : `<b>${m.kind === 'sms' ? '💬 SMS envoyé au client' : '✉️ E-mail envoyé au client'}</b>`} · ${esc(quand(m.at))}${m.essai ? ` <span class="pill" style="--c:#b4532a">mode essai : parti à ${esc(m.a)}, pas au client</span>` : ''}${m.test ? ' <span class="pill">mode test : pas réellement parti</span>' : ''}${m.erreur ? ` <span class="pill d-refuse">⚠ refusé par Brevo : ${esc(m.erreur)}</span>` : ''}</div>
-        ${m.kind === 'sms' ? `<div class="apm-sms"><div>${esc(m.texte).replace(/\n/g, '<br>')}</div></div>` : `<p class="sm"><b>Objet :</b> ${esc(m.sujet)}</p><iframe class="apm-f" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="E-mail reçu" data-i="${i}"></iframe><div class="rc-dv" hidden><div class="rc-dvb"><button type="button" class="btn ghost sm" data-rcmail>← Revenir à l’e-mail</button><span class="muted sm" data-rcdvt></span><a class="btn ghost sm" data-rcdvo target="_blank" rel="noopener">↗ Ouvrir dans un onglet</a></div><iframe class="apm-f" title="Devis reçu par le client"></iframe></div>`}</section>`).join('')}</div>
+        ${m.kind === 'sms' ? `<div class="apm-sms"><div>${esc(m.texte).replace(/\n/g, '<br>')}</div></div>` : `<p class="sm"><b>Objet :</b> ${esc(m.sujet)}</p><div class="rc-dvb" hidden><button type="button" class="btn ghost sm" data-rcmail>← Revenir à l’e-mail</button><span class="muted sm" data-rcdvt></span><a class="btn ghost sm" data-rcdvo target="_blank" rel="noopener">↗ Ouvrir dans un onglet</a></div><iframe class="apm-f" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="E-mail reçu" data-i="${i}"></iframe>`}</section>`).join('')}</div>
       <div class="row"><button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
     document.body.append(md); o.apres?.(md);
-    /* clic sur un lien de l'e-mail (Jean-Luc, 2026-12-17) : avant, le cadre partait vers la page du client et restait blanc.
-       « Consulter mon devis » montre maintenant ici le devis tel qu'il a été envoyé (copie figée de cet envoi, sans compter
-       une visite du client) ; les autres liens s'ouvrent dans un nouvel onglet. Le cadre n'exécute aucun script. */
-    /* e-mails en page complète (<!doctype html>…, gabarit MRL.cadre : devis envoyés seuls) : restaient blancs dans le cadre chez
-       Jean-Luc (2026-12-17), alors que les e-mails sans en-tête (« Vos 2 devis ») s'affichaient. On montre le même contenu
-       sans l'enveloppe : le corps de l'e-mail, avec le style de son <body>, comme les e-mails qui s'affichent bien. */
-    const enFragment = h => {
-      if (!/<html[\s>]|<body[\s>]|<!doctype/i.test(h)) return h;
-      try {
-        const doc = new DOMParser().parseFromString(h, 'text/html'), st = doc.body.getAttribute('style') || '';
-        return `<div style="${esc(st)}">${doc.body.innerHTML}</div>`;
-      } catch { return h; }
-    };
+    /* liens de l'e-mail (Jean-Luc, 2026-12-17) : « Consulter mon devis » faisait partir le cadre vers la page publique du devis,
+       qui restait blanche. Le cadre n'exécute aucun script et Safari n'y déclenche pas non plus les écouteurs du back-office :
+       les liens sont donc RÉÉCRITS avant l'affichage. Lien vers un devis de la demande → l'aperçu back-office de ce devis
+       (copie figée de cet envoi, ne compte pas une visite du client), ouvert dans le même cadre, avec « ← Revenir à l'e-mail » ;
+       autres liens → nouvel onglet. L'e-mail est montré sans son enveloppe <html>/<body> (style du body gardé). */
     const devisDuLien = (href, at) => {
       const tok = (String(href).match(/\/devis\/([\w-]{8,})/) || [])[1], d = tok && r.devis.find(x => x.token === tok);
       if (!d) return null;
@@ -5929,26 +5921,33 @@ function nomPropre(v) {
       const proche = e && Math.abs(Date.parse(e.at) - t) < 10 * 60e3;
       return { d, src: `${A}/devis/${encodeURIComponent(d.id)}/apercu${proche ? '?envoi=' + e.i : ''}`, fige: proche };
     };
-    md.querySelectorAll('iframe[data-i]').forEach(f => {
-      const m = msgs[+f.dataset.i], sec = f.closest('section'), dv = sec.querySelector('.rc-dv');
-      f.addEventListener('load', () => {
-        const doc = f.contentDocument; if (!doc) return;
-        doc.addEventListener('click', ev => {
-          const a = ev.target.closest?.('a[href]'); if (!a) return;
-          ev.preventDefault();
-          const href = a.getAttribute('href'), x = devisDuLien(href, m.at);
-          if (!x) { if (/^(https?:|mailto:|tel:)/i.test(href)) window.open(href, '_blank', 'noopener'); return; }
-          dv.querySelector('iframe').src = x.src;
-          dv.querySelector('[data-rcdvo]').href = x.src;
-          dv.querySelector('[data-rcdvt]').textContent = `Devis ${x.d.numero}${x.fige ? ', tel qu’il était à cet envoi' : ''}`;
-          f.hidden = true; dv.hidden = false;
+    const preparer = (h, at) => {
+      try {
+        const doc = new DOMParser().parseFromString(h, 'text/html');
+        doc.querySelectorAll('a[href]').forEach(a => {
+          const x = devisDuLien(a.getAttribute('href'), at);
+          if (x) { a.setAttribute('href', location.origin + x.src); a.removeAttribute('target'); }
+          else { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
         });
+        return `<div style="${esc(doc.body.getAttribute('style') || '')}">${doc.body.innerHTML}</div>`;
+      } catch { return h; }
+    };
+    md.querySelectorAll('iframe[data-i]').forEach(f => {
+      const m = msgs[+f.dataset.i], bar = f.previousElementSibling;
+      const html = m.html ? preparer(m.html, m.at) : `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`;
+      /* le chargement du cadre est vu depuis le back-office (événement de l'élément iframe, pas de son contenu) */
+      f.addEventListener('load', () => {
+        let href = ''; try { href = f.contentWindow.location.href; } catch { href = '?'; }
+        const surEmail = !href || href === 'about:srcdoc' || href === 'about:blank';
+        bar.hidden = surEmail;
+        if (surEmail) return;
+        try { f.contentDocument?.querySelector('.apercu-bar button')?.remove(); } catch { /* « Fermer l’aperçu » ne marche pas sans script : « ← Revenir à l’e-mail » le remplace */ }
+        const x = devisDuLien(href.includes('/apercu') ? '' : href, m.at) || r.devis.map(d => ({ d })).find(y => href.includes('/devis/' + encodeURIComponent(y.d.id) + '/'));
+        bar.querySelector('[data-rcdvt]').textContent = x ? `Devis ${x.d.numero}` : '';
+        bar.querySelector('[data-rcdvo]').href = href;
       });
-      dv?.querySelector('[data-rcmail]').addEventListener('click', () => { dv.hidden = true; f.hidden = false; });
-      /* « Fermer l’aperçu » dans la page du devis : retour à l'e-mail */
-      const retour = e => { if (!md.isConnected) return removeEventListener('message', retour); if (e.origin === location.origin && e.data === 'mg-fermer-apercu' && e.source === dv?.querySelector('iframe').contentWindow) { dv.hidden = true; f.hidden = false; } };
-      addEventListener('message', retour);
-      f.srcdoc = m.html ? enFragment(m.html) : `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`;
+      bar.querySelector('[data-rcmail]').addEventListener('click', () => { bar.hidden = true; f.srcdoc = html + '<!-- ' + Date.now() + ' -->'; });
+      f.srcdoc = html;
     });
     md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
   }
