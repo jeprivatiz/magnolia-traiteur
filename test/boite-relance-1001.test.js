@@ -29,8 +29,9 @@ test('relance reçue : e-mail clôturé, aucune opportunité', async () => {
     const cle = (await call('/api/admin/boite/reglages')).url.split('/').pop();
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<r1@1001>', From: { Name: '1001 Salles', Address: 'noreply@1001salles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Rappel : message non lu', RawTextBody: RELANCE }] } });
     let t;
-    for (let i = 0; i < 100; i++) { const l = (await call('/api/admin/boite?seg=cloture')).liste || []; if (l.length) { t = await call('/api/admin/boite/' + l[0].id); if (!t.enCours) break; } await new Promise(r => setTimeout(r, 50)); }
+    for (let i = 0; i < 100; i++) { const l = (await call('/api/admin/boite?seg=archives')).liste || []; if (l.length) { t = await call('/api/admin/boite/' + l[0].id); if (!t.enCours) break; } await new Promise(r => setTimeout(r, 50)); }
     assert.ok(t, 'e-mail rangé dans les clôturés');
+    assert.equal(t.archive, true, 'archivé (Jean-Luc 2026-12-17)');
     assert.equal(t.statut, 'cloture'); assert.equal(t.suspens, false); assert.equal(t.categorie, 'notification');
     assert.ok(!t.demandeId);
     assert.match(t.messages.at(-1).texte, /Simple relance/);

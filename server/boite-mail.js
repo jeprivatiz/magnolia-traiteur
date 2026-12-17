@@ -456,10 +456,10 @@ function routes(app, A, deps) {
       return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true }, note);
     }
     if (!forcerDevis && estRelancePortail(texteMail(m), m.sujet)) {
-      const note = { texte: `🔕 Simple relance${t.portail ? ' de ' + nomPortail(t.portail) : ' du portail'} (message non consulté) : classée automatiquement, aucune opportunité créée.` };
+      const note = { texte: `🔕 Simple relance${t.portail ? ' de ' + nomPortail(t.portail) : ' du portail'} (message non consulté) : archivée automatiquement, aucune opportunité créée.` };
       /* relance arrivée dans le fil d'une vraie demande : le fil garde son état */
       if (t.demandeId || t.ia?.devis) return maj({}, note);
-      return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false }, note);
+      return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true }, note);
     }
     let an;
     if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
