@@ -61,7 +61,10 @@ test('boîte mail : devis parti au client → clôturé, réponse du client → 
     assert.ok(t1.demandeId, 'toujours relié à l’opportunité');
     assert.ok(t1.messages.some(m => m.sens === 'systeme' && m.texte.includes(BM.CLOTURE_AUTO)));
     assert.ok(!(await call('/api/admin/boite')).j.liste.some(x => x.id === t1.id), 'sorti de la liste par défaut');
-    assert.ok((await call('/api/admin/boite?seg=cloture')).j.liste.some(x => x.id === t1.id), 'retrouvé dans les clôturés');
+    for (const seg of ['nonlus', 'devis', 'portails', 'cloture', 'attente']) assert.ok(!(await call('/api/admin/boite?seg=' + seg)).j.liste.some(x => x.id === t1.id), 'absent du filtre ' + seg);
+    assert.ok((await call('/api/admin/boite?seg=archives')).j.liste.some(x => x.id === t1.id), 'retrouvé dans les archivés');
+    const ar = await app.locals.store.get('tickets/' + t1.id);
+    assert.equal(ar.archive, true); assert.equal(ar.nonLu, false); assert.ok(!ar.supprime);
 
     /* 2) le client répond dans le fil : l'e-mail revient, avec son « ! » */
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m2@client.test>', InReplyTo: '<m1@1001salles.com>', From: { Name: 'Gilles Hebert', Address: 'gilles@client.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Re: Nouvelle demande', RawTextBody: 'Merci pour le devis, peut-on ajouter un DJ ?' }] } });

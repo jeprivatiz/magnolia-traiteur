@@ -36,7 +36,7 @@ test('boîte mail : adresse de livraison manquante, et lieu sans livraison', asy
     const lv = (await call('/api/admin/lieux/' + lieu.slug)).j;
     await call('/api/admin/lieux/' + lieu.slug, { method: 'PUT', body: { ...lv, prixTexte: '1 200 €', capacite: Math.max(30, lv.capacite || 0), statut: 'visible' } });
     const cle = (await call('/api/admin/boite/reglages')).j.url.split('/').pop();
-    const recevoir = async (id, txt) => { await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: `<${id}@client.test>`, From: { Name: 'Anne', Address: 'anne@client.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Devis ' + id, RawTextBody: txt }] } }); const L = (await call('/api/admin/boite')).j; return attendre(L.liste.find(x => x.sujet === 'Devis ' + id).id); };
+    const recevoir = async (id, txt) => { await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: `<${id}@client.test>`, From: { Name: 'Anne', Address: 'anne@client.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Devis ' + id, RawTextBody: txt }] } }); const L = (await call('/api/admin/boite?seg=tous')).j; return attendre(L.liste.find(x => x.sujet === 'Devis ' + id).id); };
 
     const t1 = await recevoir('sans-adresse', 'Bonjour, un buffet pour 30 personnes, merci.');
     const raisons = t1.ia.devis.raisons || [];

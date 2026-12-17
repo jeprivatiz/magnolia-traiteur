@@ -83,7 +83,7 @@ test('site et Boîte mail : demande pour les Champs-Élysées → devis Loft de 
     const item = { MessageId: '<champs@1001salles.com>', From: { Name: '1001 Salles', Address: 'noreply@1001salles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour Appartement des Champs-Elysées', RawTextBody: 'Nouvelle demande via 1001 Salles\nLieu : Appartement des Champs-Elysées\nClient : Claire Dupont, claire@client.test\nAnniversaire, 40 personnes', Attachments: [] };
     assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200);
     let t = null;
-    for (let i = 0; i < 100; i++) { const L = (await call('/api/admin/boite')).j; t = L.liste?.[0] && (await call('/api/admin/boite/' + L.liste[0].id)).j; if (t && !t.enCours && t.ia?.devis) break; await new Promise(r => setTimeout(r, 50)); }
+    for (let i = 0; i < 100; i++) { const L = (await call('/api/admin/boite?seg=tous')).j; t = L.liste?.[0] && (await call('/api/admin/boite/' + L.liste[0].id)).j; if (t && !t.enCours && t.ia?.devis) break; await new Promise(r => setTimeout(r, 50)); }
     assert.equal(t.ia.devis.envoye, true, JSON.stringify(t.ia.devis));
     assert.ok(t.ia.devis.essai && t.ia.devis.essai !== 'claire@client.test', 'mode essai respecté');
     const dem2 = (await call('/api/admin/demandes/' + t.ia.devis.demandeId)).j;

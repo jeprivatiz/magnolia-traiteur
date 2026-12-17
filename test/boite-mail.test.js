@@ -77,7 +77,7 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     const r1 = await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } });
     assert.equal(r1.status, 200);
     assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200, 'renvoi de Brevo : pas de doublon');
-    let L = (await call('/api/admin/boite')).j;
+    let L = (await call('/api/admin/boite?seg=tous')).j;
     assert.equal(L.total, 1);
     let t1 = await attendre(L.liste[0].id);
     assert.equal(t1.portail, '1001 salles');
@@ -98,13 +98,13 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     /* mode essai (par défaut) : le devis part vers l'adresse d'essai, jamais vers le client écrit dans l'e-mail */
     assert.ok(t1.ia.devis.essai && t1.ia.devis.essai !== 'gilles@client.test', JSON.stringify(t1.ia.devis));
     assert.ok(t1.messages.some(m => m.sens === 'systeme' && /Mode essai.*PAS au client/.test(m.texte)));
-    assert.equal(L.liste[0].devis?.essai || (await call('/api/admin/boite')).j.liste[0].devis.essai, t1.ia.devis.essai);
+    assert.equal(L.liste[0].devis?.essai || (await call('/api/admin/boite?seg=tous')).j.liste[0].devis.essai, t1.ia.devis.essai);
 
 
     /* 2) lieu inconnu : devis non envoyé, point d'exclamation avec la raison */
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m2@abcsalles.com>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Demande de devis', RawTextBody: 'Demande pour Château inconnu, Léa Martin lea@client.test' }] } });
     L = (await call('/api/admin/boite?seg=suspens')).j;
-    let t2 = await attendre(L.liste.find(x => x.portail === 'ABC salles')?.id || (await call('/api/admin/boite')).j.liste[0].id);
+    let t2 = await attendre(L.liste.find(x => x.portail === 'ABC salles')?.id || (await call('/api/admin/boite?seg=tous')).j.liste[0].id);
     assert.equal(t2.suspens, true);
     assert.match(t2.raison, /Château inconnu/);
     assert.equal(t2.ia.devis.envoye, false);
@@ -118,17 +118,17 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
 
     /* « Suivi par » (Jean-Luc 2026-12-16) : vide tant que personne n'a pris l'opportunité (l'IA ne compte pas),
        puis le nom du commercial qui la prend, et il suit si l'opportunité change de commercial */
-    assert.equal((await call('/api/admin/boite')).j.liste.find(x => x.id === t1.id).responsable, '', 'l’IA n’est pas « Suivi par »');
+    assert.equal((await call('/api/admin/boite?seg=tous')).j.liste.find(x => x.id === t1.id).responsable, '', 'l’IA n’est pas « Suivi par »');
     assert.equal((await call('/api/admin/actions/prendre-demande/' + t1.demandeId, { method: 'POST' })).status, 200);
     const prise = (await call('/api/admin/demandes/' + t1.demandeId)).j;
     assert.ok(prise.priseEnCharge && prise.commercial);
-    assert.equal((await call('/api/admin/boite')).j.liste.find(x => x.id === t1.id).responsable, prise.commercial);
+    assert.equal((await call('/api/admin/boite?seg=tous')).j.liste.find(x => x.id === t1.id).responsable, prise.commercial);
     const t1b = (await call('/api/admin/boite/' + t1.id)).j;
     assert.equal(t1b.responsable, prise.commercial);
     assert.ok(t1b.messages.some(m => m.sens === 'systeme' && /a pris l’opportunité/.test(m.texte)));
-    assert.equal((await call('/api/admin/boite?moi=1')).j.liste.some(x => x.id === t1.id), true, 'filtre « Mes e-mails »');
+    assert.equal((await call('/api/admin/boite?moi=1&seg=tous')).j.liste.some(x => x.id === t1.id), true, 'filtre « Mes e-mails »');
     assert.equal((await call('/api/admin/demandes/' + t1.demandeId, { method: 'PUT', body: { ...prise, commercial: 'Romain GOUJON' } })).status, 200);
-    assert.equal((await call('/api/admin/boite')).j.liste.find(x => x.id === t1.id).responsable, 'Romain GOUJON', 'suit le changement de commercial');
+    assert.equal((await call('/api/admin/boite?seg=tous')).j.liste.find(x => x.id === t1.id).responsable, 'Romain GOUJON', 'suit le changement de commercial');
     /* copie d'une alerte envoyée par Magnolia (catégorie Interne) : reliée à l'opportunité par le n° de devis ou le lien du back-office (cas Jean-Luc 2026-12-16, ticket 1121) */
     const dvNum = (await call('/api/admin/devis/' + t1.ia.devis.devisId)).j.numero;
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [

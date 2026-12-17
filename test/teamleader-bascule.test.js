@@ -86,10 +86,11 @@ test('déjà traité dans Teamleader : un e-mail, son opportunité, annulation, 
     /* 3) bascule : aperçu, classement, plus rien, annulation du lot */
     const av = new Date(Date.now() + 1000).toISOString();
     const ap = (await call('/api/admin/teamleader/bascule?avant=' + encodeURIComponent(av))).j;
-    assert.equal(ap.tickets, 2); assert.equal(ap.demandes, 1);
+    /* l'e-mail de la demande est déjà archivé tout seul (il est dans Nouvelles opportunités, Jean-Luc 2026-12-17) : seul « Allergènes » reste à classer */
+    assert.equal(ap.tickets, 1); assert.equal(ap.demandes, 1);
     assert.equal((await call('/api/admin/teamleader/bascule', { method: 'POST', body: { avant: new Date(Date.now() + 3600e3).toISOString() } })).status, 400, 'pas de date dans le futur');
     const b = (await call('/api/admin/teamleader/bascule', { method: 'POST', body: { avant: av } })).j;
-    assert.deepEqual([b.tickets, b.demandes], [2, 1]);
+    assert.deepEqual([b.tickets, b.demandes], [2, 1], 'son e-mail archivé suit l’opportunité classée');
     assert.equal((await call('/api/admin/teamleader/bascule?avant=' + encodeURIComponent(av))).j.tickets, 0);
     assert.equal((await call('/api/admin/boite/' + t2.id)).j.statut, 'cloture');
     const re = (await call('/api/admin/regles-envoi')).j;

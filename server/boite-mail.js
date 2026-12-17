@@ -53,6 +53,7 @@ const STATUTS = { nouveau: 'Nouveau', en_cours: 'En cours', attente: 'En attente
    il reste relié à l'opportunité et se retrouve avec « Voir les clôturés » ou la recherche. Devis pas parti ou simple question : il reste
    ouvert avec son « ! ». Le client répond dans le fil : le ticket se rouvre tout seul (recevoir()). */
 const CLOTURE_AUTO = 'E-mail clôturé tout seul : la suite se fait dans « Nouvelles opportunités ». Il revient dans la boîte si le client répond.';
+const ARCHIVE_OPP = '🗄 La demande est dans « Nouvelles opportunités » : e-mail archivé tout seul (rien de supprimé). Il revient dans la boîte si le client répond.';
 const ARCHIVE_INTERNE = '🗄 Copie de notre alerte : la demande est déjà dans « Nouvelles opportunités », e-mail archivé tout seul (rien de supprimé).';
 const statutApresEnvoi = r => r && r.envoye && !r.essai ? 'cloture' : 'attente';
 const A_REPONDRE = ['devis', 'reponse', 'question', 'commande'];
@@ -569,7 +570,7 @@ function routes(app, A, deps) {
   /* ---------- back-office ---------- */
   const SEGMENTS = {
     /* « Toute la boîte » = e-mails ouverts seulement ; les clôturés se voient avec « Voir les clôturés » (Jean-Luc 2026-12-09) */
-    actifs: t => !t.archive && t.statut !== 'cloture', suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis', portails: t => !!t.portail,
+    actifs: t => !t.archive && t.statut !== 'cloture', suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis' && !t.archive, portails: t => !!t.portail && !t.archive, /* archivés : seulement dans « Archivés » et « Tout » */
     nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive, attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
     archives: t => t.archive && t.categorie !== 'spam', spam: t => t.categorie === 'spam' || t.categorie === 'prospection', tous: () => true,
   };
@@ -649,9 +650,13 @@ function routes(app, A, deps) {
     /* copie de NOTRE alerte équipe (« Interne ») reliée à une opportunité : la demande est déjà dans « Nouvelles opportunités »,
        l'alerte est archivée toute seule pour ne pas voir le même client dans les deux listes (Jean-Luc 2026-12-17, cas Irmine BARLAGNE).
        Une seule fois (`archiveAuto`) : si quelqu'un la désarchive, elle reste. Jamais supprimée. */
-    if (id && t.categorie === 'interne' && !t.archive && !t.archiveAuto && !t.suspens)
+    /* Jean-Luc 2026-12-17 (soir) : « ce qui est dans Nouvelle opportunité doit être archivé », Non lus compris. La demande de devis
+       elle-même (e-mail du portail, devis parti ou brouillon à compléter) est aussi archivée : le travail se fait dans l'opportunité.
+       Seulement tant que le client n'a pas réécrit (un seul e-mail reçu) ; s'il répond, l'e-mail revient (recevoir()) et y reste. */
+    const seulDemande = (t.messages || []).filter(m => m.sens === 'entrant').length <= 1;
+    if (id && seulDemande && ['interne', 'devis'].includes(t.categorie) && !t.archive && !t.archiveAuto && !t.enCours)
       t = (await retoucher(t.id, x => ({ ...x, archive: true, archiveAuto: new Date().toISOString(), nonLu: false,
-        messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: ARCHIVE_INTERNE }] }))) || t;
+        messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: x.categorie === 'interne' ? ARCHIVE_INTERNE : ARCHIVE_OPP }] }))) || t;
     const d = id ? await store.get('demandes/' + id) : null; /* toujours la version du moment (l'index peut avoir 5 s) */
     const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';
     if (!qui || qui === (t.suiviOpp || '')) return t;
@@ -967,4 +972,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { CLOTURE_AUTO, ARCHIVE_INTERNE, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
