@@ -4917,7 +4917,7 @@ ${texteAppel}`;
     const essaiOk = req.query.essai === '1', estEssai = o => essaiOk && o.kind === 'email' && o.demandeId === dem.id && /^\[ESSAI/.test(String(o.payload?.subject || ''));
     const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && deCetteDemande(o) && (estEquipe(o) ? o.kind === 'sms' : auClient(o) || estEssai(o))).map(o => ({ ...o, _equipe: estEquipe(o) }));
     res.json({ email: [...mails][0] || '', tel: dem.contact?.tel || cl?.tel || '', live: brevo.live,
-      devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut })),
+      devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut, envois: (d.envois || []).map((e, i) => ({ i, at: e.at, fige: !!e.version })) })),
       messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, equipe: o._equipe, essai: /^\[ESSAI/.test(String(o.payload?.subject || '')), erreur: o.result?.error || '',
         ...(o.kind === 'email' ? { a: o.payload.to?.[0]?.email || '', sujet: o.payload.subject || '', html: o.payload.htmlContent || '', texte: o.payload.textContent || '' } : { a: o.payload.recipient, texte: o.payload.content || '' }) })) });
   }));
