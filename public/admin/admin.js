@@ -12719,8 +12719,9 @@ function nomPropre(v) {
     ['remuneration', '💶', 'Rémunération', 'Barème par action, gains de chacun'],
     ['envois', '✉️', 'E-mails & SMS envoyés', 'Historique des envois, essai'],
     ['supprimes', '🗑', 'Supprimés', 'E-mails, demandes et devis supprimés : par qui, quand (Administrateur)'],
+    ['prixproduits', '🏷', 'Modification prix et produit', 'Produits créés et prix changés par l’équipe, à vérifier (Administrateur)'],
   ];
-  const eqOnglets = gere => EQ_ONGLETS.filter(([k]) => (k !== 'supprimes' || peut('admin')) && (gere || k === 'comptes' || k === 'heures')).map(o => o[0] === 'comptes' && !gere ? ['comptes', '👤', 'Mon compte', 'Mes droits, mon mot de passe'] : o);
+  const eqOnglets = gere => EQ_ONGLETS.filter(([k]) => (!['supprimes', 'prixproduits'].includes(k) || peut('admin')) && (gere || k === 'comptes' || k === 'heures')).map(o => o[0] === 'comptes' && !gere ? ['comptes', '👤', 'Mon compte', 'Mes droits, mon mot de passe'] : o);
   const eqCourant = (id, gere) => { const L = eqOnglets(gere).map(o => o[0]); return L.includes(id) ? id : L[0]; };
   const ongletsEquipe = (cur, gere) => `<nav class="eq-menu" aria-label="Sous-pages d’Équipe & activité">${eqOnglets(gere).map(([k, ico, t, d]) => `<a href="#/equipe/${k}" class="eq-onglet${k === cur ? ' on' : ''}" data-eqong="${k}"${k === cur ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${d}</small></span></a>`).join('')}</nav>`;
   const montrerEq = k => {
@@ -12770,6 +12771,54 @@ function nomPropre(v) {
     };
     selQ.onchange = dessiner; $('[data-sptype]').onchange = dessiner; $('[data-spq]').oninput = dessiner;
     dessiner();
+  }
+  /* « 🏷 Modification prix et produit » (Jean-Luc 2026-12-18) : produits créés et prix changés par l'équipe (Romain…), de date à date,
+     avec ce qui manque sur la fiche (photo, prix d'achat, marge…) ; case « Vérifié » pour le contrôle de chaque jour. Serveur : server/journal-produits.js */
+  const JP = { du: '', au: '', par: '', aVerifier: false, alertes: false };
+  const JP_AL = { photo: '📷 Sans photo', prix: '💶 Sans prix de vente', achat: '🔒 Prix d’achat manquant', margeNeg: '⛔ Marge négative', marge: '📉 Marge faible', description: '📝 Sans description', rubrique: '📂 Sans rubrique', unite: '📏 Unité manquante', introuvable: '❓ Fiche introuvable', supprime: '🗑 Produit supprimé' };
+  const JP_TYPE = { creation: ['🆕', 'Produit créé'], prix: ['💶', 'Prix changé'], modification: ['✏', 'Fiche modifiée'], suppression: ['🗑', 'Produit supprimé'] };
+  async function prixProduitsCharger() {
+    const z = $('[data-jpres]'); if (!z) return;
+    if (!JP.du && !JP.au) { JP.du = jourIso(Date.now() - 6 * 864e5); JP.au = jourIso(Date.now()); }
+    const seuil = Math.max(0, Math.min(90, +(localStorage.getItem('mg_jp_seuil') || SEUIL_MARGE) || SEUIL_MARGE));
+    const f = $('[data-jpf]');
+    f.innerHTML = `<label>Commercial<select data-jp="par"><option value="">Toute l’équipe</option></select></label>
+      <label>Du<input type="date" data-jp="du" value="${esc(JP.du)}"></label><label>Au<input type="date" data-jp="au" value="${esc(JP.au)}"></label>
+      <span class="jp-rapide">${[['0', 'Aujourd’hui'], ['1', 'Hier'], ['7', '7 jours'], ['30', '30 jours'], ['tout', 'Tout']].map(([k, t]) => `<button type="button" class="chip-mod" data-jprap="${k}">${t}</button>`).join('')}</span>
+      <label class="chk"><input type="checkbox" data-jp="aVerifier"${JP.aVerifier ? ' checked' : ''}> Pas encore vérifiés</label>
+      <label class="chk"><input type="checkbox" data-jp="alertes"${JP.alertes ? ' checked' : ''}> Seulement ceux qui ont un problème</label>
+      <label class="jp-seuil">Marge faible sous<span><input data-jpseuil inputmode="numeric" value="${seuil}"> %</span></label>`;
+    z.innerHTML = '<p class="muted sm">Chargement…</p>';
+    let r; try { r = await api(A + '/actions/journal-produits?' + new URLSearchParams({ du: JP.du, au: JP.au, par: JP.par })); } catch (e) { z.innerHTML = `<p class="bx-ko">${esc(e.message)}</p>`; return; }
+    const sel = $('[data-jp="par"]', f);
+    sel.innerHTML = '<option value="">Toute l’équipe</option>' + [...new Set([...r.personnes, ...(cache.equipeUsers || []).filter(u => !u.desactive).map(u => u.nom).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'fr')).map(n => `<option${n === JP.par ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const typeDe = x => x.type === 'modification' && (x.prix || []).length ? 'prix' : x.type;
+    const L = r.lignes.map(x => ({ ...x, al: [...x.alertes, ...(x.produit && x.produit.margePct != null && x.produit.margePct >= 0 && x.produit.margePct < seuil ? ['marge'] : [])] }))
+      .filter(x => (!JP.aVerifier || !x.verifie) && (!JP.alertes || x.al.length));
+    const nb = k => L.filter(x => typeDe(x) === k).length, pb = L.filter(x => x.al.length).length, av = L.filter(x => !x.verifie).length;
+    const tva = x => x.produit?.tva || 10;
+    const montant = (v, genre, x) => v == null || v === '' ? '<i class="muted">—</i>' : genre === 'texte' ? esc(String(v)) : genre === 'achat' ? euros(Math.round(+v / (1 + tva(x) / 100))) + ' <small>HT</small>' : euros(+v) + ' <small>TTC</small>';
+    const prixCase = x => (x.prix || []).length ? `<ul class="jp-prix">${x.prix.map(c => { const up = c.avant != null && c.apres != null && c.genre !== 'texte' ? (+c.apres > +c.avant ? ' jp-up' : ' jp-down') : ''; return `<li><small>${esc(c.libelle)}</small><span class="jp-av${up}">${x.type === 'creation' ? '' : montant(c.avant, c.genre, x) + ' <b aria-hidden="true">→</b> '}${c.apres == null ? '<i class="muted">retiré</i>' : montant(c.apres, c.genre, x)}${c.avant == null && x.type !== 'creation' ? ' <em class="jp-nv">nouveau</em>' : ''}</span></li>`; }).join('')}</ul>` : '<span class="muted sm">Aucun prix changé</span>';
+    const actuel = p => p ? `<div class="jp-act"><span>Vente <b>${p.prixCents != null ? euros(p.prixCents) + ' TTC' : esc(p.prixAffiche || 'Sur devis')}</b>${p.unite ? ` <small>/ ${esc(p.unite)}</small>` : ''}</span><span>Achat <b>${p.achatHtCents != null ? euros(p.achatHtCents) + ' HT' : '<em class="err">manquant</em>'}</b></span><span>Marge <b class="${p.margePct == null ? '' : p.margePct < seuil ? 'err' : 'ok'}">${p.margePct == null ? '—' : String(p.margePct).replace('.', ',') + ' %'}</b>${p.venteHtCents != null && p.achatHtCents != null ? ` <small>(${euros(p.venteHtCents - p.achatHtCents)} HT)</small>` : ''}</span>${p.min ? `<small class="muted">Minimum ${esc(p.min)}</small>` : ''}</div>` : '';
+    const ligne = (x, i) => {
+      const p = x.produit, [ico, quoi] = JP_TYPE[typeDe(x)] || ['✏', 'Fiche modifiée'];
+      return `<tr class="${x.verifie ? 'jp-vu' : ''}${x.al.length ? ' jp-pb' : ''}">
+        <td class="jp-ck" data-l="Date · par"><b>${esc(dateH(x.at))}</b>${x.maj && x.maj.slice(0, 16) !== x.at.slice(0, 16) ? `<br><small class="muted">dernier changement ${esc(dateH(x.maj))}</small>` : ''}<br><small>${esc(x.par)}</small><br><span class="jp-vuc"><label class="chk" title="${x.verifie ? `Vérifié par ${esc(x.verifie.par)} le ${esc(dateH(x.verifie.at))}` : 'Cocher quand vous avez vérifié'}"><input type="checkbox" data-jpvu="${i}"${x.verifie ? ' checked' : ''}> <span>${x.verifie ? 'Vu' : 'À voir'}</span></label></span></td>
+        <td class="jp-pr" data-l="Produit"><div class="jp-prod">${p?.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="jp-noph" aria-hidden="true">📷</span>'}<span>${p ? `<a href="#/catalogue/${esc(p.id)}"><b>${esc(p.titre || x.titre)}</b></a>` : `<b>${esc(x.titre)}</b>`}<br><small class="muted">${p ? esc(p.rubrique || 'sans rubrique') + (p.statut === 'masque' ? ' · 🙈 masqué (pas sur le site)' : ' · 👁 visible sur le site') + ` · ${p.nbPhotos} photo${p.nbPhotos > 1 ? 's' : ''}` + (p.fournisseur ? ' · ' + esc(p.fournisseur) : '') : ''}</small></span></div></td>
+        <td data-l="Changement"><span class="pill jp-t-${typeDe(x)}">${ico} ${quoi}</span>${x.origine ? `<br><small class="muted">${esc(x.origine)}</small>` : ''}${(x.champs || []).length ? `<br><small class="muted">Aussi : ${esc(x.champs.join(', '))}</small>` : ''}</td>
+        <td data-l="Prix de départ → d’arrivée">${prixCase(x)}</td>
+        <td data-l="Aujourd’hui sur la fiche">${actuel(p)}</td>
+        <td data-l="À vérifier">${x.al.length ? x.al.map(a => `<span class="jp-al">${JP_AL[a] || esc(a)}</span>`).join('') : '<span class="jp-okb">✓ Rien qui manque</span>'}${p && x.al.some(a => a !== 'introuvable' && a !== 'supprime') ? `<br><a class="lnk sm" href="#/catalogue/${esc(p.id)}">✏ Corriger la fiche</a>` : ''}</td>
+      </tr>`;
+    };
+    z.innerHTML = `<div class="jp-stats"><span><b>${L.length}</b> ligne${L.length > 1 ? 's' : ''}</span><span>🆕 <b>${nb('creation')}</b> créé${nb('creation') > 1 ? 's' : ''}</span><span>💶 <b>${nb('prix')}</b> prix changé${nb('prix') > 1 ? 's' : ''}</span><span>✏ <b>${nb('modification')}</b> autre${nb('modification') > 1 ? 's' : ''}</span>${nb('suppression') ? `<span>🗑 <b>${nb('suppression')}</b> supprimé${nb('suppression') > 1 ? 's' : ''}</span>` : ''}<span class="${pb ? 'err' : ''}">⚠ <b>${pb}</b> avec un problème</span><span>👁 <b>${av}</b> à vérifier</span>${av ? '<button type="button" class="btn ghost sm" data-jptout>✓ Tout marquer comme vérifié</button>' : ''}</div>
+      ${L.length ? `<div class="jp-wrap"><table class="jp-t"><thead><tr><th>Vérifié</th><th>Date · par</th><th>Produit</th><th>Changement</th><th>Prix de départ → d’arrivée</th><th>Aujourd’hui sur la fiche 🔒</th><th>À vérifier</th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table></div>` : `<p class="muted">Aucun produit créé ni prix changé${JP.par ? ' par ' + esc(JP.par) : ''} sur cette période.</p>`}`;
+    const marquer = async (ids, oui) => { try { await api(A + '/actions/journal-produits/verifier', { method: 'POST', body: { ids, oui } }); prixProduitsCharger(); } catch (e) { toast(e.message, true); } };
+    $$('[data-jpvu]', z).forEach(c => c.addEventListener('change', () => marquer([L[+c.dataset.jpvu].id], c.checked)));
+    $('[data-jptout]', z)?.addEventListener('click', () => marquer(L.filter(x => !x.verifie).map(x => x.id), true));
+    $$('[data-jp]', f).forEach(c => c.addEventListener('change', () => { const k = c.dataset.jp; JP[k] = c.type === 'checkbox' ? c.checked : c.value; prixProduitsCharger(); }));
+    $$('[data-jprap]', f).forEach(b => b.addEventListener('click', () => { const k = b.dataset.jprap; if (k === 'tout') { JP.du = '2000-01-01'; JP.au = jourIso(Date.now()); } else if (k === '1') { JP.du = JP.au = jourIso(Date.now() - 864e5); } else { JP.du = jourIso(Date.now() - Math.max(0, +k - 1) * 864e5); JP.au = jourIso(Date.now()); } prixProduitsCharger(); }));
+    $('[data-jpseuil]', f).addEventListener('change', e => { localStorage.setItem('mg_jp_seuil', String(Math.max(0, Math.min(90, +String(e.target.value).replace(',', '.') || SEUIL_MARGE)))); prixProduitsCharger(); });
   }
   async function equipe(id) {
     const gere = peut('equipe'), cur = eqCourant(id, gere);
@@ -12829,6 +12878,8 @@ function nomPropre(v) {
       ${gere && peut('admin') ? `<div data-eqp="supprimes"><section class="box"><h2>🗑 Tout ce qui a été supprimé</h2><p class="muted sm">E-mails de la Boîte mail partagée, demandes, devis, contacts… Pour l’équipe ils ont disparu ; ici, vous voyez qui les a supprimés et quand, avec leur contenu, et vous pouvez les remettre. Visible seulement par l’Administrateur.</p>
         <div class="row sp-f"><select data-spqui><option value="">Toute l’équipe</option></select><select data-sptype><option value="">Tout</option><option value="ticket">✉ E-mails</option><option value="demandes">📥 Demandes</option><option value="devis">📄 Devis</option><option value="clients">👤 Contacts</option></select><input type="search" data-spq placeholder="Rechercher (nom, e-mail, n°…)" style="max-width:260px"></div>
         <div data-spres><p class="muted sm">Chargement…</p></div></section></div>` : ''}
+      ${gere && peut('admin') ? `<div data-eqp="prixproduits"><section class="box"><h2>🏷 Modification prix et produit</h2><p class="muted sm">Chaque produit créé et chaque prix changé dans le catalogue, par qui et quand : prix de départ → prix d’arrivée, et ce qui manque aujourd’hui sur la fiche (photo, prix d’achat, marge, description…). Cochez « Vu » une fois vérifié. Les prix de vente sont TTC, les prix d’achat HT. Visible seulement par l’Administrateur.</p>
+        <div class="row jp-f" data-jpf></div><div data-jpres><p class="muted sm">Chargement…</p></div></section></div>` : ''}
       <div data-eqp="envois"><section class="box pli${plie('envois') ? ' ferme' : ''}" data-pli="envois"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('envois')}"><span class="pli-fl" aria-hidden="true">▼</span>E-mails et SMS envoyés ${env.live ? '' : '<span class="pill d-envoye">mode test : Brevo non branché</span>'}<small class="pli-nb">${env.envois.length} envoi${env.envois.length > 1 ? 's' : ''}</small></button></h2><div class="pli-corps"><div class="row"><input type="tel" data-testtel placeholder="Portable pour un SMS d’essai (sinon : ceux des alertes)" style="max-width:320px"><button class="btn ghost sm" data-test>Envoyer un essai</button></div><ul class="journal">${env.envois.map(e => `<li><time>${dateH(e.at)}</time> ${e.kind === 'sms' ? 'SMS' : 'E-mail'} → <b>${esc(e.kind === 'sms' ? e.payload.recipient : e.payload.to?.[0]?.email)}</b> <small>${esc(e.kind === 'sms' ? e.payload.content : e.payload.subject)}</small>${e.result?.error ? ` <span class="pill d-refuse">refusé : ${esc(e.result.error)}</span>` : e.live && e.result && e.result !== 'test' ? ' <span class="pill d-accepte">accepté par Brevo</span>' : ''}</li>`).join('') || '<li class="muted">Aucun envoi.</li>'}</ul></div></section></div>` : ''}`);
   }
   const essaiEnvoi = async () => { try {
@@ -12955,6 +13006,7 @@ function nomPropre(v) {
   const lireAl = () => { $$('#alp .alp').forEach(row => { const x = alertePers[+row.dataset.i]; row.querySelectorAll('[data-k]').forEach(inp => { x[inp.dataset.k] = inp.value.trim(); }); }); return alertePers; };
   equipe.after = id => {
     if ($('[data-spres]')) supprimesCharger();
+    if ($('[data-jpres]')) prixProduitsCharger();
     montrerEq(eqCourant(id, peut('equipe')));
     $$('[data-eqong]').forEach(a => a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); const k = a.dataset.eqong; if (location.hash !== '#/equipe/' + k) history.pushState(null, '', '#/equipe/' + k); montrerEq(k); window.scrollTo({ top: 0 }); }));
     /* (voir aussi l'interrupteur « Barbara activée » en bas du menu, data-mebb) */
