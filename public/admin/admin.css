@@ -6815,6 +6815,44 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 
 /* type d’événement aussi gros que le nom du client (Jean-Luc, 2026-12-18) */
 .qs-evt .qs-li.qs-ty{font-size:16px;font-weight:700;line-height:1.25;color:var(--bo-ink)}
+/* Supprimés en bulles séparées, comme le reste du back-office (Jean-Luc 2026-12-18) : fond crème, cartes blanches ombrées, bande de couleur par type, intertitres par jour */
+.sp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; background: var(--doux); border: 1px solid var(--ligne); border-radius: 16px; padding: 14px; }
+.sp-jour { grid-column: 1 / -1; margin: 6px 2px -2px; font-size: 1rem; font-weight: 700; color: var(--vert, #1e3a2c); display: flex; align-items: center; gap: 10px; }
+.sp-jour::after { content: ''; flex: 1; height: 1px; background: var(--ligne); }
+.sp-list .sp-it { display: flex; flex-direction: column; gap: 6px; background: var(--carte, #fff); border: 1px solid var(--ligne); border-left: 6px solid #8a8f88; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(20, 34, 27, .06), 0 6px 18px -10px rgba(20, 34, 27, .25); }
+.sp-it.sp-ticket { border-left-color: #2f6fb3; } .sp-it.sp-demandes { border-left-color: #c8962e; } .sp-it.sp-devis { border-left-color: #2f7d55; }
+.sp-it.sp-clients, .sp-it.sp-entreprises { border-left-color: #7a55a8; } .sp-it.sp-factures { border-left-color: #b45a1e; }
+.sp-it .sp-h { display: flex; align-items: center; gap: 8px; }
+.sp-type { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; background: #eef0ee; color: #3c4540; }
+.sp-ticket .sp-type { background: #e4eefa; color: #1f5590; } .sp-demandes .sp-type { background: #fbf0d9; color: #8a6114; } .sp-devis .sp-type { background: #e2f1e8; color: #1f6b43; }
+.sp-clients .sp-type, .sp-entreprises .sp-type { background: #efe7f8; color: #5e3d8a; } .sp-factures .sp-type { background: #fbe8dc; color: #8e4212; }
+.sp-heure { margin-left: auto; font-size: .85rem; color: var(--gris); }
+.sp-it .sp-ck { margin: 0 0 0 4px; }
+.sp-titre { margin: 2px 0 0; font-size: 1.02rem; font-weight: 700; line-height: 1.35; color: var(--texte); overflow-wrap: anywhere; }
+.sp-info, .sp-qui { margin: 0; font-size: .88rem; color: var(--gris); overflow-wrap: anywhere; }
+.sp-info b { color: var(--texte); }
+.sp-list .sp-par { align-self: flex-start; margin: 2px 0 0; padding: 3px 10px; border-radius: 8px; background: #fdecea; color: #a8261b; font-size: .85rem; }
+.sp-det summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--vert, #1e3a2c); }
+.sp-det .sp-ex { margin: 6px 0 0; font-size: .88rem; max-height: 220px; overflow: auto; }
+.sp-act { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--ligne); }
+.sp-act > * { flex: 1; justify-content: center; text-align: center; }
+@media (max-width: 600px) { .sp-list { grid-template-columns: 1fr; padding: 10px; gap: 10px; } }
+@media (prefers-color-scheme: dark) { .sp-list .sp-par { background: #3a1d1a; color: #f2a39a; } .sp-type { background: #26302b; color: #d7dcd8; } }
+/* Boîte mail › « Demandes de devis dont le client n'a rien reçu » : mêmes bulles que Supprimés (Jean-Luc 2026-12-18) */
+.bx-nr .bx-nr-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; background: var(--doux); border: 1px solid var(--ligne); border-radius: 16px; padding: 14px; }
+.bx-nr .bx-nr-l > .bx-nr-c { display: flex; flex-direction: column; gap: 6px; background: var(--carte, #fff); border: 1px solid var(--ligne); border-left: 6px solid #c9a44c; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(20, 34, 27, .06), 0 6px 18px -10px rgba(20, 34, 27, .25); }
+.bx-nr .bx-nr-c.bx-nr-essai { border-left-color: #b4532a; } .bx-nr .bx-nr-c.bx-nr-aucun { border-left-color: #b3261e; }
+.bx-nr .bx-nr-h { display: flex; align-items: center; gap: 8px; }
+.bx-nr-et { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; background: #fbf0d9; color: #8a6114; }
+.bx-nr-essai .bx-nr-et { background: #fbe8dc; color: #8e4212; } .bx-nr-aucun .bx-nr-et { background: #fdecea; color: #a8261b; }
+.bx-nr .bx-nr-c p { margin: 0; }
+.bx-nr .bx-nr-c .sp-info a { color: inherit; font-weight: 600; }
+.bx-nr .bx-nr-txt { font-size: .95rem; }
+.bx-nr .bx-nr-c .bx-nr-r { margin: 0; padding: 6px 10px 6px 26px; background: #fdecea; border-radius: 8px; color: #8a2a1e; font-size: .88rem; }
+.bx-nr .bx-nr-c .sp-act { flex-wrap: wrap; }
+.bx-nr .bx-nr-c .sp-act > * { flex: 1 1 auto; }
+@media (max-width: 600px) { .bx-nr .bx-nr-l { grid-template-columns: 1fr; padding: 10px; gap: 10px; } }
+.bx-nr .bx-nr-c.bx-nr-pret { border-left-color: #2f7d55; } .bx-nr-pret .bx-nr-et { background: #e2f1e8; color: #1f6b43; }
 
 /* « 🏷 Modification prix et produit » (Équipe & activité, Jean-Luc 2026-12-18) : une carte par produit touché, cases qui s'enroulent selon la largeur */
 .jp-f { gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0 12px; }
