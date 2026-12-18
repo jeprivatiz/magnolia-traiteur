@@ -1,0 +1,77 @@
+'use strict';
+/* Bons d'achat offerts (Jean-Luc, 2026-12-18) : montant, rubriques cochées, tout offert / livraison seule / %,
+   pas de rendu de monnaie, durée, lettres types ; appliqué à la demande du site puis au devis, une seule fois. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const B = require('../server/bons-achat');
+const { totaux, controleMarge } = require('../server/devis');
+
+test('calcul : montant plafonné, livraison offerte seulement en « tout offert », pourcentage, rubriques cochées', () => {
+  const prods = [{ slug: 'a', rubrique: 'cocktails', prixCents: 1000 }, { slug: 'b', rubrique: 'saveurs-du-monde', sous: 'buffet-antillais', prixCents: 2000 }];
+  const c = { produits: prods, bySlug: new Map(prods.map(p => [p.slug, p])), rubriques: [{ slug: 'cocktails', nom: 'Cocktails' }, { slug: 'saveurs-du-monde', nom: 'Saveurs du monde', sous: [{ slug: 'buffet-antillais', nom: 'Buffet antillais' }] }] };
+  const L = [{ slug: 'a', qte: 10, prixCents: 1000 }, { slug: 'b', qte: 10, prixCents: 2000 }];
+  const base = { rubriques: [], specialites: [], montantCents: 20000 };
+  assert.deepEqual(B.calculer({ ...base, mode: 'offert' }, L, c, {}, 3000), { assietteCents: 30000, produitsCents: 20000, livraisonCents: 0, totalCents: 20000 }, 'plafond : la différence est à payer');
+  assert.equal(B.calculer({ ...base, mode: 'offert', montantCents: 50000 }, L, c, {}, 3000).totalCents, 33000, 'tout offert, livraison comprise');
+  assert.equal(B.calculer({ ...base, mode: 'livraison', montantCents: 50000 }, L, c, {}, 3000).totalCents, 30000, 'livraison à payer');
+  assert.equal(B.calculer({ ...base, mode: 'pct', pct: 40, montantCents: 0 }, L, c, {}, 3000).totalCents, 12000);
+  assert.equal(B.calculer({ ...base, mode: 'offert', specialites: ['buffet-antillais'] }, L, c, {}, 0).assietteCents, 20000, 'seulement la spécialité cochée');
+  assert.equal(B.calculer({ ...base, mode: 'offert', rubriques: ['cocktails'] }, L, c, {}, 0).totalCents, 10000, 'monnaie non rendue');
+  assert.equal(B.codePropre('mag x7k2 pq9d'), 'MAG-X7K2-PQ9D');
+  assert.match(B.nouveauCode(), /^MAG-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  const x = { ...base, mode: 'offert', message: B.LETTRES_TYPES[0].texte, evenement: 'mariage', dateEvenement: '2026-11-14', fin: '2027-12-18', beneficiaire: { prenom: 'Marie' } };
+  assert.match(B.messageRendu(x), /votre mariage du 14 novembre 2026\..*valeur de 200 €, à utiliser jusqu’au 18 décembre 2027/s);
+  assert.match(B.pageHtml(x, c, { etatBon: 'valable' }), /ne rend pas la monnaie/);
+});
+
+test('bon créé au back-office : page du bon, appliqué à la demande puis au devis, une seule fois', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env, noTimers: true, log });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  const store = app.locals.store;
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length && x.rubrique !== 'personnel' && !(x.minCmd > 0) && !x.minCommandeSpeCents && !/plateau/i.test(x.unite || ''));
+    const liste0 = (await call('/api/admin/bons')).j;
+    assert.ok(liste0.lettres.length >= 2 && liste0.durees.length);
+    assert.equal((await call('/api/admin/bons', { method: 'POST', body: { mode: 'offert', beneficiaire: { prenom: 'Zoé' } } })).status, 400, 'montant obligatoire');
+    const cr = await call('/api/admin/bons', { method: 'POST', body: { mode: 'offert', montant: '5000', rubriques: [p.rubrique], dureeMois: 12, beneficiaire: { prenom: 'Zoé', nomFamille: 'Bon', email: 'zoe@example.test', tel: '06 11 22 33 44' }, lettre: 'merci', message: B.LETTRES_TYPES[0].texte, evenement: 'mariage' } });
+    assert.equal(cr.status, 200, JSON.stringify(cr.j));
+    const code = cr.j.bon.code;
+    const env1 = await call('/api/admin/bons/' + cr.j.id + '/envoyer', { method: 'POST', body: {} });
+    assert.equal(env1.status, 200);
+    /* page du bon et vérification du code */
+    const page = await (await fetch(base + '/bon/' + code)).text();
+    assert.match(page, /5\s000 €/); assert.match(page, /ne rend pas la monnaie/); assert.match(page, /votre mariage/);
+    const v = await call('/api/bons/' + code.toLowerCase());
+    assert.equal(v.status, 200); assert.ok(v.j.bon.slugs.includes(p.slug));
+    assert.equal((await call('/api/bons/MAG-AAAA-AAAA')).status, 404);
+    /* demande avec le bon : tout offert (livraison comprise) */
+    const qte = Math.max(10, p.min || 1);
+    const d = await call('/api/demandes', { method: 'POST', body: { nom: 'Zoé BON', email: 'zoe@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: qte, cp: '91140', ville: 'Villebon-sur-Yvette', km: 24, lignes: [{ slug: p.slug, qte }], bon: code } });
+    assert.equal(d.status, 200, JSON.stringify(d.j));
+    const dem = (await store.list('demandes')).map(x => x.data).find(x => x.bonAchat);
+    assert.equal(dem.bonAchat.code, code);
+    assert.ok(dem.promoMontants.some(m => m.bon));
+    const dv = (await store.list('devis')).map(x => x.data).find(x => x.demandeId === dem.id);
+    if (dv) {
+      assert.ok(dv.lignes.some(l => l.bon && l.puCents < 0), 'ligne bon d’achat en négatif');
+      assert.deepEqual(controleMarge(dv), [], 'le cadeau ne bloque pas le devis');
+      if (totaux(dv).ttcCents <= 0) assert.match(await (await fetch(base + '/devis/' + dv.token)).text(), /Rien à régler/);
+    }
+    /* utilisé : plus valable */
+    assert.equal((await call('/api/bons/' + code)).status, 410);
+    const d2 = await call('/api/demandes', { method: 'POST', body: { nom: 'Zoé BON', email: 'zoe@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: qte, cp: '91140', ville: 'Villebon-sur-Yvette', km: 24, lignes: [{ slug: p.slug, qte }], bon: code } });
+    assert.equal(d2.status, 400);
+    const l2 = (await call('/api/admin/bons')).j.bons[0];
+    assert.equal(l2.infos.etat, 'utilise'); assert.equal(l2.utilise.demandeId, dem.id);
+  } finally { srv.close(); }
+});

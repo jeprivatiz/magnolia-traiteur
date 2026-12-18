@@ -32,6 +32,7 @@ const SIG = require('./signature');
 const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
+const BONSM = require('./bons-achat');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
@@ -1865,7 +1866,7 @@ async function createApp(opts = {}) {
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (b.paiement === 'compte' && !CMDP.compteActif(c.reglages)) return res.status(400).json({ error: 'Le paiement client en compte n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (b.paiement === 'virement' && !CMDP.virementActif(c.reglages)) return res.status(400).json({ error: 'Le paiement par virement n’est plus proposé : choisissez un autre moyen de paiement.' });
-      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes', 'compte', ...(b.bon ? ['bon'] : [])].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* stock des plateaux (Jean-Luc, 2026-12-05) : pas plus de plateaux que le stock restant */
@@ -1905,10 +1906,13 @@ async function createApp(opts = {}) {
     /* une ville ou un code postal suffit pour les frais de livraison (Jean-Luc, 2026-12-15) : si la page n'a pas envoyé la distance,
        le serveur la calcule lui-même (même calcul que le back-office) ; le nom de la rue n'est jamais nécessaire */
     if (!km && !plat && b.type !== 'contact' && (/^\d{5}$/.test(s(b.cp, 5)) || s(b.ville, 80)) && !LIVR.horsZone(s(b.cp, 5))) km = await kmServeur(s(b.cp, 5), s(b.ville, 80), c.reglages).catch(() => 0);
-    const promoTout = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
+    /* bon d'achat offert (Jean-Luc 2026-12-18, server/bons-achat.js) : jamais cumulable, il passe devant l'offre promo et l'offre du lien */
+    const bonA = b.type !== 'contact' && !ent && lignes.length && b.bon ? await BONS.valable(s(b.bon, 20)).catch(() => null) : null;
+    if (b.bon && !bonA && b.type !== 'contact' && !ent && lignes.length) return res.status(400).json({ error: 'Votre bon d’achat n’est plus valable (déjà utilisé, expiré ou annulé). Retirez-le de votre sélection, ou appelez-nous.', bon: true });
+    const promoTout = bonA ? { lignes: lignes.map(() => null), montants: [], totalCents: 0 } : PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : offre promo du site OU offre personnelle du lien (relance, anniversaire),
        jamais les deux : on garde celle qui fait gagner le plus au client */
-    const offre0 = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
+    const offre0 = b.type === 'contact' || ent || bonA ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
     let offreEcartee = null, promo = promoTout;
     if (offre0) {
       const base0 = lignes.reduce((t, l) => t + l.totalCents, 0);
@@ -1958,6 +1962,15 @@ async function createApp(opts = {}) {
     const zonePR = !!(fp && fp.zone === 0);
     const hz = LIVR.horsZone(b.cp), kmC = hz || livR || fp ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && (fp ? fp.offerte || livR : kmC === 0)); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
     const livC = fp ? (livR ? 0 : fp.fraisCents) : km * kmC;
+    /* bon d'achat : prestations couvertes (livraison comprise si « tout offert »), calculé sur les prix pleins de la sélection */
+    const bonCalc = bonA ? BONSM.calculer(bonA, lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), c, T, hz ? 0 : livC) : null;
+    if (bonCalc?.totalCents) {
+      const nomB = `Bon d’achat ${bonA.code} (${BONSM.offreTxt(bonA)})`;
+      if (bonCalc.produitsCents) promoMontants.push({ id: 'bon:' + bonA.id, nom: nomB, cents: bonCalc.produitsCents, tva: c.bySlug.get(lignes.find(l => BONSM.concerne(bonA, c.bySlug.get(l.slug)))?.slug)?.tva ?? 10, bon: true });
+      if (bonCalc.livraisonCents) promoMontants.push({ id: 'bon-livraison:' + bonA.id, nom: `Bon d’achat ${bonA.code} : livraison offerte`, cents: bonCalc.livraisonCents, tva: 20, bon: true });
+    }
+    const bonCents = bonCalc?.totalCents || 0;
+    if (plat && b.paiement === 'bon' && sousTotal + livC - bonCents > 0) return res.status(400).json({ error: 'Votre bon d’achat ne couvre pas toute la commande : choisissez votre moyen de paiement pour le reste.' });
     /* paiement « client en compte » (Jean-Luc, 2026-12-02) : seulement avec le code du compte, compte non bloqué, plafond respecté */
     let compteCl = null;
     if (plat && b.paiement === 'compte') {
@@ -1985,7 +1998,8 @@ async function createApp(opts = {}) {
           adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.creneau(b.creneau) }
         : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
-      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + livC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
+      lignes, sousTotalCents: sousTotal - (bonCalc?.produitsCents || 0), totalEstimeCents: sousTotal + livC - bonCents, ...(promo.totalCents || remiseR || bonCents ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR + bonCents } : {}),
+      ...(bonA ? { bonAchat: { id: bonA.id, code: bonA.code, mode: bonA.mode, pct: bonA.pct, montantCents: bonA.montantCents, offre: BONSM.offreTxt(bonA), cents: bonCents, deLaPart: bonA.deLaPart || '' } } : {}),
       ...(cadeauR ? { cadeau: cadeauR } : {}), ...(offreEcartee ? { offreEcartee } : {}),
       ...(offreR && (remiseR || livR || cadeauR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
@@ -2007,6 +2021,7 @@ async function createApp(opts = {}) {
       if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande${lignes.some(l => l.avecPlateaux) ? ' (coffrets compris)' : ''} : il manque ${euros(minC - sousTotal)}.` }); }
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
+    if (bonA) await BONS.marquerUtilise(bonA.id, { demandeId: id, ref, cents: bonCents, client: contact.nom });
     if (plat) return res.json(await commanderPlateaux(demande, b));
     if (demande.type === 'devis') await RMK.converti({ cle: s(b.panier, 40), email: contact.email, tel: contact.tel, demandeId: id }).catch(e => log.error?.('[remarketing]', e));
     const lien = await lienEspace(clientId);
@@ -2023,9 +2038,9 @@ async function createApp(opts = {}) {
        « Demander un devis », ET toute autre demande de devis du site qui n'a pas pu recevoir son devis exact
        (sélection incomplète, page Anniversaire, page Entreprises…) — Jean-Luc 2026-12-10 : « mets-moi les devis automatiques
        sur toutes les demandes de devis de notre site ». L'interrupteur de Demandes de devis (devisAuto) coupe tout. */
-    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${esc(qteUnite(l.qte, l.unite))}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('') + (demande.cadeau ? `<li>🍾 ${esc(demande.cadeau.nom)} (offre envoyée par e-mail, à prévoir avec la commande)</li>` : '');
+    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${esc(qteUnite(l.qte, l.unite))}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 ${m.bon ? '' : 'Offre promo : '}${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('') + (demande.cadeau ? `<li>🍾 ${esc(demande.cadeau.nom)} (offre envoyée par e-mail, à prévoir avec la commande)</li>` : '');
     let conseilTache = null;
-    if (demande.type === 'devis' && !auto?.envoye && !lieuRemp && (conseil || R.devisAuto !== false)) {
+    if (demande.type === 'devis' && !auto?.envoye && !lieuRemp && !bonA && (conseil || R.devisAuto !== false)) { /* bon d'achat : devis à la main si le devis exact n'a pas pu partir */
       const nbServ = enviesC.includes('Personnel de service') ? Math.max(1, Math.ceil((+demande.evenement.invites || 0) / 25)) : 0;
       const pourquoi = conseil ? [] : (auto?.raisons || []);
       if (!conseil) { const d1 = (await store.get('demandes/' + id)) || demande; await store.set('demandes/' + id, { ...d1, devisAuto: { ...(auto || {}), enCours: true, raisons: [...pourquoi, 'devis estimatif en préparation par l’IA'] } }); }
@@ -3092,6 +3107,8 @@ ${texteAppel}`;
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Bons d'achat offerts (Jean-Luc, 2026-12-18) : CRM › Bons d'achat, page /bon/<code>, code dans « Ma sélection » (server/bons-achat.js) */
+  const BONS = require('./bons-achat').routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, isEmail, log });
   /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
   const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
@@ -4462,7 +4479,7 @@ ${texteAppel}`;
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
       intro: `Merci pour votre commande de ${quoi}, livrée le ${dateFr(demande.evenement.date)}, ${horCmd.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement instantané (paiement immédiat). ${horCmd} à l’adresse indiquée.`,
+      conditions: demande.commandePlateaux?.paiement === 'bon' ? `Commande ferme, passée en ligne, entièrement offerte par un bon d’achat : rien à régler. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement instantané (paiement immédiat). ${horCmd} à l’adresse indiquée.`,
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
     const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
