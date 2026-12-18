@@ -6904,3 +6904,12 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .eq-bulles .eq-modif .eq-fiche label:last-child { grid-column: 1 / -1; }
 .eq-bulles .eq-act { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ligne); flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .eq-liste.eq-bulles { grid-template-columns: 1fr; padding: 10px; gap: 10px; } .eq-bulles .eq-modif .eq-fiche { grid-template-columns: 1fr; } }
+/* « 👥 Envoyer à une autre personne » sous Envoyer au client (2026-12-18) */
+.dv-autre { margin-top: 14px; border: 1px solid var(--ligne); border-radius: 10px; background: #fbf7ef; padding: 0 12px; }
+.dv-autre > summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: var(--vert, #1d3b2f); list-style: none; }
+.dv-autre > summary::-webkit-details-marker { display: none; }
+.dv-autre > summary::after { content: ' ▾'; color: var(--or); }
+.dv-autre[open] > summary::after { content: ' ▴'; }
+.dv-autre[open] { padding-bottom: 12px; }
+.dv-autre label { display: block; margin-top: 8px; }
+.dv-autre .row { margin-top: 10px; }

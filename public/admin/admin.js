@@ -7631,7 +7631,16 @@ function nomPropre(v) {
             const vus = L.filter((x, i) => i < 5 || coche(x)), reste = L.filter(x => !vus.includes(x));
             return `<div class="grp"><p class="sm"><b>Devis de ce client à envoyer ensemble</b> <small class="muted">(un seul e-mail, chaque devis se signe séparément)</small></p>${vus.map(lab).join('')}${reste.length ? `<details class="dv-autres"><summary><span class="ouvrir">Voir les ${reste.length} autres devis</span><span class="fermer">Masquer</span></summary><div>${reste.map(lab).join('')}</div></details>` : ''}</div>`; })()}
           <div class="row"><button class="btn" type="button" data-sendgrp hidden></button><button class="btn" data-send>${d.statut === 'brouillon' ? 'Envoyer le devis' : 'Renvoyer le devis'}</button><button class="btn ghost" type="button" data-apmail>✉️ Aperçu de l’e-mail</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button></div>
-          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis ${e.paiement ? 'renvoyé avec paiement 💳' : 'envoyé'} par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}</section>
+          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis ${e.paiement ? 'renvoyé avec paiement 💳' : 'envoyé'} par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}
+          <details class="dv-autre"><summary>👥 Envoyer à une autre personne</summary>
+            <p class="muted sm">Un commercial, un collègue, un partenaire… Il reçoit le lien du devis par SMS et / ou e-mail et voit exactement ce que voit le client (sans pouvoir signer). Le client ne reçoit rien.</p>
+            ${(cache.equipe || []).some(u => u.portable || u.email) ? `<label>Choisir dans l’équipe<select data-dvaeq><option value="">— Choisir —</option>${cache.equipe.filter(u => u.portable || u.email).map((u, i) => `<option value="${i}">${esc(u.nom)}${u.portable ? ' · ' + esc(u.portable) : ''}</option>`).join('')}</select></label>` : ''}
+            <label>Portable<input data-dvatel type="tel" inputmode="tel" placeholder="06 12 34 56 78"></label><label>Nom (facultatif)<input data-dvanom placeholder="Prénom NOM"></label>
+            <label>E-mail (facultatif)<input data-dvamail type="email" inputmode="email" placeholder="prenom@exemple.fr"></label>
+            <label>Petit mot (facultatif)<input data-dvamsg maxlength="300" placeholder="Peux-tu rappeler le client ?"></label>
+            <div class="row"><button class="btn" type="button" data-dvasend>📨 Envoyer le lien</button></div>
+            ${(d.partages || []).length ? `<ul class="histo">${d.partages.slice().reverse().map(p => `<li>${dateH(p.at)} · transmis par <b>${esc(p.par || 'l’équipe')}</b> à ${esc([p.nom, p.tel, p.email].filter(Boolean).join(' · '))} · ${(p.canaux || []).map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}
+          </details></section>
         <section class="box"><h2>Relancer</h2><select id="mod">${modeles.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select><button class="btn ghost" data-relance ${d.statut !== 'envoye' ? 'disabled' : ''}>Envoyer la relance</button>${(d.relances || []).length ? `<ul class="histo">${d.relances.map(r => `<li>${dateH(r.at)} · ${esc(r.modele)}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>💶 Règlements du client</h2>${signe ? (() => {
             const fx = facsDv.find(x => x.type === 'totale' && !x.annuleeParAvoir);
@@ -8166,6 +8175,17 @@ function nomPropre(v) {
       if (!confirm('Envoyer le devis au client maintenant ?')) return;
       try { const r = await api(`${A}/actions/envoyer-devis/${id}`, { method: 'POST', body: { canaux, message: $('#msg').value } }); toast(r.test ? 'Devis prêt (mode test : aucun e-mail réel tant que Brevo n’est pas branché).' : 'Devis envoyé.'); render(); }
       catch (err) { toast(err.message, true); }
+    });
+    /* « 👥 Envoyer à une autre personne » (Jean-Luc 2026-12-18) : lien du devis à un commercial / collègue, le client ne reçoit rien */
+    $('[data-dvaeq]')?.addEventListener('change', e => { const u = (cache.equipe || []).filter(x => x.portable || x.email)[+e.target.value]; if (!u) return; $('[data-dvanom]').value = u.nom || ''; $('[data-dvatel]').value = u.portable || ''; $('[data-dvamail]').value = u.portable ? '' : (u.email || ''); });
+    $('[data-dvasend]')?.addEventListener('click', async ev => {
+      if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications.', true); return; }
+      const tel = $('[data-dvatel]').value.trim(), email = $('[data-dvamail]').value.trim(), nom = $('[data-dvanom]').value.trim();
+      if (!tel && !email) return toast('Indiquez un numéro de portable et / ou un e-mail.', true);
+      if (!confirm(`Envoyer le lien du devis à ${nom || tel || email}${tel && email ? ' (SMS + e-mail)' : tel ? ' par SMS' : ' par e-mail'} ?\n\nLe client ne reçoit rien.`)) return;
+      const b = ev.currentTarget; b.disabled = true;
+      try { const r = await api(`${A}/actions/partager-devis/${id}`, { method: 'POST', body: { tel, email, nom, message: $('[data-dvamsg]').value } }); toast(r.test ? 'Lien prêt (mode test : rien n’est parti réellement).' : `Lien du devis envoyé à ${nom || tel || email}.`); render(); }
+      catch (err) { b.disabled = false; toast(err.message, true); }
     });
     $('[data-pay]')?.addEventListener('click', () => { if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications.', true); return; } payModal(id, d); });
     $('[data-dup]')?.addEventListener('click', async () => {
