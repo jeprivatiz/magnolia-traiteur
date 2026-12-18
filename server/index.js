@@ -2197,6 +2197,15 @@ async function createApp(opts = {}) {
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1' }));
   }));
+  /* lien « 👥 Envoyer à une autre personne » (commercial, collègue, partenaire) : la page du client en lecture seule, même pour un brouillon,
+     sans marquer le devis « vu par le client » (Jean-Luc 2026-12-18). Clé propre au devis, différente du lien du client. */
+  app.get('/devis-equipe/:cle', wrap(async (req, res, next) => {
+    if (!/^[\w-]{16,60}$/.test(req.params.cle)) return next();
+    const idx = await store.get('_devisequipe/' + sha(req.params.cle)), d = idx && await store.get('devis/' + idx.id);
+    if (!d || d.cleEquipe !== req.params.cle) return next();
+    const c = await cat.get(), der = (d.partages || []).slice(-1)[0];
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').send(views.devisPage(c, d, totaux(d), { apercu: true, equipe: { par: der?.par || '', cle: d.cleEquipe }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+  }));
   app.post('/api/devis/:token/:action(accepter|refuser)', sameSite, json, wrap(async (req, res) => {
     const d = await devisParToken(req.params.token);
     if (!d || d.statut !== 'envoye') return res.status(400).json({ error: 'Ce devis ne peut plus être modifié en ligne.' });
@@ -3659,6 +3668,8 @@ ${texteAppel}`;
       if (before) { if (before.modele) data.modele = true; else delete data.modele; } /* ⭐ Modèle : changé seulement par son bouton (un devis ouvert avant ne l'efface pas) */
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; const ajouts = [...new Set((Array.isArray(P.ajouts) ? P.ajouts : []).map(x => s(x, 600)).filter(DP.bonne))].slice(0, 30); data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (ajouts.length) data.photosDevis.ajouts = ajouts; if (!data.photosDevis.masque && !data.photosDevis.choix.length && !ajouts.length) delete data.photosDevis; } /* + photos téléchargées pour ce devis (ajouts, 2026-12-08) */ /* photos sous le devis (2026-12-02) */
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
+      if (before?.cleEquipe) data.cleEquipe = before.cleEquipe; else delete data.cleEquipe; /* « 👥 Envoyer à une autre personne » : posés seulement par son bouton */
+      if (before?.partages) data.partages = before.partages; else delete data.partages;
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
       if (before?.offreTraiteur) data.offreTraiteur = before.offreTraiteur; else delete data.offreTraiteur; /* « Besoin d'un traiteur ? −10 % » : posé par la boîte mail */
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
@@ -4363,6 +4374,37 @@ ${texteAppel}`;
     if (!cl?.email) return res.status(400).json({ error: 'Ce devis n’a pas de client avec un e-mail.' });
     const { lien } = await envoyerDevis(d, { canaux: req.body?.canaux || ['email'], message: req.body?.message, par: req.ctx.name });
     audit(req.ctx, 'devis envoyé', 'devis/' + d.id, d.numero);
+    res.json({ ok: true, lien, test: !brevo.live });
+  }));
+
+  /* « 👥 Envoyer à une autre personne » (Jean-Luc 2026-12-18) : le lien du devis par SMS et/ou e-mail à un commercial, un collègue,
+     un partenaire… Le devis n'est PAS marqué envoyé au client et le client ne reçoit rien ; l'envoi est noté sur le devis (partages). */
+  A.post('/actions/partager-devis/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', d.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (!(d.lignes || []).length) return res.status(400).json({ error: 'Le devis est vide.' });
+    const tel = s(req.body?.tel, 30).trim(), email = s(req.body?.email, 160).trim().toLowerCase(), nom = s(req.body?.nom, 80).trim(), msg = s(req.body?.message, 600).trim();
+    if (!tel && !email) return res.status(400).json({ error: 'Indiquez un numéro de portable et/ou une adresse e-mail.' });
+    if (email && !isEmail(email)) return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    if (tel && String(tel).replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'Numéro de portable invalide.' });
+    let cle = d.cleEquipe;
+    if (cle && (await store.get('_devisequipe/' + sha(cle)))?.id !== d.id) cle = ''; /* devis dupliqué : sa propre clé */
+    if (!cle) { cle = require('crypto').randomBytes(18).toString('base64url'); await store.set('_devisequipe/' + sha(cle), { id: d.id }); }
+    const lien = `${SITE}/devis-equipe/${cle}`;
+    const cl = d.clientId ? await store.get('clients/' + d.clientId) : null, t = totaux(d), R = (await cat.get()).reglages;
+    const quoi = `devis ${d.numero}${cl?.nom ? ' de ' + cl.nom : ''} (${euros(t.ttcCents)} TTC)`, par = req.ctx.name || 'l’équipe';
+    const canaux = [];
+    if (tel) { await brevo.sendSms({ to: tel, demandeId: d.demandeId, content: `Magnolia Traiteur : ${par} vous transmet le ${quoi}.${msg ? ' ' + msg : ''} ${lien}` }); canaux.push('sms'); }
+    if (email) {
+      await brevo.sendEmail({ signature: req.ctx, to: email, name: nom || undefined, replyTo: R.email, subject: `Devis ${d.numero}${cl?.nom ? ' · ' + cl.nom : ''} · Magnolia Traiteur`,
+        html: `<p>Bonjour${nom ? ' ' + esc(prenomDe(nom)) : ''},</p><p>${esc(par)} vous transmet le ${esc(quoi)}${d.evenement?.date ? ', pour le ' + esc(dateFr(d.evenement.date)) : ''}.</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : ''}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir le devis</a></p><p style="color:#777;font-size:13px">Lien interne : vous voyez le devis comme le client, sans pouvoir le signer.</p>`,
+        text: `${par} vous transmet le ${quoi}.${msg ? '\n' + msg : ''}\n${lien}` });
+      canaux.push('email');
+    }
+    const partage = { at: new Date().toISOString(), par, nom, tel, email, canaux };
+    const d2 = await store.get('devis/' + d.id) || d;
+    await store.set('devis/' + d.id, { ...d2, cleEquipe: cle, partages: [...(d2.partages || []), partage].slice(-50) });
+    audit(req.ctx, 'devis transmis', 'devis/' + d.id, `${d.numero} → ${[nom, tel, email].filter(Boolean).join(' · ')}`);
     res.json({ ok: true, lien, test: !brevo.live });
   }));
 

@@ -2843,9 +2843,9 @@ ${v.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacin
 /* adresse de retour acceptée par /temoignages?retour= : seulement une page devis client ou l'aperçu équipe (jamais un autre site) */
 function retourDevisValide(u) {
   const s = String(u || '');
-  return /^\/devis\/[\w-]{8,80}$/.test(s) || /^\/api\/admin\/devis\/[\w-]{1,80}\/apercu$/.test(s) ? s : '';
+  return /^\/devis\/[\w-]{8,80}$/.test(s) || /^\/devis-equipe\/[\w-]{8,80}$/.test(s) || /^\/api\/admin\/devis\/[\w-]{1,80}\/apercu$/.test(s) ? s : '';
 }
-function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, envoi = null }) {
+function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, envoi = null, equipe = null }) {
   const R = c.reglages;
   /* aperçu équipe : le devis tel que le client le recevra, sans rien envoyer ni signer */
   const d = apercu && d0.statut === 'brouillon' ? { ...d0, statut: 'envoye', envoyeLe: d0.envoyeLe || new Date().toISOString() } : d0;
@@ -2861,7 +2861,8 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   /* paiement demandé par le commercial (« Renvoyer le devis avec lien de paiement ») : montant et moyens choisis */
   const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents, { email: client?.email }) /* commande directe de plateaux repas (2026-12-01) */
     : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R, { email: client?.email }) : '';
-  const body = `${apercu ? `<div class="apercu-bar noprint"><p>${envoi ? `<b>📨 ${esc(envoi.titre)}</b> · copie figée de la version envoyée au client le ${esc(dateFr(envoi.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.` : `<b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}`}</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/devis/${esc(String(d0.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
+  /* lien « Envoyer à une autre personne » (Jean-Luc 2026-12-18) : même page que le client, signature désactivée, rien n'est noté « vu » */
+  const body = `${equipe ? `<div class="apercu-bar noprint"><p><b>👥 Devis transmis par ${esc(equipe.par || 'Magnolia Traiteur')}</b> · lien interne : vous voyez exactement ce que le client voit${d0.statut === 'brouillon' ? ' (devis pas encore envoyé au client)' : ''}. La signature est désactivée ici.</p></div>` : apercu ? `<div class="apercu-bar noprint"><p>${envoi ? `<b>📨 ${esc(envoi.titre)}</b> · copie figée de la version envoyée au client le ${esc(dateFr(envoi.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.` : `<b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}`}</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/devis/${esc(String(d0.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${d.commandeDirecte ? 'Commande' : 'Devis'} ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau && !d.commandeDirecte ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: d.commandeDirecte ? 'Commande validée' : 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
   <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(client?.nom || '')}</b>${client?.societe ? '<br>' + esc(client.societe) : ''}<br>${esc(client?.email || '')}<br>${esc(client?.tel || '')}</p></div>
@@ -2876,7 +2877,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   ${devisAllergenesHtml(c, d)}
   ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
-  ${!signe && d.statut !== 'refuse' ? devisAvisHtml(c, apercu ? `/api/admin/devis/${encodeURIComponent(String(d0.id || ''))}/apercu` : `/devis/${encodeURIComponent(String(d.token || ''))}`) : ''}
+  ${!signe && d.statut !== 'refuse' ? devisAvisHtml(c, equipe ? `/devis-equipe/${encodeURIComponent(String(equipe.cle || ''))}` : apercu ? `/api/admin/devis/${encodeURIComponent(String(d0.id || ''))}/apercu` : `/devis/${encodeURIComponent(String(d.token || ''))}`) : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}" data-ttc="${+t.ttcCents || 0}"`}>
   ${merci ? '<p class="ok">✓ Merci ! Votre paiement par carte est bien reçu.</p>' : ''}
   ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}

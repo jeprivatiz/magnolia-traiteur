@@ -6815,6 +6815,15 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 
 /* type d’événement aussi gros que le nom du client (Jean-Luc, 2026-12-18) */
 .qs-evt .qs-li.qs-ty{font-size:16px;font-weight:700;line-height:1.25;color:var(--bo-ink)}
+
+/* téléphone juste à droite du nom du client, pour rappeler d'un clic (Jean-Luc, 2026-12-18) */
+.qs-nm .qs-tel{display:inline-flex;align-items:center;gap:4px;margin-left:12px;padding:3px 10px;border-radius:999px;background:#eef4ef;border:1px solid #cfe0d4;color:#1f3d2e;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;vertical-align:middle}
+.qs-nm .qs-tel:hover{background:#1f3d2e;color:#fff}
+
+/* pourcentage de marge à droite du montant (Jean-Luc, 2026-12-18) */
+.qk-pc{font-style:normal;margin-left:8px;padding:1px 7px;border-radius:999px;background:#ffffff2e;font-size:.8em;font-weight:700;white-space:nowrap;vertical-align:middle}
+.qk-ht .qk-m small{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qk-ht .qk-m small .qk-pc{margin-left:auto;color:#fff;font-size:14px;background:#ffffff33}
 /* Supprimés en bulles séparées, comme le reste du back-office (Jean-Luc 2026-12-18) : fond crème, cartes blanches ombrées, bande de couleur par type, intertitres par jour */
 .sp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; background: var(--doux); border: 1px solid var(--ligne); border-radius: 16px; padding: 14px; }
 .sp-jour { grid-column: 1 / -1; margin: 6px 2px -2px; font-size: 1rem; font-weight: 700; color: var(--vert, #1e3a2c); display: flex; align-items: center; gap: 10px; }
@@ -6912,3 +6921,12 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .mod-sms-de { text-align: center; font-size: 12px; color: #8e8e93; margin-bottom: 10px; }
 .mod-sms-bulle { background: #e5e5ea; color: #000; padding: 10px 13px; border-radius: 18px 18px 18px 4px; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.35; }
 .mod-sms small { display: block; text-align: right; color: #8e8e93; margin-top: 6px; }
+/* « 👥 Envoyer à une autre personne » sous Envoyer au client (2026-12-18) */
+.dv-autre { margin-top: 14px; border: 1px solid var(--ligne); border-radius: 10px; background: #fbf7ef; padding: 0 12px; }
+.dv-autre > summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: var(--vert, #1d3b2f); list-style: none; }
+.dv-autre > summary::-webkit-details-marker { display: none; }
+.dv-autre > summary::after { content: ' ▾'; color: var(--or); }
+.dv-autre[open] > summary::after { content: ' ▴'; }
+.dv-autre[open] { padding-bottom: 12px; }
+.dv-autre label { display: block; margin-top: 8px; }
+.dv-autre .row { margin-top: 10px; }
