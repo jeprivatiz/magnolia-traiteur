@@ -6557,6 +6557,23 @@ function nomPropre(v) {
     const at = (o.d.historique || []).filter(x => x.statut === 'accord').pop()?.at || o.main?.accordManuel?.at || h?.at;
     return (par ? 'validé par ' + par : 'validé') + (at ? ' · ' + d1(at) : '');
   }
+  /* vraie date de la prochaine relance automatique (2026-12-18) : 48 h après, puis le premier créneau d'envoi
+     (9 h – 19 h heure de Paris, lundi → samedi, hors jours fériés), comme server/relances-devis-auto.js */
+  const FMT_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', weekday: 'short', hour12: false });
+  function feriesFr(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const p = Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1), plus = n => new Date(p + n * 864e5).toISOString().slice(0, 10);
+    return [`${y}-01-01`, plus(1), `${y}-05-01`, `${y}-05-08`, plus(39), plus(50), `${y}-07-14`, `${y}-08-15`, `${y}-11-01`, `${y}-11-11`, `${y}-12-25`];
+  }
+  function creneauRelance(t) {
+    for (let n = 0; n < 1500; n++, t += 15 * 6e4) {
+      const x = Object.fromEntries(FMT_PARIS.formatToParts(new Date(t)).map(q => [q.type, q.value])), h = parseInt(x.hour, 10) % 24, jour = `${x.year}-${x.month}-${x.day}`;
+      if (!/^dim/i.test(x.weekday || '') && h >= 9 && h < 19 && !feriesFr(+x.year).includes(jour)) return t;
+    }
+    return t;
+  }
+  const dateRelance = de => d1(creneauRelance(Date.parse(de) + DELAI_RELANCE_H * H1));
   function frise(o) {
     const st = o.d.statut, decided = ['accord', 'reserve', 'termine', 'refuse'].includes(st), sent = !!o.envoyeLe;
     const disc = st === 'discussion', apres = decided || disc, rel = o.relances[o.relances.length - 1];
@@ -6568,9 +6585,9 @@ function nomPropre(v) {
     const relC = () => !rel ? '' : !apres ? chronoHtml(rel.at, '', 'run', 'Temps écoulé depuis la dernière relance') : chronoFige(rel.at, fin(rel.at), 'Temps entre la dernière relance et l’étape suivante');
     const relB = h => `<button type="button" class="qs-stb" data-qrel="${o.d.id}" title="Choisir un modèle et envoyer une relance">${h}</button>`;
     out.push(relB(o.late && sent ? etape('warn', 'À relancer', 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!')
-      : o.nRel ? etape(apres ? 'done' : 'done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + DELAI_RELANCE_H * H1)}` : ''), '✓', relC())
+      : o.nRel ? etape(apres ? 'done' : 'done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${dateRelance(rel.at)}` : ''), '✓', relC())
       : rel ? etape(apres ? 'done' : 'done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓', relC())
-      : etape(apres ? 'skip' : 'opt', 'Relance', apres ? 'si besoin' : sent ? 'relance 1 le ' + d1(Date.parse(o.envoyeLe) + DELAI_RELANCE_H * H1) : '+ relancer')));
+      : etape(apres ? 'skip' : 'opt', 'Relance', apres ? 'si besoin' : sent ? 'relance 1 le ' + dateRelance(o.envoyeLe) : '+ relancer')));
     /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial échange avec le client et lui refait ses devis ;
        un chronomètre tourne depuis le clic, jusqu'à « Accord client » (ou Réservé / Refusé) */
     const parDisc = (o.d.historique || []).filter(x => x.statut === 'discussion').pop()?.par || '';
