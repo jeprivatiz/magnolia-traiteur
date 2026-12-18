@@ -20,6 +20,8 @@ const PCTS = [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100];
 const DUREES = [[1, '1 mois'], [2, '2 mois'], [3, '3 mois'], [6, '6 mois'], [12, '1 an'], [24, '2 ans']];
 const dureeTxt = m => (DUREES.find(d => d[0] === +m) || [])[1] || '';
 /* pas de rendu de monnaie (Jean-Luc 2026-12-18 : « bon de 200 €, commande de 150 € : on ne rend pas la monnaie ; ils peuvent commander plus ») */
+/* Jean-Luc 2026-12-18 : bien écrit sur le bon, l'e-mail et le SMS */
+const CUMUL = 'Ce bon d’achat n’est pas utilisable avec une autre offre promotionnelle.';
 const MONNAIE = 'Le bon s’utilise en une seule fois et ne rend pas la monnaie : si votre commande est inférieure au montant du bon, la différence n’est pas remboursée. Vous pouvez commander davantage et ne payer que la différence.';
 /* lettres types (Jean-Luc 2026-12-18 : « nous vous remercions de nous avoir fait confiance pour votre événement… nous vous offrons
    ce bon d'achat d'une valeur de X € à utiliser jusqu'au… ») : le texte garde ses repères {…}, remplis à l'affichage (messageRendu) */
@@ -120,6 +122,14 @@ function libellePortee(x, c) {
   if (!noms.length) return 'sur toute la carte';
   return 'sur ' + (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1]);
 }
+/* Jean-Luc 2026-12-18 : bien dire, sous « Utiliser mon bon d’achat », que la gratuité ou le % ne vaut que pour les prestations du bon */
+function seulementSur(x, c) {
+  const quoi = x.mode === 'pct' ? `La remise de ${pctTxt(x.pct)} %` : 'La gratuité';
+  const sur = libellePortee(x, c);
+  if (sur === 'sur toute la carte') return `${quoi} s’applique à toute la carte Magnolia Traiteur, sauf les lieux à privatiser.`;
+  const noms = sur.replace(/^sur /, '');
+  return `${quoi} s’applique uniquement ${/ et /.test(noms) ? 'aux prestations suivantes' : 'à la prestation suivante'} : ${noms}. Toute autre prestation ajoutée à votre commande est facturée au prix normal.`;
+}
 /* ce que le bon offre, en une phrase */
 function offreTxt(x) {
   if (x.mode === 'pct') return `${pctTxt(x.pct)} % offerts${x.montantCents ? ` (jusqu’à ${eur(x.montantCents)})` : ''}`;
@@ -165,19 +175,21 @@ ${x.message ? parasHtml(messageRendu(x)) : `<p><b>${esc(de)}</b> vous offre un b
 <p style="margin:10px 0 4px;font-size:30px;font-weight:700;color:#fff">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
 <p style="margin:0 0 12px;font-size:15px">${esc(portee.charAt(0).toUpperCase() + portee.slice(1))}</p>
 <p style="margin:0;font-size:13px;color:#d9bf7f">Code</p><p style="margin:2px 0 10px;font-size:22px;font-weight:700;letter-spacing:.12em;color:#fff">${esc(x.code)}</p>
-<p style="margin:0;font-size:13px">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
+<p style="margin:0;font-size:13px">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p>
+<p style="margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(217,191,127,.5);font-size:14px;font-weight:700;color:#f3e2b3">⚠ ${esc(CUMUL)}</p></div>
 <p>${esc(paie)} Choisissez vos prestations sur notre site : le bon s’applique tout seul à votre sélection.</p>
 <p style="text-align:center;margin:22px 0"><a href="${esc(lien)}" style="background:#b8913a;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700">Utiliser mon bon d’achat</a></p>
+<p style="background:#fff7e6;border:1px solid #e2c495;border-radius:8px;padding:10px 12px;font-size:14px"><b>Important :</b> ${esc(seulementSur(x, c))}</p>
 ${monnaie(x) ? `<p style="background:#fbf8f1;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;font-size:14px">${esc(MONNAIE)}</p>` : ''}
-<p style="font-size:13px;color:#5d6b63">Bon valable une fois, non remboursable et non cumulable avec d’autres promotions. Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
+<p style="font-size:13px;color:#5d6b63">Bon valable une fois et non remboursable. ${esc(CUMUL)} Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
 <p>À très vite,<br>L’équipe Magnolia Traiteur</p></div>`;
 }
 function emailTexte(x, c, { lien }) {
-  return `Bonjour ${x.beneficiaire?.prenom || ''},\n${x.deLaPart || 'Magnolia Traiteur'} vous offre un bon d'achat Magnolia Traiteur : ${offreTxt(x)} ${libellePortee(x, c)}.\nCode : ${x.code} · valable ${x.dureeMois ? dureeTxt(x.dureeMois) + ', ' : ''}jusqu'au ${dateLongue(x.fin)}.\n${monnaie(x) ? MONNAIE.replace(/’/g, "'") + '\n' : ''}${x.message ? messageRendu(x) + '\n' : ''}Utiliser mon bon : ${lien}`;
+  return `Bonjour ${x.beneficiaire?.prenom || ''},\n${x.deLaPart || 'Magnolia Traiteur'} vous offre un bon d'achat Magnolia Traiteur : ${offreTxt(x)} ${libellePortee(x, c)}.\nCode : ${x.code} · valable ${x.dureeMois ? dureeTxt(x.dureeMois) + ', ' : ''}jusqu'au ${dateLongue(x.fin)}.\n${seulementSur(x, c).replace(/’/g, "'")}\n${CUMUL.replace(/’/g, "'")}\n${monnaie(x) ? MONNAIE.replace(/’/g, "'") + '\n' : ''}${x.message ? messageRendu(x) + '\n' : ''}Utiliser mon bon : ${lien}`;
 }
 function smsTexte(x, c, { lien }) {
   const p = x.beneficiaire?.prenom ? x.beneficiaire.prenom + ', ' : '';
-  return `Magnolia Traiteur : ${p}${x.deLaPart && x.deLaPart !== 'Magnolia Traiteur' ? x.deLaPart + ' vous offre' : 'nous vous offrons'} un bon d'achat : ${offreTxt(x)} ${libellePortee(x, c)}. Code ${x.code}, valable jusqu'au ${dateLongue(x.fin)}${monnaie(x) ? ', en une fois, sans rendu de monnaie' : ''}. ${lien}`;
+  return `Magnolia Traiteur : ${p}${x.deLaPart && x.deLaPart !== 'Magnolia Traiteur' ? x.deLaPart + ' vous offre' : 'nous vous offrons'} un bon d'achat : ${offreTxt(x)} ${tout(x) || libellePortee(x, c) === 'sur toute la carte' ? libellePortee(x, c) : 'uniquement ' + libellePortee(x, c)}. Code ${x.code}, valable jusqu'au ${dateLongue(x.fin)}${monnaie(x) ? ', en une fois, sans rendu de monnaie' : ''}. Non cumulable avec une autre offre promo. ${lien}`;
 }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 
@@ -193,12 +205,14 @@ function pageHtml(x, c, { etatBon }) {
     <p class="bon-val">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
     <p class="bon-portee">${esc(libellePortee(x, c).replace(/^sur /, 'Sur '))}</p>
     <p class="bon-code"><small>Code</small><b>${esc(x.code)}</b></p>
-    <p class="bon-fin">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
+    <p class="bon-fin">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p>
+    <p class="bon-cumul">⚠ ${esc(CUMUL)}</p></div>
   ${x.message ? `<div class="bon-msg">${x.beneficiaire?.prenom ? `<p>Bonjour ${esc(x.beneficiaire.prenom)},</p>` : ''}${parasHtml(messageRendu(x))}</div>` : ''}
   ${ok ? `<p class="bon-txt">${esc(paie)} Choisissez vos prestations : le bon s’applique tout seul à votre sélection, puis à votre devis.</p>
   <p class="center"><a class="btn btn-or" href="${esc(ps.lien)}?bon=${encodeURIComponent(x.code)}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>
+  <p class="bon-seul"><b>Important :</b> ${esc(seulementSur(x, c))}</p>
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
-  <p class="small center">Bon valable une fois, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
+  <p class="small center">Bon valable une fois et non remboursable.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
 </section>`;
 }
 
@@ -214,7 +228,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const bons = (await lire()).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || ''))).map(x => ({ ...x, infos: infos(x, c) }));
     const nb = r => (c.produits || []).filter(p => p.statut !== 'masque' && (p.rubrique === r || (p.autresRubriques || []).includes(r))).length;
     const rubriques = (c.rubriques || []).filter(r => r.statut !== 'masque').map(r => ({ slug: r.slug, nom: r.nom, nb: nb(r.slug), sous: (r.sous || []).filter(s => s.statut !== 'masque').map(s => ({ slug: s.slug, nom: s.nom || s.slug })) }));
-    res.set('Cache-Control', 'no-store').json({ bons, rubriques, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, lettres: LETTRES_TYPES });
+    res.set('Cache-Control', 'no-store').json({ bons, rubriques, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, cumul: CUMUL, lettres: LETTRES_TYPES });
   }));
   A.post('/bons/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };
@@ -303,4 +317,4 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   return { valable, marquerUtilise, parCode };
 }
 
-module.exports = { LETTRES_TYPES, messageRendu, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
+module.exports = { LETTRES_TYPES, messageRendu, MODES, PCTS, DUREES, MONNAIE, CUMUL, seulementSur, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };

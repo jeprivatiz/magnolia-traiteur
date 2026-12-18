@@ -3293,3 +3293,7 @@ html.cons-ouvert { overflow: hidden; }
 .bon-photo { margin: 0 0 -46px; border-radius: 22px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, .12); }
 .bon-photo img { display: block; width: 100%; height: auto; aspect-ratio: 20 / 9; object-fit: cover; }
 .bon-photo + .bon-carte { margin: 0 18px; }
+
+/* bon d'achat : « pas utilisable avec une autre offre promotionnelle » bien visible sur la carte (Jean-Luc 2026-12-18) */
+.bon-carte .bon-cumul{margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(217,191,127,.5);font-size:.92rem;font-weight:600;color:#f3e2b3}
+.bon-seul{max-width:560px;margin:14px auto 0;padding:12px 14px;border-radius:10px;background:#fff7e6;border:1px solid #e2c495;font-size:.95rem;line-height:1.45}
