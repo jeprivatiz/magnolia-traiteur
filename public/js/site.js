@@ -334,6 +334,20 @@
     pl: 'Votre sélection contient déjà des prestations de notre carte événementielle (buffets, cocktail, personnel, lieux…). Les plateaux repas sont livrés à domicile et se commandent à part, sans devis : ils ne peuvent pas être mélangés avec le reste sur une même demande.',
     evt: 'Votre sélection contient déjà des plateaux repas. Notre carte événementielle (buffets, cocktail, personnel, lieux…) fait l’objet d’un devis à part : elle ne peut pas être mélangée avec les plateaux repas sur une même demande.',
   };
+  /* fenêtre « Payez en 3 ou 4 fois sans frais » : toute pastille 💳 du site l'ouvre (server/paiement-4fois.js) */
+  {
+    const fen = $('[data-p4-fen]');
+    if (fen) {
+      let avant = null;
+      const fermer = () => { fen.hidden = true; document.body.classList.remove('p4-ouvert'); avant?.focus?.(); };
+      document.addEventListener('click', e => {
+        const b = e.target.closest('[data-p4-info]');
+        if (b) { e.preventDefault(); avant = b; fen.hidden = false; document.body.classList.add('p4-ouvert'); $('.p4-fen-x', fen)?.focus(); return; }
+        if (!fen.hidden && (e.target === fen || e.target.closest('[data-p4-x]'))) fermer();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !fen.hidden) fermer(); });
+    }
+  }
   function choixMixte(cote, vider) {
     $('.mixte')?.remove();
     const d = document.createElement('div');

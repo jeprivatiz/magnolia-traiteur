@@ -3348,3 +3348,16 @@ html.cons-ouvert { overflow: hidden; }
 .fiche-4x{margin:6px 0 12px;padding:8px 12px;border:1px solid #c9a227;border-radius:10px;background:#fffaf0;color:#1d3b2f;font-size:.95rem}
 .fiche-4x small,.sel-4x small{color:#5b6660}
 .sel-4x{margin:10px 0;padding:8px 12px;border:1px solid #c9a227;border-radius:10px;background:#fffaf0;color:#1d3b2f;font-size:.9rem}
+.p4-lien{all:unset;cursor:pointer;display:inline}
+.p4-lien:focus-visible{outline:2px solid #c9a227;outline-offset:3px;border-radius:6px}
+.fiche-4x .p4-lien,.sel-4x .p4-lien{display:block}
+.lp-4x u,.fiche-4x u,.sel-4x u{text-underline-offset:3px}
+.p4-fen{position:fixed;inset:0;z-index:1000;background:rgba(15,25,20,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.p4-fen[hidden]{display:none}
+.p4-fen-b{position:relative;background:#fffdf8;color:#22312a;border-radius:16px;border-top:4px solid #c9a227;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:26px 24px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:left}
+.p4-fen-b h2{margin:0 0 12px;font-size:1.35rem;color:#1d3b2f}
+.p4-fen-b ol{margin:0 0 12px;padding-left:1.3em}.p4-fen-b li{margin:0 0 8px}
+.p4-fen-s{font-size:.85rem;color:#5b6660}
+.p4-fen-a{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.p4-fen-x{position:absolute;top:8px;right:12px;border:0;background:none;font-size:1.8rem;line-height:1;color:#1d3b2f;cursor:pointer}
+body.p4-ouvert{overflow:hidden}

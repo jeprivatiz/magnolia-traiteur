@@ -57,15 +57,25 @@ function blocHtml(d, { token = '', resteCents = 0, signe = false, apercu = false
 /* ligne de l'e-mail du devis */
 const mailHtml = () => `<p style="margin:0 0 14px;padding:10px 14px;border:1px solid #c9a227;border-radius:8px;background:#fffaf0">💳 <b>Payez en 3 ou 4 fois sans frais</b> avec Klarna : après avoir signé votre devis en ligne, choisissez « Payer en plusieurs fois sans frais ».</p>`;
 
-/* mentions sur le site (seulement si c'est en marche et que Stripe est branché) */
+/* mentions sur le site (seulement si c'est en marche et que Stripe est branché) ; un clic ouvre la fenêtre « Comment ça marche ? »
+   (Jean-Luc 2026-12-18 : « j'essaie de cliquer… on ne peut pas cliquer dessus… à quel moment ils peuvent y accéder ? ») */
+const btn = (cls, html, tag = 'button') => `<${tag === 'p' ? 'p' : 'span'} class="${cls}"><button type="button" class="p4-lien" data-p4-info aria-haspopup="dialog">${html}</button></${tag === 'p' ? 'p' : 'span'}>`;
 function site(ou) {
   if (!affiche()) return '';
-  if (ou === 'barre') return `<span class="top-bar-4x">💳 ${TEXTE}</span>`;
-  if (ou === 'accueil') return `<p class="hero-4x"><span>💳 ${TEXTE}</span></p>`;
-  if (ou === 'confiance') return `<span class="conf-4x">💳 ${TEXTE}</span>`;
-  if (ou === 'landing') return `<p class="lp-livr lp-4x">${TEXTE}</p>`;
-  if (ou === 'fiche') return `<p class="fiche-4x">💳 <b>${TEXTE}</b> avec Klarna <small>(particuliers, commande jusqu’à 4 500 € TTC)</small></p>`;
-  if (ou === 'selection') return `<p class="sel-4x">💳 <b>${TEXTE}</b> avec Klarna, proposé sur votre devis <small>(particuliers, jusqu’à 4 500 € TTC)</small></p>`;
+  if (ou === 'barre') return btn('top-bar-4x', `💳 ${TEXTE}`);
+  if (ou === 'accueil') return btn('hero-4x', `<span>💳 ${TEXTE}</span>`, 'p');
+  if (ou === 'confiance') return btn('conf-4x', `💳 ${TEXTE}`);
+  if (ou === 'landing') return btn('lp-livr lp-4x', `${TEXTE} <u>· comment ?</u>`, 'p');
+  if (ou === 'fiche') return btn('fiche-4x', `💳 <b>${TEXTE}</b> avec Klarna <small>(particuliers, jusqu’à 4 500 € TTC) · <u>Comment ça marche ?</u></small>`, 'p');
+  if (ou === 'selection') return btn('sel-4x', `💳 <b>${TEXTE}</b> avec Klarna, proposé sur votre devis <small>(particuliers, jusqu’à 4 500 € TTC) · <u>Comment ça marche ?</u></small>`, 'p');
+  if (ou === 'fenetre') return `<div class="p4-fen" data-p4-fen hidden role="dialog" aria-modal="true" aria-labelledby="p4-fen-t"><div class="p4-fen-b"><button type="button" class="p4-fen-x" data-p4-x aria-label="Fermer">×</button>
+<h2 id="p4-fen-t">💳 Payez en 3 ou 4 fois sans frais</h2>
+<ol><li><b>Composez votre événement</b> et demandez votre devis : vous le recevez par e-mail.</li>
+<li><b>Signez votre devis en ligne</b>, en un clic, depuis l’e-mail.</li>
+<li>Sur votre devis signé, touchez <b>« Payer en plusieurs fois sans frais »</b> : Klarna vous montre l’échéancier (3 ou 4 versements) avant de valider.</li></ol>
+<p>Votre date est réservée dès le premier versement. Aucun frais, aucun intérêt. Vous pouvez aussi régler par carte ou par virement.</p>
+<p class="p4-fen-s">Réservé aux particuliers, pour une commande de 1 € à 4 500 € TTC, sous réserve d’acceptation par Klarna.</p>
+<p class="p4-fen-a"><a class="btn btn-or" href="/boutique">Composer mon événement</a><button type="button" class="btn btn-line" data-p4-x>Fermer</button></p></div></div>`;
   return '';
 }
 
