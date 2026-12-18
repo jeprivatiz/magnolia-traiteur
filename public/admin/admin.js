@@ -5921,10 +5921,9 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli">${`<label class="da-selc" title="Cocher pour archiver ou effacer plusieurs opportunités en une fois"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>`}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
+          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
-          ${c.tel ? `<div class="qs-li">📞 <a href="tel:${esc(tel(c.tel))}">${esc(c.tel)}</a></div>` : ''}
           ${canalDe(d) || d.provenance ? `<div class="qs-li da-prov"><small>Provenance</small>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">${msg ? 'Message' : 'Événement'}</small>
@@ -6535,10 +6534,10 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(o.d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
+          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
           ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
-          ${c.tel ? `<div class="qs-li">📞 ${esc(c.tel)}</div>` : c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
+          ${!c.tel && c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">Événement</small>
           <div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
@@ -6796,7 +6795,7 @@ function nomPropre(v) {
       }
       if (t?.dataset.qopen) { location.hash = '#/demandes/' + t.dataset.qopen; return; }
       if (t) return;
-      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk')) location.hash = '#/demandes/' + card.dataset.open;
+      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk') && !e.target.closest('.qs-tel')) location.hash = '#/demandes/' + card.dataset.open;
     });
   };
 
