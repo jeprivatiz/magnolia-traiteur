@@ -3396,6 +3396,8 @@ function nomPropre(v) {
   };
   const ico = (k, cls = '') => `<svg class="db-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
   const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  /* pourcentage de marge sur le montant HT (Jean-Luc, 2026-12-18) */
+  const pctMarge = (marge, ht) => ht > 0 ? (Math.round(1000 * marge / ht) / 10).toLocaleString('fr-FR') + ' %' : '';
   const eurosRond = c => c == null ? '—' : Math.round(c / 100).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €';
   async function dashboard() {
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
@@ -5853,14 +5855,14 @@ function nomPropre(v) {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const lib = DCP.per === 'perso' ? (du === au ? 'du ' + dateFr(du) : `du ${dateFr(du)} au ${dateFr(au)}`) : ({ aujourdhui: 'd’aujourd’hui', hier: 'd’hier', semaine: 'de la semaine', mois: 'du mois', moisDernier: 'du mois dernier', moisAvant: 'du mois d’avant', annee: 'de l’année' }[DCP.per] || 'du mois');
     return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} HT</b><small>${r.total} demande${r.total > 1 ? 's' : ''}, signé ou non</small></div>
-      <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
+      <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}${r.ca > 0 ? `<em class="qk-pc">${pctMarge(r.marge, r.ca)}</em>` : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
   };
   const dcpHtml = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
     const tuile = ([k, nom, ico]) => { const s = r.parS[k], det = [...s.det].sort((a, b) => b[1] - a[1]);
-      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant HT par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} HT</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}</small>${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
-    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} HT</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
+      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant HT par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} HT</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}${s.ca > 0 ? ' · ' + pctMarge(s.marge, s.ca) : ''}</small>${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
+    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} HT</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}${r.ca > 0 ? ' (' + pctMarge(r.marge, r.ca) + ')' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
   };
   const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -5926,10 +5928,9 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli">${`<label class="da-selc" title="Cocher pour archiver ou effacer plusieurs opportunités en une fois"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>`}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
+          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
-          ${c.tel ? `<div class="qs-li">📞 <a href="tel:${esc(tel(c.tel))}">${esc(c.tel)}</a></div>` : ''}
           ${canalDe(d) || d.provenance ? `<div class="qs-li da-prov"><small>Provenance</small>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">${msg ? 'Message' : 'Événement'}</small>
@@ -6363,12 +6364,12 @@ function nomPropre(v) {
        un montant par opportunité = celui de la case Montant de sa carte (devis signé > envoyé > plus récent, sinon estimation du site) */
     const oppCh = o => { if (o._ch === undefined) { try { o._ch = o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }); } catch { o._ch = null; } } return o._ch; };
     const somme = l => l.reduce((a, o) => { const c = oppCh(o); if (c && c.ttc) { a.ht += c.ht || 0; a.marge += c.marge || 0; a.partiel = a.partiel || c.marge == null || (c.manq || []).length > 0; } return a; }, { ht: 0, marge: 0, partiel: false });
-    const kmt = (l, lib = 'Montant total') => { const t = somme(l); return `<div class="qk-m"><small>${lib}</small><strong>${eurosRond(t.ht)} HT</strong></div><div class="qk-m qk-mg" title="Marge hors taxes (prix de vente HT − prix d’achat HT)${t.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}"><small>Marge</small><strong>${eurosRond(t.marge)} HT${t.partiel ? ' *' : ''}</strong></div>`; };
+    const kmt = (l, lib = 'Montant total') => { const t = somme(l); return `<div class="qk-m"><small>${lib}</small><strong>${eurosRond(t.ht)} HT</strong></div><div class="qk-m qk-mg" title="Marge hors taxes (prix de vente HT − prix d’achat HT)${t.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}"><small>Marge${t.ht > 0 ? `<em class="qk-pc">${pctMarge(t.marge, t.ht)}</em>` : ''}</small><strong>${eurosRond(t.marge)} HT${t.partiel ? ' *' : ''}</strong></div>`; };
     const enCours = base.filter(o => !['ok', 'ko'].includes(o.cat)), attente = base.filter(o => ['sent', 'late'].includes(o.cat)), aRelancer = base.filter(o => o.late);
     /* chaque pavé est cliquable et montre ses opportunités en dessous (Jean-Luc, 2026-12-18) : 5e élément = filtre de la liste */
     const kpis = [[enCours.length, 'opportunités en cours', kmt(enCours), 'all'], [attente.length, 'en attente de réponse', kmt(attente), 'sent'],
       [aRelancer.length, 'à relancer ou à traiter', kmt(aRelancer), 'rel'],
-      [eurosRond(somme(signes).ht) + ' HT', 'chiffre d’affaires signé', `<div class="qk-m qk-mg"><small>Marge</small><strong>${eurosRond(somme(signes).marge)} HT${somme(signes).partiel ? ' *' : ''}</strong></div><div class="qk-x">${signes.length} opportunité${signes.length > 1 ? 's' : ''} signée${signes.length > 1 ? 's' : ''}</div>`, 'sig'],
+      [eurosRond(somme(signes).ht) + ' HT', 'chiffre d’affaires signé', `<div class="qk-m qk-mg"><small>Marge${somme(signes).ht > 0 ? `<em class="qk-pc">${pctMarge(somme(signes).marge, somme(signes).ht)}</em>` : ''}</small><strong>${eurosRond(somme(signes).marge)} HT${somme(signes).partiel ? ' *' : ''}</strong></div><div class="qk-x">${signes.length} opportunité${signes.length > 1 ? 's' : ''} signée${signes.length > 1 ? 's' : ''}</div>`, 'sig'],
       [base.length ? Math.round(signes.length / base.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''} sur <b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''} (toutes, avec ou sans réponse), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
     const inF = (o, k) => !mine(o) || !inP(o) ? false : k === 'all' ? !['ok', 'ko'].includes(o.cat) : k === 'sent' ? ['sent', 'late'].includes(o.cat)
       : k === 'rel' ? !!o.late : k === 'sig' ? ['acc', 'ok'].includes(o.cat) : o.cat === k;
@@ -6540,10 +6541,10 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(o.d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
+          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
           ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
-          ${c.tel ? `<div class="qs-li">📞 ${esc(c.tel)}</div>` : c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
+          ${!c.tel && c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">Événement</small>
           <div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
@@ -6801,7 +6802,7 @@ function nomPropre(v) {
       }
       if (t?.dataset.qopen) { location.hash = '#/demandes/' + t.dataset.qopen; return; }
       if (t) return;
-      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk')) location.hash = '#/demandes/' + card.dataset.open;
+      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk') && !e.target.closest('.qs-tel')) location.hash = '#/demandes/' + card.dataset.open;
     });
   };
 
