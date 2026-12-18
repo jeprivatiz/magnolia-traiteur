@@ -6794,3 +6794,15 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dcp-big-mg{background:#1d7a3a}.dcp-big-mg small{color:#d7f2de}
 @media (max-width:700px){.dcp-tots{margin-left:0;width:100%}.dcp-big{flex:1 1 140px;min-width:0}.dcp-big b{font-size:21px}}
 .dcp-big{min-width:185px;padding:8px 14px}
+
+/* pavés du haut des Opportunités en cours : montant total HT + marge HT (Jean-Luc, 2026-12-18) */
+.kpis.qk.qk-ht{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpis.qk.qk-ht .qk-x b{display:inline;font:inherit;font-weight:700;color:var(--bo-green);letter-spacing:0}
+.kpis.qk.qk-ht>div{display:flex;flex-direction:column;gap:6px}
+.qk-ht .qk-m{background:#1f3d2e;border-radius:10px;padding:7px 12px;display:flex;flex-direction:column}
+.qk-ht .qk-m small{color:#e8dcc0;font-size:12px}
+.qk-ht .qk-m strong{color:#fff;font-size:18px;line-height:1.2}
+.qk-ht .qk-m.qk-mg{background:#1d7a3a}.qk-ht .qk-m.qk-mg small{color:#d7f2de}
+.qk-ht .qk-x{font-size:12.5px;color:var(--bo-soft);line-height:1.35}
+.qk-ht>div>span{margin-top:0!important}
+@media (max-width:560px){.kpis.qk.qk-ht{grid-template-columns:repeat(2,minmax(0,1fr))}.qk-ht .qk-m strong{font-size:16px}}
