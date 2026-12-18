@@ -48,9 +48,14 @@ test('bon créé au back-office : page du bon, appliqué à la demande puis au d
     const code = cr.j.bon.code;
     const env1 = await call('/api/admin/bons/' + cr.j.id + '/envoyer', { method: 'POST', body: {} });
     assert.equal(env1.status, 200);
+    /* envoi au choix : SMS seulement, e-mail seulement (Jean-Luc 2026-12-18) */
+    const envS = await call('/api/admin/bons/' + cr.j.id + '/envoyer', { method: 'POST', body: { email: false, sms: true } });
+    assert.equal(envS.status, 200); assert.ok(envS.j.sms && !envS.j.email, JSON.stringify(envS.j));
+    const envM = await call('/api/admin/bons/' + cr.j.id + '/envoyer', { method: 'POST', body: { email: true, sms: false } });
+    assert.equal(envM.status, 200); assert.ok(envM.j.email && !envM.j.sms, JSON.stringify(envM.j));
     /* page du bon et vérification du code */
     const page = await (await fetch(base + '/bon/' + code)).text();
-    assert.match(page, /5\s000 €/); assert.match(page, /ne rend pas la monnaie/); assert.match(page, /votre mariage/);
+    assert.match(page, /5\s000 €/); assert.match(page, /ne rend pas la monnaie/); assert.match(page, /votre mariage/); assert.match(page, /pas utilisable avec une autre offre promotionnelle/); assert.match(page, /La gratuité s’applique uniquement/); assert.match(B.smsTexte({ ...cr.j.bon, fin: '2027-12-18' }, { rubriques: [], produits: [] }, { lien: 'x' }), /Non cumulable/);
     const v = await call('/api/bons/' + code.toLowerCase());
     assert.equal(v.status, 200); assert.ok(v.j.bon.slugs.includes(p.slug));
     assert.equal((await call('/api/bons/MAG-AAAA-AAAA')).status, 404);

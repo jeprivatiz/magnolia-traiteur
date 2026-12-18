@@ -3308,6 +3308,7 @@ function nomPropre(v) {
         <section class="box"><h2>1. À qui ?</h2>
           <div class="g2"><label>Prénom<input name="prenom" value="${esc(be.prenom || '')}" maxlength="60" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(be.nomFamille || '')}" maxlength="60" autocomplete="off"></label></div>
           <div class="g2"><label>E-mail<input type="email" name="email" value="${esc(be.email || '')}" maxlength="160" autocomplete="off"></label><label>Portable<input type="tel" name="tel" value="${esc(be.tel || '')}" maxlength="30" autocomplete="off"></label></div>
+          ${ecrit ? `<label>Envoyer le bon par<select name="envoiPar" data-baenv>${[['les2', 'E-mail et SMS'], ['email', 'E-mail seulement'], ['sms', 'SMS seulement']].map(([v, l]) => `<option value="${v}"${(be.email && !be.tel ? 'email' : be.tel && !be.email ? 'sms' : 'les2') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
           <label>De la part de <small class="muted">(écrit sur le bon)</small><input name="deLaPart" value="${esc(x.deLaPart || '')}" maxlength="80" placeholder="Magnolia Traiteur"></label>
           <label>Lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
           <div class="g2"><label>Événement remercié <small class="muted">(ex. mariage, cocktail d’entreprise)</small><input name="evenement" value="${esc(x.evenement || '')}" maxlength="80" placeholder="événement"></label><label>Date de l’événement<input type="date" name="dateEvenement" value="${esc(x.dateEvenement || '')}"></label></div>
@@ -3322,13 +3323,13 @@ function nomPropre(v) {
           <p class="muted sm">Cochez les rubriques ou les spécialités où le bon marche. <b>Rien de coché = tout le site.</b></p>
           ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
         <section class="box"><h2>4. Durée de validité</h2><div class="g2"><label>Valable<select name="dureeMois">${d.durees.map(([m, l]) => `<option value="${m}"${+x.dureeMois === m ? ' selected' : ''}>${esc(l)}${m === 12 ? ' ★' : ''}</option>`).join('')}<option value=""${x.dureeMois ? '' : ' selected'}>Jusqu’à une date précise</option></select></label><label>Jusqu’au (inclus)<input type="date" name="fin" value="${esc(x.fin || d.dansUnAn)}" min="${esc(d.aujourdhui)}"></label></div>
-          <p class="muted sm">💡 Écrit sur le bon : ${esc(d.monnaie)}</p>
+          <p class="muted sm">💡 Écrit sur le bon : ${esc(d.monnaie)}${d.cumul ? ' ' + esc(d.cumul) : ''} Une personne qui a un bon ne voit pas le pop-up des offres promo.</p>
           <label>Note pour l’équipe <small class="muted">(jamais montrée à la personne)</small><input name="note" value="${esc(x.note || '')}" maxlength="300" placeholder="ex. geste commercial après le mariage Dupont"></label></section>
       </div>
       <div class="pr-side"><section class="box"><h2>Le bon, en clair</h2><div class="ba-apercu" data-baprev></div><p class="muted sm" data-bainfo></p>
         <p><button type="button" class="btn or" data-baoeil-f>👁 Voir ce que la personne recevra</button></p>
         ${(x.envois || []).length ? `<p class="pr-grp">Envois</p><ul class="ba-env">${x.envois.slice().reverse().map(e => `<li>${esc(new Date(e.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${esc(e.par || '')}${e.email ? ' · e-mail : ' + esc(e.email) : ''}${e.sms ? ' · SMS : ' + esc(e.sms) : ''}</li>`).join('')}</ul>` : ''}</section></div>
-      ${ecrit ? `<div class="actions sticky pr-act"><button class="btn or" name="go" value="envoyer">📨 Enregistrer et envoyer (e-mail + SMS)</button><button class="btn ghost" name="go" value="garder">💾 Enregistrer sans envoyer</button>${id !== 'nouveau' && etatB !== 'annule' ? '<button type="button" class="btn ghost" data-baannul>⛔ Annuler le bon</button>' : ''}${etatB === 'annule' ? '<button type="button" class="btn ghost" data-bareact>↺ Rendre le bon à nouveau valable</button>' : ''}${id !== 'nouveau' ? '<button type="button" class="btn ghost pr-del" data-badel>🗑 Supprimer</button>' : ''}</div>` : x.utilise ? '' : '<p class="muted">Votre compte peut voir les bons, pas les modifier (droit « Prix »).</p>'}
+      ${ecrit ? `<div class="actions sticky pr-act"><button class="btn or" name="go" value="envoyer" data-baenvb>📨 Enregistrer et envoyer</button><button class="btn ghost" name="go" value="garder">💾 Enregistrer sans envoyer</button>${id !== 'nouveau' && etatB !== 'annule' ? '<button type="button" class="btn ghost" data-baannul>⛔ Annuler le bon</button>' : ''}${etatB === 'annule' ? '<button type="button" class="btn ghost" data-bareact>↺ Rendre le bon à nouveau valable</button>' : ''}${id !== 'nouveau' ? '<button type="button" class="btn ghost pr-del" data-badel>🗑 Supprimer</button>' : ''}</div>` : x.utilise ? '' : '<p class="muted">Votre compte peut voir les bons, pas les modifier (droit « Prix »).</p>'}
     </form>`);
   }
   ficheBon.after = id => {
@@ -3352,13 +3353,19 @@ function nomPropre(v) {
       try {
         const r = await api(A + '/bons/apercu', { method: 'POST', body: b }); if (k !== n) return;
         const nom = [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ');
-        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p>${d.cumul ? `<p class="ba-fin">⚠ ${esc(d.cumul)}</p>` : ''}</div>`;
         $('[data-balettre]').innerHTML = r.message ? `<p class="pr-grp">La lettre telle que la personne la lira</p><div class="ba-lettre-t"><p>Bonjour${b.beneficiaire.prenom ? ' ' + esc(b.beneficiaire.prenom) : ''},</p>${r.message.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '';
         $('[data-bainfo]').innerHTML = `${r.erreurs.length ? `<span class="pr-warn">⚠ ${r.erreurs.map(esc).join('<br>⚠ ')}</span><br>` : ''}En clair : <b>${esc(r.offre)}</b> ${esc(r.portee)} (${r.nbProduits} prestation${r.nbProduits > 1 ? 's' : ''} du site). Une seule utilisation, non cumulable avec une offre promo.`;
       } catch { /* aperçu indisponible */ }
     };
     form.addEventListener('input', () => { clearTimeout(form._t); form._t = setTimeout(apercu, 250); });
     form.addEventListener('change', apercu);
+    /* texte du bouton d'envoi selon le choix e-mail / SMS / les deux ; un seul contact tapé → choix proposé d'office */
+    const envTxt = () => { const b = $('[data-baenvb]'), v = form.envoiPar?.value; if (b && v) b.textContent = '📨 Enregistrer et envoyer ' + { les2: 'par e-mail et SMS', email: 'par e-mail', sms: 'par SMS' }[v]; };
+    let envTouche = false;
+    form.envoiPar?.addEventListener('change', () => { envTouche = true; envTxt(); });
+    const envAuto = () => { if (envTouche || !form.envoiPar) return; const m = form.email.value.trim(), t = form.tel.value.trim(); form.envoiPar.value = m && !t ? 'email' : t && !m ? 'sms' : 'les2'; envTxt(); };
+    form.email.addEventListener('input', envAuto); form.tel.addEventListener('input', envAuto); envTxt();
     $('[data-baoeil-f]')?.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); });
     /* cocher une rubrique coche ses spécialités (et inversement, tout décocher) */
     form.addEventListener('change', e => { const i = e.target; if (i.name !== 'rubrique') return; $$('input[name=specialite]', i.closest('.ba-rub')).forEach(c => { c.checked = i.checked; }); });
@@ -3366,12 +3373,15 @@ function nomPropre(v) {
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const go = e.submitter?.value || 'garder', b = lire();
-      if (go === 'envoyer' && !b.beneficiaire.email && !b.beneficiaire.tel) { toast('Indiquez l’e-mail ou le portable de la personne pour lui envoyer le bon.', true); return; }
+      /* e-mail, SMS ou les deux (Jean-Luc 2026-12-18) */
+      const par = form.envoiPar?.value || 'les2', parMail = par !== 'sms', parSms = par !== 'email';
+      if (go === 'envoyer' && parMail && !b.beneficiaire.email) { toast(par === 'les2' ? 'Indiquez l’e-mail de la personne, ou choisissez « SMS seulement ».' : 'Indiquez l’e-mail de la personne pour lui envoyer le bon par e-mail.', true); form.email.focus(); return; }
+      if (go === 'envoyer' && parSms && !b.beneficiaire.tel) { toast(par === 'les2' ? 'Indiquez le portable de la personne, ou choisissez « E-mail seulement ».' : 'Indiquez le portable de la personne pour lui envoyer le bon par SMS.', true); form.tel.focus(); return; }
       /* une rubrique cochée : ses spécialités n'ont pas besoin d'être envoyées en plus */
       const rubs = new Set(b.rubriques); b.specialites = b.specialites.filter(sl => !d.rubriques.some(r => rubs.has(r.slug) && r.sous.some(so => so.slug === sl)));
       try {
         const r = await api(A + '/bons', { method: 'POST', body: b });
-        if (go === 'envoyer') { const e2 = await api(A + '/bons/' + r.id + '/envoyer', { method: 'POST', body: { email: !!b.beneficiaire.email, sms: !!b.beneficiaire.tel } }); toast(`Bon ${r.bon.code} envoyé · e-mail : ${e2.email || 'non'} · SMS : ${e2.sms || 'non'}.`, /non parti/.test((e2.email || '') + (e2.sms || ''))); }
+        if (go === 'envoyer') { const e2 = await api(A + '/bons/' + r.id + '/envoyer', { method: 'POST', body: { email: parMail, sms: parSms } }); toast(`Bon ${r.bon.code} envoyé${parMail ? ' · e-mail : ' + (e2.email || 'non') : ''}${parSms ? ' · SMS : ' + (e2.sms || 'non') : ''}.`, /non parti/.test((e2.email || '') + (e2.sms || ''))); }
         else toast(`Bon ${r.bon.code} enregistré (pas encore envoyé).`);
         location.hash = '#/bons/' + r.id; if (id === r.id) render();
       } catch (err) { toast(err.message, true); }

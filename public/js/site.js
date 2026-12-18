@@ -109,11 +109,12 @@
       $('.oa-x', x).addEventListener('click', () => { store.set('mg_bon_vu', b.code); x.remove(); });
     };
     if (!code) { montrer(); return; }
+    window.mgBonEnCours = true; /* le pop-up promo ne s'ouvre pas pendant que le bon se charge */
     try { const u = new URL(location.href); u.searchParams.delete('bon'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch { /* */ }
     bonCharger(code).then(j => {
       if (!j.ok || !j.bon) { toast(j.error || 'Ce bon d’achat n’est plus valable.'); return; }
       store.set('mg_bon', { code: j.bon.code, bon: j.bon }); store.set('mg_bon_vu', '');
-      montrer();
+      montrer(); window.dispatchEvent(new Event('mg:bon'));
     }).catch(() => {});
   })();
   /* ---------- QR code de la brochure vers une fiche retirée (Jean-Luc, 2026-12-10) ----------
@@ -1309,7 +1310,7 @@
       const bl = $('[data-sel-bonl]'); if (bl) { bl.hidden = !bc?.total; $('[data-sel-bon-v]').textContent = '− ' + euros(bc?.total || 0); }
       if (bon) { cu.hidden = false; cu.textContent = '🎁 Bon d’achat non cumulable avec d’autres promotions : seul votre bon s’applique.'; }
       const bb = $('[data-sel-bon]');
-      if (bb) bb.innerHTML = bon ? `<p class="sel-bon-on">🎁 <b>Bon d’achat ${esc(bon.code)}</b> : ${esc(bon.offre)} ${esc(bon.portee)}.${bc && !bc.assiette ? ' <b class="sel-bon-ko">Aucune prestation de votre sélection n’est couverte par ce bon.</b>' : ''} <button type="button" class="lnk" data-bon-x>Retirer</button>${bc && bon.mode !== 'pct' && bon.montantCents - bc.total > 0 ? `<small class="sel-bon-reste">💡 Il vous reste <b>${euros(bon.montantCents - bc.total)}</b> sur votre bon : profitez-en pour ajouter des prestations, la monnaie n’est pas rendue.</small>` : ''}</p>`
+      if (bb) bb.innerHTML = bon ? `<p class="sel-bon-on">🎁 <b>Bon d’achat ${esc(bon.code)}</b> : ${esc(bon.offre)} ${esc(bon.portee)}.${bc && !bc.assiette ? ' <b class="sel-bon-ko">Aucune prestation de votre sélection n’est couverte par ce bon.</b>' : ''} <button type="button" class="lnk" data-bon-x>Retirer</button>${bc && bon.mode !== 'pct' && bon.montantCents - bc.total > 0 ? `<small class="sel-bon-reste">💡 Il vous reste <b>${euros(bon.montantCents - bc.total)}</b> sur votre bon : profitez-en pour ajouter des prestations, la monnaie n’est pas rendue.</small>` : ''}<small class="sel-bon-reste">Ce bon d’achat n’est pas utilisable avec une autre offre promotionnelle.</small></p>`
         : `<details class="sel-bon-f"><summary>🎁 Vous avez un bon d’achat ?</summary><div class="sel-bon-l"><input data-bon-code placeholder="MAG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" aria-label="Code du bon d’achat"><button type="button" class="btn btn-line sm" data-bon-ok>Appliquer</button></div></details>`;
       const reste = sub + fl - (bc?.total || 0);
       /* commande de plateaux entièrement couverte par le bon : rien à régler, pas de moyen de paiement à choisir */
@@ -2031,6 +2032,9 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   'use strict';
   const L = (window.MG && window.MG.promos) || [];
   if (!L.length || /^\/(admin|ma-selection|espace-client|devis|facture|brochure|envoyer-la-brochure)/.test(location.pathname)) return;
+  /* bon d'achat dans le navigateur (Jean-Luc 2026-12-18) : jamais de pop-up ni d'étiquette « −10 % », le bon n'est pas cumulable */
+  const aUnBon = () => { try { const b = JSON.parse(localStorage.getItem('mg_bon') || 'null'); return !!(b?.bon && b.bon.fin >= new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })); } catch { return false; } };
+  if (aUnBon() || /^\/bon\//.test(location.pathname) || window.mgBonEnCours) return;
   const chemin = location.pathname.replace(/\/+$/, '') || '/';
   const R0 = { parVisite: 1, max: 3, repos: 3, delai: 10, accueil: true, pages: null };
   const reg = x => ({ ...R0, ...(x.reglage || {}) });
@@ -2049,6 +2053,7 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   const reste = (() => { if (!p.fin) return ''; const auj = new Date(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) + 'T12:00:00'), fin = new Date(p.fin + 'T12:00:00'); const n = Math.round((fin - auj) / 864e5); return n <= 0 ? 'Dernier jour !' : n === 1 ? 'Plus que 2 jours' : n < 7 ? `Plus que ${n + 1} jours` : ''; })();
 
   let pop = null, pill = null;
+  window.addEventListener('mg:bon', () => { if (pop) { pop.remove(); pop = null; document.removeEventListener('keydown', echap); } pill?.remove(); pill = null; });
   function fermer(quoi) {
     if (!pop) return;
     pop.classList.remove('on');
@@ -2088,6 +2093,7 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   }
   /* petite étiquette sur le bord gauche de l'écran : rouvre l'offre (sans compter comme un affichage) */
   function montrerPill() {
+    if (aUnBon()) return;
     if (ss.get(K + '_pill') === 'non') return;
     if (pill) { pill.classList.remove('cache'); return; }
     pill = document.createElement('div');
@@ -2111,7 +2117,7 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   const apres1 = vusVisite ? (+ss.get(K + '_at') || 0) + 180e3 : 0;
   const attendre = Math.max(vusVisite ? 2000 : 1500, R.delai * 1000 - (Date.now() - t0), apres1 - Date.now());
   const essai = () => {
-    if (pop) return;
+    if (pop || aUnBon()) return;
     if (document.hidden || document.querySelector('.consent, .promo-pop')) { setTimeout(essai, 3000); return; }
     ouvrir();
   };
