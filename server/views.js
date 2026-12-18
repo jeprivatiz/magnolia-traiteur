@@ -2746,10 +2746,13 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
 }
 
 /* c : catalogue, seulement pour les devis → détail des cocktails et buffets sous leur ligne (Jean-Luc, 2026-12-18) ; factures sans */
-function devisLignesHtml(d, c = null) {
+/* choix : 'client' (cases à cocher actives), 'apercu' (grisées), 'lecture' (devis signé : la liste des choix) — server/choix-client.js */
+function devisLignesHtml(d, c = null, { choix = '' } = {}) {
   const compo = l => c && l.produit ? require('./devis-compo').html(c.bySlug?.get(l.produit)) : '';
-  return `${require('./formule-choix').bandeauHtml(d)}<table class="tab"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th><th class="n">Total TTC</th></tr></thead><tbody>
-  ${(d.lignes || []).map(l => l.type === 'titre' && l.note ? (String(l.designation || '').trim() ? `<tr class="obs"><td colspan="4"><span>💬 Observation</span>${esc(String(l.designation).trim()).replace(/\n/g, '<br>')}</td></tr>` : '') : l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${(l.offert || +l.remisePct >= 100) && !l.promo ? '<small class="rem">🎁 Offert</small>' : l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">${l.promo ? `🎁 Offre promo −${esc(String(l.remisePct).replace('.', ','))} %` : `Remise ${esc(String(l.remisePct).replace('.', ','))} %`}</small>` : l.promo && l.puCents < 0 ? '<small class="rem">🎁 Offre promo</small>' : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${(l.offert || +l.remisePct >= 100) && !l.promo && !(+l.puCents) ? 'Offert' : esc(euros(l.puCents))}</td><td class="n">${(l.offert || +l.remisePct >= 100) && !l.promo && !(+l.puCents) ? 'Offert' : esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>${(h => h ? `<tr class="compo"><td colspan="4">${h}</td></tr>` : '')(compo(l))}`).join('')}
+  const CF = require('./choix-client'), fs = c && choix ? CF.formules(d, c.bySlug) : [], fParI = new Map(fs.map(f => [f.i, f]));
+  const blocChoix = i => fParI.has(i) ? (h => h ? `<tr class="fc-tr"><td colspan="4">${h}</td></tr>` : '')(CF.blocHtml(fParI.get(i), choix)) : '';
+  return `${fs.length ? (choix === 'lecture' ? '' : CF.bandeauHtml(fs)) : require('./formule-choix').bandeauHtml(d)}<table class="tab"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th><th class="n">Total TTC</th></tr></thead><tbody>
+  ${(d.lignes || []).map((l, i) => l.type === 'titre' && l.note ? (String(l.designation || '').trim() ? `<tr class="obs"><td colspan="4"><span>💬 Observation</span>${esc(String(l.designation).trim()).replace(/\n/g, '<br>')}</td></tr>` : '') : l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${(l.offert || +l.remisePct >= 100) && !l.promo ? '<small class="rem">🎁 Offert</small>' : l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">${l.promo ? `🎁 Offre promo −${esc(String(l.remisePct).replace('.', ','))} %` : `Remise ${esc(String(l.remisePct).replace('.', ','))} %`}</small>` : l.promo && l.puCents < 0 ? '<small class="rem">🎁 Offre promo</small>' : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${(l.offert || +l.remisePct >= 100) && !l.promo && !(+l.puCents) ? 'Offert' : esc(euros(l.puCents))}</td><td class="n">${(l.offert || +l.remisePct >= 100) && !l.promo && !(+l.puCents) ? 'Offert' : esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>${(h => h ? `<tr class="compo"><td colspan="4">${h}</td></tr>` : '')(fParI.has(i) && choix !== 'lecture' ? compo(l).replace('<details class="dv-compo" open>', '<details class="dv-compo">') : compo(l))}${blocChoix(i)}`).join('')}
   </tbody></table>${(d.lignes || []).some(l => l.promo || l.offreTraiteur) ? '<p class="dv-cumul">🎁 Offres non cumulables avec d’autres promotions : une seule offre s’applique par commande.</p>' : ''}`;
 }
 function totauxHtml(t) {
@@ -2877,7 +2880,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   ${devisLieuxHtml(c, d)}
   ${signe || d.statut === 'refuse' || apercu && !d.token ? '' : require('./offre-traiteur-salle').pageHtml(require('./offre-traiteur-salle').duDevis(c, d), { token: d.token, note: c.reglages?.avisGoogle?.note, nbAvis: nbAvisSite(c) })}
   ${signe || d.statut === 'refuse' ? '' : require('./lieux-similaires').pageHtml(require('./lieux-similaires').duDevis(c, [d]))}
-  ${devisLignesHtml(d, c)}
+  ${devisLignesHtml(d, c, { choix: signe || d.statut === 'refuse' ? 'lecture' : apercu || equipe || expire ? 'apercu' : 'client' })}
   ${totauxHtml(t)}
   ${devisAllergenesHtml(c, d)}
   ${devisPhotosHtml(c, d)}

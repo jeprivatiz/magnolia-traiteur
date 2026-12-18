@@ -204,14 +204,25 @@ const nomItem = x => [x.nom, x.couleur && 'nappe ' + x.couleur.toLowerCase(), x.
 const itemsTexte = l => (l.items || []).filter(x => x.nom).map(x => `${x.n !== '' && x.n != null ? x.n + ' × ' : ''}${nomItem(x)}`);
 
 /* lignes « À préparer » reprises du devis : titres gardés comme intertitres ; livraison et personnel à part */
+/* choix cochés par le client (ou le commercial) sur le devis (2026-12-18, server/choix-client.js) → éléments du bon :
+   un choix « pour tous » = la quantité du devis ; plusieurs plats à se répartir (mode quantités) = nombre laissé à la cuisine */
+function itemsDesChoix(f, l, p) {
+  const out = [];
+  for (const g of f.groupes) {
+    const ids = f.choix[g.id] || [], gp = (p?.groupes || []).find(x => String(x.id) === g.id) || g;
+    for (const id of ids) { const o = g.options.find(x => x.id === id); if (o) out.push({ groupe: nomGroupe(gp), nom: s(o.label, 120), n: gp.mode === 'quantites' && ids.length > 1 ? '' : (Number(l.qte) || '') }); }
+  }
+  return out;
+}
 function lignesDepuisDevis(devis, bySlug = new Map()) {
   const out = [];
-  for (const l of devis?.lignes || []) {
+  const fParI = new Map(require('./choix-client').formules(devis, bySlug).filter(f => Object.values(f.choix).some(x => x.length)).map(f => [f.i, f]));
+  for (const [iL, l] of (devis?.lignes || []).entries()) {
     if (l.type === 'titre' && l.note) continue; /* observation pour le client : pas un intertitre de cuisine */
     if (l.type === 'titre') { if (s(l.designation)) out.push({ id: 'l' + rid6(), type: 'titre', designation: s(l.designation, 300) }); continue; }
     if (estLivraison(l) || estPersonnelL(l, bySlug)) continue;
     const p = bySlug.get(l.produit), designation = s(String(l.designation || p?.titre || '').replace(/\*\*/g, ''), 300);
-    const liste0 = listeDe(l.produit, designation), items0 = liste0 === 'compo' || !liste0 ? compoDe(l, p) : liste0 === 'nappes' ? itemsNappe(designation, l.qte) : [];
+    const liste0 = listeDe(l.produit, designation), items0 = fParI.has(iL) ? itemsDesChoix(fParI.get(iL), l, p) : liste0 === 'compo' || !liste0 ? compoDe(l, p) : liste0 === 'nappes' ? itemsNappe(designation, l.qte) : [];
     const lu = !items0.length && (liste0 === 'compo' || !liste0) ? itemsDepuisDetail({ detail: txt(l.detail, 600), qteDevis: Number(l.qte) || '' }, p) : null;
     const liste = lu ? 'compo' : liste0, items = lu ? lu.items : items0;
     out.push({ id: 'l' + rid6(), type: 'produit', produit: s(l.produit, 160), designation, detail: lu ? lu.detail : items.length ? '' : txt(l.detail, 600), qteDevis: Number(l.qte) || '', unite: s(l.unite, 40), qtePrepa: qteAuto({ liste, items }), qteAuto: true, note: txt(l.note, 400), allergenes: [...(p?.allergenes || [])], liste: liste || (items.length || choixProduit(p).length ? 'compo' : ''), items, recup: recupDefaut({ produit: l.produit, designation, liste }, p) });

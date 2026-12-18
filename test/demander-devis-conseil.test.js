@@ -310,7 +310,7 @@ test('Devis estimatif : le type d’événement « Cocktail » ne devient jamais
 /* Jean-Luc 2026-12-16 (devis libanais à 1 500 €) : « le client ne peut pas signer sans savoir ce qu'on va lui donner ».
    Formule à choix vendue sans les choix → ce qu'elle comprend sous la ligne + bandeau « votre commercial vous rappellera… »
    sur la page du devis et dans l'e-mail. */
-test('Formule à choix sans les choix : détail sous la ligne + bandeau « votre commercial vous rappellera »', async () => {
+test('Formule à choix sans les choix : détail sous la ligne + bandeau « cochez vos choix »', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
   let tache = null;
@@ -332,10 +332,10 @@ test('Formule à choix sans les choix : détail sous la ligne + bandeau « votre
     assert.equal(ligne.choixAFaire, true);
     assert.match(ligne.detail, /À choisir avec vous : 6 mezzés au choix \(parmi \d+\)/);
     const page = await (await fetch(base + '/devis/' + dv.token)).text();
-    assert.match(page, /class="devis-choix"/); assert.match(page, /Votre commercial Magnolia vous rappellera pour choisir avec vous vos entrées, plats et desserts, puis vous envoyer le devis définitif\./);
+    assert.match(page, /class="devis-choix fc-band"/); assert.match(page, /Avant de signer : cochez vos choix/); assert.match(page, /data-fc="buffet-libanais-6-mezzes-1-plat#0"/); /* 2026-12-18 : le client coche lui-même (server/choix-client.js) */
     assert.match(page, /6 mezzés au choix/);
     await new Promise(ok => setTimeout(ok, 200));
     const mail = (await call('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'nadia@example.test');
-    assert.match(mail.payload.htmlContent, /Votre commercial Magnolia vous rappellera pour choisir avec vous/);
+    assert.match(mail.payload.htmlContent, /Choisissez vos entrées, plats et desserts directement sur votre devis en ligne/);
   } finally { srv.close(); }
 });

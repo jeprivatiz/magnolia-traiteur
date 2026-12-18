@@ -1623,11 +1623,46 @@
       btn.disabled = false;
     });
   }
+  /* Choix des formules cochés par le client sur son devis (Jean-Luc, 2026-12-18) : compteur par groupe, maximum respecté,
+     enregistrement à chaque case, signature bloquée tant qu'un choix manque (le serveur vérifie aussi) */
+  const fcBlocs = $$('[data-fc]');
+  const fcToken = $('[data-sign]')?.dataset.sign || '';
+  const fcEtat = bloc => {
+    let ok = true;
+    $$('[data-fcg]', bloc).forEach(g => {
+      const min = +g.dataset.min || 0, max = +g.dataset.max || 99, n = $$('input:checked', g).length;
+      const reste = Math.max(0, min - n), cpt = $('[data-fccpt]', g);
+      cpt.textContent = n >= min ? `✓ ${n} choisi${n > 1 ? 's' : ''}` : `${n}/${min} · encore ${reste} à choisir`;
+      cpt.classList.toggle('ok', n >= min);
+      g.classList.toggle('fc-plein', n >= max);
+      $$('input[type=checkbox]', g).forEach(i => { if (!i.checked && !i.closest('.fc-sup')) i.disabled = bloc.hasAttribute('data-fc-off') || n >= max; });
+      if (n < min || n > max) ok = false;
+    });
+    bloc.classList.toggle('fc-ok', ok);
+    const e = $('[data-fcetat]', bloc); if (e) e.textContent = ok ? '✓ Tout est choisi' : 'À compléter avant de signer';
+    return ok;
+  };
+  const fcTous = () => fcBlocs.map(fcEtat).every(Boolean);
+  fcBlocs.forEach(bloc => {
+    fcEtat(bloc);
+    if (bloc.hasAttribute('data-fc-off') || !fcToken) return;
+    let t = null;
+    bloc.addEventListener('change', () => {
+      fcEtat(bloc); const band = $('.fc-band'); if (band && fcTous()) band.hidden = true;
+      clearTimeout(t); const msg = $('[data-fcmsg]', bloc); msg.textContent = 'Enregistrement…';
+      t = setTimeout(async () => {
+        const choix = {}; $$('[data-fcg]', bloc).forEach(g => { choix[g.dataset.fcg] = $$('input:checked', g).map(i => i.value); });
+        try { await post(`/api/devis/${fcToken}/choix`, { cle: bloc.dataset.fc, choix }); msg.textContent = fcEtat(bloc) ? '✓ Vos choix sont enregistrés. Vous pouvez signer le devis en bas de page.' : '✓ Enregistré. Il reste des choix à faire.'; }
+        catch (err) { msg.textContent = err.message; }
+      }, 500);
+    });
+  });
   const acc = $('[data-accept]');
   if (acc) {
     const token = acc.closest('[data-sign]').dataset.sign;
     acc.addEventListener('submit', async e => {
       e.preventDefault();
+      if (fcBlocs.length && !fcTous()) { const b = fcBlocs.find(x => !fcEtat(x)); $('[data-accept-msg]').textContent = '☑️ Cochez d’abord tous vos choix dans le devis (plus haut) : la signature sera alors possible.'; b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.add('fc-flash'); setTimeout(() => b.classList.remove('fc-flash'), 1800); return; }
       if (!acc.checkValidity()) { acc.reportValidity(); return; }
       try {
         await post(`/api/devis/${token}/accepter`, { nom: acc.nom.value });

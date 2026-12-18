@@ -2,7 +2,8 @@
 /* Formule avec des choix vendue sans les choix (devis préparé par l'IA) — règle Jean-Luc 2026-12-16 :
    « le client ne peut pas signer pour 1 500 € sans savoir ce qu'on va lui donner ». Sous la ligne : ce que comprend la formule
    (6 mezzés au choix parmi 18…) ; sur le devis (page en ligne, aperçu, e-mail) : un bandeau bien visible. */
-const TEXTE = 'Votre commercial Magnolia vous rappellera pour choisir avec vous vos entrées, plats et desserts, puis vous envoyer le devis définitif.';
+/* 2026-12-18 : le client coche lui-même ses choix sur la page du devis (server/choix-client.js) ; le commercial peut toujours l'aider */
+const TEXTE = 'Choisissez vos entrées, plats et desserts directement sur votre devis en ligne : il suffit de cocher les cases avant de signer. Votre conseiller Magnolia peut aussi les choisir avec vous par téléphone.';
 const pluriel = m => /[sxz]$/.test(m) ? m : m.replace(/(eau|au)$/, '$1x').replace(/al$/, 'aux').replace(/[^x]$/, c => c + (c === 'x' ? '' : 's'));
 
 /* « 6 mezzés au choix (parmi 18) · jusqu’à 2 plats (parmi 8) » ; vide si la fiche n'a aucun vrai choix */
