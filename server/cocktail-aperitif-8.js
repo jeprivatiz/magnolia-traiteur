@@ -50,4 +50,70 @@ async function creerCocktailAperitif8(store) {
   return cree;
 }
 
-module.exports = { creerCocktailAperitif8, fiche8, SLUG };
+/* 2e passage (Jean-Luc, 2026-12-18) : « 5 pièces salées et 3 pièces sucrées, avec le détail complet des 5 salées et des 3 sucrées
+   pris sur le 7 pièces ». Salées = composition de la fiche 7 pièces (canapés, mini-clubs, mini-wraps, brochettes) ; sucrées =
+   les « pièces sucrées » du 7 pièces dans la brochure (server/brochure.js : crumble citron, moelleux noisette-praliné…), la fiche
+   en ligne du 7 pièces n'en détaille aucune. Prix, photos et ordre gardés. Une seule fois (_migr/cocktailAperitif8b). */
+const AL = require('./allergenes');
+const EXTRAIT2 = 'Une formule conviviale de 8 pièces : 5 salées et 3 sucrées.';
+const SOUS_PHOTO2 = [
+  'COCKTAIL APÉRITIF 8 PIÈCES : 5 SALÉES ET 3 SUCRÉES',
+  'POUR UN MINIMUM DE 10 PERSONNES',
+  '',
+  '**5 PIÈCES SALÉES, EN ASSORTIMENT :**',
+  '',
+  '**CANAPÉS SAVEURS RÉGIONALES :**',
+  '- crème de camembert de Normandie aux pommes – éclats de fruits secs – poudre de pistache – pain de mie au malt d’orge,',
+  '- crème citronnée aux échalotes – algues – vin blanc – saumon fumé – blinis blé noir,',
+  '- tomate – poivrons rouges et jaunes marinés – olives noires – basilic – pain de mie ciabatta,',
+  '- crème aux oignons façon Flammekueche – lardons cuits et fumés – ciboulette – tartine pâte à Bretzel,',
+  '- délice de poivron au piment d’Espelette – chiffonnade de noix de jambon – clafouti poivron rouge.',
+  '',
+  '**CANAPÉS SAVEURS VÉGÉTARIENNES :**',
+  '- burger crème de coriandre – yuzu – pois gourmand – sauce teriyaki – sésame doré,',
+  '- sandwich – légumes – pain de mie vert aux céréales,',
+  '- cake aux oignons – mousse mascarpone saveur framboise – noix – cranberries,',
+  '- Financier tomate – crème ricotta – bille de mozzarella – tomate marinée,',
+  '- blini – crème épicée aux poivrons – poivrons grillés et mariné,',
+  '- cake aux épinards – crème mascarpone – fève de soja – pois gourmand.',
+  '',
+  '**MINI CLUBS :**',
+  '- pain polaire – saumon fumé – fromage frais – aneth,',
+  '- pain de mie – comté – beurre à la noix,',
+  '- pain de mie à la tomate – fromage frais au pesto – tomate.',
+  '',
+  '**MINI WRAPS :**',
+  '- fromage de chèvre – légumes du soleil,',
+  '- saumon fumé – ciboulette,',
+  '- poulet – poivrons fondants,',
+  '- pastrami – moutarde à l’ancienne.',
+  '',
+  '**MINI BROCHETTES :**',
+  '- Quartier de tomate confite et billes de mozzarella.',
+  '',
+  '**3 PIÈCES SUCRÉES, EN ASSORTIMENT (DOUCEURS PÂTISSIÈRES) :**',
+  '- crumble au crémeux citron,',
+  '- moelleux noisette-praliné,',
+  '- financier citron vert, coco et framboise,',
+  '- chou vanille,',
+  '- crème d’amande et poire,',
+  '- biscuit vanille-mangue.',
+];
+
+async function sucreSale8(store) {
+  if (await store.get('_migr/cocktailAperitif8b')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const f = { ...p, extrait: EXTRAIT2, description: [EXTRAIT2], sousPhoto: SOUS_PHOTO2.slice(),
+      sousPhotoAuto: { texte: 'Avec ses 8 pièces, 5 salées et 3 sucrées, le Petit Cocktail Apéritif est la formule conviviale pour un moment simple et gourmand. Idéal pour un pot entre collègues, un vernissage ou un apéritif avant le repas, à commander dès 10 personnes.' },
+      seoDescription: 'Petit Cocktail Apéritif : 8 pièces par personne, 5 salées et 3 sucrées, dès 10 personnes. Livraison 7 j/7 en Île-de-France.',
+      updatedAt: new Date().toISOString() };
+    /* allergènes : ceux du 7 pièces + ceux des pièces sucrées (dans le doute, on coche) */
+    f.allergenes = AL.netteAllergenes([...new Set([...(p.allergenes || []), ...AL.allergenesProbables({ ...f, titre: 'petits fours crumble financier chou biscuit', sousPhoto: SOUS_PHOTO2.slice(-7) })])]);
+    await store.set('produits/' + SLUG, f);
+  }
+  await store.set('_migr/cocktailAperitif8b', { at: new Date().toISOString(), fait: !!p });
+  return !!p;
+}
+
+module.exports = { creerCocktailAperitif8, sucreSale8, fiche8, SLUG };
