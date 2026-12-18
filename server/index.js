@@ -5141,6 +5141,58 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     audit(req.ctx, 'relance envoyée', 'devis/' + d.id, m.nom);
     res.json({ ok: true });
   }));
+  /* ---------- relances de devis AUTOMATIQUES au client (Jean-Luc, 2026-12-18) : règles dans server/relances-devis-auto.js ---------- */
+  const RDA = require('./relances-devis-auto');
+  const rdaConf = async () => ({ actif: true, ...((await store.get('_relancesDevis/reglages')) || {}) });
+  async function tourRelancesDevis(now = Date.now(), { forcer = false } = {}) {
+    const conf = await rdaConf();
+    if (!conf.actif) return { envoyees: 0, coupe: true };
+    if (!forcer && !RDA.creneauOk(now, DIF.feries)) return { envoyees: 0, horsCreneau: true };
+    const c = await cat.get(), R = c.reglages || {};
+    const [dv, dem] = await Promise.all([store.list('devis'), store.list('demandes')]);
+    const demById = new Map(dem.map(x => x.data).filter(Boolean).map(d => [d.id, d]));
+    const out = [];
+    for (const d of dv.map(x => x.data).filter(x => x && x.statut === 'envoye')) {
+      if (out.length >= RDA.PAR_TOUR) break;
+      const dm = d.demandeId ? demById.get(d.demandeId) : null;
+      const cl = await store.get('clients/' + d.clientId);
+      const ex = RDA.examiner(d, { dem: dm, client: cl, bySlug: c.bySlug, now });
+      if (ex.raison) continue;
+      const m = await store.get('modeles/' + ex.modele);
+      if (!m || !m.texte || m.canal === 'sms') { log.warn?.('[relance auto devis] modèle absent : ' + ex.modele); continue; }
+      const vars = varsRelance(d, cl, [dm?.contact?.nom]);
+      const texte = remplirR(m.texte, vars), sujet = remplirR(m.sujet || 'Votre devis Magnolia {numero}', vars);
+      const sig = (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || (typeof dm?.commercial === 'string' ? dm.commercial : dm?.commercial?.nom) || undefined;
+      const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }).catch(e => ({ error: e.message }));
+      if (r?.error) { log.warn?.(`[relance auto devis] ${d.numero} : ${r.error}`); continue; }
+      const at = new Date(now).toISOString();
+      const d2 = await store.get('devis/' + d.id);
+      await store.set('devis/' + d.id, { ...d2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom, canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
+      if (dm) {
+        await relanceStatut(dm.id, 'IA (relance automatique)');
+        /* dernière relance : comme à la main, l'opportunité passe en « Refusé », raison « Sans réponse après 3 relances » */
+        if (ex.etape + 1 >= RDA.NB) {
+          const dm2 = await store.get('demandes/' + dm.id);
+          if (dm2 && ['demande', 'devis_envoye', 'relance'].includes(dm2.statut)) {
+            const motif = `Sans réponse après ${RDA.NB} relances`;
+            await store.set('demandes/' + dm2.id, { ...dm2, statut: 'refuse', motifRefus: motif, historique: [...(dm2.historique || []), { at, statut: 'refuse', par: 'IA (relance automatique)', motif }] });
+          }
+        }
+      }
+      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom);
+      out.push({ id: d.id, numero: d.numero, modele: m.nom });
+    }
+    if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele).join(', ')}`);
+    return { envoyees: out.length, liste: out };
+  }
+  app.locals.tourRelancesDevis = tourRelancesDevis;
+  A.get('/relances-devis-auto', peut('outils'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await rdaConf())));
+  A.put('/relances-devis-auto', sameSite, json, peut('outils'), wrap(async (req, res) => {
+    const conf = { ...(await rdaConf()), actif: !!req.body?.actif, modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
+    await store.set('_relancesDevis/reglages', conf);
+    audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages');
+    res.json(conf);
+  }));
   /* une relance ne fait jamais reculer une fiche déjà en « Accord » ou « Réservé » */
   async function relanceStatut(demandeId, par) {
     const dm = await store.get('demandes/' + demandeId);
@@ -6161,6 +6213,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const nomLieu = slug => ((c.lieux || []).find(l => l.slug === slug) || {}).nom || slug;
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
+      relancesDevisAuto: (await rdaConf()).actif,
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
@@ -9328,6 +9381,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
+    setInterval(() => tourRelancesDevis().catch(e => log.error?.('[relance auto devis]', e)), 15 * 6e4).unref(); /* relances de devis automatiques (Jean-Luc, 2026-12-18) */
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */
     setInterval(() => DEROULES.tour().catch(e => log.error?.('[déroulés]', e)), 30 * 6e4).unref();
