@@ -63,4 +63,53 @@ function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {})
   return { etape: n, modele: ETAPES[n] };
 }
 
-module.exports = { examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48 };
+/* ---------- Dernière offre sur la Relance 3 (Jean-Luc, 2026-12-18) ----------
+ * Remise sur la NOURRITURE et les BOISSONS seulement (jamais livraison, personnel, lieux, matériel, musique),
+ * calculée devis par devis : la plus grande possible jusqu'au plafond, arrondie aux 5 % du dessous, tant que la marge HT
+ * du devis APRÈS remise reste au moins égale à la marge minimum. Plafond, marge minimum, remise la plus petite et durée
+ * sont des réglages du back-office (Outils), jamais écrits ici. Pas d'offre si un prix d'achat manque (marge invérifiable),
+ * si une relance a été faite à la main (l'équipe s'en occupe) ou si le devis a déjà une offre. */
+const NON_ALIM = new Set(['personnel', 'musique-animations', 'lieux', 'indispensables']); /* même liste que server/allergenes.js */
+const ID_OFFRE = 'derniere-offre';
+const num = v => (v === '' || v == null || isNaN(+v) ? null : +v);
+function confOffre(c = {}) {
+  const o = c.offre || {};
+  return { actif: o.actif !== false, maxPct: num(o.maxPct), margeMinPct: num(o.margeMinPct), minPct: num(o.minPct) ?? 5, dureeH: num(o.dureeH) };
+}
+function ligneAlim(l, bySlug) {
+  if (!l || l.type === 'titre' || l.promo || l.cadeau || l.personnel || l.livraison || l.unite === 'km' || !(+l.puCents > 0) || !(+l.qte > 0)) return false;
+  const slug = String(l.produit || l.slug || '');
+  if (!slug || /^lieu-/.test(slug)) return false;
+  const p = bySlug.get(slug);
+  return !!p && !NON_ALIM.has(p.rubrique) && !p.lieu;
+}
+function calculOffre(d, { bySlug = new Map(), conf = {}, marge } = {}) {
+  const C = confOffre(conf);
+  if (!C.actif) return { raison: 'dernière offre coupée' };
+  if (C.maxPct == null || C.margeMinPct == null || C.dureeH == null) return { raison: 'réglages de la dernière offre à remplir (Outils)' };
+  if ((d.lignes || []).some(l => l?.promo?.id === ID_OFFRE)) return { raison: 'offre déjà faite' };
+  const m = marge(d);
+  if (!m.venteHtCents || (m.manquants || []).length) return { raison: 'prix d’achat manquant : marge invérifiable' };
+  const parTaux = new Map(); let alimHt = 0;
+  for (const l of d.lignes || []) {
+    if (!ligneAlim(l, bySlug)) continue;
+    const ttc = Math.round(l.puCents * l.qte), taux = Number(l.tva ?? 10);
+    parTaux.set(taux, (parTaux.get(taux) || 0) + ttc);
+    alimHt += ttc / (1 + taux / 100);
+  }
+  if (!alimHt) return { raison: 'pas de nourriture ni de boissons' };
+  const k = C.margeMinPct / 100;
+  /* marge après remise p : (V − p·E − A) / (V − p·E) ≥ k  ⇔  p ≤ (V(1−k) − A) / (E(1−k)) */
+  const pMax = (m.venteHtCents * (1 - k) - m.achatHtCents) / (alimHt * (1 - k)) * 100;
+  const pct = Math.floor(Math.min(C.maxPct, pMax) / 5) * 5;
+  if (!(pct >= C.minPct) || pct <= 0) return { raison: 'marge trop faible pour une remise' };
+  const lignes = [...parTaux].map(([tva, ttc]) => ({ tva, cents: Math.round(ttc * pct / 100) })).filter(x => x.cents > 0);
+  return { pct, cents: lignes.reduce((a, x) => a + x.cents, 0), lignes, dureeH: C.dureeH };
+}
+/* lignes négatives ajoutées au devis (hors remise globale, prix d'achat 0 → comptées dans la marge) */
+function lignesOffre(o, jusquaTexte) {
+  return o.lignes.map(x => ({ designation: `Dernière offre : −${o.pct} % sur la nourriture et les boissons`, detail: `Valable jusqu’au ${jusquaTexte}${o.lignes.length > 1 ? ` (TVA ${x.tva} %)` : ''}`, qte: 1, unite: 'forfait', puCents: -x.cents, coutCents: 0, tva: x.tva, promo: { id: ID_OFFRE, nom: `Dernière offre −${o.pct} %` }, derniereOffre: true }));
+}
+const sansOffre = d => ({ ...d, lignes: (d.lignes || []).filter(l => l?.promo?.id !== ID_OFFRE) });
+
+module.exports = { examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE };
