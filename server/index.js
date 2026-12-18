@@ -6301,12 +6301,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!(pct > 0 && pct < 100)) return res.status(400).json({ error: 'Pourcentage invalide.' });
     let fiches = 0;
     for (const d of await store.list('produits')) {
-      const p = d.data; if (!p || p.prixCents == null || (p.rubrique !== rubrique && !(p.autresRubriques || []).includes(rubrique)) || (sous && p.sous !== sous)) continue;
-      if (!remplacer && p.coutCents != null) continue;
+      const p = d.data; if (!p || p.prixCents == null) continue;
+      /* « Tous les produits sans marge » (Jean-Luc 2026-12-18) : la liste du pavé sans marge, toutes rubriques confondues */
+      if (rubrique === '__sansmarge') { if (p.statut === 'masque' || (p.coutCents != null && p.coutCents < p.prixCents)) continue; }
+      else if ((p.rubrique !== rubrique && !(p.autresRubriques || []).includes(rubrique)) || (sous && p.sous !== sous)) continue;
+      if (!remplacer && p.coutCents != null && rubrique !== '__sansmarge') continue;
       await store.set('produits/' + d.id, { ...p, coutCents: Math.round(p.prixCents * (1 - pct / 100)), updatedAt: new Date().toISOString() });
       fiches++;
     }
-    cat.invalidate(); audit(req.ctx, 'prix d’achat calculé sur une catégorie', 'produits', rubrique + (sous ? ' › ' + sous : '') + ' · ' + fiches + ' fiche(s)');
+    cat.invalidate(); audit(req.ctx, 'prix d’achat calculé sur une catégorie', 'produits', (rubrique === '__sansmarge' ? 'tous les produits sans marge' : rubrique) + (sous ? ' › ' + sous : '') + ' · ' + fiches + ' fiche(s)');
     res.json({ ok: true, fiches });
   }));
   A.post('/actions/fournisseurs/appliquer', sameSite, json, peut('prix'), wrap(async (req, res) => {

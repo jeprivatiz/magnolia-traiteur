@@ -10163,7 +10163,7 @@ function nomPropre(v) {
           <button type="button" class="btn" data-fcok>Appliquer à la catégorie</button></details>
         <details class="fcat"><summary>🧮 Calculer le prix d’achat de toute une catégorie</summary>
           <p class="muted sm">Le prix d’achat est calculé à partir du prix de vente de chaque fiche. Les prix de vente ne changent pas. 🔒 Jamais montré au client.</p>
-          <div class="fcat-row"><label>Catégorie<select data-accat>${fcatOptions(rubs, prods)}</select></label>
+          <div class="fcat-row"><label>Catégorie<select data-accat>${fcatOptions(rubs, prods).replace('</option>', `</option>${L.length ? `<option value="__sansmarge|">⭐ Tous les produits sans marge de cette page (${L.length})</option>` : ''}`)}</select></label>
           <label>Calcul<span class="fcat-pct">Prix d’achat HT = prix de vente HT − <input data-acpct inputmode="decimal" aria-label="Pourcentage retiré"> %</span></label></div>
           <label class="chk"><input type="checkbox" data-acrempl checked> Remplacer aussi les prix d’achat déjà tapés dans ces fiches</label>
           <p class="muted sm">Exemple avec 40 % : une fiche vendue 22,00 € TTC (20,00 € HT) reçoit un prix d’achat de 12,00 € HT.</p>
