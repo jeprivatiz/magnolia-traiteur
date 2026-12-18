@@ -61,7 +61,7 @@ const mailHtml = () => `<p style="margin:0 0 14px;padding:10px 14px;border:1px s
 function site(ou) {
   if (!affiche()) return '';
   if (ou === 'barre') return `<span class="top-bar-4x">💳 ${TEXTE}</span>`;
-  if (ou === 'accueil') return `<p class="hero-4x">💳 ${TEXTE} avec Klarna</p>`;
+  if (ou === 'accueil') return `<p class="hero-4x"><span>💳 ${TEXTE}</span></p>`;
   if (ou === 'confiance') return `<span class="conf-4x">💳 ${TEXTE}</span>`;
   if (ou === 'landing') return `<p class="lp-livr lp-4x">${TEXTE}</p>`;
   if (ou === 'fiche') return `<p class="fiche-4x">💳 <b>${TEXTE}</b> avec Klarna <small>(particuliers, commande jusqu’à 4 500 € TTC)</small></p>`;

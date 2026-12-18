@@ -3340,7 +3340,10 @@ html.cons-ouvert { overflow: hidden; }
 /* mentions « Paiement en 3 ou 4 fois sans frais » (server/paiement-4fois.js, Jean-Luc 2026-12-18) */
 .top-bar-4x{margin-left:14px;font-weight:600}
 @media (max-width:860px){.top-bar-4x{display:none}}
-.hero-4x{display:inline-block;margin:0 0 10px;padding:6px 14px;border-radius:999px;background:rgba(201,162,39,.92);color:#1d3b2f;font-weight:700;font-size:.95rem}
+.hero-4x{display:block;margin:18px 0 0;text-align:center}
+.hero-4x span{display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(201,162,39,.92);color:#1d3b2f;font-weight:600;font-size:.85rem;white-space:nowrap}
+.hero-4x + .hero-g{margin-top:10px}
+@media (max-width:860px){.hero-4x{margin-top:16px}.hero-4x span{font-size:.78rem;padding:4px 12px}}
 .lp-4x::before{content:'💳 '}
 .fiche-4x{margin:6px 0 12px;padding:8px 12px;border:1px solid #c9a227;border-radius:10px;background:#fffaf0;color:#1d3b2f;font-size:.95rem}
 .fiche-4x small,.sel-4x small{color:#5b6660}
