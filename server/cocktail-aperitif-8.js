@@ -116,4 +116,17 @@ async function sucreSale8(store) {
   return !!p;
 }
 
-module.exports = { creerCocktailAperitif8, sucreSale8, fiche8, SLUG };
+/* 3e passage (Jean-Luc, 2026-12-18) : « indique-le dans le titre de la fiche : 5 pièces salées et 3 pièces sucrées ».
+   Une seule fois (_migr/cocktailAperitif8c) ; un titre changé ensuite au back-office est gardé. */
+const TITRE3 = 'Petit Cocktail Apéritif 8 pièces (5 pièces salées et 3 pièces sucrées)';
+async function titre8(store) {
+  if (await store.get('_migr/cocktailAperitif8c')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) await store.set('produits/' + SLUG, { ...p, titre: TITRE3,
+    photos: (p.photos || []).map(x => x?.alt === NOM ? { ...x, alt: TITRE3 } : x),
+    seoTitre: 'Petit Cocktail Apéritif 8 pièces, 5 salées et 3 sucrées | Magnolia Traiteur', updatedAt: new Date().toISOString() });
+  await store.set('_migr/cocktailAperitif8c', { at: new Date().toISOString(), fait: !!p });
+  return !!p;
+}
+
+module.exports = { creerCocktailAperitif8, sucreSale8, titre8, fiche8, SLUG };
