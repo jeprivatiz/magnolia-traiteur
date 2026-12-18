@@ -3250,3 +3250,18 @@ html.cons-ouvert { overflow: hidden; }
   .ls-t { padding: 9px 10px 11px; font-size: .86rem; }
   .ls-t > b { font-size: .92rem; }
 }
+
+/* « Besoin d'un traiteur ? −10 % » sur la page du devis d'un lieu 1001 / ABC Salles (Jean-Luc 2026-12-18) */
+.ots-p { margin: 6px 0 28px; padding: 22px 22px 20px; background: #1d3b2f; color: #eef2ef; border-radius: 12px; }
+.ots-p .eyebrow { color: #e0c48f; margin: 0; }
+.ots-p h2 { margin: 6px 0 10px; font-size: 1.5rem; color: #fff; }
+.ots-p h2 span { color: #e0c48f; white-space: nowrap; }
+.ots-p p { margin: 0 0 10px; font-size: .97rem; line-height: 1.55; }
+.ots-p p b { color: #fff; }
+.ots-p .ots-nc { font-size: .8rem; color: #c9d6cf; margin-bottom: 14px; }
+.ots-p .ots-b { display: inline-block; background: #b08a4f; color: #fff; padding: 13px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; }
+.ots-p .ots-b:hover { background: #9a7540; }
+.ots-p .ots-avis { margin: 16px 0 0; font-size: .88rem; color: #eef2ef; }
+.ots-p .ots-avis span { color: #d4a017; letter-spacing: 1px; }
+.ots-p .ots-avis a { color: #fff; }
+@media (max-width: 600px) { .ots-p { padding: 18px 14px 16px; } .ots-p h2 { font-size: 1.3rem; } .ots-p .ots-b { display: block; text-align: center; } }

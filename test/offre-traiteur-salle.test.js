@@ -80,6 +80,21 @@ test('ABC Salles → e-mail du lieu avec −10 % → formulaire pré-rempli → 
     assert.equal((await call('/api/admin/devis/' + dv.id, { method: 'PUT', body: { ...dv, offreTraiteur: undefined } })).status, 200);
     assert.equal((await call('/api/admin/devis/' + dv.id)).j.offreTraiteur?.pct, 10);
 
+    /* la page du devis montre aussi le pavé (Jean-Luc 2026-12-18 : D-2026-0122, il ne le voyait pas) */
+    const pg = await call('/devis/' + dv.token, { sans: true });
+    if (process.env.MG_CAPTURE_DEVIS) fs.writeFileSync(process.env.MG_CAPTURE_DEVIS, pg.j);
+    assert.match(pg.j, /class="ots-p/); assert.ok(pg.j.includes('/traiteur-salle/' + dv.token)); assert.match(pg.j, /Plus de \d+ avis|avis<\/b> de nos clients/);
+    /* ancien devis de lieu (fait avant la règle, sans offre posée) : offre calculée, sur la page, au renvoi et dans le lien */
+    const brut = await app.locals.store.get('devis/' + dv.id), { offreTraiteur: _o, ...sansOffre } = brut;
+    await app.locals.store.set('devis/' + dv.id, { ...sansOffre, createdAt: '2026-12-15T10:00:00.000Z' });
+    const pgA = await call('/devis/' + dv.token, { sans: true });
+    assert.match(pgA.j, /class="ots-p/, 'ancien devis : pavé calculé');
+    assert.equal((await call('/traiteur-salle/' + dv.token, { sans: true })).status, 200);
+    assert.equal(OTS.duDevis({ lieux: [] }, { ...sansOffre, statut: 'accepte' }), null, 'jamais sur un devis signé');
+    assert.equal(OTS.duDevis({ lieux: [] }, { ...sansOffre, separe: 'traiteur' }), null);
+    assert.equal(OTS.duDevis({ lieux: [] }, { ...sansOffre, canal: 'Google Ads' }), null);
+    assert.equal(OTS.duDevis({ lieux: [] }, { ...sansOffre, titre: 'Location du lieu « X » · à titre indicatif' }), null, 'pas sur le petit budget');
+    await app.locals.store.set('devis/' + dv.id, brut);
     /* le lien : accueil, fenêtre ouverte et remplie, jamais indexée */
     const p = await call('/traiteur-salle/' + dv.token, { sans: true });
     assert.equal(p.status, 200);

@@ -1829,7 +1829,8 @@ async function createApp(opts = {}) {
     let offreT = null;
     if (conseil && /^[\w-]{8,80}$/.test(s(b.offre, 80))) {
       const dl = await devisParToken(s(b.offre, 80));
-      if (dl && OTS.valide(dl.offreTraiteur)) offreT = { ...dl.offreTraiteur, devisLieu: dl.id, numeroLieu: dl.numero };
+      const oL = dl && OTS.duDevis(c, dl); /* offre posée, ou calculée pour un ancien devis de lieu 1001/ABC Salles (2026-12-18) */
+      if (oL) offreT = { ...oL, devisLieu: dl.id, numeroLieu: dl.numero };
     }
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv && !conseil) return res.status(400).json({ error: 'Votre sélection est vide.' });
@@ -4227,10 +4228,10 @@ ${texteAppel}`;
   }
   /* « Besoin d'un traiteur ? −10 % » (Jean-Luc 2026-12-17) : devis du lieu 1001/ABC Salles qui porte l'offre, tant qu'elle est valable */
   function offreTraiteurMail(c, liste) {
-    const d = liste.find(x => OTS.valide(x?.offreTraiteur));
+    const d = liste.find(x => OTS.duDevis(c, x));
     if (!d) return { html: '', texte: '' };
-    const o = { token: d.token, site: SITE, note: c.reglages?.avisGoogle?.note || '4,9', nbAvis: views.nbAvisSite(c) };
-    return { html: OTS.html(d.offreTraiteur, o), texte: OTS.texte(d.offreTraiteur, o) };
+    const of = OTS.duDevis(c, d), o = { token: d.token, site: SITE, note: c.reglages?.avisGoogle?.note || '4,9', nbAvis: views.nbAvisSite(c) };
+    return { html: OTS.html(of, o), texte: OTS.texte(of, o) };
   }
   function messageDevis(cl, liste, msg, R, c = null) {
     const prenom = esc(cl.prenom || prenomDe(cl.nom));
@@ -9009,11 +9010,12 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.get('/traiteur-salle/:token', page(async (c, req, res, next) => {
     if (!/^[\w-]{8,80}$/.test(req.params.token)) return next();
     const d = await devisParToken(req.params.token);
-    if (!d || !d.offreTraiteur) return next();
+    const o = d && (OTS.duDevis(c, d) || (d.offreTraiteur && !d.offreTraiteur.applique ? d.offreTraiteur : null)); /* offre expirée : pré-rempli sans réduction */
+    if (!o) return next();
     const cl = (d.clientId && await store.get('clients/' + d.clientId)) || {};
     const w = String(cl.nom || '').trim().split(/\s+/).filter(Boolean);
     let i = w.findIndex((x, k) => k >= 1 && /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR')); if (i < 1) i = Math.min(1, w.length);
-    const e = d.evenement || {}, o = d.offreTraiteur, demain = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const e = d.evenement || {}, demain = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     const prefill = { prenom: cl.prenom || w.slice(0, i).join(' '), nomFamille: cl.nomFamille || w.slice(i).join(' '), tel: cl.tel || '', email: cl.email || '',
       evenement: e.type || '', date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && e.date >= demain ? e.date : '', invites: +e.invites > 0 ? String(e.invites) : '', cp: o.cp || '' };
     res.set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'no-store');
