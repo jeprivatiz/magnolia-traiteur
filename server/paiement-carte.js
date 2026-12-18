@@ -92,7 +92,8 @@ async function klarnaDispo({ fetchImpl, now = Date.now() } = {}) {
   return v;
 }
 const oublierKlarna = () => { klarnaCache = { t: 0, v: null }; };
+const klarnaConnu = () => (CLE ? klarnaCache.v : false); /* dernier état lu (null = pas encore lu ou inconnu) */
 const lireSession = (sid, o = {}) => stripe('checkout/sessions/' + encodeURIComponent(sid), o);
 const sessionValide = sid => /^cs_(live|test)_[A-Za-z0-9]+$/.test(String(sid || ''));
 
-module.exports = { configurer, actif, site, lienPrerempli, lien, rappelMontant, texteMontant, creerSession, lireSession, sessionValide, refPropre, klarnaDispo, oublierKlarna };
+module.exports = { configurer, actif, site, lienPrerempli, lien, rappelMontant, texteMontant, creerSession, lireSession, sessionValide, refPropre, klarnaDispo, oublierKlarna, klarnaConnu };

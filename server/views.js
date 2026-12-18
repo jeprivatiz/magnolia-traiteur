@@ -21,7 +21,6 @@ const { regleAcompte } = require('./devis');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
 const P4 = require('./paiement-4fois');
-const P4jusqua = t => { const x = new Date(t); if (isNaN(x)) return ''; return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(x) + ' à ' + new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit' }).format(x).replace(':', ' h ').replace(/ h 00$/, ' h'); };
 const FAC = require('./factures');
 const PROMOS = require('./promos');
 const DPH = require('./devis-photos');
@@ -222,7 +221,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
 <body class="${bodyClass}"${adsConv(R)}>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="top" data-top>
-  <div class="top-bar"><div class="top-bar-in"><span class="top-bar-l">Livraison 7 j/7 sur Paris et toute l’Île-de-France</span>
+  <div class="top-bar"><div class="top-bar-in"><span class="top-bar-l">Livraison 7 j/7 sur Paris et toute l’Île-de-France</span>${/^\/entreprises/.test(path) ? '' : P4.site('barre')}
 ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir>${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></button>
 ` : ''}    <a class="top-broch" href="/brochure">${icon.doc}<span>Télécharger notre brochure</span></a>
     <a class="top-tel" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${icon.phone}<span>${esc(R.telephone)}</span></a></div></div>
@@ -649,7 +648,7 @@ function home(c, req) {
       <button class="btn btn-or">Composer ${icon.arrow}</button>
     </form>
     <p class="hero-cons"><span>Vous préférez être conseillé ?</span>${btnConseil('btn-blanc')}</p>
-    <a class="hero-g" href="${esc(R.avisGoogle?.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(R.avisGoogle?.note || '4,9')}/5 sur Google${R.avisGoogle?.nombre ? ` · ${esc(R.avisGoogle.nombre)} avis` : ''}</a>
+    ${P4.site('accueil')}<a class="hero-g" href="${esc(R.avisGoogle?.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(R.avisGoogle?.note || '4,9')}/5 sur Google${R.avisGoogle?.nombre ? ` · ${esc(R.avisGoogle.nombre)} avis` : ''}</a>
   </div>
   <div class="hero-dots" aria-hidden="true">${vids.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
 </section>
@@ -742,7 +741,7 @@ function bandeauHtml(c, B, fil) {
     : img(B.photo, '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
   return `<section class="phero land${kb(c, B.video ? '' : B.photo, B.titre)}">${media}<div class="phero-c wrap">${crumbs(fil || [[titreSimple(B.titre)]])}<h1${B.lignesEgales ? ' class="h1-lignes"' : ''}>${titreLignes(B.titre, B.lignesEgales)}</h1>${B.signature ? `<p class="phero-sig">${esc(B.signature)}</p>` : ''}${B.chapo ? `<p class="lead">${esc(B.chapo)}</p>` : ''}
   <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '/boutique')}">${esc(B.bouton || 'Découvrir')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
-  <p class="confiance"><span><span class="etoiles" aria-hidden="true">★★★★★</span> <b>${esc(G.note || '4,9')}/5</b> sur Google${G.nombre ? `, ${esc(G.nombre)} avis` : ''}</span><span>Livraison 7 j/7 sur Paris et toute l’Île-de-France</span></p></div></section>`;
+  <p class="confiance"><span><span class="etoiles" aria-hidden="true">★★★★★</span> <b>${esc(G.note || '4,9')}/5</b> sur Google${G.nombre ? `, ${esc(G.nombre)} avis` : ''}</span><span>Livraison 7 j/7 sur Paris et toute l’Île-de-France</span>${P4.site('confiance')}</p></div></section>`;
 }
 
 /* suggestions de recherche (petits rectangles) : texte simple ou { label, lien } ; sans lien = recherche du mot */
@@ -1521,7 +1520,7 @@ function pageLanding(c, r, x) {
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, x.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil('btn-blanc')}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
-    <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
+    <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p>${P4.site('landing')}</div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
     : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
@@ -2023,6 +2022,7 @@ function apercuProduit(c, p) {
   <div class="apz-txt">
     <h2 id="apz-titre">${titreHtml(p.titre)}</h2>${regimeTag(p, 'regime-fiche')}
     <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` de ${esc(p.contenuPortion)}` : ` (${esc(p.contenuPortion)})`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
+    ${p.prixCents != null && p.rubrique !== 'plateaux-repas' ? P4.site('fiche') : ''}
     ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
     ${(p.sousPhoto || []).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div></div>` : ''}
     ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
@@ -2066,6 +2066,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
       <p class="eyebrow">${rPl ? `<a href="/${esc(rPl.slug)}#coffrets-a-partager">${esc(rPl.nom)} · nos coffrets à partager</a>` : `<a href="/${esc(r.slug)}">${esc(r.nom)}</a>`}</p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
+      ${p.prixCents != null && p.rubrique !== 'plateaux-repas' ? P4.site('fiche') : ''}
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
       ${stockHtml(p, 'stk stk-fiche')}${epuise ? `<div class="bientot stk-fin"><p><b>Tous nos plateaux ont été commandés.</b> Ce plateau n’est plus disponible pour le moment : revenez très vite, ou choisissez un autre de nos plateaux repas.</p><p>Une question ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
@@ -2204,7 +2205,7 @@ function selection(c) {
       <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).${ET}</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
       <div class="sel-bon" data-sel-bon></div>
-      <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="sel-promo" data-sel-bonl hidden><span>🎁 Bon d’achat</span><b data-sel-bon-v></b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
+      ${P4.site('selection')}<div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="sel-promo" data-sel-bonl hidden><span>🎁 Bon d’achat</span><b data-sel-bon-v></b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
       <p class="small req-leg"><b class="req" aria-hidden="true">*</b> Champ obligatoire</p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center" data-ev>Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
@@ -2536,7 +2537,7 @@ function anniversaire(c) {
   const hero = `<section class="phero land lp-hero anniv-hero${kb(c, B.video || media.startsWith('<video') ? '' : B.photo, 'anniversaire')}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '#devis-anniversaire')}">${esc(B.bouton || 'Recevoir mon devis')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
-    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
+    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p>${P4.site('landing')}</div></div></section>`;
   const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const avis = AVIS_ANNIV.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -2873,7 +2874,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
     : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R, { email: client?.email }) : '';
   /* lien « Envoyer à une autre personne » (Jean-Luc 2026-12-18) : même page que le client, signature désactivée, rien n'est noté « vu » */
   /* paiement en plusieurs fois sans frais (Klarna), seulement pendant l'offre envoyée avec une relance (server/paiement-4fois.js) */
-  const p4 = PC.actif() && !d.commandeDirecte && P4.valable(d) && t.ttcCents <= P4.KLARNA_MAX_CENTS;
+  const p4 = !!P4.pourDevis(d, { cl: client, ttcCents: t.ttcCents }).ok;
   const body = `${equipe ? `<div class="apercu-bar noprint"><p><b>👥 Devis transmis par ${esc(equipe.par || 'Magnolia Traiteur')}</b> · lien interne : vous voyez exactement ce que le client voit${d0.statut === 'brouillon' ? ' (devis pas encore envoyé au client)' : ''}. La signature est désactivée ici.</p></div>` : apercu ? `<div class="apercu-bar noprint"><p>${envoi ? `<b>📨 ${esc(envoi.titre)}</b> · copie figée de la version envoyée au client le ${esc(dateFr(envoi.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.` : `<b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}`}</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/devis/${esc(String(d0.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${d.commandeDirecte ? 'Commande' : 'Devis'} ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau && !d.commandeDirecte ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: d.commandeDirecte ? 'Commande validée' : 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
@@ -2900,7 +2901,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
      ${!payer && !R.paiement?.iban ? `<p>L’équipe vous envoie le lien de paiement ${ac.total ? 'de la totalité' : 'de l’acompte'} (${euros(acompte)}).</p>` : ''}`}`
     : d.statut === 'refuse' ? '<p>Merci pour votre réponse : ce devis est clôturé. Si vous changez d’avis, appelez-nous pour en établir un nouveau.</p>'
     : expire ? `<p>Ce devis a expiré. Appelez-nous au ${esc(R.telephone)} : nous le mettons à jour.</p>`
-    : `${p4 ? P4.blocHtml(d, { jusquaTexte: P4jusqua(d.offre4x.jusqua) }) : ''}${PD ? `<h2>Votre règlement</h2>${PD}` : ''}<h2>Bon pour accord</h2><p>${PD ? 'Signez ci-dessous pour confirmer votre commande' : offertBon ? `${quoi} : signez simplement pour la confirmer` : `${quoi} à la signature${ac.total ? (ac.raison === 'seuil' ? ' (commande inférieure à ' + euros(ac.seuil) + ' TTC)' : '') : `, solde au plus tard ${ac.delai} jours avant l’événement`}`}. En signant, vous acceptez les conditions générales de vente ci-dessous.</p>${ac.raison === 'proche' && !PD && !offertBon ? `<p class="note-paiement">Votre événement ayant lieu dans moins de ${ac.delai} jours, le paiement en deux fois n’est pas possible : la totalité est réglée à la signature.</p>` : ''}
+    : `${p4 ? P4.blocHtml(d) : ''}${PD ? `<h2>Votre règlement</h2>${PD}` : ''}<h2>Bon pour accord</h2><p>${PD ? 'Signez ci-dessous pour confirmer votre commande' : offertBon ? `${quoi} : signez simplement pour la confirmer` : `${quoi} à la signature${ac.total ? (ac.raison === 'seuil' ? ' (commande inférieure à ' + euros(ac.seuil) + ' TTC)' : '') : `, solde au plus tard ${ac.delai} jours avant l’événement`}`}. En signant, vous acceptez les conditions générales de vente ci-dessous.</p>${ac.raison === 'proche' && !PD && !offertBon ? `<p class="note-paiement">Votre événement ayant lieu dans moins de ${ac.delai} jours, le paiement en deux fois n’est pas possible : la totalité est réglée à la signature.</p>` : ''}
      <form class="card-form"${apercu ? ' onsubmit="return false"' : ' data-accept'} novalidate><div class="f2"><label>Votre prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Votre nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label class="check"><input type="checkbox" name="ok" required><span>Je déclare accepter ce devis « bon pour accord ».</span></label><div class="row"><button class="btn btn-vert"${apercu ? ' disabled' : ''}>Signer le devis</button><button class="btn btn-line" type="button"${apercu ? ' disabled' : ' data-refuse'}>Je ne donne pas suite</button>${(d.rappels || []).some(r => !r.traiteLe) ? '' : `<button class="btn btn-rappel" type="button"${apercu ? ' disabled' : ' data-rappel'}>📞 Rappelez-moi pour en parler</button>`}</div>${(d.rappels || []).some(r => !r.traiteLe) ? '<p class="ok rappel-ok" data-rappel-ok>✓ C’est noté : votre conseiller vous rappelle très vite pour parler de votre devis.</p>' : '<p class="ok rappel-ok" data-rappel-ok hidden></p>'}<p class="small" data-accept-msg>${apercu ? 'Aperçu : la signature est désactivée ici.' : ''}</p></form>`}
   </div>
   <section class="doc-com noprint" id="commentaire"${apercu ? ' data-apercu' : ` data-com="${esc(d.token)}"`}><h2>Laisser un commentaire</h2>

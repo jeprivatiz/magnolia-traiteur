@@ -74,7 +74,7 @@ const ID_OFFRE = 'derniere-offre';
 const num = v => (v === '' || v == null || isNaN(+v) ? null : +v);
 function confOffre(c = {}) {
   const o = c.offre || {};
-  return { actif: o.actif !== false, maxPct: num(o.maxPct), margeMinPct: num(o.margeMinPct), minPct: num(o.minPct) ?? 5, dureeH: num(o.dureeH) };
+  return { actif: o.actif !== false, type: o.type === 'magnum' ? 'magnum' : 'pct', maxPct: num(o.maxPct), margeMinPct: num(o.margeMinPct), minPct: num(o.minPct) ?? 5, dureeH: num(o.dureeH) };
 }
 function ligneAlim(l, bySlug) {
   if (!l || l.type === 'titre' || l.promo || l.cadeau || l.personnel || l.livraison || l.unite === 'km' || !(+l.puCents > 0) || !(+l.qte > 0)) return false;
@@ -86,8 +86,10 @@ function ligneAlim(l, bySlug) {
 function calculOffre(d, { bySlug = new Map(), conf = {}, marge } = {}) {
   const C = confOffre(conf);
   if (!C.actif) return { raison: 'dernière offre coupée' };
-  if (C.maxPct == null || C.margeMinPct == null || C.dureeH == null) return { raison: 'réglages de la dernière offre à remplir (Outils)' };
   if ((d.lignes || []).some(l => l?.promo?.id === ID_OFFRE)) return { raison: 'offre déjà faite' };
+  /* magnum de champagne André Diligent offert (Jean-Luc, 2026-12-18 : à la place de la remise en %) */
+  if (C.type === 'magnum') return C.dureeH == null ? { raison: 'durée de la dernière offre à remplir (Outils)' } : { magnum: true, dureeH: C.dureeH };
+  if (C.maxPct == null || C.margeMinPct == null || C.dureeH == null) return { raison: 'réglages de la dernière offre à remplir (Outils)' };
   const m = marge(d);
   if (!m.venteHtCents || (m.manquants || []).length) return { raison: 'prix d’achat manquant : marge invérifiable' };
   const parTaux = new Map(); let alimHt = 0;
@@ -106,10 +108,12 @@ function calculOffre(d, { bySlug = new Map(), conf = {}, marge } = {}) {
   const lignes = [...parTaux].map(([tva, ttc]) => ({ tva, cents: Math.round(ttc * pct / 100) })).filter(x => x.cents > 0);
   return { pct, cents: lignes.reduce((a, x) => a + x.cents, 0), lignes, dureeH: C.dureeH };
 }
-/* lignes négatives ajoutées au devis (hors remise globale, prix d'achat 0 → comptées dans la marge) */
+/* lignes négatives ajoutées au devis (hors remise globale, prix d'achat 0 → comptées dans la marge) ; magnum : une ligne cadeau à 0 € */
+const NOM_MAGNUM = 'Magnum de champagne André Diligent (1,5 L)';
 function lignesOffre(o, jusquaTexte) {
+  if (o.magnum) return [{ designation: `🍾 ${NOM_MAGNUM} · offert`, detail: `Dernière offre : cadeau si vous signez avant le ${jusquaTexte}`, qte: 1, unite: 'cadeau', puCents: 0, coutCents: null, tva: 20, cadeau: true, promo: { id: ID_OFFRE, nom: 'Dernière offre : magnum offert' }, derniereOffre: true }];
   return o.lignes.map(x => ({ designation: `Dernière offre : −${o.pct} % sur la nourriture et les boissons`, detail: `Valable jusqu’au ${jusquaTexte}${o.lignes.length > 1 ? ` (TVA ${x.tva} %)` : ''}`, qte: 1, unite: 'forfait', puCents: -x.cents, coutCents: 0, tva: x.tva, promo: { id: ID_OFFRE, nom: `Dernière offre −${o.pct} %` }, derniereOffre: true }));
 }
 const sansOffre = d => ({ ...d, lignes: (d.lignes || []).filter(l => l?.promo?.id !== ID_OFFRE) });
 
-module.exports = { examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE };
+module.exports = { examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };

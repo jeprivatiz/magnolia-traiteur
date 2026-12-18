@@ -42,10 +42,10 @@ function cadre({ contenu = '', R = {}, siteUrl = '' } = {}) {
 }
 
 /* texte = message relu dans le cadre « Relancer » ; lien = adresse du devis (bouton) si la relance porte sur un devis */
-function emailHtml({ texte = '', R = {}, siteUrl = '', lien = '', bouton = 'Consulter mon devis' } = {}) {
+function emailHtml({ texte = '', R = {}, siteUrl = '', lien = '', bouton = 'Consulter mon devis', apres = '' } = {}) {
   const corps = String(texte || '').replace(/\r/g, '').trim().split(/\n{2,}/).map(p => paragraphe(p, lien)).join('');
   const btn = lien ? `<p style="margin:22px 0 14px;text-align:center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:14px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">${esc(bouton)}</a></p>` : '';
-  return cadre({ contenu: corps + btn, R, siteUrl });
+  return cadre({ contenu: corps + apres + btn, R, siteUrl }); /* apres : html déjà prêt (photo du cadeau de la dernière offre) */
 }
 
 module.exports = { emailHtml, cadre };

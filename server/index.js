@@ -2211,7 +2211,7 @@ async function createApp(opts = {}) {
     if (!d || d.statut === 'brouillon') return next();
     const c = await cat.get();
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
-    const resteCents = P4.valable(d) && d.statut === 'accepte' ? await resteDevis(d) : null;
+    const resteCents = d.statut === 'accepte' ? await resteDevis(d) : null;
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1', klarnaKo: req.query.klarna === '0', resteCents }));
   }));
   /* lien « 👥 Envoyer à une autre personne » (commercial, collègue, partenaire) : la page du client en lecture seule, même pour un brouillon,
@@ -2397,7 +2397,7 @@ async function createApp(opts = {}) {
     const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
     if (!PC.actif()) return res.redirect(303, secours);
     /* paiement en plusieurs fois sans frais (Klarna) : seulement sur un devis signé pendant l'offre, pour tout ce qui reste à régler */
-    const klarna = type === 'devis' && req.query.mode === 'klarna' && P4.valable(doc) && doc.statut === 'accepte';
+    const klarna = type === 'devis' && req.query.mode === 'klarna' && doc.statut === 'accepte' && !!P4.pourDevis(doc, { cl: client, ttcCents: totaux(doc).ttcCents }).ok;
     const montantCents = klarna ? await resteDevis(doc) : await montantCarte(type, doc);
     if (!(montantCents > 0)) return res.redirect(303, page + '?paye=1#bon');
     if (klarna && montantCents > P4.KLARNA_MAX_CENTS) return res.redirect(303, page + '#bon');
@@ -4420,7 +4420,7 @@ ${texteAppel}`;
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
@@ -5210,14 +5210,6 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
       fin.push(d.numero);
     }
-    /* paiement en plusieurs fois proposé avec la dernière relance (sans remise) : « Refusé » à la fin de l'offre si pas signé */
-    for (const d of (await store.list('devis')).map(x => x.data).filter(x => x?.offre4x?.derniere && !x.offre4x.finie && !x.offreDerniere)) {
-      if (Date.parse(d.offre4x.jusqua) > now) continue;
-      const at = new Date(now).toISOString(), signe = d.statut === 'accepte';
-      await store.set('devis/' + d.id, { ...d, offre4x: { ...d.offre4x, finie: at } });
-      if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
-      fin.push(d.numero);
-    }
     if (fin.length) log.log?.(`[dernière offre] terminée : ${fin.join(', ')}`);
     return fin;
   }
@@ -5243,8 +5235,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       const derniere = ex.etape + 1 >= RDA.NB;
       const touteAuto = (d.relances || []).every(r => r && r.auto) && !(dm?.relancesNotees || []).some(r => r && r.modele);
       const of = derniere && touteAuto ? RDA.calculOffre(d, { bySlug: c.bySlug, conf, marge: require('./devis').marge }) : { raison: 'pas la dernière relance' };
-      const jusqua = of.pct ? new Date(now + of.dureeH * 36e5).toISOString() : '';
-      const dOffre = of.pct ? { ...d, lignes: [...(d.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))] } : d;
+      const ofOk = !!(of.pct || of.magnum);
+      const jusqua = ofOk ? new Date(now + of.dureeH * 36e5).toISOString() : '';
+      const dOffre = ofOk ? { ...d, lignes: [...(d.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))] } : d;
       const vars = { ...varsRelance(dOffre, cl, [dm?.contact?.nom]) };
       let texte = remplirR(m.texte, vars), sujet = remplirR(m.sujet || 'Votre devis Magnolia {numero}', vars);
       if (of.pct) {
@@ -5255,48 +5248,55 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
         texte = parts.join('\n\n');
         sujet = `Dernière offre : −${of.pct} % pendant ${of.dureeH} h · ` + sujet;
       }
-      /* paiement en plusieurs fois sans frais (Klarna), proposé en promotion avec la relance choisie (server/paiement-4fois.js) */
-      const p4 = P4.conf(conf).actif && ex.etape + 1 === P4.conf(conf).etape
-        ? P4.aProposer(d, { cl, conf, etape: ex.etape, ttcCents: totaux(dOffre).ttcCents, stripe: PC.actif(), klarna: PC.actif() ? await PC.klarnaDispo() : false })
-        : { raison: 'pas la relance choisie' };
-      const jusqua4 = p4.ok ? new Date(now + p4.dureeH * 36e5).toISOString() : '';
-      if (p4.ok) {
+      /* dernière offre « magnum de champagne André Diligent offert » avec sa photo (Jean-Luc, 2026-12-18) */
+      let apresTexte = '';
+      if (of.magnum) {
+        const para = `🍾 Notre dernière offre, rien que pour vous : si vous acceptez votre devis d’ici le ${jusquaFr(jusqua)}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne. Cette offre est valable ${of.dureeH} heures.`;
         const parts = texte.split(/\n{2,}/);
-        parts.splice(Math.max(1, parts.length - 1), 0, P4.paragraphe(jusquaFr(jusqua4)));
+        parts.splice(Math.max(1, parts.length - 1), 0, para);
         texte = parts.join('\n\n');
-        if (!of.pct) sujet = 'Payez en plusieurs fois sans frais · ' + sujet;
+        sujet = `Dernière offre : un magnum de champagne offert pendant ${of.dureeH} h · ` + sujet;
+        const ph = photoMagnum(c);
+        if (ph) apresTexte = `<p style="margin:6px 0 16px;text-align:center"><img src="${esc(/^https?:/.test(ph.src) ? ph.src : SITE + ph.src)}" alt="${esc(ph.alt)}" width="420" style="max-width:100%;height:auto;border-radius:8px"></p>`;
       }
       const sig = (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || (typeof dm?.commercial === 'string' ? dm.commercial : dm?.commercial?.nom) || undefined;
-      const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }).catch(e => ({ error: e.message }));
+      const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien, apres: apresTexte }), text: texte }).catch(e => ({ error: e.message }));
       if (r?.error) { log.warn?.(`[relance auto devis] ${d.numero} : ${r.error}`); continue; }
       const d2 = await store.get('devis/' + d.id);
-      const base1 = of.pct ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { pct: of.pct, cents: of.cents, at, jusqua } } : d2;
-      const base2 = p4.ok ? { ...base1, offre4x: { at, jusqua: jusqua4, ...(derniere ? { derniere: true } : {}) } } : base1;
-      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + (of.pct ? ` + dernière offre −${of.pct} %` : '') + (p4.ok ? ' + paiement en plusieurs fois' : ''), canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
+      const base2 = ofOk ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { ...(of.magnum ? { magnum: true } : { pct: of.pct, cents: of.cents }), at, jusqua } } : d2;
+      const nomOf = of.magnum ? ' + dernière offre : magnum offert' : of.pct ? ` + dernière offre −${of.pct} %` : '';
+      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + nomOf, canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
       if (dm) {
         await relanceStatut(dm.id, 'IA (relance automatique)');
         /* dernière relance sans offre : « Refusé » tout de suite, comme à la main ; avec offre : à la fin des 72 h (finOffres) */
-        if (derniere && !of.pct && !p4.ok) await refuserSansReponse(dm.id, at);
+        if (derniere && !ofOk) await refuserSansReponse(dm.id, at);
       }
-      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (of.pct ? ` + dernière offre −${of.pct} % (${of.raison || 'ok'})` : derniere ? ` (sans offre : ${of.raison})` : ''));
-      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, quatreFois: !!p4.ok, sansOffre: derniere && !of.pct ? of.raison : undefined });
+      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (ofOk ? nomOf : derniere ? ` (sans offre : ${of.raison})` : ''));
+      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, magnum: !!of.magnum, sansOffre: derniere && !ofOk ? of.raison : undefined });
     }
     if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele + (x.offre ? ` −${x.offre} %` : '')).join(', ')}`);
     return { envoyees: out.length, liste: out, finies };
   }
   app.locals.tourRelancesDevis = tourRelancesDevis;
+  /* photo du magnum : celle de la fiche « champagne André Diligent » dont le nom contient « magnum », sinon sa première photo */
+  function photoMagnum(c) {
+    const p = c.bySlug?.get('champagne-andre-diligent') || (c.produits || []).find(x => /andr[ée] diligent/i.test(x.titre || ''));
+    const ph = (p?.photos || []).map(x => typeof x === 'string' ? { src: x, alt: '' } : x).filter(x => x && x.src);
+    const m = ph.find(x => /magnum/i.test(x.src + ' ' + (x.alt || ''))) || ph[0] || { src: '/site/c/cave/andre-diligent-seau.webp' };
+    return { src: m.src, alt: m.alt || 'Champagne André Diligent' };
+  }
   A.get('/relances-devis-auto', peut('outils'), wrap(async (req, res) => {
     if (req.query.klarna === 'verifier') PC.oublierKlarna();
     res.set('Cache-Control', 'no-store').json({ ...(await rdaConf()), stripe: PC.actif(), klarna: PC.actif() ? await PC.klarnaDispo() : false });
   }));
   A.put('/relances-devis-auto', sameSite, json, peut('outils'), wrap(async (req, res) => {
     const b = req.body || {}, avant = await rdaConf(), n = v => (v === '' || v == null || isNaN(+v) ? null : Math.max(0, Math.min(100, +v)));
-    const offre = b.offre ? { actif: b.offre.actif !== false, maxPct: n(b.offre.maxPct), margeMinPct: n(b.offre.margeMinPct), minPct: n(b.offre.minPct) ?? 5, dureeH: b.offre.dureeH === '' || b.offre.dureeH == null ? null : Math.max(1, Math.min(720, +b.offre.dureeH || 0)) || null } : avant.offre;
+    const offre = b.offre ? { actif: b.offre.actif !== false, type: b.offre.type === 'pct' ? 'pct' : b.offre.type === 'magnum' ? 'magnum' : (avant.offre?.type || 'pct'), maxPct: n(b.offre.maxPct), margeMinPct: n(b.offre.margeMinPct), minPct: n(b.offre.minPct) ?? 5, dureeH: b.offre.dureeH === '' || b.offre.dureeH == null ? null : Math.max(1, Math.min(720, +b.offre.dureeH || 0)) || null } : avant.offre;
     const quatreFois = b.quatreFois ? P4.nettoyer(b.quatreFois) : avant.quatreFois;
-    if (quatreFois?.actif && quatreFois.dureeH == null) return res.status(400).json({ error: 'Indiquez la durée de l’offre (en heures) avant de la mettre en marche.' });
     const conf = { ...avant, ...('actif' in b ? { actif: !!b.actif } : {}), ...(offre ? { offre } : {}), ...(quatreFois ? { quatreFois } : {}), modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
     await store.set('_relancesDevis/reglages', conf);
-    audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages', conf.offre ? `dernière offre ${conf.offre.actif ? 'oui' : 'non'} · max ${conf.offre.maxPct} % · marge min ${conf.offre.margeMinPct} % · ${conf.offre.dureeH} h` : '');
+    P4.regler(conf);
+    audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages', conf.offre ? `dernière offre ${conf.offre.actif ? 'oui' : 'non'} · ${conf.offre.type === 'magnum' ? 'magnum offert' : 'remise %'} · max ${conf.offre.maxPct} % · marge min ${conf.offre.margeMinPct} % · ${conf.offre.dureeH} h` : '');
     res.json(conf);
   }));
   /* une relance ne fait jamais reculer une fiche déjà en « Accord » ou « Réservé » */
@@ -9042,7 +9042,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     } catch (e) { console.error('[demarrage] rappels → opportunités', e); }
   }
   /* paiement en plusieurs fois à la Relance 2, à la place de la remise de la dernière offre (Jean-Luc, 2026-12-18) */
-  try { if (await P4.relance2SansRemise(store)) console.log('[demarrage] paiement en plusieurs fois sans frais : Relance 2, dernière offre en % coupée'); } catch (e) { console.error('[demarrage] paiement en plusieurs fois', e); }
+  try {
+    if (await P4.partoutEtMagnum(store)) console.log('[demarrage] paiement en 3 ou 4 fois sans frais partout ; dernière relance : magnum offert');
+    P4.regler((await store.get('_relancesDevis/reglages')) || {});
+    if (PC.actif()) PC.klarnaDispo().catch(() => {});
+  } catch (e) { console.error('[demarrage] paiement en plusieurs fois', e); }
   if (!(await store.get('_migr/triPrix1'))) {
     try {
       const { RUB_PRIX } = require('./catalogue'); let n = 0;
