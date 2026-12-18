@@ -6812,3 +6812,6 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .kpis.qk.qk-ht>button.qk-b:hover{border-color:#c9a45c;transform:translateY(-1px)}
 .kpis.qk.qk-ht>button.qk-b.on{border-color:#1f3d2e;box-shadow:0 0 0 3px #c9a45c55,var(--bo-shadow)}
 .qk-ht .qk-voir{margin-top:auto;font-style:normal;font-size:12.5px;font-weight:600;color:#8a6a2c}
+
+/* type d’événement aussi gros que le nom du client (Jean-Luc, 2026-12-18) */
+.qs-evt .qs-li.qs-ty{font-size:16px;font-weight:700;line-height:1.25;color:var(--bo-ink)}
