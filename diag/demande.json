@@ -1,8 +1,0 @@
-{
- "nonce": "mxt3kera991216f0",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtmXAu9oAQNjEyCdUStuu\nLxRByb26J7r4ErSfTKjYNATVg8thAoePCVBDJQ+GL/6zbv09Wd/D1w7gZnRIXoZo\n14eJQ+cJEbz4kxWNB25diT7NrNWsAAJguNPp7fY/n6B+evM01axlGq7dKWgvbdEb\nLoISN5r7a4kw7J80mNqNn9K3Zz8q/xkX3zGUioCXIl1gPRLw++BRzACcj+tnXyVy\nuaj5UhvtUxvaUGWOr3jLYLwNkEKQ/wzL65bdqWMhpMu275ZxJyj5jXAMG2HJCjvH\nOsCyVOfclh/AqdTlMMzPntJ1rfxkfU8KUPEhlzwjO6qElMyNYK+qmUZ/NOQiYObI\nasH6a2/lxoY5MwfqNl71HeDAkvq+iDiSelxJX0AHvZ0rXbm0HTnb1rv2UdPTE4Zy\nRmRPeZtwf2K/FodJ2i4Vr2PntkkYrcdQN2cf342PytWLkfW97DxuyGXJYdx7txw2\nzD7XEZxtGA2s6YMDZ0WFG1F/wAif4kcnTf7H9ux9dOmXF1L7+5qyXtGm9q+gt2il\n7c7uaJl1ipxSoqgI+yTfql5v0Ik05garYXOTnxkh9sGCRWAo1m4k6Z/Dt9lb9pS3\neI2bu28OcMvt+yc45DUViJpl3XRwBWi0r3B4R6owAhqRg428mF8H0Pd8pS+Mgty4\nI/fprG9JXfNcgkOAVoWa+T8CAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "doc:produits/petit-cocktail-aperitif",
-  "cherche:produits:8 pièces"
- ]
-}
