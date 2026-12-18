@@ -40,9 +40,9 @@ function duDevis(c, d, now = new Date()) {
 /* pavé de la page du devis (le client la regarde plus que l'e-mail) : même texte, même bouton */
 function pageHtml(o, { token, note, nbAvis }) {
   if (!valide(o) || !token) return '';
-  return `<section class="ots-p noprint" aria-label="Besoin d’un traiteur ?"><p class="eyebrow">Le lieu est trouvé, place au menu</p><h2>Besoin d’un traiteur ? <span>−${o.pct} % pour vous</span></h2>`
-    + `<p>Cocktail dînatoire, buffets antillais, libanais, italien ou chinois, plateaux de fruits de mer, gâteaux, open bar et personnel de service : nous livrons et installons tout${o.lieu ? ` à «\u00a0${esc(o.lieu)}\u00a0»` : ''}, vous n’avez plus qu’à profiter de vos invités.</p>`
-    + `<p>Parce que vous réservez votre lieu chez nous, <b>${o.pct} % de réduction sur le traiteur</b>, jusqu’au ${esc(dateFr(o.jusqu))}. Cochez ce qui vous fait envie : votre devis arrive aussitôt, réduction déjà appliquée.</p>`
+  return `<section class="ots-p noprint" aria-label="Besoin d’un traiteur ?"><p class="eyebrow">Et pour le menu ?</p><h2>Besoin d’un traiteur ? <span>−${o.pct} % pour vous</span></h2>`
+    + `<p>Cocktail dînatoire, buffets antillais, libanais, italien ou chinois, plateaux de fruits de mer, gâteaux, open bar et personnel de service : nous livrons et installons tout sur place, vous n’avez plus qu’à profiter de vos invités.</p>`
+    + `<p>Pour votre réception, <b>${o.pct} % de réduction sur le traiteur</b>, jusqu’au ${esc(dateFr(o.jusqu))}. Cochez ce qui vous fait envie : votre devis arrive aussitôt, réduction déjà appliquée.</p>`
     + `<p class="ots-nc">Offre non cumulable avec d’autres promotions.</p><a class="ots-b" href="${esc(lien('', token))}">Demander mon devis traiteur −${o.pct} %</a>`
     + `<p class="ots-avis"><span>★★★★★</span> <b>${esc(note || '4,9')}</b> sur Google${nbAvis ? ` · <a href="/temoignages"><b>${esc(nbAvis.replace(/^p/, 'P'))} avis</b> de nos clients</a>` : ''} : ils nous recommandent.</p></section>`;
 }
@@ -76,10 +76,10 @@ function html(o, { token, site, note, nbAvis }) {
   if (!valide(o) || !token) return '';
   const href = lien(site, token);
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background:#1d3b2f;border-radius:10px;border-collapse:separate"><tr><td style="padding:20px 22px;color:#fff">`
-    + `<p style="margin:0;font:11px/1.4 Arial,Helvetica,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#e0c48f">Le lieu est trouvé, place au menu</p>`
+    + `<p style="margin:0;font:11px/1.4 Arial,Helvetica,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#e0c48f">Et pour le menu ?</p>`
     + `<p style="margin:6px 0 8px;font:700 22px/1.3 Georgia,'Times New Roman',serif;color:#fff">Besoin d’un traiteur ? <span style="color:#e0c48f">−${o.pct} % pour vous</span></p>`
-    + `<p style="margin:0 0 10px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Cocktail dînatoire, buffets antillais, libanais, italien ou chinois, plateaux de fruits de mer, gâteaux, open bar et personnel de service : nous livrons et installons tout${o.lieu ? ` à «\u00a0${esc(o.lieu)}\u00a0»` : ''}, vous n’avez plus qu’à profiter de vos invités.</p>`
-    + `<p style="margin:0 0 16px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Parce que vous réservez votre lieu chez nous, <b style="color:#fff">${o.pct} % de réduction sur le traiteur</b>, jusqu’au ${esc(dateFr(o.jusqu))}. Cochez ce qui vous fait envie : votre devis arrive aussitôt, réduction déjà appliquée.</p>`
+    + `<p style="margin:0 0 10px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Cocktail dînatoire, buffets antillais, libanais, italien ou chinois, plateaux de fruits de mer, gâteaux, open bar et personnel de service : nous livrons et installons tout sur place, vous n’avez plus qu’à profiter de vos invités.</p>`
+    + `<p style="margin:0 0 16px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#eef2ef">Pour votre réception, <b style="color:#fff">${o.pct} % de réduction sur le traiteur</b>, jusqu’au ${esc(dateFr(o.jusqu))}. Cochez ce qui vous fait envie : votre devis arrive aussitôt, réduction déjà appliquée.</p>`
     + `<p style="margin:0 0 14px;font:12px/1.4 Arial,Helvetica,sans-serif;color:#c9d6cf">Offre non cumulable avec d’autres promotions.</p><a href="${esc(href)}" style="background:#b08a4f;color:#fff;padding:13px 22px;text-decoration:none;border-radius:6px;display:inline-block;font:700 15px Arial,Helvetica,sans-serif">Demander mon devis traiteur −${o.pct} %</a>`
     + `</td></tr></table>${avisLigne({ note, nbAvis, site })}`;
 }
@@ -88,6 +88,7 @@ const texte = (o, { token, site, note, nbAvis }) => valide(o) && token
   : '';
 
 /* phrase des devis traiteur et des alertes */
-const phrase = o => `${o.pct} % de réduction sur le traiteur, offerts parce que vous avez réservé ${o.lieu ? '« ' + o.lieu + ' »' : 'votre lieu'} chez nous`;
+/* jamais le nom du lieu (Jean-Luc 2026-12-18) : le client peut choisir un autre lieu, on lui vend quand même le traiteur */
+const phrase = o => `vos ${o.pct} % de réduction sur le traiteur`;
 
 module.exports = { PCT, JOURS, poser, valide, duDevis, pageHtml, appliquer, html, texte, phrase, lien, avisLigne };
