@@ -55,6 +55,9 @@ test('parcours demande → devis → signature → facture', async () => {
     const token = env.j.lien.split('/devis/')[1];
     const page = await fetch(base + '/devis/' + token).then(r => r.text());
     assert.match(page, new RegExp(devis.numero));
+    /* formule à choix : le client coche d'abord ses choix sur le devis (2026-12-18, server/choix-client.js), sinon la signature est refusée */
+    const CFt = require('../server/choix-client'), dvC = (await call('/api/admin/devis/' + devis.id)).j;
+    for (const f of CFt.formules(dvC, c.bySlug)) assert.equal((await call(`/api/devis/${token}/choix`, { method: 'POST', body: { cle: f.cle, choix: Object.fromEntries(f.groupes.map(g => [g.id, g.options.filter(o => !o.supCents).slice(0, g.min).map(o => o.id)])) } })).status, 200);
     assert.equal((await call(`/api/devis/${token}/accepter`, { method: 'POST', body: { nom: 'Claire Martin' } })).status, 200);
     assert.equal((await call('/api/admin/demandes/' + dem[0].id)).j.statut, 'accord');
     const del = await call('/api/admin/devis/' + devis.id, { method: 'DELETE' });

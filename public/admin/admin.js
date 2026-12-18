@@ -7747,6 +7747,7 @@ function nomPropre(v) {
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n mg" title="Marge de la ligne — interne, jamais montrée au client">Marge 🔒</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         ${lock ? '' : '<div class="dv-ht" id="dvHt"></div>'}
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
+      <section class="box fc-box" id="dvChoix" hidden></section>
       <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; pour en changer, choisissez dans les photos des produits juste en dessous.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
         <div class="dph-zone"><div class="dph-slide" data-dphslide></div><div class="dph-side"><p class="sm" data-dphmode></p>${lock ? '' : '<button type="button" class="btn ghost sm" data-dphauto>↺ Revenir au choix automatique</button>'}</div></div>
         <div class="dph-pick" data-dphpick></div></section>
@@ -8098,6 +8099,30 @@ function nomPropre(v) {
     });
     if (boxP) { proches(); form.ev_type.addEventListener('change', proches); form.ev_invites.addEventListener('change', proches); }
     $('[data-dvdiscadd]')?.addEventListener('click', () => cache.demDv && ouvrirDiscussion(opportunite(cache.demDv, cache.tousDevis || []), 'discussion', () => render()));
+    /* ☑️ Choix des formules (Jean-Luc, 2026-12-18) : ce que le client a coché sur la page de son devis ; le commercial peut les changer
+       (enregistrés à part des lignes : « Enregistrer les choix », server/choix-client.js) */
+    const boxFc = $('#dvChoix'); const lock = cache.devis?.statut === 'accepte' && !peut('devisSignes');
+    const dessinerChoix = F => {
+      if (!boxFc) return;
+      boxFc.hidden = !F.length; if (!F.length) return;
+      const cons = g => g.min === g.max ? `choisir ${g.max}` : `choisir ${g.min} à ${g.max}`;
+      boxFc.innerHTML = `<h2>☑️ Choix des formules <small class="muted">(cochés par le client sur son devis)</small></h2><p class="muted sm">Le client coche ses choix sur la page du devis et ne peut signer qu’une fois tout choisi. Vous pouvez les cocher ou les changer ici (par exemple après un appel), puis « Enregistrer les choix ». Ils sont repris sur le bon de commande.</p>
+        ${F.map(f => `<div class="fcb${f.complet ? ' ok' : ''}" data-fcb="${esc(f.cle)}"><p class="fcb-t"><b>${esc(String(f.designation).replace(/\*\*/g, ''))}</b> <span class="pill ${f.complet ? 'd-accepte' : 'd-envoye'}">${f.complet ? '✓ Tout est choisi' : 'Choix incomplets'}</span>${f.enregistre ? ` <small class="muted">par ${esc(f.enregistre.par === 'client' ? 'le client' : f.enregistre.par)} le ${dateH(f.enregistre.at)}</small>` : ' <small class="muted">rien d’enregistré : cochés d’après le texte de la ligne</small>'}</p>
+          ${f.groupes.map(g => `<fieldset data-fcbg="${esc(g.id)}" data-min="${g.min}" data-max="${g.max}"><legend>${esc(g.titre)} <small class="muted">(${cons(g)})</small> <b data-fcbn>${(f.choix[g.id] || []).length}/${g.max}</b></legend><div class="fcb-o">${g.options.map(o => `<label class="chk"><input type="checkbox" value="${esc(o.id)}"${(f.choix[g.id] || []).includes(o.id) ? ' checked' : ''}${lock || o.supCents ? ' disabled' : ''}> ${esc(o.label)}${o.supCents ? ` <small class="muted">(+${euros(o.supCents)} : ajoutez le supplément en ligne)</small>` : ''}</label>`).join('')}</div></fieldset>`).join('')}
+          ${lock ? '' : '<div class="row"><button type="button" class="btn sm" data-fcbsave>Enregistrer les choix</button><span class="muted sm" data-fcbmsg></span></div>'}</div>`).join('')}`;
+    };
+    if (boxFc) {
+      api(`${A}/devis/${encodeURIComponent(id)}/choix`).then(r => dessinerChoix(r.formules || [])).catch(() => {});
+      boxFc.addEventListener('change', e => { const g = e.target.closest('[data-fcbg]'); if (!g) return; const n = $$('input:checked', g).length, max = +g.dataset.max; if (n > max) { e.target.checked = false; toast(`${max} choix au maximum ici.`, true); } $('[data-fcbn]', g).textContent = `${$$('input:checked', g).length}/${max}`; });
+      boxFc.addEventListener('click', async e => {
+        const b = e.target.closest('[data-fcbsave]'); if (!b) return;
+        const f = b.closest('[data-fcb]'), choix = {};
+        $$('[data-fcbg]', f).forEach(g => { choix[g.dataset.fcbg] = $$('input:checked', g).map(i => i.value); });
+        b.disabled = true;
+        try { const r = await api(`${A}/devis/${encodeURIComponent(id)}/choix`, { method: 'POST', body: { cle: f.dataset.fcb, choix } }); dessinerChoix(r.formules || []); toast('Choix enregistrés.'); }
+        catch (err) { toast(err.message, true); b.disabled = false; }
+      });
+    }
     if (/[?&]anciens=1/.test(location.hash)) { history.replaceState(null, '', '#/devis/' + id); setTimeout(() => ouvrirAnciens(), 50); }
     /* « ✏️ Modifier le devis » du Suivi client (Jean-Luc, 2026-12-08) : on arrive directement sur les lignes du devis */
     if (/[?&]lignes=1/.test(location.hash)) { history.replaceState(null, '', '#/devis/' + id); setTimeout(() => { const s = $('#dvLignes'); if (!s) return; s.scrollIntoView({ block: 'start', behavior: 'smooth' }); s.classList.add('dv-flash'); setTimeout(() => s.classList.remove('dv-flash'), 1800); }, 120); }

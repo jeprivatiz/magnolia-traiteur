@@ -6954,3 +6954,13 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .rda-sw { flex: 0 0 auto; font-weight: 600; }
 .rda-sw select { display: block; margin-top: 4px; background: #fff; }
 @media (max-width: 700px) { .rda { flex-direction: column; align-items: stretch; } }
+
+/* ☑️ Choix des formules de l'écran Devis (2026-12-18) */
+.fc-box { border-left: 4px solid #c9a227; background: #fffdf6; }
+.fcb { border: 1px solid #eadfc6; border-radius: 10px; padding: 10px 12px; margin: 10px 0 0; background: #fff; }
+.fcb.ok { border-color: #9cc9ad; }
+.fcb-t { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fcb fieldset { border: 0; padding: 0; margin: 0 0 8px; }
+.fcb legend { font-weight: 600; margin-bottom: 4px; }
+.fcb-o { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 12px; }
+.fcb-o .chk { font-size: .88rem; }

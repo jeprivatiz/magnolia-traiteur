@@ -2221,6 +2221,19 @@ async function createApp(opts = {}) {
     const c = await cat.get(), der = (d.partages || []).slice(-1)[0];
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').send(views.devisPage(c, d, totaux(d), { apercu: true, equipe: { par: der?.par || '', cle: d.cleEquipe }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
   }));
+  /* le client coche ses choix de formule sur son devis (Jean-Luc, 2026-12-18) : enregistrés à chaque case, server/choix-client.js */
+  app.post('/api/devis/:token/choix', sameSite, json, wrap(async (req, res) => {
+    const d = await devisParToken(req.params.token);
+    if (!d || d.statut !== 'envoye') return res.status(400).json({ error: 'Ce devis ne peut plus être modifié en ligne.' });
+    if (d.validiteJusquau && d.validiteJusquau < new Date().toISOString().slice(0, 10)) return res.status(400).json({ error: 'Ce devis a expiré : appelez-nous pour le mettre à jour.' });
+    const c = await cat.get(), CF = require('./choix-client');
+    const cf = CF.enregistrer(d, c.bySlug, s(req.body?.cle, 200), req.body?.choix && typeof req.body.choix === 'object' ? req.body.choix : {}, 'client');
+    if (!cf) return res.status(400).json({ error: 'Cette formule n’est plus sur le devis : rechargez la page.' });
+    const next = { ...d, choixFormules: cf };
+    await store.set('devis/' + d.id, next);
+    const f = CF.formules(next, c.bySlug).find(x => x.cle === req.body.cle);
+    res.json({ ok: true, complet: !!f?.complet, tout: !CF.aCocher(next, c.bySlug).length });
+  }));
   app.post('/api/devis/:token/:action(accepter|refuser)', sameSite, json, wrap(async (req, res) => {
     const d = await devisParToken(req.params.token);
     if (!d || d.statut !== 'envoye') return res.status(400).json({ error: 'Ce devis ne peut plus être modifié en ligne.' });
@@ -2228,10 +2241,12 @@ async function createApp(opts = {}) {
     const accepte = req.params.action === 'accepter';
     const nom = s(req.body?.nom, 120);
     if (accepte && nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre nom.' });
+    const cDv = accepte ? await cat.get() : null, CFa = require('./choix-client');
+    if (accepte && CFa.aCocher(d, cDv.bySlug).length) return res.status(400).json({ error: 'Cochez d’abord tous vos choix dans le devis (entrées, plats, desserts…) : la signature sera alors possible.', choix: true });
     /* raison du refus choisie par le client dans la fenêtre « Je ne donne pas suite » (Jean-Luc, 2026-12-08) */
     const mt = accepte ? '' : s(req.body?.motif, 160).replace(/\s+/g, ' ').trim();
     const motif = mt ? mt.charAt(0).toUpperCase() + mt.slice(1) : '';
-    const next = { ...d, statut: accepte ? 'accepte' : 'refuse', ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now, ...(motif ? { motifRefus: motif } : {}) }) };
+    const next = { ...d, statut: accepte ? 'accepte' : 'refuse', ...(accepte && CFa.formules(d, cDv.bySlug).length ? { choixFormules: CFa.figer(d, cDv.bySlug, 'client') } : {}), ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now, ...(motif ? { motifRefus: motif } : {}) }) };
     await store.set('devis/' + d.id, next);
     if (d.demandeId) await changerStatut(d.demandeId, accepte ? 'accord' : 'refuse', 'client (en ligne)', motif ? { motifRefus: motif, motifRefusClient: true } : null);
     const t = totaux(d);
@@ -2244,7 +2259,7 @@ async function createApp(opts = {}) {
     }
     if (accepte) alerterPlateaux(d.id).catch(e => log.error?.('[plateaux repas]', e)); /* commande de plateaux repas : prévenir la cuisine (CRM › Plateaux repas) */
     const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${accepte ? CFa.formules(next, cDv.bySlug).map(f => `<p><b>Choix du client · ${esc(f.designation.replace(/\*\*/g, ''))}</b><br>${esc(CFa.texte(f))}</p>`).join('') : ''}${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* destinataire d'une alerte sur un devis : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon null (→ alertes de l'équipe) */
@@ -3687,6 +3702,7 @@ ${texteAppel}`;
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
       if (before?.cleEquipe) data.cleEquipe = before.cleEquipe; else delete data.cleEquipe; /* « 👥 Envoyer à une autre personne » : posés seulement par son bouton */
       if (before?.partages) data.partages = before.partages; else delete data.partages;
+      if (before?.choixFormules) data.choixFormules = before.choixFormules; else delete data.choixFormules; /* choix cochés par le client ou le commercial : changés seulement par /devis/:id/choix */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
       if (before?.offreTraiteur) data.offreTraiteur = before.offreTraiteur; else delete data.offreTraiteur; /* « Besoin d'un traiteur ? −10 % » : posé par la boîte mail */
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
@@ -4236,6 +4252,22 @@ ${texteAppel}`;
 
   function remplir(modele, vars) { return String(modele || '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? ''); }
 
+  /* choix des formules d'un devis (cochés par le client sur sa page, ou par le commercial) : écran Devis, cadre « ☑️ Choix des formules » */
+  A.get('/devis/:id/choix', wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', req.params.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    res.set('Cache-Control', 'no-store').json({ formules: require('./choix-client').formules(d, (await cat.get()).bySlug) });
+  }));
+  A.post('/devis/:id/choix', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', req.params.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (d.statut === 'accepte' && !req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Ce devis est signé : il faut le droit « Modifier un devis signé » pour changer les choix.' });
+    const c = await cat.get(), CF = require('./choix-client');
+    const cf = CF.enregistrer(d, c.bySlug, s(req.body?.cle, 200), req.body?.choix && typeof req.body.choix === 'object' ? req.body.choix : {}, req.ctx.name || req.ctx.email || 'l’équipe');
+    if (!cf) return res.status(400).json({ error: 'Cette formule n’est plus sur le devis : enregistrez le devis puis rechargez.' });
+    await store.set('devis/' + d.id, { ...d, choixFormules: cf });
+    res.json({ ok: true, formules: CF.formules({ ...d, choixFormules: cf }, c.bySlug) });
+  }));
   A.get('/devis/:id/apercu', wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);
     if (!d) return res.status(404).send('Devis introuvable.');
