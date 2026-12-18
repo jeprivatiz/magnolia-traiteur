@@ -6886,3 +6886,21 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .jp-okb { color: #1f6b3a; font-weight: 600; font-size: 13px; }
 .pill.jp-t-creation { background: #e7f0fb; color: #1d4f8a; } .pill.jp-t-prix { background: #fff4dc; color: #8a5a00; } .pill.jp-t-suppression { background: #fdecea; color: #8e1f17; }
 .jp-av small, .jp-act small { display: inline !important; margin-left: 3px; }
+/* Équipe & activité › Comptes en bulles séparées (Jean-Luc 2026-12-18) : fond crème, une bulle par personne, nom bien visible, fiche repliée */
+.eq-liste.eq-bulles { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; background: var(--doux); border: 1px solid var(--ligne); border-radius: 16px; padding: 14px; }
+.eq-bulles > .eq-carte { display: flex; flex-direction: column; gap: 4px; border-left: 6px solid var(--vert, #1e3a2c); border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(20, 34, 27, .06), 0 6px 18px -10px rgba(20, 34, 27, .25); }
+.eq-bulles > .eq-carte:has(.eq-panneau:not([hidden])) { grid-column: 1 / -1; }
+.eq-bulles > .eq-carte.off { border-left-color: #9aa098; }
+.eq-bulles .eq-tete { align-items: flex-start; }
+.eq-bulles .eq-av { width: 52px; height: 52px; font-size: 1.05rem; }
+.eq-bulles .eq-id b { font-size: 1.15rem; line-height: 1.25; color: var(--texte); }
+.eq-bulles .eq-id small { font-size: .85rem; margin-top: 2px; }
+.eq-bulles .eq-res { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+.eq-bulles .eq-res span { padding: 2px 9px; border-radius: 999px; background: #e2f1e8; color: #1f6b43; font-size: .78rem; font-weight: 600; }
+.eq-bulles .eq-acces { margin: 4px 0 0; }
+.eq-bulles .eq-modif { margin-top: 4px; }
+.eq-bulles .eq-modif summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--vert, #1e3a2c); }
+.eq-bulles .eq-modif .eq-fiche { grid-template-columns: 1fr 1fr; }
+.eq-bulles .eq-modif .eq-fiche label:last-child { grid-column: 1 / -1; }
+.eq-bulles .eq-act { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ligne); flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .eq-liste.eq-bulles { grid-template-columns: 1fr; padding: 10px; gap: 10px; } .eq-bulles .eq-modif .eq-fiche { grid-template-columns: 1fr; } }
