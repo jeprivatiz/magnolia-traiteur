@@ -6970,3 +6970,6 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .rdo p { margin: 4px 0 8px; }
 .rdo-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .rdo-g input, .rdo-g select { display: block; width: 100%; background: #fff; margin-top: 4px; }
+
+/* paiement en plusieurs fois sans frais (Klarna) dans Outils */
+.p4-ok{background:#e6f4ea;border:1px solid #9fd1ac;color:#1d5b2c;border-radius:10px;padding:8px 12px}
