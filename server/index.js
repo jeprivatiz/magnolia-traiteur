@@ -5176,10 +5176,32 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* ---------- relances de devis AUTOMATIQUES au client (Jean-Luc, 2026-12-18) : règles dans server/relances-devis-auto.js ---------- */
   const RDA = require('./relances-devis-auto');
   const rdaConf = async () => ({ actif: true, ...((await store.get('_relancesDevis/reglages')) || {}) });
+  const jusquaFr = t => { const x = new Date(t); return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(x) + ' à ' + new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit' }).format(x).replace(':', ' h ').replace(/ h 00$/, ' h'); };
+  const refuserSansReponse = async (demId, at) => {
+    const dm2 = await store.get('demandes/' + demId);
+    if (!dm2 || !['demande', 'devis_envoye', 'relance'].includes(dm2.statut)) return false;
+    const motif = `Sans réponse après ${RDA.NB} relances`;
+    await store.set('demandes/' + dm2.id, { ...dm2, statut: 'refuse', motifRefus: motif, historique: [...(dm2.historique || []), { at, statut: 'refuse', par: 'IA (relance automatique)', motif }] });
+    return true;
+  };
+  /* fin des 72 h de la dernière offre : devis pas signé → remise retirée du devis, opportunité en « Refusé » si elle est toujours ouverte */
+  async function finOffres(now) {
+    const fin = [];
+    for (const d of (await store.list('devis')).map(x => x.data).filter(x => x?.offreDerniere && !x.offreDerniere.finie)) {
+      if (Date.parse(d.offreDerniere.jusqua) > now) continue;
+      const at = new Date(now).toISOString(), signe = d.statut === 'accepte';
+      await store.set('devis/' + d.id, { ...(signe ? d : RDA.sansOffre(d)), offreDerniere: { ...d.offreDerniere, finie: at, ...(signe ? { utilisee: true } : {}) } });
+      if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
+      fin.push(d.numero);
+    }
+    if (fin.length) log.log?.(`[dernière offre] terminée : ${fin.join(', ')}`);
+    return fin;
+  }
   async function tourRelancesDevis(now = Date.now(), { forcer = false } = {}) {
+    const finies = await finOffres(now);
     const conf = await rdaConf();
-    if (!conf.actif) return { envoyees: 0, coupe: true };
-    if (!forcer && !RDA.creneauOk(now, DIF.feries)) return { envoyees: 0, horsCreneau: true };
+    if (!conf.actif) return { envoyees: 0, coupe: true, finies };
+    if (!forcer && !RDA.creneauOk(now, DIF.feries)) return { envoyees: 0, horsCreneau: true, finies };
     const c = await cat.get(), R = c.reglages || {};
     const [dv, dem] = await Promise.all([store.list('devis'), store.list('demandes')]);
     const demById = new Map(dem.map(x => x.data).filter(Boolean).map(d => [d.id, d]));
@@ -5192,37 +5214,48 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (ex.raison) continue;
       const m = await store.get('modeles/' + ex.modele);
       if (!m || !m.texte || m.canal === 'sms') { log.warn?.('[relance auto devis] modèle absent : ' + ex.modele); continue; }
-      const vars = varsRelance(d, cl, [dm?.contact?.nom]);
-      const texte = remplirR(m.texte, vars), sujet = remplirR(m.sujet || 'Votre devis Magnolia {numero}', vars);
+      const at = new Date(now).toISOString();
+      /* dernière relance : « dernière offre » si personne n'a relancé à la main (Jean-Luc, 2026-12-18) */
+      const derniere = ex.etape + 1 >= RDA.NB;
+      const touteAuto = (d.relances || []).every(r => r && r.auto) && !(dm?.relancesNotees || []).some(r => r && r.modele);
+      const of = derniere && touteAuto ? RDA.calculOffre(d, { bySlug: c.bySlug, conf, marge: require('./devis').marge }) : { raison: 'pas la dernière relance' };
+      const jusqua = of.pct ? new Date(now + of.dureeH * 36e5).toISOString() : '';
+      const dOffre = of.pct ? { ...d, lignes: [...(d.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))] } : d;
+      const vars = { ...varsRelance(dOffre, cl, [dm?.contact?.nom]) };
+      let texte = remplirR(m.texte, vars), sujet = remplirR(m.sujet || 'Votre devis Magnolia {numero}', vars);
+      if (of.pct) {
+        const avant = totaux(d).ttcCents, apres = totaux(dOffre).ttcCents;
+        const para = `🎁 Notre dernière offre, rien que pour vous : −${of.pct} % sur la nourriture et les boissons de votre devis, soit ${euros(avant - apres)} de moins. Votre devis passe de ${euros(avant)} à ${euros(apres)} TTC.\nCette offre est valable ${of.dureeH} heures, jusqu’au ${jusquaFr(jusqua)}. Elle est déjà appliquée sur votre devis : il vous suffit de l’accepter en ligne.`;
+        const parts = texte.split(/\n{2,}/);
+        parts.splice(Math.max(1, parts.length - 1), 0, para); /* avant la formule de politesse */
+        texte = parts.join('\n\n');
+        sujet = `Dernière offre : −${of.pct} % pendant ${of.dureeH} h · ` + sujet;
+      }
       const sig = (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || (typeof dm?.commercial === 'string' ? dm.commercial : dm?.commercial?.nom) || undefined;
       const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }).catch(e => ({ error: e.message }));
       if (r?.error) { log.warn?.(`[relance auto devis] ${d.numero} : ${r.error}`); continue; }
-      const at = new Date(now).toISOString();
       const d2 = await store.get('devis/' + d.id);
-      await store.set('devis/' + d.id, { ...d2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom, canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
+      const base2 = of.pct ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { pct: of.pct, cents: of.cents, at, jusqua } } : d2;
+      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + (of.pct ? ` + dernière offre −${of.pct} %` : ''), canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
       if (dm) {
         await relanceStatut(dm.id, 'IA (relance automatique)');
-        /* dernière relance : comme à la main, l'opportunité passe en « Refusé », raison « Sans réponse après 3 relances » */
-        if (ex.etape + 1 >= RDA.NB) {
-          const dm2 = await store.get('demandes/' + dm.id);
-          if (dm2 && ['demande', 'devis_envoye', 'relance'].includes(dm2.statut)) {
-            const motif = `Sans réponse après ${RDA.NB} relances`;
-            await store.set('demandes/' + dm2.id, { ...dm2, statut: 'refuse', motifRefus: motif, historique: [...(dm2.historique || []), { at, statut: 'refuse', par: 'IA (relance automatique)', motif }] });
-          }
-        }
+        /* dernière relance sans offre : « Refusé » tout de suite, comme à la main ; avec offre : à la fin des 72 h (finOffres) */
+        if (derniere && !of.pct) await refuserSansReponse(dm.id, at);
       }
-      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom);
-      out.push({ id: d.id, numero: d.numero, modele: m.nom });
+      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (of.pct ? ` + dernière offre −${of.pct} % (${of.raison || 'ok'})` : derniere ? ` (sans offre : ${of.raison})` : ''));
+      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, sansOffre: derniere && !of.pct ? of.raison : undefined });
     }
-    if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele).join(', ')}`);
-    return { envoyees: out.length, liste: out };
+    if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele + (x.offre ? ` −${x.offre} %` : '')).join(', ')}`);
+    return { envoyees: out.length, liste: out, finies };
   }
   app.locals.tourRelancesDevis = tourRelancesDevis;
   A.get('/relances-devis-auto', peut('outils'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await rdaConf())));
   A.put('/relances-devis-auto', sameSite, json, peut('outils'), wrap(async (req, res) => {
-    const conf = { ...(await rdaConf()), actif: !!req.body?.actif, modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
+    const b = req.body || {}, avant = await rdaConf(), n = v => (v === '' || v == null || isNaN(+v) ? null : Math.max(0, Math.min(100, +v)));
+    const offre = b.offre ? { actif: b.offre.actif !== false, maxPct: n(b.offre.maxPct), margeMinPct: n(b.offre.margeMinPct), minPct: n(b.offre.minPct) ?? 5, dureeH: b.offre.dureeH === '' || b.offre.dureeH == null ? null : Math.max(1, Math.min(720, +b.offre.dureeH || 0)) || null } : avant.offre;
+    const conf = { ...avant, ...('actif' in b ? { actif: !!b.actif } : {}), ...(offre ? { offre } : {}), modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
     await store.set('_relancesDevis/reglages', conf);
-    audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages');
+    audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages', conf.offre ? `dernière offre ${conf.offre.actif ? 'oui' : 'non'} · max ${conf.offre.maxPct} % · marge min ${conf.offre.margeMinPct} % · ${conf.offre.dureeH} h` : '');
     res.json(conf);
   }));
   /* une relance ne fait jamais reculer une fiche déjà en « Accord » ou « Réservé » */
@@ -6245,7 +6278,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const nomLieu = slug => ((c.lieux || []).find(l => l.slug === slug) || {}).nom || slug;
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
-      relancesDevisAuto: (await rdaConf()).actif,
+      relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()),
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },

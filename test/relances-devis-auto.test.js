@@ -86,3 +86,79 @@ test('tour : envoie la Relance 1 avec le modèle d’Outils, la note sur le devi
   await store.set('demandes/m1', { id: 'm1', statut: 'devis_envoye', historique: [] });
   assert.equal((await app.locals.tourRelancesDevis(now, { forcer: true })).coupe, true);
 });
+
+/* 🎁 Dernière offre de la Relance 3 (Jean-Luc, 2026-12-18) : chiffres d'essai, les vrais sont dans le back-office */
+const { marge, totaux } = require('../server/devis');
+const CONF = { offre: { maxPct: 30, margeMinPct: 10, minPct: 5, dureeH: 48 } };
+const bySlugO = new Map([['colombo', { slug: 'colombo', rubrique: 'cocktails-buffets' }], ['champagne', { slug: 'champagne', rubrique: 'boissons' }], ['serveur', { slug: 'serveur', rubrique: 'personnel' }], ['lieu-x', { slug: 'lieu-x', rubrique: 'lieux', lieu: true }]]);
+const L = (produit, pu, cout, qte = 10, tva = 10, o = {}) => ({ designation: produit, produit, puCents: pu, coutCents: cout, qte, tva, ...o });
+
+test('dernière offre : remise calculée pour garder la marge minimum, sur nourriture et boissons seulement', () => {
+  /* forte marge : plafond (30 %) */
+  let o = RDA.calculOffre({ lignes: [L('colombo', 2000, 600)] }, { bySlug: bySlugO, conf: CONF, marge });
+  assert.equal(o.pct, 30);
+  assert.equal(o.cents, 6000);
+  /* marge moyenne : arrondie aux 5 % du dessous, marge après remise ≥ 10 % */
+  const dv = { lignes: [L('colombo', 2000, 1700), L('champagne', 3000, 2700, 2, 20), L('serveur', 4188, 3000, 4, 20, { personnel: true }), { designation: 'Livraison', livraison: true, puCents: 5000, coutCents: 2000, qte: 1, tva: 20 }] };
+  o = RDA.calculOffre(dv, { bySlug: bySlugO, conf: CONF, marge });
+  assert.ok(o.pct > 0 && o.pct < 30 && o.pct % 5 === 0, JSON.stringify(o));
+  assert.equal(o.lignes.length, 2, 'une ligne par taux de TVA (10 % et 20 %)');
+  const apres = { ...dv, lignes: [...dv.lignes, ...RDA.lignesOffre(o, 'lundi')] };
+  assert.ok(marge(apres).pct >= 10, 'marge après remise ' + marge(apres).pct);
+  const plus = { ...dv, lignes: [...dv.lignes, ...RDA.lignesOffre({ ...o, pct: o.pct + 5, lignes: o.lignes.map(x => ({ ...x, cents: Math.round(x.cents * (o.pct + 5) / o.pct) })) }, 'lundi')] };
+  assert.ok(marge(plus).pct < 10, '5 % de plus ferait passer sous la marge minimum');
+  assert.equal(totaux(apres).ttcCents, totaux(dv).ttcCents - o.cents);
+  /* jamais de remise sur personnel, livraison, lieu */
+  assert.match(RDA.calculOffre({ lignes: [L('serveur', 4188, 1000, 4, 20, { personnel: true }), L('lieu-x', 100000, 10000, 1, 20)] }, { bySlug: bySlugO, conf: CONF, marge }).raison, /nourriture/);
+  /* marge trop faible */
+  assert.match(RDA.calculOffre({ lignes: [L('colombo', 2000, 1750)] }, { bySlug: bySlugO, conf: CONF, marge }).raison, /marge trop faible/);
+  /* prix d'achat manquant */
+  assert.match(RDA.calculOffre({ lignes: [L('colombo', 2000, null)] }, { bySlug: bySlugO, conf: CONF, marge }).raison, /prix d’achat/);
+  /* réglages vides : pas d'offre */
+  assert.match(RDA.calculOffre({ lignes: [L('colombo', 2000, 600)] }, { bySlug: bySlugO, conf: {}, marge }).raison, /réglages/);
+  assert.match(RDA.calculOffre({ lignes: [L('colombo', 2000, 600)] }, { bySlug: bySlugO, conf: { offre: { ...CONF.offre, actif: false } }, marge }).raison, /coupée/);
+});
+
+test('tour : Relance 3 avec dernière offre, « Refusé » seulement à la fin de l’offre', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rdo-'));
+  const mails = [];
+  const brevo = { live: false, async sendEmail(o) { mails.push(o); return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const store = app.locals.store;
+  const now = Date.now();
+  const p = (await store.list('produits')).map(x => x.data).find(x => x && x.rubrique === 'cocktails-buffets' && x.slug);
+  assert.ok(p, 'un produit traiteur du catalogue');
+  const rel = [1, 2].map(i => ({ at: iso(now - (6 - 2 * i) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
+  const d = { ...base(), token: 'tok9', createdAt: iso(now - 8 * J), updatedAt: iso(now - 3 * J), envoyeLe: iso(now - 8 * J), envois: [{ at: iso(now - 8 * J) }], relances: rel, evenement: { date: jour(now + 20 * J), type: 'Mariage' }, clientNom: 'Marie DUPONT',
+    lignes: [{ designation: p.titre, produit: p.slug, puCents: 2000, coutCents: 600, qte: 50, tva: 10 }] };
+  await store.set('clients/c1', { id: 'c1', ...cl });
+  await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
+  await store.set('devis/d1', d);
+  await store.set('_relancesDevis/reglages', { actif: true, ...CONF });
+  const r = await app.locals.tourRelancesDevis(now, { forcer: true });
+  assert.equal(r.envoyees, 1, JSON.stringify(r));
+  assert.equal(r.liste[0].offre, 30);
+  const m = mails.at(-1);
+  assert.match(m.subject, /Dernière offre : −30 % pendant 48 h/);
+  assert.match(m.html, /−30 % sur la nourriture et les boissons/);
+  assert.match(m.html, /300,00 €/, 'montant de la remise');
+  const d2 = await store.get('devis/d1');
+  assert.equal(d2.offreDerniere.pct, 30);
+  assert.equal(d2.lignes.filter(l => l.derniereOffre).length, 1);
+  assert.equal((await store.get('demandes/m1')).statut, 'relance', 'pas encore « Refusé » pendant l’offre');
+  /* 48 h plus tard, pas signé : remise retirée, « Refusé » */
+  await app.locals.tourRelancesDevis(now + 49 * H, { forcer: true });
+  const d3 = await store.get('devis/d1');
+  assert.equal(d3.lignes.filter(l => l.derniereOffre).length, 0, 'remise retirée');
+  assert.ok(d3.offreDerniere.finie);
+  const dm = await store.get('demandes/m1');
+  assert.equal(dm.statut, 'refuse');
+  assert.match(dm.motifRefus, /3 relances/);
+  /* relance faite à la main avant : pas d'offre */
+  await store.set('devis/d1', { ...d, relances: [rel[0], { ...rel[1], auto: false, par: 'Liam BERNARD' }] });
+  await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
+  const r2 = await app.locals.tourRelancesDevis(now, { forcer: true });
+  assert.equal(r2.liste[0].offre, 0);
+  assert.equal((await store.get('demandes/m1')).statut, 'refuse', 'sans offre : « Refusé » tout de suite');
+});
