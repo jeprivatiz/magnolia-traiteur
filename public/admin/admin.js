@@ -5819,48 +5819,49 @@ function nomPropre(v) {
       default: return [j(Y, M, 1), j(Y, M, D)];
     }
   }
+  /* tout en HT (Jean-Luc, 2026-12-18 : « la TVA, on ne la récupère pas ») */
   /* chiffre d'affaires GÉNÉRÉ par une demande (Jean-Luc, 2026-12-17 : « pas signé, généré ») : un seul montant TTC par demande,
      le même que la case Montant de sa carte : devis signé, sinon envoyé, sinon le plus récent ; sans devis, l'estimation du site */
   const dcpCa = new Map();
   function dcpMontant(d) {
     const dv = demandes.dv || [], cle = d.id + '|' + (d.updatedAt || '') + '|' + dv.length;
     if (dcpCa.has(cle)) return dcpCa.get(cle);
-    let m = { ttc: 0, marge: 0, partiel: false };
+    let m = { ttc: 0, ht: 0, marge: 0, partiel: false };
     try {
       const x = dv.filter(v => v.demandeId === d.id && !v.modele).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       const v = x.find(y => y.statut === 'accepte') || x.find(y => y.statut === 'envoye') || x[0];
       const c = v ? chiffres(v) : (d.lignes || []).length ? chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }) : null;
       /* marge HT (comme partout dans le back-office) ; partielle quand un prix d'achat manque sur une ligne */
-      if (c) m = { ttc: c.ttc || 0, marge: c.marge || 0, partiel: !!(c.ttc && (c.marge == null || (c.manq || []).length)) };
-    } catch { m = { ttc: 0, marge: 0, partiel: false }; }
+      if (c) m = { ttc: c.ttc || 0, ht: c.ht || 0, marge: c.marge || 0, partiel: !!(c.ttc && (c.marge == null || (c.manq || []).length)) };
+    } catch { m = { ttc: 0, ht: 0, marge: 0, partiel: false }; }
     dcpCa.set(cle, m); return m;
   }
   function dcpCalcul(liste, du, au) {
     const L = liste.filter(d => d && d.type !== 'contact' && !d.supprime && (x => x >= du && x <= au)(jourL(d.createdAt)));
     const parS = Object.fromEntries(SRC_OPP.map(([k]) => [k, { n: 0, ca: 0, marge: 0, partiel: false, det: new Map() }]));
     let ca = 0, marge = 0, partiel = false;
-    for (const d of L) { const [k, det] = srcOpp(d), m = dcpMontant(d), S = parS[k]; S.n++; S.ca += m.ttc; S.marge += m.marge; S.partiel = S.partiel || m.partiel; ca += m.ttc; marge += m.marge; partiel = partiel || m.partiel; if (det) S.det.set(det, (S.det.get(det) || 0) + 1); }
+    for (const d of L) { const [k, det] = srcOpp(d), m = dcpMontant(d), S = parS[k]; S.n++; S.ca += m.ht; S.marge += m.marge; S.partiel = S.partiel || m.partiel; ca += m.ht; marge += m.marge; partiel = partiel || m.partiel; if (det) S.det.set(det, (S.det.get(det) || 0) + 1); }
     return { total: L.length, ca, marge, partiel, parS };
   }
   /* deux grandes cases à droite de la Période (Jean-Luc, 2026-12-17) : chiffre d'affaires généré et marge de la période choisie */
   const dcpTot = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const lib = DCP.per === 'perso' ? (du === au ? 'du ' + dateFr(du) : `du ${dateFr(du)} au ${dateFr(au)}`) : ({ aujourdhui: 'd’aujourd’hui', hier: 'd’hier', semaine: 'de la semaine', mois: 'du mois', moisDernier: 'du mois dernier', moisAvant: 'du mois d’avant', annee: 'de l’année' }[DCP.per] || 'du mois');
-    return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} TTC</b><small>${r.total} demande${r.total > 1 ? 's' : ''}, signé ou non</small></div>
+    return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} HT</b><small>${r.total} demande${r.total > 1 ? 's' : ''}, signé ou non</small></div>
       <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
   };
   const dcpHtml = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
     const tuile = ([k, nom, ico]) => { const s = r.parS[k], det = [...s.det].sort((a, b) => b[1] - a[1]);
-      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant TTC par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} TTC</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}</small>${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
-    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} TTC</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
+      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant HT par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} HT</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}</small>${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
+    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} HT</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
   };
   const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span><div class="dcp-tots" data-dcptot>${dcpTot(liste)}</div></div>
       <div data-dcpres>${dcpHtml(liste)}</div>
-      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant TTC par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></section>`;
+      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant hors taxes par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></section>`;
   const dcpBrancher = liste => {
     const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); const t = $('[data-dcptot]'); if (t) t.innerHTML = dcpTot(liste); };
     const choisir = k => { demandes.src = demandes.src === k ? '' : k; demandes.srcVoir = !!demandes.src; DSEL.clear(); render(); };
@@ -6353,10 +6354,20 @@ function nomPropre(v) {
     const base = all.filter(o => mine(o) && inP(o));
     const sum = (l, f) => l.reduce((a, o) => a + (f(o) || 0), 0);
     const signes = base.filter(o => ['acc', 'ok'].includes(o.cat)), perdus = base.filter(o => o.cat === 'ko');
-    const kpis = [[base.filter(o => !['ok', 'ko'].includes(o.cat)).length, 'opportunités en cours'], [base.filter(o => ['sent', 'late'].includes(o.cat)).length, 'en attente de réponse'],
-      [base.filter(o => o.late).length, 'à relancer ou à traiter'], [euros(sum(signes, o => o.montant)), 'chiffre d’affaires signé (TTC)'],
-      [signes.length + perdus.length ? Math.round(signes.length / (signes.length + perdus.length) * 100) + ' %' : '—', 'opportunités gagnées']];
-    const inF = (o, k) => !mine(o) || !inP(o) ? false : k === 'all' ? !['ok', 'ko'].includes(o.cat) : k === 'sent' ? ['sent', 'late'].includes(o.cat) : o.cat === k;
+    /* pavés du haut avec montant total HT et marge HT (Jean-Luc, 2026-12-18 : « on est là surtout pour gagner de l'argent »),
+       un montant par opportunité = celui de la case Montant de sa carte (devis signé > envoyé > plus récent, sinon estimation du site) */
+    const oppCh = o => { if (o._ch === undefined) { try { o._ch = o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }); } catch { o._ch = null; } } return o._ch; };
+    const somme = l => l.reduce((a, o) => { const c = oppCh(o); if (c && c.ttc) { a.ht += c.ht || 0; a.marge += c.marge || 0; a.partiel = a.partiel || c.marge == null || (c.manq || []).length > 0; } return a; }, { ht: 0, marge: 0, partiel: false });
+    const kmt = (l, lib = 'Montant total') => { const t = somme(l); return `<div class="qk-m"><small>${lib}</small><strong>${eurosRond(t.ht)} HT</strong></div><div class="qk-m qk-mg" title="Marge hors taxes (prix de vente HT − prix d’achat HT)${t.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}"><small>Marge</small><strong>${eurosRond(t.marge)} HT${t.partiel ? ' *' : ''}</strong></div>`; };
+    const enCours = base.filter(o => !['ok', 'ko'].includes(o.cat)), attente = base.filter(o => ['sent', 'late'].includes(o.cat)), aRelancer = base.filter(o => o.late);
+    /* chaque pavé est cliquable et montre ses opportunités en dessous (Jean-Luc, 2026-12-18) : 5e élément = filtre de la liste */
+    const kpis = [[enCours.length, 'opportunités en cours', kmt(enCours), 'all'], [attente.length, 'en attente de réponse', kmt(attente), 'sent'],
+      [aRelancer.length, 'à relancer ou à traiter', kmt(aRelancer), 'rel'],
+      [eurosRond(somme(signes).ht) + ' HT', 'chiffre d’affaires signé', `<div class="qk-m qk-mg"><small>Marge</small><strong>${eurosRond(somme(signes).marge)} HT${somme(signes).partiel ? ' *' : ''}</strong></div><div class="qk-x">${signes.length} opportunité${signes.length > 1 ? 's' : ''} signée${signes.length > 1 ? 's' : ''}</div>`, 'sig'],
+      [base.length ? Math.round(signes.length / base.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''} sur <b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''} (toutes, avec ou sans réponse), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
+    const inF = (o, k) => !mine(o) || !inP(o) ? false : k === 'all' ? !['ok', 'ko'].includes(o.cat) : k === 'sent' ? ['sent', 'late'].includes(o.cat)
+      : k === 'rel' ? !!o.late : k === 'sig' ? ['acc', 'ok'].includes(o.cat) : o.cat === k;
+    const VUE_PAVE = { rel: '⚠ À relancer ou à traiter', sig: '💶 Opportunités signées' };
     const cnt = k => all.filter(o => inF(o, k)).length;
     const hay = o => rechNorm([o.d.contact?.nom, o.d.contact?.societe, o.d.contact?.email, o.d.contact?.tel, o.d.ref, o.d.evenement?.type, o.d.evenement?.ville, ...o.dv.map(x => x.numero)].join(' '));
     const S = rechNorm(SV.s.trim());
@@ -6365,15 +6376,15 @@ function nomPropre(v) {
     const list = (voirArch ? archL.filter(o => mine(o)) : all.filter(o => inF(o, SV.f) && motifOk(o))).filter(o => !S || S.split(/\s+/).every(w => hay(o).includes(w)))
       .sort((x, y) => String(y.tri).localeCompare(String(x.tri)));
     const owners = commerciaux();
-    const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch;
+    const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch || !!VUE_PAVE[SV.f];
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
     const nSel = SV.sel.size;
     box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
       <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
-      <div class="kpis qk">${kpis.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-      <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${SV.f === 'ok' ? 'Opportunités réservées' : voirArch ? '📦 Opportunités archivées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
+      <div class="kpis qk qk-ht">${kpis.map(([v, l, plus, f]) => { const on = SV.f === f && f !== 'all'; return `<button type="button" class="qk-b${on ? ' on' : ''}" data-qf="${on ? 'all' : f}" title="${on ? 'Revenir aux opportunités en cours' : 'Voir ces opportunités dans la liste en dessous'}"><b>${esc(v)}</b><span>${esc(l)}</span>${plus || ''}<em class="qk-voir">${on ? '✕ Revenir à la liste' : 'Voir la liste ›'}</em></button>`; }).join('')}</div>
+      <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${VUE_PAVE[SV.f] ? esc(VUE_PAVE[SV.f]) + ` <b>${cnt(SV.f)}</b>` : SV.f === 'ok' ? 'Opportunités réservées' : voirArch ? '📦 Opportunités archivées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
         : [['all', 'En cours'], ['late', '⚠ À relancer'], ['sent', 'Envoyées'], ['disc', '💬 En discussion'], ['acc', 'Attente d’acompte'], ['draft', 'Devis à envoyer']].map(([k, l]) => `<button type="button" class="qs-chip${SV.f === k ? ' on' : ''}${k === 'late' && cnt('late') ? ' hot' : ''}" data-qf="${k}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')
           + `<span class="qs-sp"></span><button type="button" class="qs-arch ok" data-qf="ok">Voir les opportunités réservées <b>${cnt('ok')}</b>${(cache.alertesP || []).length ? ` <span class="ap-compte" title="Événement dans 20 jours ou moins, pas entièrement payé">⚠ ${cache.alertesP.length} à encaisser</span>` : ''}</button><button type="button" class="qs-arch ko" data-qf="ko">Voir les opportunités refusées <b>${cnt('ko')}</b></button><button type="button" class="qs-arch ar" data-qf="arch" title="Fiches archivées : cachées de la liste, jamais effacées">📦 Voir les archivées <b>${archL.filter(o => mine(o)).length}</b></button>`}</div>
         <input class="qs-search" type="search" data-qs placeholder="🔍 Rechercher : nom, société, n° de devis…" aria-label="Rechercher un client" value="${esc(SV.s)}"></div>
@@ -6700,7 +6711,7 @@ function nomPropre(v) {
       const t = e.target.closest('button,a'); const o = id => (cache.opps || []).find(x => x.d.id === id);
       if (t?.dataset.qp != null) { SV.p = t.dataset.qp; return suiviDessin(); }
       if (t?.dataset.qo != null) { SV.o = t.dataset.qo; mem.set('mg_commercial', SV.o); return suiviDessin(); }
-      if (t?.dataset.qf) { SV.f = t.dataset.qf; SV.sel.clear(); return suiviDessin(); }
+      if (t?.dataset.qf) { SV.f = t.dataset.qf; SV.sel.clear(); suiviDessin(); if (t.classList.contains('qk-b')) $('.qs-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (t?.dataset.qselnone != null) { SV.sel.clear(); return suiviDessin(); }
       if (t?.dataset.qarchive != null) {
         const ids = [...SV.sel], oui = t.dataset.qarchive === '1'; if (!ids.length) return;
