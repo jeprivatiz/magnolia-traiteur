@@ -3332,3 +3332,8 @@ html.cons-ouvert { overflow: hidden; }
 .bon-photo { margin: 0 0 -46px; border-radius: 22px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, .12); }
 .bon-photo img { display: block; width: 100%; height: auto; aspect-ratio: 20 / 9; object-fit: cover; }
 .bon-photo + .bon-carte { margin: 0 18px; }
+
+/* paiement en plusieurs fois sans frais (Klarna), offre de relance */
+.p4x{border:2px solid #c9a227;background:#fffaf0;border-radius:14px;padding:14px 18px;margin:0 0 18px}
+.p4x .p4x-t{font-weight:700;color:#1d3b2f;font-size:1.08em;margin:0 0 6px}
+.p4x p{margin:6px 0}

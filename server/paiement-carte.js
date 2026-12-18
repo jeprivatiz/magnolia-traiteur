@@ -9,7 +9,7 @@
 const { esc, euros } = require('./util');
 
 let CLE = '', SITE = '';
-const configurer = ({ cle = '', site = '' } = {}) => { CLE = /^(sk|rk)_(live|test)_[A-Za-z0-9]+$/.test(String(cle).trim()) ? String(cle).trim() : ''; SITE = String(site || '').replace(/\/$/, ''); };
+const configurer = ({ cle = '', site = '' } = {}) => { CLE = /^(sk|rk)_(live|test)_[A-Za-z0-9]+$/.test(String(cle).trim()) ? String(cle).trim() : ''; SITE = String(site || '').replace(/\/$/, ''); klarnaCache = { t: 0, v: null }; };
 const site = () => SITE;
 const actif = () => !!CLE;
 
@@ -64,19 +64,35 @@ async function stripe(chemin, { method = 'GET', body, fetchImpl = fetch } = {}) 
 }
 
 /* page de paiement Stripe au montant exact */
-async function creerSession({ montantCents, nom, ref, email, type, id, retour, annuler, fetchImpl }) {
+async function creerSession({ montantCents, nom, ref, email, type, id, retour, annuler, fetchImpl, klarna = false }) {
   return stripe('checkout/sessions', {
     method: 'POST', fetchImpl,
     body: {
-      mode: 'payment', locale: 'fr', client_reference_id: refPropre(ref), customer_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '') ? email : '',
+      mode: 'payment', ...(klarna ? { payment_method_types: { 0: 'klarna' } } : {}), locale: 'fr', client_reference_id: refPropre(ref), customer_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '') ? email : '',
       line_items: { 0: { quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(montantCents), product_data: { name: String(nom || ('Magnolia Traiteur ' + ref)).slice(0, 250) } } } },
       payment_intent_data: { description: String(nom || ref).slice(0, 250), metadata: { type, id, numero: ref } },
-      metadata: { type, id, numero: ref },
+      metadata: { type, id, numero: ref, ...(klarna ? { mode: 'klarna' } : {}) },
       success_url: retour, cancel_url: annuler,
     },
   });
 }
+/* Klarna activé dans Stripe ? (paiement en plusieurs fois, server/paiement-4fois.js) : true / false / null (inconnu), gardé 1 h */
+let klarnaCache = { t: 0, v: null };
+async function klarnaDispo({ fetchImpl, now = Date.now() } = {}) {
+  if (!CLE) return false;
+  if (now - klarnaCache.t < 36e5) return klarnaCache.v;
+  let v = null;
+  try {
+    const j = await stripe('payment_method_configurations?limit=20', { fetchImpl });
+    const confs = (j.data || []).filter(x => x && x.active !== false);
+    const c = confs.find(x => x.is_default) || confs[0];
+    if (c && c.klarna) v = !!c.klarna.available;
+  } catch { v = null; } /* clé restreinte sans ce droit : on ne sait pas */
+  klarnaCache = { t: now, v };
+  return v;
+}
+const oublierKlarna = () => { klarnaCache = { t: 0, v: null }; };
 const lireSession = (sid, o = {}) => stripe('checkout/sessions/' + encodeURIComponent(sid), o);
 const sessionValide = sid => /^cs_(live|test)_[A-Za-z0-9]+$/.test(String(sid || ''));
 
-module.exports = { configurer, actif, site, lienPrerempli, lien, rappelMontant, texteMontant, creerSession, lireSession, sessionValide, refPropre };
+module.exports = { configurer, actif, site, lienPrerempli, lien, rappelMontant, texteMontant, creerSession, lireSession, sessionValide, refPropre, klarnaDispo, oublierKlarna };

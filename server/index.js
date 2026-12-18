@@ -42,6 +42,7 @@ const { lignesVendues, estLivraison, verrouLivraison, verrouPersonnel, marquerPe
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
+const P4 = require('./paiement-4fois');
 const SL = require('./stock-lien');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve, qteUnite } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
@@ -2210,7 +2211,8 @@ async function createApp(opts = {}) {
     if (!d || d.statut === 'brouillon') return next();
     const c = await cat.get();
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
-    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1' }));
+    const resteCents = P4.valable(d) && d.statut === 'accepte' ? await resteDevis(d) : null;
+    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1', klarnaKo: req.query.klarna === '0', resteCents }));
   }));
   /* lien « 👥 Envoyer à une autre personne » (commercial, collègue, partenaire) : la page du client en lecture seule, même pour un brouillon,
      sans marquer le devis « vu par le client » (Jean-Luc 2026-12-18). Clé propre au devis, différente du lien du client. */
@@ -2394,15 +2396,28 @@ async function createApp(opts = {}) {
     const client = type === 'devis' ? await store.get('clients/' + doc.clientId) : doc.client;
     const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
     if (!PC.actif()) return res.redirect(303, secours);
-    const montantCents = await montantCarte(type, doc);
+    /* paiement en plusieurs fois sans frais (Klarna) : seulement sur un devis signé pendant l'offre, pour tout ce qui reste à régler */
+    const klarna = type === 'devis' && req.query.mode === 'klarna' && P4.valable(doc) && doc.statut === 'accepte';
+    const montantCents = klarna ? await resteDevis(doc) : await montantCarte(type, doc);
     if (!(montantCents > 0)) return res.redirect(303, page + '?paye=1#bon');
+    if (klarna && montantCents > P4.KLARNA_MAX_CENTS) return res.redirect(303, page + '#bon');
     try {
-      const sess = await PC.creerSession({ montantCents, ref: doc.numero, email: client?.email, type, id: doc.id,
+      const sess = await PC.creerSession({ klarna, montantCents, ref: doc.numero, email: client?.email, type, id: doc.id,
         nom: `${type === 'facture' ? 'Facture' : doc.commandeDirecte ? 'Commande' : 'Devis'} ${doc.numero} · Magnolia Traiteur`,
         retour: `${SITE}/payer/retour?session_id={CHECKOUT_SESSION_ID}`, annuler: `${SITE}${page}#bon` });
       res.redirect(303, sess.url);
-    } catch (e) { log.error?.('[stripe]', e.message); res.redirect(303, secours); }
+    } catch (e) {
+      log.error?.('[stripe]' + (klarna ? ' klarna' : ''), e.message);
+      if (klarna) { alerterEquipe(`⚠ Paiement en plusieurs fois refusé par Stripe · ${doc.numero}`, `<p>Le client a voulu payer <b>${esc(doc.numero)}</b> en plusieurs fois sans frais, mais Stripe a refusé : ${esc(e.message)}</p><p>Vérifiez que Klarna est activé dans Stripe › Paramètres › Moyens de paiement, puis rappelez le client.</p>`, `Magnolia : paiement en plusieurs fois refuse par Stripe (${doc.numero}).`).catch(() => {}); return res.redirect(303, page + '?klarna=0#bon'); }
+      res.redirect(303, secours);
+    }
   }));
+  /* tout ce qui reste à régler sur un devis (déjà réglé déduit) */
+  async function resteDevis(d) {
+    if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
+    const deja = (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
+    return Math.max(0, totaux(d).ttcCents - deja);
+  }
   /* enregistre un paiement Stripe une seule fois (retour du client ET webhook peuvent arriver ensemble) */
   let stripeFile = Promise.resolve();
   const paiementStripe = sess => (stripeFile = stripeFile.catch(() => {}).then(() => paiementStripe0(sess)));
@@ -2411,7 +2426,7 @@ async function createApp(opts = {}) {
     const deja = await store.get('_stripe/' + sess.id); if (deja) return deja;
     const { type, id } = sess.metadata || {}, cents = Math.round(+sess.amount_total || 0);
     if (!['devis', 'facture'].includes(type) || !id || !(cents > 0)) return null;
-    const now = new Date().toISOString(), note = 'Stripe ' + (sess.payment_intent || sess.id);
+    const now = new Date().toISOString(), note = (sess.metadata?.mode === 'klarna' ? 'Klarna · plusieurs fois sans frais · ' : '') + 'Stripe ' + (sess.payment_intent || sess.id);
     let numero = '', page = '';
     if (type === 'devis') {
       let d = await store.get('devis/' + id); if (!d) return null;
@@ -2427,7 +2442,8 @@ async function createApp(opts = {}) {
     }
     const trace = { at: now, type, id, numero, cents, page };
     await store.set('_stripe/' + sess.id, trace);
-    alerterEquipe(`💳 Paiement par carte reçu : ${euros(cents)} · ${numero}`, `<p>Le client vient de régler <b>${euros(cents)}</b> par carte en ligne pour <b>${esc(numero)}</b>. Le règlement est enregistré automatiquement.</p><p><a href="${SITE}${page}">Voir le document</a></p>`, `Magnolia : paiement par carte recu ${euros(cents)} (${numero}).`).catch(e => log.error?.('[stripe alerte]', e.message));
+    const k4 = sess.metadata?.mode === 'klarna';
+    alerterEquipe(`💳 Paiement ${k4 ? 'en plusieurs fois (Klarna)' : 'par carte'} reçu : ${euros(cents)} · ${numero}`, `<p>Le client vient de régler <b>${euros(cents)}</b> ${k4 ? 'en plusieurs fois sans frais avec Klarna (Magnolia est payé en une fois)' : 'par carte en ligne'} pour <b>${esc(numero)}</b>. Le règlement est enregistré automatiquement.</p><p><a href="${SITE}${page}">Voir le document</a></p>`, `Magnolia : paiement par carte recu ${euros(cents)} (${numero}).`).catch(e => log.error?.('[stripe alerte]', e.message));
     return trace;
   }
   app.get('/payer/retour', wrap(async (req, res) => {
@@ -5194,6 +5210,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
       fin.push(d.numero);
     }
+    /* paiement en plusieurs fois proposé avec la dernière relance (sans remise) : « Refusé » à la fin de l'offre si pas signé */
+    for (const d of (await store.list('devis')).map(x => x.data).filter(x => x?.offre4x?.derniere && !x.offre4x.finie && !x.offreDerniere)) {
+      if (Date.parse(d.offre4x.jusqua) > now) continue;
+      const at = new Date(now).toISOString(), signe = d.statut === 'accepte';
+      await store.set('devis/' + d.id, { ...d, offre4x: { ...d.offre4x, finie: at } });
+      if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
+      fin.push(d.numero);
+    }
     if (fin.length) log.log?.(`[dernière offre] terminée : ${fin.join(', ')}`);
     return fin;
   }
@@ -5231,29 +5255,46 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
         texte = parts.join('\n\n');
         sujet = `Dernière offre : −${of.pct} % pendant ${of.dureeH} h · ` + sujet;
       }
+      /* paiement en plusieurs fois sans frais (Klarna), proposé en promotion avec la relance choisie (server/paiement-4fois.js) */
+      const p4 = P4.conf(conf).actif && ex.etape + 1 === P4.conf(conf).etape
+        ? P4.aProposer(d, { cl, conf, etape: ex.etape, ttcCents: totaux(dOffre).ttcCents, stripe: PC.actif(), klarna: PC.actif() ? await PC.klarnaDispo() : false })
+        : { raison: 'pas la relance choisie' };
+      const jusqua4 = p4.ok ? new Date(now + p4.dureeH * 36e5).toISOString() : '';
+      if (p4.ok) {
+        const parts = texte.split(/\n{2,}/);
+        parts.splice(Math.max(1, parts.length - 1), 0, P4.paragraphe(jusquaFr(jusqua4)));
+        texte = parts.join('\n\n');
+        if (!of.pct) sujet = 'Payez en plusieurs fois sans frais · ' + sujet;
+      }
       const sig = (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || (typeof dm?.commercial === 'string' ? dm.commercial : dm?.commercial?.nom) || undefined;
       const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }).catch(e => ({ error: e.message }));
       if (r?.error) { log.warn?.(`[relance auto devis] ${d.numero} : ${r.error}`); continue; }
       const d2 = await store.get('devis/' + d.id);
-      const base2 = of.pct ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { pct: of.pct, cents: of.cents, at, jusqua } } : d2;
-      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + (of.pct ? ` + dernière offre −${of.pct} %` : ''), canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
+      const base1 = of.pct ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { pct: of.pct, cents: of.cents, at, jusqua } } : d2;
+      const base2 = p4.ok ? { ...base1, offre4x: { at, jusqua: jusqua4, ...(derniere ? { derniere: true } : {}) } } : base1;
+      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + (of.pct ? ` + dernière offre −${of.pct} %` : '') + (p4.ok ? ' + paiement en plusieurs fois' : ''), canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
       if (dm) {
         await relanceStatut(dm.id, 'IA (relance automatique)');
         /* dernière relance sans offre : « Refusé » tout de suite, comme à la main ; avec offre : à la fin des 72 h (finOffres) */
-        if (derniere && !of.pct) await refuserSansReponse(dm.id, at);
+        if (derniere && !of.pct && !p4.ok) await refuserSansReponse(dm.id, at);
       }
       audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (of.pct ? ` + dernière offre −${of.pct} % (${of.raison || 'ok'})` : derniere ? ` (sans offre : ${of.raison})` : ''));
-      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, sansOffre: derniere && !of.pct ? of.raison : undefined });
+      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, quatreFois: !!p4.ok, sansOffre: derniere && !of.pct ? of.raison : undefined });
     }
     if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele + (x.offre ? ` −${x.offre} %` : '')).join(', ')}`);
     return { envoyees: out.length, liste: out, finies };
   }
   app.locals.tourRelancesDevis = tourRelancesDevis;
-  A.get('/relances-devis-auto', peut('outils'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await rdaConf())));
+  A.get('/relances-devis-auto', peut('outils'), wrap(async (req, res) => {
+    if (req.query.klarna === 'verifier') PC.oublierKlarna();
+    res.set('Cache-Control', 'no-store').json({ ...(await rdaConf()), stripe: PC.actif(), klarna: PC.actif() ? await PC.klarnaDispo() : false });
+  }));
   A.put('/relances-devis-auto', sameSite, json, peut('outils'), wrap(async (req, res) => {
     const b = req.body || {}, avant = await rdaConf(), n = v => (v === '' || v == null || isNaN(+v) ? null : Math.max(0, Math.min(100, +v)));
     const offre = b.offre ? { actif: b.offre.actif !== false, maxPct: n(b.offre.maxPct), margeMinPct: n(b.offre.margeMinPct), minPct: n(b.offre.minPct) ?? 5, dureeH: b.offre.dureeH === '' || b.offre.dureeH == null ? null : Math.max(1, Math.min(720, +b.offre.dureeH || 0)) || null } : avant.offre;
-    const conf = { ...avant, ...('actif' in b ? { actif: !!b.actif } : {}), ...(offre ? { offre } : {}), modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
+    const quatreFois = b.quatreFois ? P4.nettoyer(b.quatreFois) : avant.quatreFois;
+    if (quatreFois?.actif && quatreFois.dureeH == null) return res.status(400).json({ error: 'Indiquez la durée de l’offre (en heures) avant de la mettre en marche.' });
+    const conf = { ...avant, ...('actif' in b ? { actif: !!b.actif } : {}), ...(offre ? { offre } : {}), ...(quatreFois ? { quatreFois } : {}), modifiePar: req.ctx.name || '', modifieLe: new Date().toISOString() };
     await store.set('_relancesDevis/reglages', conf);
     audit(req.ctx, conf.actif ? 'relances auto des devis : en marche' : 'relances auto des devis : arrêtées', '_relancesDevis/reglages', conf.offre ? `dernière offre ${conf.offre.actif ? 'oui' : 'non'} · max ${conf.offre.maxPct} % · marge min ${conf.offre.margeMinPct} % · ${conf.offre.dureeH} h` : '');
     res.json(conf);
@@ -6278,7 +6319,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const nomLieu = slug => ((c.lieux || []).find(l => l.slug === slug) || {}).nom || slug;
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
-      relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()),
+      relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
