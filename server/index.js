@@ -5024,6 +5024,17 @@ ${texteAppel}`;
     return noms.map(n => String(n || '').trim()).find(ok) || '';
   }
   const varsRelance = (d, cl, autres = []) => { const nom = nomRelance(cl?.email, ...autres, cl?.nom, d.clientNom); return { prenom: nom.split(' ')[0], nom, numero: d.numero, evenement: String(d.evenement?.type || 'événement').toLowerCase(), date: dateFr(d.evenement?.date), lien: `${SITE}/devis/${d.token}`, montant: euros(totaux(d).ttcCents) }; };
+  /* 👁 Aperçu d'un modèle d'e-mail / de relance (Jean-Luc, 2026-12-18) : Outils › Modèles, bouton à droite de Supprimer.
+     Le texte tapé (même pas encore enregistré) est rempli avec un client d'exemple et habillé avec le MÊME html que l'envoi. */
+  const VARS_EXEMPLE = () => { const j = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); return { prenom: 'Marie', nom: 'Marie DUPONT', numero: 'D-2026-0123', evenement: 'anniversaire', date: dateFr(j), invites: '50', lien: SITE + '/devis/exemple', montant: '1 250,00 €' }; };
+  A.post('/modeles/apercu', sameSite, json, peut('outils'), wrap(async (req, res) => {
+    const vars = VARS_EXEMPLE(), canal = req.body?.canal === 'sms' ? 'sms' : 'email';
+    const texte = remplirR(s(req.body?.texte, 5000), vars), sujet = remplirR(s(req.body?.sujet, 200), vars);
+    if (canal === 'sms') return res.json({ canal, texte });
+    const R = (await cat.get()).reglages || {};
+    const lien = /\{lien\}/.test(String(req.body?.texte || '')) ? vars.lien : '';
+    res.json({ canal, sujet, html: await signer(MRL.emailHtml({ texte, R, siteUrl: SITE, lien }), { signature: req.ctx }) });
+  }));
   /* cadre « Relancer » du Suivi client : les modèles de relance déjà remplis pour ce devis (nom du client, lien, date…) */
   A.get('/actions/relance-modeles/:id', wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);

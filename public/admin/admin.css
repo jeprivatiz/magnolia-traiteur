@@ -6904,3 +6904,11 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .eq-bulles .eq-modif .eq-fiche label:last-child { grid-column: 1 / -1; }
 .eq-bulles .eq-act { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ligne); flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .eq-liste.eq-bulles { grid-template-columns: 1fr; padding: 10px; gap: 10px; } .eq-bulles .eq-modif .eq-fiche { grid-template-columns: 1fr; } }
+
+/* 👁 aperçu d'un modèle d'e-mail / SMS (Outils › Modèles, Jean-Luc 2026-12-18) */
+.mod-ap .mod-objet { margin: 0 0 8px; padding: 8px 12px; background: #fff; border: 1px solid #e6dcc6; border-radius: 8px; }
+.mod-ap .mod-objet span { color: #6b6f68; }
+.mod-sms { max-width: 360px; margin: 8px auto 14px; padding: 18px 14px; background: #f2f2f7; border-radius: 22px; border: 1px solid #ddd; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+.mod-sms-de { text-align: center; font-size: 12px; color: #8e8e93; margin-bottom: 10px; }
+.mod-sms-bulle { background: #e5e5ea; color: #000; padding: 10px 13px; border-radius: 18px 18px 18px 4px; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.35; }
+.mod-sms small { display: block; text-align: right; color: #8e8e93; margin-top: 6px; }
