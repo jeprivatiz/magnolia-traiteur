@@ -307,6 +307,19 @@ async function createApp(opts = {}) {
     await store.set('_migr/accuseStandard1', { at: new Date().toISOString(), n });
     if (n) log.log?.(`[migr] accusé de réception Standard réécrit sur ${n} modèle(s)`);
   }
+  /* une seule fois (Jean-Luc, 2026-12-18) : Romain peut créer des produits et changer les prix, à l'essai ; tout est noté dans
+     Équipe & activité › « 🏷 Modification prix et produit » (server/journal-produits.js). Les cases se décochent dans Comptes & droits. */
+  if (!(await store.get('_migr/romainPrixProduits1'))) {
+    let n = 0;
+    for (const { id, data: u } of await store.list('_users')) {
+      if (!u || u.disabled || !/^romain\b/i.test(String(u.prenom || u.name || '').trim())) continue;
+      const d = DR.droitsDe(u); if (d.admin || (d.produits && d.prix)) continue;
+      const nd = DR.nettoyer({ ...d, produits: true, prix: true });
+      await store.set('_users/' + id, { ...u, droits: nd, role: DR.roleDe(nd) }); n++;
+    }
+    await store.set('_migr/romainPrixProduits1', { at: new Date().toISOString(), n });
+    if (n) log.log?.(`[migr] droits produits + prix donnés à Romain (${n} compte)`);
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -1473,6 +1486,8 @@ async function createApp(opts = {}) {
 
   /* ---------- journal d'activité chaîné (toute modification se voit) ---------- */
   let auditQueue = Promise.resolve();
+  /* « 🏷 Modification prix et produit » (Jean-Luc, 2026-12-18) : chaque création de fiche et chaque prix changé, par qui, quand (server/journal-produits.js) */
+  const JPROD = require('./journal-produits').createJournal(store, { log });
   function audit(ctx, op, p, resume = '') {
     if (ctx && typeof ctx === 'object') ctx._note = true; /* la requête a déjà sa ligne : le filet ci-dessous n'en ajoute pas */
     auditQueue = auditQueue.then(async () => {
@@ -3320,6 +3335,7 @@ ${texteAppel}`;
       const p = await store.get('produits/' + id);
       if (!p) continue;
       fiches.push({ id, data: p });
+      JPROD.noter(req.ctx, id, p, null, { type: 'suppression' });
       await store.set('_produitsSupprimes/' + id, { id, at, par, lot, titre: p.titre || '' });
       produitsSupprimes.add(id);
       await store.delete('produits/' + id);
@@ -3708,7 +3724,7 @@ ${texteAppel}`;
       if (cl && !SRC.canalClient(cl)) await store.set('clients/' + data.clientId, { ...cl, canal: data.canal });
     }
     if (['produits', 'rubriques', 'lieux', 'avis', 'pages'].includes(coll)) cat.invalidate();
-    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); JPROD.noter(req.ctx, id, before, data); }
     /* vin de La cave (Brouilly, Jarras, Pink Flamingo) qui reçoit son prix : repris aussitôt dans les boissons des plateaux repas */
     if (coll === 'produits' && data.rubrique === 'boissons' && data.prixCents > 0) { await require('./plateaux-repas').vinsPlateaux(store); cat.invalidate(); }
     /* fiche client corrigée (nom, société, e-mail, téléphone) : on reporte sur ses demandes, pour que le Suivi client affiche la même chose */
@@ -3739,7 +3755,7 @@ ${texteAppel}`;
     if (coll === 'produits') SEO.remplirProduit(data); if (coll === 'rubriques') SEO.remplirRubrique(data);
     await store.set(coll + '/' + id, data);
     cat.invalidate();
-    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); JPROD.noter(req.ctx, id, null, data, { type: 'creation' }); }
     audit(req.ctx, 'création', coll + '/' + id, data.titre || data.nom || '');
     res.json({ ok: true, id });
   }));
@@ -3776,6 +3792,17 @@ ${texteAppel}`;
     if (coll === 'demandes') return [d.ref, d.contact?.nom, d.evenement?.type, d.evenement?.date ? dateFr(d.evenement.date) : '', d.evenement?.invites ? d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · ');
     return d.nom || d.titre || d.raisonSociale || d.email || '';
   };
+  /* « 🏷 Modification prix et produit » (Équipe & activité, Administrateur seulement) */
+  A.get('/actions/journal-produits', peut('admin'), wrap(async (req, res) => {
+    const q = req.query || {}, jour = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) ? String(v) : '');
+    await JPROD.attendre();
+    res.set('Cache-Control', 'no-store').json(await JPROD.lignes({ du: jour(q.du), au: jour(q.au), par: String(q.par || '').slice(0, 120) }, await cat.get()));
+  }));
+  A.post('/actions/journal-produits/verifier', sameSite, json, peut('admin'), wrap(async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(String).filter(x => /^[A-Za-z0-9_]{1,60}$/.test(x)).slice(0, 2000);
+    let n = 0; for (const id of ids) if (await JPROD.verifier(id, req.ctx, req.body?.oui !== false)) n++;
+    res.json({ ok: true, n });
+  }));
   A.get('/actions/supprimes', wrap(async (req, res) => {
     if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
     const out = [];
@@ -6247,8 +6274,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
      Le pourcentage est tapé dans le back-office : il n'est jamais écrit dans le code. Prix de vente inchangés. */
   /* prix d'achat manquant tapé depuis le point d'exclamation rouge de la marge (server/achat-manquant.js) */
   A.post('/actions/achat-manquant', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const pid = /^[A-Za-z0-9_-]{1,120}$/.test(String(req.body?.produit || '')) ? String(req.body.produit) : '';
+    const avantAch = pid ? await store.get('produits/' + pid) : null;
     const r = await require('./achat-manquant').appliquer(store, req.body || {});
     if (r.error) return res.status(400).json({ error: r.error });
+    if (avantAch) JPROD.noter(req.ctx, pid, avantAch, await store.get('produits/' + pid), { origine: 'point rouge de la marge' });
     cat.invalidate(); audit(req.ctx, 'prix d’achat saisi depuis la marge', 'produits', String(req.body?.nom || '').slice(0, 80) + ' · ' + String(req.body?.achatHt || '') + ' € HT');
     res.json(r);
   }));

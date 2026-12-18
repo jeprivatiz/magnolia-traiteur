@@ -6815,3 +6815,36 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 
 /* type d’événement aussi gros que le nom du client (Jean-Luc, 2026-12-18) */
 .qs-evt .qs-li.qs-ty{font-size:16px;font-weight:700;line-height:1.25;color:var(--bo-ink)}
+
+/* « 🏷 Modification prix et produit » (Équipe & activité, Jean-Luc 2026-12-18) : une carte par produit touché, cases qui s'enroulent selon la largeur */
+.jp-f { gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0 12px; }
+.jp-f > label:not(.chk) { display: flex; flex-direction: column; font-size: 13px; gap: 3px; }
+.jp-f select, .jp-f input[type=date] { width: auto; min-width: 150px; }
+.jp-rapide { display: flex; gap: 6px; flex-wrap: wrap; }
+.jp-seuil span { display: flex; align-items: center; gap: 4px; } .jp-seuil input { width: 60px; }
+.jp-stats { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #f6f1e8; border: 1px solid #e3d7bf; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; }
+.jp-stats .err b { color: #b3261e; }
+.jp-t, .jp-t tbody { display: block; width: 100%; } .jp-t thead { display: none; }
+.jp-t tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; background: #fff; border: 1px solid #e3d7bf; border-radius: 12px; margin: 0 0 12px; padding: 12px 14px; }
+.jp-t td { display: block; border: 0; padding: 0; vertical-align: top; font-size: 14px; min-width: 0; }
+.jp-t td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #8a7a5c; margin-bottom: 3px; }
+.jp-vuc { display: inline-block; margin-top: 6px; }
+.jp-av { white-space: nowrap; }
+.jp-t td.jp-pr { grid-column: span 2; }
+@media (max-width: 520px) { .jp-t td.jp-pr { grid-column: auto; } }
+.jp-t tr.jp-pb:not(.jp-vu) { border-left: 5px solid #c0392b; }
+.jp-t tr.jp-vu { background: #f4f8f4; border-color: #cfe3d3; }
+.jp-ck label { white-space: nowrap; font-weight: 600; }
+.jp-prod { display: flex; gap: 10px; align-items: flex-start; }
+.jp-prod img, .jp-noph { width: 58px; height: 58px; border-radius: 8px; object-fit: cover; flex: none; }
+.jp-noph { display: grid; place-items: center; background: #fdecea; border: 1px dashed #c0392b; font-size: 22px; }
+.jp-prix { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.jp-prix > li > small { display: block; color: #6d6456; }
+.jp-av.jp-up { color: #1f6b3a; } .jp-av.jp-down { color: #b3261e; }
+.jp-nv { font-style: normal; font-size: 11px; background: #e7f2ea; color: #1f6b3a; border-radius: 6px; padding: 1px 6px; }
+.jp-act { display: grid; gap: 3px; }
+.jp-act .ok { color: #1f6b3a; } .jp-act .err, .jp-act em.err { color: #b3261e; }
+.jp-al { display: inline-block; margin: 0 4px 4px 0; padding: 2px 8px; border-radius: 999px; background: #fdecea; color: #8e1f17; border: 1px solid #f1b8b2; font-size: 12.5px; white-space: nowrap; }
+.jp-okb { color: #1f6b3a; font-weight: 600; font-size: 13px; }
+.pill.jp-t-creation { background: #e7f0fb; color: #1d4f8a; } .pill.jp-t-prix { background: #fff4dc; color: #8a5a00; } .pill.jp-t-suppression { background: #fdecea; color: #8e1f17; }
+.jp-av small, .jp-act small { display: inline !important; margin-left: 3px; }
