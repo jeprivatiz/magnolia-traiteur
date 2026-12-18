@@ -2869,6 +2869,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
     return `<div><p class="eyebrow">Événement</p><p>${nat ? `Nature : <b>${esc(nat)}</b><br>` : ''}${dt ? `Le ${esc(dateFr(dt))}<br>` : ''}${nb ? `${esc(nb)} ${d.commandeDirecte ? 'plateau' + (+nb > 1 ? 'x' : '') : 'personne' + (+nb > 1 ? 's' : '')}<br>` : ''}${lieu ? esc(lieu) + '<br>' : ''}${adrL ? `Livraison : ${esc(adrL)}<br>` : ''}${hor ? `Horaire de livraison : ${esc(hor)}` : ''}</p></div>`; })()}${com?.nom ? `<div><p class="eyebrow">Votre conseiller</p><p><b>${esc(com.nom)}</b>${com.tel ? `<br><a href="tel:${esc(com.tel.replace(/\s/g, ''))}">${esc(com.tel)}</a>` : ''}${com.email ? `<br>${esc(com.email)}` : ''}</p></div>` : ''}</div>
   ${d.intro ? `<p class="doc-intro">${esc(d.intro)}</p>` : ''}
   ${devisLieuxHtml(c, d)}
+  ${signe || d.statut === 'refuse' || apercu && !d.token ? '' : require('./offre-traiteur-salle').pageHtml(require('./offre-traiteur-salle').duDevis(c, d), { token: d.token, note: c.reglages?.avisGoogle?.note, nbAvis: nbAvisSite(c) })}
   ${signe || d.statut === 'refuse' ? '' : require('./lieux-similaires').pageHtml(require('./lieux-similaires').duDevis(c, [d]))}
   ${devisLignesHtml(d)}
   ${totauxHtml(t)}
