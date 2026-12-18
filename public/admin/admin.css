@@ -6819,3 +6819,8 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 /* téléphone juste à droite du nom du client, pour rappeler d'un clic (Jean-Luc, 2026-12-18) */
 .qs-nm .qs-tel{display:inline-flex;align-items:center;gap:4px;margin-left:12px;padding:3px 10px;border-radius:999px;background:#eef4ef;border:1px solid #cfe0d4;color:#1f3d2e;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;vertical-align:middle}
 .qs-nm .qs-tel:hover{background:#1f3d2e;color:#fff}
+
+/* pourcentage de marge à droite du montant (Jean-Luc, 2026-12-18) */
+.qk-pc{font-style:normal;margin-left:8px;padding:1px 7px;border-radius:999px;background:#ffffff2e;font-size:.8em;font-weight:700;white-space:nowrap;vertical-align:middle}
+.qk-ht .qk-m small{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qk-ht .qk-m small .qk-pc{margin-left:auto;color:#fff;font-size:14px;background:#ffffff33}
