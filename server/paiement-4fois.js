@@ -71,3 +71,17 @@ function blocHtml(d, { token = '', resteCents = 0, jusquaTexte = '', signe = fal
 }
 
 module.exports = { KLARNA_MAX_CENTS, KLARNA_MIN_CENTS, conf, nettoyer, estEntreprise, aProposer, valable, paragraphe, blocHtml };
+
+/* choix de Jean-Luc (2026-12-18) : « On le proposera en 4 fois sans frais à la 2e relance, à la place des pourcentages » :
+   une fois, paiement en plusieurs fois en marche sur la Relance 2 et remise de la dernière offre coupée (réglages gardés, modifiables dans Outils) */
+async function relance2SansRemise(store, now = new Date().toISOString()) {
+  if (await store.get('_migr/quatreFoisRelance2')) return false;
+  const r = (await store.get('_relancesDevis/reglages')) || {};
+  const q = r.quatreFois || {};
+  const conf = { actif: true, ...r, offre: { ...(r.offre || {}), actif: false },
+    quatreFois: { actif: true, etape: 2, dureeH: q.dureeH ?? 72, minCents: q.minCents ?? null }, modifiePar: 'Choix de Jean-Luc (paiement en plusieurs fois à la Relance 2)', modifieLe: now };
+  await store.set('_relancesDevis/reglages', conf);
+  await store.set('_migr/quatreFoisRelance2', { at: now });
+  return true;
+}
+module.exports.relance2SansRemise = relance2SansRemise;
