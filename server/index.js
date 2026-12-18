@@ -3613,6 +3613,8 @@ ${texteAppel}`;
     if (!d || !(await voitDoc(req, req.params.coll, req.params.id))) return res.status(404).json({ error: 'Introuvable.' });
     res.set('Cache-Control', 'no-store').json((await avecCanal(req.params.coll, [{ id: req.params.id, ...d }]))[0]);
   }));
+  /* plateaux de « Gestion des plateaux » (prix d'achat repris sur les lignes de devis qui n'en ont pas, Jean-Luc 2026-12-18) */
+  const plateauxAchat = async () => (await store.get('metro/plateaux').catch(() => null))?.plateaux || [];
   /* tous les montants « prix… » et « cout… » d'une fiche (variantes comprises) : sans le droit « Modifier les prix », ils ne doivent pas bouger */
   const empreintePrix = o => { const out = []; const walk = (x, ch) => { if (Array.isArray(x)) x.forEach((y, i) => walk(y, ch + '.' + i)); else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { if (/prix|cout/i.test(k) && (v == null || typeof v !== 'object')) { if (v != null && v !== '') out.push(ch + '.' + k + '=' + v); } else walk(v, ch + '.' + k); } }; walk(o, ''); return out.sort().join('|'); };
   A.put('/:coll/:id', sameSite, json, wrap(async (req, res, next) => {
@@ -3628,7 +3630,7 @@ ${texteAppel}`;
     if (coll === 'devis') {
       if (before && before.statut === 'accepte' && !req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Ce devis est signé : il faut le droit « Modifier un devis signé » pour le changer.' });
       const cDev = await cat.get();
-      if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, cDev);
+      if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, { ...cDev, plateaux: await plateauxAchat() }); /* prix d'achat manquants repris des fiches et des plateaux (2026-12-18) */
       if (Array.isArray(data.lignes) && !req.ctx.droits.admin) { /* livraison et personnel : seul un administrateur change leur prix ou les offre */
         const v = verrouLivraison(before, data.lignes, cDev.reglages?.tarifs || {});
         if (v.erreur) return res.status(403).json({ error: v.erreur });
@@ -3955,6 +3957,17 @@ ${texteAppel}`;
       res.json({ lignes: l });
     } catch (e) { iaErreur(res, e); }
   }));
+  /* prix d'achat manquants d'un devis repris des fiches du catalogue et de Gestion des plateaux, sans rien enregistrer
+     (Barbara : « complète les prix d'achat de ce devis », Jean-Luc 2026-12-18). Seules les lignes SANS prix d'achat changent. */
+  A.post('/actions/achat-lignes', sameSite, json, wrap(async (req, res) => {
+    const L = Array.isArray(req.body?.lignes) ? req.body.lignes.slice(0, 400) : [];
+    const c = await cat.get(), avant = L.map(l => (l && typeof l === 'object' ? l : {}));
+    const lignes = require('./devis').completerAchatLibres(avant, { ...c, plateaux: await plateauxAchat() });
+    const ht = l => Math.round((+l.coutCents || 0) / (1 + (+l.tva || 10) / 100));
+    const remplies = lignes.filter((l, i) => l !== avant[i]).map(l => ({ designation: String(l.designation || '').split('\n')[0].slice(0, 120), achatHtCents: ht(l) }));
+    const manquantes = lignes.filter(l => l.type !== 'titre' && (l.coutCents == null || l.coutCents === '') && +l.qte && !estLivraison(l)).map(l => String(l.designation || '').split('\n')[0].slice(0, 120));
+    res.json({ lignes, remplies, manquantes });
+  }));
   A.post('/ia/modifier-devis', sameSite, json, wrap(async (req, res) => {
     if (!iaLimit(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });
     const consigne = s(req.body?.consigne, 3000);
@@ -4073,7 +4086,7 @@ ${texteAppel}`;
         neuves.push(LREMP.ligneLieu(lieuTrouve, LREMP.prixTtcCents(lieuTrouve)));
       }
     }
-    neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), c);
+    neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), { ...c, plateaux: await plateauxAchat() });
     const lignes = SECTIONS.ranger([...gardees, ...neuves], slug => c.bySlug.get(slug));
     /* événement : ce qui a été dit au téléphone remplace, le reste du devis ne bouge pas */
     const ev0 = d.evenement || {}, liv = evLivraison({ evenement: { adresse: f.adresse, cp: f.cp, ville: f.ville, horaire: f.horaire } }, cl);
@@ -7897,6 +7910,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     await store.set('metro/plateaux', { ...(await store.get('metro/plateaux') || {}), plateaux: nouv, majLe: at, majPar: qui });
     if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
     audit(req.ctx, 'plateaux modifiés', 'metro/plateaux', lignes.map(l => parId.get(l?.id)?.nom).filter(Boolean).join(', ').slice(0, 300));
+    if (ch.length) require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat plateaux]', e)); /* devis sans prix d'achat : repris du plateau */
     res.json({ ok: true, n });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
@@ -7910,6 +7924,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       for (const x of nouv) { const a = avantM.get(x.id); if (!(x.allergenes || []).length && !x.sansAllergene && !touche.has(x.id) && a?.allergenesAuto && (a.allergenes || []).length) { x.allergenes = a.allergenes; x.allergenesAuto = true; } }
       await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
       if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+      if (ch.length) require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat plateaux]', e)); /* devis sans prix d'achat : repris du plateau */
     }
     /* coût d'achat HT par personne des animations sucrées (Jean-Luc, 2026-12-04 : seulement les prix par personne, un forfait n'est pas compté) */
     if (b.animCouts && typeof b.animCouts === 'object') {
