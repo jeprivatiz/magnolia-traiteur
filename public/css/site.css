@@ -3290,3 +3290,6 @@ html.cons-ouvert { overflow: hidden; }
 .bon-ko { color: #a33; }
 .bon-monnaie { margin: 0 auto 14px; max-width: 540px; padding: 12px 14px; border-radius: 10px; background: #fbf8f1; border: 1px solid #e7dcc4; font-size: .93rem; line-height: 1.5; }
 .sel-bon-reste { display: block; margin-top: 6px; color: #5b4521; }
+.bon-photo { margin: 0 0 -46px; border-radius: 22px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, .12); }
+.bon-photo img { display: block; width: 100%; height: auto; aspect-ratio: 20 / 9; object-fit: cover; }
+.bon-photo + .bon-carte { margin: 0 18px; }

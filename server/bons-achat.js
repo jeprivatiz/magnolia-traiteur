@@ -29,6 +29,8 @@ const LETTRES_TYPES = [
 ];
 const monnaie = x => x.mode !== 'pct' || x.montantCents > 0;
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; /* sans O/0 ni I/1, pour une dictée au téléphone sans erreur */
+/* photo du bon (Jean-Luc 2026-12-18 : « une photo de cadeau avec un gros ruban ») : Pexels 5485173, kaboompics, licence Pexels */
+const PHOTO = '/site/bon/cadeau-ruban.jpg';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 const jourParis = (now = new Date()) => new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -151,10 +153,11 @@ function pourSite(x, c) {
 }
 
 /* ---------- messages au bénéficiaire ---------- */
-function emailHtml(x, c, { lien, R = {} }) {
+function emailHtml(x, c, { lien, R = {}, site = '' }) {
   const p = x.beneficiaire?.prenom || '', de = x.deLaPart || 'Magnolia Traiteur', portee = libellePortee(x, c);
   const paie = x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes.' : x.mode === 'livraison' ? 'Les prestations sont offertes : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule à votre commande.`;
   return `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.55;max-width:560px;margin:0 auto">
+<img src="${esc(site + PHOTO)}" alt="Un cadeau pour vous" width="560" style="display:block;width:100%;max-width:560px;height:auto;border-radius:14px;margin:0 0 18px">
 <p>Bonjour${p ? ' ' + esc(p) : ''},</p>
 ${x.message ? parasHtml(messageRendu(x)) : `<p><b>${esc(de)}</b> vous offre un bon d’achat chez Magnolia Traiteur.</p>`}
 <div style="border:2px solid #b8913a;border-radius:14px;padding:22px;margin:18px 0;background:#1d3b2f;color:#f7f1e3;text-align:center">
@@ -184,6 +187,7 @@ function pageHtml(x, c, { etatBon }) {
   const msg = { utilise: 'Ce bon d’achat a déjà été utilisé.', annule: 'Ce bon d’achat n’est plus valable.', expire: `Ce bon d’achat a expiré le ${dateLongue(x.fin)}.` }[etatBon] || '';
   const paie = x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes, dans la limite du montant du bon.' : x.mode === 'livraison' ? 'Les prestations sont offertes, dans la limite du montant du bon : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule${x.montantCents ? `, jusqu’à ${eur(x.montantCents)} offerts` : ''}.`;
   return `<section class="wrap bon-page">
+  <div class="bon-photo"><img src="${PHOTO}" alt="Un cadeau pour vous, noué d’un gros ruban" width="1600" height="720"></div>
   <div class="bon-carte"><p class="bon-sur">Magnolia Traiteur · Bon d’achat</p>
     ${x.beneficiaire?.prenom ? `<p class="bon-pour">Pour ${esc(x.beneficiaire.prenom)}${x.deLaPart ? `, de la part de ${esc(x.deLaPart)}` : ''}</p>` : ''}
     <p class="bon-val">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
@@ -216,6 +220,15 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };
     res.json({ ...infos(x, c), message: messageRendu(x), erreurs: erreurs(x), nbProduits: (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).length });
   }));
+  /* 👁 ce que la personne recevra (Jean-Luc 2026-12-18) : e-mail, SMS et page du bon, sans rien envoyer */
+  A.post('/bons/apercu-envoi', sameSite, json, wrap(async (req, res) => {
+    const c = await cat.get(), R = c.reglages || {}, b = req.body || {}, avant = b.id ? await store.get('bons/' + String(b.id).slice(0, 40)) : null;
+    const x = { code: avant?.code || 'MAG-XXXX-XXXX', ...normaliser(b, avant || {}) };
+    if (!x.deLaPart) x.deLaPart = 'Magnolia Traiteur';
+    const lien = lienBon(x), doc = h => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:18px;background:#f4f1ea">${h}</body></html>`;
+    res.json({ sujet: `🎁 ${x.beneficiaire.prenom ? x.beneficiaire.prenom + ', ' : ''}un bon d’achat Magnolia Traiteur vous est offert`, email: doc(emailHtml(x, c, { lien, R, site: SITE })), sms: smsTexte(x, c, { lien }),
+      page: views.layout(c, { title: titre(x), body: pageHtml(x, c, { etatBon: 'valable' }), path: '/bon/apercu', bodyClass: 'p-bon' }), destinataire: { email: x.beneficiaire.email, tel: x.beneficiaire.tel } });
+  }));
   A.post('/bons', sameSite, json, peut('prix'), wrap(async (req, res) => {
     const b = req.body || {}, id = /^bon_[\w-]{6,30}$/.test(b.id || '') ? b.id : 'bon_' + crypto.randomBytes(5).toString('hex');
     const avant = (await store.get('bons/' + id)) || null;
@@ -236,7 +249,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const veutMail = b.email !== false, veutSms = b.sms !== false;
     if (veutMail) {
       if (!isEmail(x.beneficiaire.email)) out.email = 'pas d’e-mail';
-      else { const r = await brevo.sendEmail({ to: x.beneficiaire.email, name: nomBenef(x), replyTo: R.email, tags: ['bon-achat'], subject: `🎁 ${x.beneficiaire.prenom ? x.beneficiaire.prenom + ', ' : ''}un bon d’achat Magnolia Traiteur vous est offert`, html: emailHtml(x, c, { lien, R }), text: emailTexte(x, c, { lien }) }).catch(e => ({ error: e.message }));
+      else { const r = await brevo.sendEmail({ to: x.beneficiaire.email, name: nomBenef(x), replyTo: R.email, tags: ['bon-achat'], subject: `🎁 ${x.beneficiaire.prenom ? x.beneficiaire.prenom + ', ' : ''}un bon d’achat Magnolia Traiteur vous est offert`, html: emailHtml(x, c, { lien, R, site: SITE }), text: emailTexte(x, c, { lien }) }).catch(e => ({ error: e.message }));
         out.email = r?.error || r?.skipped ? 'non parti : ' + (r.error || r.skipped) : 'envoyé'; }
     }
     if (veutSms) {
