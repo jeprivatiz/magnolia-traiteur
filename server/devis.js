@@ -64,8 +64,42 @@ function achatLigneLibre(l, catalogue = {}) {
   for (const p of catalogue.bySlug?.values() || []) if (p && (cle(p.titre) === k || cle(avecPortion(p.titre)) === k)) { if (trouve && trouve !== p) return null; trouve = p; }
   return trouve?.coutCents ?? null; /* deux fiches du même nom : on ne devine pas */
 }
+/* Prix d'achat des plateaux de « Gestion des plateaux » posés sur un devis (Jean-Luc, 2026-12-18 : « quand Stéphanie demande à
+   Barbara des plateaux ou des produits du catalogue, la case prix d'achat reste vide… c'est l'outil qui doit la remplir »).
+   Ligne reconnue par son plateau (`plateauMetro`) ou par le nom exact d'un plateau (un seul) ; prix d'achat HT de l'offre
+   retenue, passé en TTC (TVA de la ligne). Ligne vendue au plateau (unité « plateau », « boîte »…) = prix du plateau ;
+   vendue à la pièce = prix du plateau ÷ pièces par plateau. */
+function plateauDeLigne(l, plateaux) {
+  if (!Array.isArray(plateaux) || !plateaux.length || !l || l.type === 'titre') return null;
+  if (l.plateauMetro) return plateaux.find(x => x && x.id === l.plateauMetro) || null;
+  const k = cle(l.designation); if (!k) return null;
+  const L = plateaux.filter(x => x && cle(x.nom) === k);
+  const actifs = L.filter(x => !x.archive);
+  return (actifs.length === 1 ? actifs[0] : L.length === 1 ? L[0] : null); /* deux plateaux du même nom : on ne devine pas */
+}
+function achatPlateauLigne(l, plateaux) {
+  const x = plateauDeLigne(l, plateaux); if (!x) return null;
+  const PM = require('./plateaux-metro'), o = PM.offreRetenue(x);
+  if (!o || o.prixCents == null || !(+o.prixCents >= 0)) return null;
+  const tva = [5.5, 10, 20].includes(+l.tva) ? +l.tva : PM.TVA_PLATEAUX || 10, ttc = +o.prixCents * (1 + tva / 100);
+  const pieces = +o.pieces || +x.pieces || 0, u = cle(l.unite);
+  const auPlateau = !u || /plateau|boite|carton|lot|forfait|bac|saladier|plaque|caisse/.test(u) || pieces <= 1;
+  return Math.round(auPlateau ? ttc : ttc / pieces);
+}
+/* prix d'achat TTC à poser sur une ligne qui n'en a pas : fiche du produit, plateau, ou fiche au même nom ; null sinon */
+function achatManquant(l, catalogue = {}) {
+  if (!l || l.type === 'titre' || !sansAchat(l) || estLivraison(l)) return null;
+  if (l.produit) {
+    const p = catalogue.bySlug?.get(l.produit);
+    return p && p.coutCents != null ? coutLigne(l, p) : null; /* ligne du catalogue : prix d'achat de sa fiche */
+  }
+  if (l.supplement) return null;
+  const pl = achatPlateauLigne(l, catalogue.plateaux);
+  if (pl != null) return pl;
+  return achatLigneLibre(l, catalogue);
+}
 function completerAchatLibres(lignes, catalogue = {}) {
-  return (lignes || []).map(l => { const c = achatLigneLibre(l, catalogue); return c == null ? l : { ...l, coutCents: c }; });
+  return (lignes || []).map(l => { const c = achatManquant(l, catalogue); return c == null ? l : { ...l, coutCents: c }; });
 }
 /* lignes protégées : hors remise globale */
 const horsRemise = l => estLivraison(l) || l?.personnel === true || !!(l?.promo && (l.puCents || 0) < 0); /* ligne « Offre promo » en euros : déjà une remise */
@@ -371,4 +405,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
