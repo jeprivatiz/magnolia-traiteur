@@ -9041,6 +9041,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/rappelsOpp1', { at: new Date().toISOString(), n });
     } catch (e) { console.error('[demarrage] rappels → opportunités', e); }
   }
+  /* paiement en plusieurs fois à la Relance 2, à la place de la remise de la dernière offre (Jean-Luc, 2026-12-18) */
+  try { if (await P4.relance2SansRemise(store)) console.log('[demarrage] paiement en plusieurs fois sans frais : Relance 2, dernière offre en % coupée'); } catch (e) { console.error('[demarrage] paiement en plusieurs fois', e); }
   if (!(await store.get('_migr/triPrix1'))) {
     try {
       const { RUB_PRIX } = require('./catalogue'); let n = 0;

@@ -156,3 +156,16 @@ test('Klarna pas activé dans Stripe : l’offre ne part pas', async () => {
     assert.doesNotMatch(mails[0].text, /Klarna/);
   } finally { srv.close(); globalThis.fetch = vrai; }
 });
+
+test('choix de Jean-Luc : Relance 2 en plusieurs fois, remise en % coupée, une seule fois', async () => {
+  const mem = new Map(), store = { async get(k) { return mem.get(k) ?? null; }, async set(k, v) { mem.set(k, v); } };
+  mem.set('_relancesDevis/reglages', { actif: true, offre: { actif: true, maxPct: 20, margeMinPct: 12, dureeH: 72 } });
+  assert.equal(await P4.relance2SansRemise(store), true);
+  const r = mem.get('_relancesDevis/reglages');
+  assert.equal(r.offre.actif, false); assert.equal(r.offre.maxPct, 20, 'réglages de la remise gardés');
+  assert.deepEqual(P4.conf(r), { actif: true, etape: 2, dureeH: 72, minCents: null });
+  assert.equal(r.actif, true);
+  mem.set('_relancesDevis/reglages', { ...r, quatreFois: { ...r.quatreFois, actif: false } });
+  assert.equal(await P4.relance2SansRemise(store), false, 'une seule fois : un changement fait ensuite dans Outils est gardé');
+  assert.equal(mem.get('_relancesDevis/reglages').quatreFois.actif, false);
+});
