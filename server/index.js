@@ -307,6 +307,19 @@ async function createApp(opts = {}) {
     await store.set('_migr/accuseStandard1', { at: new Date().toISOString(), n });
     if (n) log.log?.(`[migr] accusé de réception Standard réécrit sur ${n} modèle(s)`);
   }
+  /* une seule fois (Jean-Luc, 2026-12-18) : Romain peut créer des produits et changer les prix, à l'essai ; tout est noté dans
+     Équipe & activité › « 🏷 Modification prix et produit » (server/journal-produits.js). Les cases se décochent dans Comptes & droits. */
+  if (!(await store.get('_migr/romainPrixProduits1'))) {
+    let n = 0;
+    for (const { id, data: u } of await store.list('_users')) {
+      if (!u || u.disabled || !/^romain\b/i.test(String(u.prenom || u.name || '').trim())) continue;
+      const d = DR.droitsDe(u); if (d.admin || (d.produits && d.prix)) continue;
+      const nd = DR.nettoyer({ ...d, produits: true, prix: true });
+      await store.set('_users/' + id, { ...u, droits: nd, role: DR.roleDe(nd) }); n++;
+    }
+    await store.set('_migr/romainPrixProduits1', { at: new Date().toISOString(), n });
+    if (n) log.log?.(`[migr] droits produits + prix donnés à Romain (${n} compte)`);
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -1473,6 +1486,8 @@ async function createApp(opts = {}) {
 
   /* ---------- journal d'activité chaîné (toute modification se voit) ---------- */
   let auditQueue = Promise.resolve();
+  /* « 🏷 Modification prix et produit » (Jean-Luc, 2026-12-18) : chaque création de fiche et chaque prix changé, par qui, quand (server/journal-produits.js) */
+  const JPROD = require('./journal-produits').createJournal(store, { log });
   function audit(ctx, op, p, resume = '') {
     if (ctx && typeof ctx === 'object') ctx._note = true; /* la requête a déjà sa ligne : le filet ci-dessous n'en ajoute pas */
     auditQueue = auditQueue.then(async () => {
@@ -2181,6 +2196,15 @@ async function createApp(opts = {}) {
     const c = await cat.get();
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1' }));
+  }));
+  /* lien « 👥 Envoyer à une autre personne » (commercial, collègue, partenaire) : la page du client en lecture seule, même pour un brouillon,
+     sans marquer le devis « vu par le client » (Jean-Luc 2026-12-18). Clé propre au devis, différente du lien du client. */
+  app.get('/devis-equipe/:cle', wrap(async (req, res, next) => {
+    if (!/^[\w-]{16,60}$/.test(req.params.cle)) return next();
+    const idx = await store.get('_devisequipe/' + sha(req.params.cle)), d = idx && await store.get('devis/' + idx.id);
+    if (!d || d.cleEquipe !== req.params.cle) return next();
+    const c = await cat.get(), der = (d.partages || []).slice(-1)[0];
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').send(views.devisPage(c, d, totaux(d), { apercu: true, equipe: { par: der?.par || '', cle: d.cleEquipe }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
   }));
   app.post('/api/devis/:token/:action(accepter|refuser)', sameSite, json, wrap(async (req, res) => {
     const d = await devisParToken(req.params.token);
@@ -3320,6 +3344,7 @@ ${texteAppel}`;
       const p = await store.get('produits/' + id);
       if (!p) continue;
       fiches.push({ id, data: p });
+      JPROD.noter(req.ctx, id, p, null, { type: 'suppression' });
       await store.set('_produitsSupprimes/' + id, { id, at, par, lot, titre: p.titre || '' });
       produitsSupprimes.add(id);
       await store.delete('produits/' + id);
@@ -3613,6 +3638,8 @@ ${texteAppel}`;
     if (!d || !(await voitDoc(req, req.params.coll, req.params.id))) return res.status(404).json({ error: 'Introuvable.' });
     res.set('Cache-Control', 'no-store').json((await avecCanal(req.params.coll, [{ id: req.params.id, ...d }]))[0]);
   }));
+  /* plateaux de « Gestion des plateaux » (prix d'achat repris sur les lignes de devis qui n'en ont pas, Jean-Luc 2026-12-18) */
+  const plateauxAchat = async () => (await store.get('metro/plateaux').catch(() => null))?.plateaux || [];
   /* tous les montants « prix… » et « cout… » d'une fiche (variantes comprises) : sans le droit « Modifier les prix », ils ne doivent pas bouger */
   const empreintePrix = o => { const out = []; const walk = (x, ch) => { if (Array.isArray(x)) x.forEach((y, i) => walk(y, ch + '.' + i)); else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { if (/prix|cout/i.test(k) && (v == null || typeof v !== 'object')) { if (v != null && v !== '') out.push(ch + '.' + k + '=' + v); } else walk(v, ch + '.' + k); } }; walk(o, ''); return out.sort().join('|'); };
   A.put('/:coll/:id', sameSite, json, wrap(async (req, res, next) => {
@@ -3628,7 +3655,7 @@ ${texteAppel}`;
     if (coll === 'devis') {
       if (before && before.statut === 'accepte' && !req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Ce devis est signé : il faut le droit « Modifier un devis signé » pour le changer.' });
       const cDev = await cat.get();
-      if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, cDev);
+      if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, { ...cDev, plateaux: await plateauxAchat() }); /* prix d'achat manquants repris des fiches et des plateaux (2026-12-18) */
       if (Array.isArray(data.lignes) && !req.ctx.droits.admin) { /* livraison et personnel : seul un administrateur change leur prix ou les offre */
         const v = verrouLivraison(before, data.lignes, cDev.reglages?.tarifs || {});
         if (v.erreur) return res.status(403).json({ error: v.erreur });
@@ -3641,6 +3668,8 @@ ${texteAppel}`;
       if (before) { if (before.modele) data.modele = true; else delete data.modele; } /* ⭐ Modèle : changé seulement par son bouton (un devis ouvert avant ne l'efface pas) */
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; const ajouts = [...new Set((Array.isArray(P.ajouts) ? P.ajouts : []).map(x => s(x, 600)).filter(DP.bonne))].slice(0, 30); data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (ajouts.length) data.photosDevis.ajouts = ajouts; if (!data.photosDevis.masque && !data.photosDevis.choix.length && !ajouts.length) delete data.photosDevis; } /* + photos téléchargées pour ce devis (ajouts, 2026-12-08) */ /* photos sous le devis (2026-12-02) */
       if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
+      if (before?.cleEquipe) data.cleEquipe = before.cleEquipe; else delete data.cleEquipe; /* « 👥 Envoyer à une autre personne » : posés seulement par son bouton */
+      if (before?.partages) data.partages = before.partages; else delete data.partages;
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
       if (before?.offreTraiteur) data.offreTraiteur = before.offreTraiteur; else delete data.offreTraiteur; /* « Besoin d'un traiteur ? −10 % » : posé par la boîte mail */
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
@@ -3708,7 +3737,7 @@ ${texteAppel}`;
       if (cl && !SRC.canalClient(cl)) await store.set('clients/' + data.clientId, { ...cl, canal: data.canal });
     }
     if (['produits', 'rubriques', 'lieux', 'avis', 'pages'].includes(coll)) cat.invalidate();
-    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); JPROD.noter(req.ctx, id, before, data); }
     /* vin de La cave (Brouilly, Jarras, Pink Flamingo) qui reçoit son prix : repris aussitôt dans les boissons des plateaux repas */
     if (coll === 'produits' && data.rubrique === 'boissons' && data.prixCents > 0) { await require('./plateaux-repas').vinsPlateaux(store); cat.invalidate(); }
     /* fiche client corrigée (nom, société, e-mail, téléphone) : on reporte sur ses demandes, pour que le Suivi client affiche la même chose */
@@ -3739,7 +3768,7 @@ ${texteAppel}`;
     if (coll === 'produits') SEO.remplirProduit(data); if (coll === 'rubriques') SEO.remplirRubrique(data);
     await store.set(coll + '/' + id, data);
     cat.invalidate();
-    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); JPROD.noter(req.ctx, id, null, data, { type: 'creation' }); }
     audit(req.ctx, 'création', coll + '/' + id, data.titre || data.nom || '');
     res.json({ ok: true, id });
   }));
@@ -3776,6 +3805,17 @@ ${texteAppel}`;
     if (coll === 'demandes') return [d.ref, d.contact?.nom, d.evenement?.type, d.evenement?.date ? dateFr(d.evenement.date) : '', d.evenement?.invites ? d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · ');
     return d.nom || d.titre || d.raisonSociale || d.email || '';
   };
+  /* « 🏷 Modification prix et produit » (Équipe & activité, Administrateur seulement) */
+  A.get('/actions/journal-produits', peut('admin'), wrap(async (req, res) => {
+    const q = req.query || {}, jour = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) ? String(v) : '');
+    await JPROD.attendre();
+    res.set('Cache-Control', 'no-store').json(await JPROD.lignes({ du: jour(q.du), au: jour(q.au), par: String(q.par || '').slice(0, 120) }, await cat.get()));
+  }));
+  A.post('/actions/journal-produits/verifier', sameSite, json, peut('admin'), wrap(async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(String).filter(x => /^[A-Za-z0-9_]{1,60}$/.test(x)).slice(0, 2000);
+    let n = 0; for (const id of ids) if (await JPROD.verifier(id, req.ctx, req.body?.oui !== false)) n++;
+    res.json({ ok: true, n });
+  }));
   A.get('/actions/supprimes', wrap(async (req, res) => {
     if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
     const out = [];
@@ -3955,6 +3995,17 @@ ${texteAppel}`;
       res.json({ lignes: l });
     } catch (e) { iaErreur(res, e); }
   }));
+  /* prix d'achat manquants d'un devis repris des fiches du catalogue et de Gestion des plateaux, sans rien enregistrer
+     (Barbara : « complète les prix d'achat de ce devis », Jean-Luc 2026-12-18). Seules les lignes SANS prix d'achat changent. */
+  A.post('/actions/achat-lignes', sameSite, json, wrap(async (req, res) => {
+    const L = Array.isArray(req.body?.lignes) ? req.body.lignes.slice(0, 400) : [];
+    const c = await cat.get(), avant = L.map(l => (l && typeof l === 'object' ? l : {}));
+    const lignes = require('./devis').completerAchatLibres(avant, { ...c, plateaux: await plateauxAchat() });
+    const ht = l => Math.round((+l.coutCents || 0) / (1 + (+l.tva || 10) / 100));
+    const remplies = lignes.filter((l, i) => l !== avant[i]).map(l => ({ designation: String(l.designation || '').split('\n')[0].slice(0, 120), achatHtCents: ht(l) }));
+    const manquantes = lignes.filter(l => l.type !== 'titre' && (l.coutCents == null || l.coutCents === '') && +l.qte && !estLivraison(l)).map(l => String(l.designation || '').split('\n')[0].slice(0, 120));
+    res.json({ lignes, remplies, manquantes });
+  }));
   A.post('/ia/modifier-devis', sameSite, json, wrap(async (req, res) => {
     if (!iaLimit(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });
     const consigne = s(req.body?.consigne, 3000);
@@ -4073,7 +4124,7 @@ ${texteAppel}`;
         neuves.push(LREMP.ligneLieu(lieuTrouve, LREMP.prixTtcCents(lieuTrouve)));
       }
     }
-    neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), c);
+    neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), { ...c, plateaux: await plateauxAchat() });
     const lignes = SECTIONS.ranger([...gardees, ...neuves], slug => c.bySlug.get(slug));
     /* événement : ce qui a été dit au téléphone remplace, le reste du devis ne bouge pas */
     const ev0 = d.evenement || {}, liv = evLivraison({ evenement: { adresse: f.adresse, cp: f.cp, ville: f.ville, horaire: f.horaire } }, cl);
@@ -4323,6 +4374,37 @@ ${texteAppel}`;
     if (!cl?.email) return res.status(400).json({ error: 'Ce devis n’a pas de client avec un e-mail.' });
     const { lien } = await envoyerDevis(d, { canaux: req.body?.canaux || ['email'], message: req.body?.message, par: req.ctx.name });
     audit(req.ctx, 'devis envoyé', 'devis/' + d.id, d.numero);
+    res.json({ ok: true, lien, test: !brevo.live });
+  }));
+
+  /* « 👥 Envoyer à une autre personne » (Jean-Luc 2026-12-18) : le lien du devis par SMS et/ou e-mail à un commercial, un collègue,
+     un partenaire… Le devis n'est PAS marqué envoyé au client et le client ne reçoit rien ; l'envoi est noté sur le devis (partages). */
+  A.post('/actions/partager-devis/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', d.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (!(d.lignes || []).length) return res.status(400).json({ error: 'Le devis est vide.' });
+    const tel = s(req.body?.tel, 30).trim(), email = s(req.body?.email, 160).trim().toLowerCase(), nom = s(req.body?.nom, 80).trim(), msg = s(req.body?.message, 600).trim();
+    if (!tel && !email) return res.status(400).json({ error: 'Indiquez un numéro de portable et/ou une adresse e-mail.' });
+    if (email && !isEmail(email)) return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    if (tel && String(tel).replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'Numéro de portable invalide.' });
+    let cle = d.cleEquipe;
+    if (cle && (await store.get('_devisequipe/' + sha(cle)))?.id !== d.id) cle = ''; /* devis dupliqué : sa propre clé */
+    if (!cle) { cle = require('crypto').randomBytes(18).toString('base64url'); await store.set('_devisequipe/' + sha(cle), { id: d.id }); }
+    const lien = `${SITE}/devis-equipe/${cle}`;
+    const cl = d.clientId ? await store.get('clients/' + d.clientId) : null, t = totaux(d), R = (await cat.get()).reglages;
+    const quoi = `devis ${d.numero}${cl?.nom ? ' de ' + cl.nom : ''} (${euros(t.ttcCents)} TTC)`, par = req.ctx.name || 'l’équipe';
+    const canaux = [];
+    if (tel) { await brevo.sendSms({ to: tel, demandeId: d.demandeId, content: `Magnolia Traiteur : ${par} vous transmet le ${quoi}.${msg ? ' ' + msg : ''} ${lien}` }); canaux.push('sms'); }
+    if (email) {
+      await brevo.sendEmail({ signature: req.ctx, to: email, name: nom || undefined, replyTo: R.email, subject: `Devis ${d.numero}${cl?.nom ? ' · ' + cl.nom : ''} · Magnolia Traiteur`,
+        html: `<p>Bonjour${nom ? ' ' + esc(prenomDe(nom)) : ''},</p><p>${esc(par)} vous transmet le ${esc(quoi)}${d.evenement?.date ? ', pour le ' + esc(dateFr(d.evenement.date)) : ''}.</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : ''}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir le devis</a></p><p style="color:#777;font-size:13px">Lien interne : vous voyez le devis comme le client, sans pouvoir le signer.</p>`,
+        text: `${par} vous transmet le ${quoi}.${msg ? '\n' + msg : ''}\n${lien}` });
+      canaux.push('email');
+    }
+    const partage = { at: new Date().toISOString(), par, nom, tel, email, canaux };
+    const d2 = await store.get('devis/' + d.id) || d;
+    await store.set('devis/' + d.id, { ...d2, cleEquipe: cle, partages: [...(d2.partages || []), partage].slice(-50) });
+    audit(req.ctx, 'devis transmis', 'devis/' + d.id, `${d.numero} → ${[nom, tel, email].filter(Boolean).join(' · ')}`);
     res.json({ ok: true, lien, test: !brevo.live });
   }));
 
@@ -6247,8 +6329,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
      Le pourcentage est tapé dans le back-office : il n'est jamais écrit dans le code. Prix de vente inchangés. */
   /* prix d'achat manquant tapé depuis le point d'exclamation rouge de la marge (server/achat-manquant.js) */
   A.post('/actions/achat-manquant', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const pid = /^[A-Za-z0-9_-]{1,120}$/.test(String(req.body?.produit || '')) ? String(req.body.produit) : '';
+    const avantAch = pid ? await store.get('produits/' + pid) : null;
     const r = await require('./achat-manquant').appliquer(store, req.body || {});
     if (r.error) return res.status(400).json({ error: r.error });
+    if (avantAch) JPROD.noter(req.ctx, pid, avantAch, await store.get('produits/' + pid), { origine: 'point rouge de la marge' });
     cat.invalidate(); audit(req.ctx, 'prix d’achat saisi depuis la marge', 'produits', String(req.body?.nom || '').slice(0, 80) + ' · ' + String(req.body?.achatHt || '') + ' € HT');
     res.json(r);
   }));
@@ -6258,12 +6343,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!(pct > 0 && pct < 100)) return res.status(400).json({ error: 'Pourcentage invalide.' });
     let fiches = 0;
     for (const d of await store.list('produits')) {
-      const p = d.data; if (!p || p.prixCents == null || (p.rubrique !== rubrique && !(p.autresRubriques || []).includes(rubrique)) || (sous && p.sous !== sous)) continue;
-      if (!remplacer && p.coutCents != null) continue;
+      const p = d.data; if (!p || p.prixCents == null) continue;
+      /* « Tous les produits sans marge » (Jean-Luc 2026-12-18) : la liste du pavé sans marge, toutes rubriques confondues */
+      if (rubrique === '__sansmarge') { if (p.statut === 'masque' || (p.coutCents != null && p.coutCents < p.prixCents)) continue; }
+      else if ((p.rubrique !== rubrique && !(p.autresRubriques || []).includes(rubrique)) || (sous && p.sous !== sous)) continue;
+      if (!remplacer && p.coutCents != null && rubrique !== '__sansmarge') continue;
       await store.set('produits/' + d.id, { ...p, coutCents: Math.round(p.prixCents * (1 - pct / 100)), updatedAt: new Date().toISOString() });
       fiches++;
     }
-    cat.invalidate(); audit(req.ctx, 'prix d’achat calculé sur une catégorie', 'produits', rubrique + (sous ? ' › ' + sous : '') + ' · ' + fiches + ' fiche(s)');
+    cat.invalidate(); audit(req.ctx, 'prix d’achat calculé sur une catégorie', 'produits', (rubrique === '__sansmarge' ? 'tous les produits sans marge' : rubrique) + (sous ? ' › ' + sous : '') + ' · ' + fiches + ' fiche(s)');
     res.json({ ok: true, fiches });
   }));
   A.post('/actions/fournisseurs/appliquer', sameSite, json, peut('prix'), wrap(async (req, res) => {
@@ -7897,6 +7985,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     await store.set('metro/plateaux', { ...(await store.get('metro/plateaux') || {}), plateaux: nouv, majLe: at, majPar: qui });
     if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
     audit(req.ctx, 'plateaux modifiés', 'metro/plateaux', lignes.map(l => parId.get(l?.id)?.nom).filter(Boolean).join(', ').slice(0, 300));
+    if (ch.length) require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat plateaux]', e)); /* devis sans prix d'achat : repris du plateau */
     res.json({ ok: true, n });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
@@ -7910,6 +7999,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       for (const x of nouv) { const a = avantM.get(x.id); if (!(x.allergenes || []).length && !x.sansAllergene && !touche.has(x.id) && a?.allergenesAuto && (a.allergenes || []).length) { x.allergenes = a.allergenes; x.allergenesAuto = true; } }
       await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
       if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+      if (ch.length) require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat plateaux]', e)); /* devis sans prix d'achat : repris du plateau */
     }
     /* coût d'achat HT par personne des animations sucrées (Jean-Luc, 2026-12-04 : seulement les prix par personne, un forfait n'est pas compté) */
     if (b.animCouts && typeof b.animCouts === 'object') {

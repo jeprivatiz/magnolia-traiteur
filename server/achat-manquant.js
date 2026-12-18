@@ -89,7 +89,7 @@ async function completerDevis(store) {
   const D = require('./devis');
   const produits = (await store.list('produits')).map(x => x.data).filter(Boolean);
   const reglages = await store.get('site/reglages');
-  const c = { bySlug: new Map(produits.map(p => [p.slug, p])), reglages: reglages || {} };
+  const c = { bySlug: new Map(produits.map(p => [p.slug, p])), reglages: reglages || {}, plateaux: (await store.get('metro/plateaux'))?.plateaux || [] };
   let devis = 0, lignes = 0;
   for (const { id, data: v } of await store.list('devis')) {
     if (!v || ['facture', 'avoir'].includes(v.type) || !Array.isArray(v.lignes)) continue;
