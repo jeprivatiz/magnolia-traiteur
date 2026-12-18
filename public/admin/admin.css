@@ -6930,3 +6930,19 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dv-autre[open] { padding-bottom: 12px; }
 .dv-autre label { display: block; margin-top: 8px; }
 .dv-autre .row { margin-top: 10px; }
+
+/* ---------- Bons d'achat (Jean-Luc, 2026-12-18) ---------- */
+.ba-mini { display: grid; place-items: center; height: 56px; border-radius: 10px; background: #1d3b2f; border: 2px solid #c9a46a; text-decoration: none; }
+.ba-mini b { color: #fff; font-size: .95rem; }
+.ba-rub { margin: 0 0 10px; }
+.ba-sous { margin: 4px 0 0 22px; }
+.ba-carte { text-align: center; padding: 22px 16px; border-radius: 16px; background: radial-gradient(120% 90% at 50% 0%, #2a5241 0%, #1d3b2f 65%); color: #f7f1e3; border: 2px solid #c9a46a; }
+.ba-carte p { margin: 4px 0; }
+.ba-sur { letter-spacing: .2em; text-transform: uppercase; font-size: .7rem; color: #e2c495; }
+.ba-val { font-size: 2.2rem; font-weight: 700; color: #fff; }
+.ba-code { font-size: 1.1rem; letter-spacing: .12em; font-weight: 700; color: #fff; font-family: ui-monospace, monospace; }
+.ba-fin { font-size: .82rem; color: #e2c495; }
+.ba-lettre-t { padding: 12px 14px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--fond); font-size: .93rem; line-height: 1.55; }
+.ba-env { margin: 0; padding-left: 18px; font-size: .85rem; }
+.ba-util { border-left: 4px solid var(--bleu, #3a6ea5); }
+.ba-l[hidden] { display: none; }

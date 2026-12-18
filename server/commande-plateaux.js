@@ -14,7 +14,7 @@ const creneau = v => CRENEAUX.includes(v) ? v : HORAIRE;
 const ESPECES = 'Espèces à la livraison';
 const APPOINT = 'Merci de prévoir l’appoint si possible.';
 const PLAFOND_ESPECES_CENTS = 100000;
-const NOMS = { carte: 'carte bancaire', virement: 'virement instantané', especes: 'espèces à la livraison', compte: 'client en compte (facture à 30 jours)' };
+const NOMS = { carte: 'carte bancaire', virement: 'virement instantané', especes: 'espèces à la livraison', compte: 'client en compte (facture à 30 jours)', bon: 'bon d’achat (rien à régler)' };
 const nomPaiement = k => NOMS[k] || NOMS.virement;
 /* interrupteur du back-office (CRM › Plateaux repas, Jean-Luc 2026-12-01) : réglage du site especesPlateaux, activé par défaut */
 const especesActif = (R = {}) => R.especesPlateaux !== false;
@@ -78,6 +78,8 @@ function blocHtml(d, R, ttcCents, { mail = false, email = '' } = {}) {
     btn: 'style="background:#b8913a;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block;font-weight:700"',
     vir: 'style="background:#fff;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.6"',
   } : { box: 'class="pay-box" id="bon"', h: 'class="pay-h"', btn: 'class="btn btn-or"', vir: 'class="virement"' };
+  /* commande entièrement offerte par un bon d'achat (Jean-Luc, 2026-12-18) : rien à régler */
+  if (c.paiement === 'bon' || ttcCents <= 0) return `<div ${S.box}><p ${S.h}><b>🎁 Commande offerte : rien à régler</b></p><p>Votre bon d’achat couvre toute la commande, livraison comprise. Elle est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}.</p></div>`;
   if (d.regle || c.payeLe) return `<div ${S.box}><p ${S.h}><b>✓ Commande réglée</b></p><p>Merci ! Votre règlement de ${euros(ttcCents)} est bien reçu.</p></div>`;
   if (c.paiement === 'compte') return `<div ${S.box}><p ${S.h}><b>💳 Client en compte : ${euros(ttcCents)} TTC</b></p>
     <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}. Rien à régler maintenant : la facture vous est envoyée, payable à 30 jours.</p></div>`;

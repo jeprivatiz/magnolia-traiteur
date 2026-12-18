@@ -199,7 +199,7 @@ function controleMarge(doc) {
     if (l.type === 'titre' || estLivraison(l) || estOffert(l)) continue;
     if (l.coutCents != null && l.coutCents > 0 && (l.puCents || 0) < l.coutCents) erreurs.push(`« ${l.designation} » est vendu sous son coût.`);
   }
-  const t = totaux({ ...doc, lignes: (doc.lignes || []).filter(l => !estLivraison(l)) }); /* livraison offerte/remisée : charge assumée, hors contrôle */
+  const t = totaux({ ...doc, lignes: (doc.lignes || []).filter(l => !estLivraison(l) && !l.bon) }); /* livraison offerte/remisée et bon d'achat offert (2026-12-18) : charges assumées, hors contrôle */
   if (t.coutCents > 0 && t.margeCents < 0) erreurs.push('La remise rend la marge totale négative.');
   return erreurs;
 }
@@ -258,7 +258,8 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
   }
   /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
   for (const m of demande.promoMontants || []) {
-    if (m.cents > 0) out.push({ designation: 'Offre promo : ' + m.nom, detail: 'Remise appliquée automatiquement à la commande sur le site', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom } });
+    if (m.cents > 0 && m.bon) out.push({ designation: '🎁 ' + m.nom, detail: demande.bonAchat?.deLaPart && demande.bonAchat.deLaPart !== 'Magnolia Traiteur' ? `Offert par ${demande.bonAchat.deLaPart}` : 'Bon d’achat offert par Magnolia Traiteur', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom }, bon: true });
+    else if (m.cents > 0) out.push({ designation: 'Offre promo : ' + m.nom, detail: 'Remise appliquée automatiquement à la commande sur le site', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom } });
   }
   /* cadeau d'une relance (« Un an après » : bouteille de champagne offerte dès 300 €) : ligne à 0 €, pour que l'équipe le prévoie */
   if (demande.cadeau?.nom) out.push({ designation: '🍾 ' + demande.cadeau.nom, detail: 'Cadeau offert avec la commande (offre reçue par e-mail)', qte: 1, unite: 'cadeau', puCents: 0, coutCents: null, tva: 20, cadeau: true });

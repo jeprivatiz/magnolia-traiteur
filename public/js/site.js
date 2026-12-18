@@ -84,6 +84,38 @@
       montrer();
     }).catch(() => {});
   })();
+  /* ---------- bon d'achat offert (Jean-Luc 2026-12-18, server/bons-achat.js) ----------
+     lien du bon (/bon/<code> → page choisie ?bon=<code>) ou code tapé dans « Ma sélection » : le bon est gardé (mg_bon),
+     un bandeau doré le rappelle, et il s'applique tout seul dans « Ma sélection » (même calcul que le serveur). */
+  const bonGarde = () => { const b = store.get('mg_bon', null); return b?.bon && b.bon.fin >= new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) ? b.bon : null; };
+  const bonVise = (bon, l) => !l.lieu && l.prixCents != null && (bon.tout || (bon.slugs || []).includes(l.slug));
+  /* montant offert : prestations couvertes, puis livraison si « tout offert », dans la limite du montant du bon */
+  const bonCalc = (bon, items, totalLigne, livCents) => {
+    const assiette = items.reduce((t, l) => t + (bonVise(bon, l) ? (totalLigne(l) || 0) : 0), 0), plafond = bon.montantCents > 0 ? bon.montantCents : Infinity;
+    const prod = Math.max(0, Math.min(plafond, bon.mode === 'pct' ? Math.round(assiette * bon.pct / 100) : assiette));
+    const liv = bon.mode === 'offert' ? Math.max(0, Math.min(livCents || 0, plafond - prod)) : 0;
+    return { assiette, prod, liv, total: prod + liv };
+  };
+  const bonCharger = code => fetch('/api/bons/' + encodeURIComponent(code)).then(r => r.json().then(j => ({ ok: r.ok, ...j })));
+  (() => {
+    const code = new URLSearchParams(location.search).get('bon');
+    const montrer = () => {
+      const b = bonGarde();
+      if (!b || store.get('mg_bon_vu', '') === b.code || /^\/(ma-selection|bon\/)/.test(location.pathname)) return;
+      const x = document.createElement('div');
+      x.className = 'offre-anniv'; x.setAttribute('role', 'status');
+      x.innerHTML = `<span class="oa-ic" aria-hidden="true">🎁</span><p><b>Votre bon d’achat : ${esc(b.offre)}</b> ${esc(b.portee)}, jusqu’au ${esc(b.finTxt)}. Choisissez vos prestations : il s’applique tout seul dans votre sélection.</p><a class="oa-go" href="/ma-selection">Ma sélection</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      document.body.append(x);
+      $('.oa-x', x).addEventListener('click', () => { store.set('mg_bon_vu', b.code); x.remove(); });
+    };
+    if (!code) { montrer(); return; }
+    try { const u = new URL(location.href); u.searchParams.delete('bon'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch { /* */ }
+    bonCharger(code).then(j => {
+      if (!j.ok || !j.bon) { toast(j.error || 'Ce bon d’achat n’est plus valable.'); return; }
+      store.set('mg_bon', { code: j.bon.code, bon: j.bon }); store.set('mg_bon_vu', '');
+      montrer();
+    }).catch(() => {});
+  })();
   /* ---------- QR code de la brochure vers une fiche retirée (Jean-Luc, 2026-12-10) ----------
      /b/<fiche> masquée ou supprimée → la page de sa rubrique avec ?retire=<titre> (server/brochure.js, cible) :
      bandeau « … n'est plus proposé, découvrez nos autres propositions », puis ?retire est ôté de l'adresse (partage propre). */
@@ -1087,9 +1119,10 @@
     let pcle = store.get('mg_panier', '');
     if (!/^[\w-]{12,40}$/.test(pcle)) { pcle = nouvelleCle(); store.set('mg_panier', pcle); }
     let rmk = store.get('mg_reprise', null), envoye = false;
-    const offreR = () => rmk?.offre && Date.parse(rmk.offre.jusquau) > Date.now() ? rmk.offre : null;
+    const offreR = () => !bonGarde() && rmk?.offre && Date.parse(rmk.offre.jusquau) > Date.now() ? rmk.offre : null;
     /* offre promo du site OU offre personnelle du lien, jamais les deux (Jean-Luc 2026-12-17) : la plus avantageuse, comme le serveur */
     const offreChoisie = items => {
+      if (bonGarde()) return { lignes: items.map(() => null), montants: [], manque: [], totalCents: 0 }; /* bon d'achat : rien d'autre ne s'ajoute */
       const pc = promoCalc(items), oR = offreR();
       if (!oR || !pc.totalCents) return pc;
       const base0 = items.reduce((t, l) => t + (lineTotal(l) || 0), 0);
@@ -1199,6 +1232,16 @@
     /* audit téléphone (Jean-Luc 2026-12-10) : le nombre d'invités tapé dans le formulaire est proposé en un clic sur chaque prestation « par personne »
        (règle du 2026-11-22 : la quantité part du minimum, le nombre d'invités est seulement proposé) */
     const invSel = () => Math.max(0, Math.round(+form.invites.value || 0));
+    let bonTout = false;
+    /* bon d'achat : code tapé dans la sélection, ou retiré */
+    form.addEventListener('click', async e => {
+      if (e.target.closest('[data-bon-x]')) { store.set('mg_bon', null); render(); toast('Bon d’achat retiré de votre sélection.'); return; }
+      if (!e.target.closest('[data-bon-ok]')) return;
+      const i = $('[data-bon-code]', form), v = (i?.value || '').trim(); if (!v) { i?.focus(); return; }
+      try { const j = await bonCharger(v); if (!j.ok || !j.bon) { toast(j.error || 'Ce code n’est pas reconnu.'); return; } store.set('mg_bon', { code: j.bon.code, bon: j.bon }); render(); toast(`Bon d’achat appliqué : ${j.bon.offre}.`); }
+      catch { toast('Vérification impossible pour le moment. Réessayez.'); }
+    });
+    form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bon-code]')) { e.preventDefault(); $('[data-bon-ok]', form)?.click(); } });
     form.invites.addEventListener('input', () => render());
     const render = () => {
       const items = sel.all();
@@ -1261,8 +1304,19 @@
       const ms = mc ? null : minSpeManque(items);
       bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
-      $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
+      /* bon d'achat (Jean-Luc 2026-12-18) : non cumulable, calculé sur les prix pleins, livraison comprise si « tout offert » */
+      const bon = bonGarde(), bc = bon ? bonCalc(bon, items, lineTotal, hors || (fp && fp.devis) ? 0 : fl) : null;
+      const bl = $('[data-sel-bonl]'); if (bl) { bl.hidden = !bc?.total; $('[data-sel-bon-v]').textContent = '− ' + euros(bc?.total || 0); }
+      if (bon) { cu.hidden = false; cu.textContent = '🎁 Bon d’achat non cumulable avec d’autres promotions : seul votre bon s’applique.'; }
+      const bb = $('[data-sel-bon]');
+      if (bb) bb.innerHTML = bon ? `<p class="sel-bon-on">🎁 <b>Bon d’achat ${esc(bon.code)}</b> : ${esc(bon.offre)} ${esc(bon.portee)}.${bc && !bc.assiette ? ' <b class="sel-bon-ko">Aucune prestation de votre sélection n’est couverte par ce bon.</b>' : ''} <button type="button" class="lnk" data-bon-x>Retirer</button>${bc && bon.mode !== 'pct' && bon.montantCents - bc.total > 0 ? `<small class="sel-bon-reste">💡 Il vous reste <b>${euros(bon.montantCents - bc.total)}</b> sur votre bon : profitez-en pour ajouter des prestations, la monnaie n’est pas rendue.</small>` : ''}</p>`
+        : `<details class="sel-bon-f"><summary>🎁 Vous avez un bon d’achat ?</summary><div class="sel-bon-l"><input data-bon-code placeholder="MAG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" aria-label="Code du bon d’achat"><button type="button" class="btn btn-line sm" data-bon-ok>Appliquer</button></div></details>`;
+      const reste = sub + fl - (bc?.total || 0);
+      /* commande de plateaux entièrement couverte par le bon : rien à régler, pas de moyen de paiement à choisir */
+      bonTout = !!(bon && bc?.total && reste <= 0);
+      $('[data-sel-total]').textContent = euros(Math.max(0, reste)) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
+      { const pay = $('[data-pl-pay]'); if (pay) { pay.hidden = bonTout; $$('input', pay).forEach(i => { i.disabled = bonTout || !pl || !!i.closest('.pl-off'); }); } }
       sauver();
     };
     list.addEventListener('click', e => {
@@ -1314,9 +1368,9 @@
       store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
       store.set('mg_evt', { evt: f.evenement, date: f.date, invites: +f.invites });
       try {
-        const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '', ...(pl ? { plateaux: true } : {}) });
+        const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '', bon: bonGarde()?.code || '', ...(pl && bonTout ? { paiement: 'bon' } : {}), ...(pl ? { plateaux: true } : {}) });
         envoye = true; clearTimeout(tSave);
-        store.set('mg_reprise', null); store.set('mg_panier', nouvelleCle());
+        store.set('mg_reprise', null); store.set('mg_panier', nouvelleCle()); store.set('mg_bon', null);
         sel.save([]);
         const conv = conversion('demande', r.ref, r.totalEstimeCents);
         if (r.commande && r.lien) { await conv; location.href = r.lien + '#bon'; return; } /* commande de plateaux : page de la commande et du règlement */

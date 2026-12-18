@@ -190,7 +190,7 @@ function nomPropre(v) {
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'bons', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['agenda', 'Agenda'], /* juste après le Tableau de bord (Jean-Luc, 2026-12-15) */
@@ -212,6 +212,7 @@ function nomPropre(v) {
     ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Bon de commande › Plateaux */
     ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
+    ['bons', 'Bons d’achat'], /* bons offerts à une personne : montant, rubriques cochées, tout offert / livraison seule / % (Jean-Luc, 2026-12-18) */
     ['remarketing', 'Remarketing'],
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
@@ -294,7 +295,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -3250,6 +3251,135 @@ function nomPropre(v) {
       catch (err) { toast(err.message, true); }
       b.disabled = false;
     });
+  };
+  /* ---------- Bons d'achat offerts (Jean-Luc, 2026-12-18) : server/bons-achat.js ---------- */
+  const BA_ETAT = { valable: ['Valable', '--c:var(--vert-ok)'], utilise: ['Utilisé', '--c:var(--bleu)'], expire: ['Expiré', '--c:var(--gris)'], annule: ['Annulé', '--c:var(--orange)'] };
+  const BAC = { data: null };
+  /* 👁 ce que la personne recevra (Jean-Luc 2026-12-18) : la page du bon, l'e-mail, le SMS ; rien n'est envoyé */
+  async function apercuBon(body, nom) {
+    let r; try { r = await api(A + '/bons/apercu-envoi', { method: 'POST', body }); } catch (x) { return toast(x.message, true); }
+    const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    const ong = [['email', '✉️ L’e-mail'], ['sms', '💬 Le SMS'], ['page', '🎁 La page du bon (ouverte depuis l’e-mail)']];
+    m.innerHTML = `<div class="modal-in dc-ap dr-apm"><div class="row"><b>👁 Ce que recevra ${esc(nom || 'la personne')}</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div>
+      <p class="muted sm">${r.destinataire.email ? 'E-mail : <b>' + esc(r.destinataire.email) + '</b> · objet : « ' + esc(r.sujet) + ' »' : '⚠ Pas d’e-mail'}${r.destinataire.tel ? ' · SMS : <b>' + esc(r.destinataire.tel) + '</b>' : ' · ⚠ pas de portable'}</p>
+      <div class="row dr-tabs">${ong.map(([k, l], i) => `<button type="button" class="btn sm ${i ? 'ghost' : ''}" data-baap="${k}">${l}</button>`).join('')}</div>
+      <iframe title="Aperçu" data-baapf></iframe><div class="dr-sms" data-baaps hidden><div class="dr-bulle">${esc(r.sms || '')}</div></div>
+      <p class="muted sm">Rien n’est envoyé : c’est un aperçu.</p></div>`;
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+    document.body.append(m);
+    const f = m.querySelector('[data-baapf]'), sms = m.querySelector('[data-baaps]');
+    const montre = k => { m.querySelectorAll('[data-baap]').forEach(b => b.classList.toggle('ghost', b.dataset.baap !== k)); f.hidden = k === 'sms'; sms.hidden = k !== 'sms'; if (k !== 'sms') f.srcdoc = String(k === 'email' ? r.email : r.page).replace(/<head>/i, '<head><base target="_blank">'); };
+    m.querySelectorAll('[data-baap]').forEach(b => b.addEventListener('click', () => montre(b.dataset.baap))); montre('email');
+  }
+  const corpsBon = x => ({ id: x.id, beneficiaire: x.beneficiaire, deLaPart: x.deLaPart, message: x.message, mode: x.mode, pct: x.pct, montant: x.montantCents ? fromCents(x.montantCents) : '', rubriques: x.rubriques, specialites: x.specialites, fin: x.fin, dureeMois: x.dureeMois, lettre: x.lettre, evenement: x.evenement, dateEvenement: x.dateEvenement });
+  async function bons(id) {
+    const d = BAC.data = await api(A + '/bons');
+    if (id) return ficheBon(id, d);
+    const ecrit = peut('prix');
+    const nb = k => d.bons.filter(x => x.infos.etat === k).length;
+    const ligne = x => { const [lab, st] = BA_ETAT[x.infos.etat] || BA_ETAT.valable, env = (x.envois || []).slice(-1)[0]; return `<article class="pr-l ba-l">
+      <a class="pr-mini ba-mini" href="#/bons/${esc(x.id)}"><b>${esc(x.mode === 'pct' ? '−' + x.pct + ' %' : euros(x.montantCents).replace(',00', ''))}</b></a>
+      <div class="pr-c"><a href="#/bons/${esc(x.id)}" class="pr-t">${esc(x.infos.nom || 'Sans nom')} · <span class="mono">${esc(x.code)}</span></a>
+        <small>${esc(x.infos.offre)} ${esc(x.infos.portee)} · jusqu’au ${esc(x.infos.finTxt)}${x.deLaPart && x.deLaPart !== 'Magnolia Traiteur' ? ' · de la part de ' + esc(x.deLaPart) : ''}</small>
+        <small class="pr-u">${x.utilise ? `🛒 Utilisé le ${esc(new Date(x.utilise.at).toLocaleDateString('fr-FR'))} · demande <a href="#/demandes/${esc(x.utilise.demandeId)}">${esc(x.utilise.ref || '')}</a> · ${euros(x.utilise.cents)} offerts` : env ? `📨 Envoyé le ${esc(new Date(env.at).toLocaleDateString('fr-FR'))}${env.email ? ' · e-mail : ' + esc(env.email) : ''}${env.sms ? ' · SMS : ' + esc(env.sms) : ''}` : 'Pas encore envoyé'}</small></div>
+      <span class="pill" style="${st}">${lab}</span>
+      <span class="pr-a"><a class="btn sm ghost" href="#/bons/${esc(x.id)}">${x.utilise ? 'Ouvrir' : '✏ Modifier'}</a><button type="button" class="btn sm ghost" data-baoeil="${esc(x.id)}" title="Voir ce que la personne reçoit">👁</button></span></article>`; };
+    return page('🎁 Bons d’achat', ecrit ? '<a class="btn or" href="#/bons/nouveau">+ Offrir un bon d’achat</a>' : '', `
+      <section class="box pr-intro"><p>Offrez un <b>bon d’achat</b> à une personne : vous fixez le <b>montant</b>, vous <b>cochez les rubriques</b> où il marche (une spécialité, le cocktail français, la cave…), et vous choisissez ce que la personne paie : <b>rien du tout</b>, <b>seulement la livraison</b>, ou une <b>remise en pourcentage</b> (30, 40, 50 %…).</p>
+        <p class="muted sm">La personne reçoit son bon par e-mail et SMS (code <b>MAG-XXXX-XXXX</b> et lien). Le bon s’applique tout seul dans sa sélection puis sur son devis ; il sert une seule fois et n’est jamais cumulable avec une offre promo.</p>
+        <p class="pr-on">🟢 ${nb('valable')} valable${nb('valable') > 1 ? 's' : ''} · ${nb('utilise')} utilisé${nb('utilise') > 1 ? 's' : ''}${nb('expire') ? ` · ${nb('expire')} expiré${nb('expire') > 1 ? 's' : ''}` : ''}${nb('annule') ? ` · ${nb('annule')} annulé${nb('annule') > 1 ? 's' : ''}` : ''}</p></section>
+      <section class="box">${d.bons.length ? `<input type="search" data-baq placeholder="🔍 Rechercher un nom, un code, un e-mail…" autocomplete="off"><div class="pr-liste" data-baliste>${d.bons.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Aucun bon d’achat pour l’instant.</p>${ecrit ? '<p><a class="btn or" href="#/bons/nouveau">+ Offrir le premier bon d’achat</a></p>' : ''}</div>`}</section>`);
+  }
+  bons.after = id => {
+    if (id) return ficheBon.after(id);
+    $$('[data-baoeil]').forEach(b => b.addEventListener('click', () => { const x = BAC.data.bons.find(y => y.id === b.dataset.baoeil); if (x) apercuBon(corpsBon(x), x.infos.nom); }));
+    const q = $('[data-baq]'); if (!q) return;
+    q.addEventListener('input', () => { const v = rechNorm(q.value); $$('[data-baliste] .ba-l').forEach(a => { a.hidden = !!v && !rechNorm(a.textContent).includes(v); }); });
+  };
+  function ficheBon(id, d) {
+    const x = id === 'nouveau' ? { mode: 'offert', pct: 30, rubriques: [], specialites: [], fin: d.dansUnAn, dureeMois: 12, deLaPart: 'Magnolia Traiteur', beneficiaire: {}, lettre: 'merci', message: d.lettres[0].texte } : d.bons.find(y => y.id === id);
+    if (!x) return page('Bon introuvable', '<a class="btn ghost" href="#/bons">← Bons d’achat</a>', '<section class="box"><p>Ce bon n’existe plus.</p></section>');
+    const ecrit = peut('prix') && !x.utilise, be = x.beneficiaire || {}, rub = new Set(x.rubriques || []), spe = new Set(x.specialites || []);
+    const ck = (name, v, label, on, extra = '') => `<label class="pr-ck"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}${extra}</span></label>`;
+    const etatB = x.infos?.etat;
+    return page(id === 'nouveau' ? '🎁 Offrir un bon d’achat' : `🎁 Bon d’achat <span class="mono">${esc(x.code)}</span>`, '<a class="btn ghost" href="#/bons">← Tous les bons</a>', `<form id="baf" class="pr-grid">
+      <div>
+        ${x.utilise ? `<section class="box ba-util"><p>🛒 <b>Utilisé le ${esc(new Date(x.utilise.at).toLocaleDateString('fr-FR'))}</b> par ${esc(x.utilise.client || '')} : demande <a href="#/demandes/${esc(x.utilise.demandeId)}">${esc(x.utilise.ref || '')}</a>, ${euros(x.utilise.cents)} offerts. Le bon ne peut plus être modifié.</p>${peut('prix') ? '<p><button type="button" class="btn sm ghost" data-bareact>↺ Rendre le bon à nouveau utilisable</button> <small class="muted">(si la demande est abandonnée)</small></p>' : ''}</section>` : ''}
+        <section class="box"><h2>1. À qui ?</h2>
+          <div class="g2"><label>Prénom<input name="prenom" value="${esc(be.prenom || '')}" maxlength="60" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(be.nomFamille || '')}" maxlength="60" autocomplete="off"></label></div>
+          <div class="g2"><label>E-mail<input type="email" name="email" value="${esc(be.email || '')}" maxlength="160" autocomplete="off"></label><label>Portable<input type="tel" name="tel" value="${esc(be.tel || '')}" maxlength="30" autocomplete="off"></label></div>
+          <label>De la part de <small class="muted">(écrit sur le bon)</small><input name="deLaPart" value="${esc(x.deLaPart || '')}" maxlength="80" placeholder="Magnolia Traiteur"></label>
+          <label>Lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
+          <div class="g2"><label>Événement remercié <small class="muted">(ex. mariage, cocktail d’entreprise)</small><input name="evenement" value="${esc(x.evenement || '')}" maxlength="80" placeholder="événement"></label><label>Date de l’événement<input type="date" name="dateEvenement" value="${esc(x.dateEvenement || '')}"></label></div>
+          <label>Texte de la lettre <small class="muted">(les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom})</small><textarea name="message" rows="7" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <div class="ba-lettre" data-balettre></div></section>
+        <section class="box"><h2>2. Le montant et ce que la personne paie</h2>
+          <label>Ce que la personne paie<select name="mode">${d.modes.map(([k, l]) => `<option value="${k}"${x.mode === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <div class="g2"><label data-bapct>Pourcentage offert<select name="pct">${d.pcts.map(v => `<option value="${v}"${+x.pct === v ? ' selected' : ''}>${v} %</option>`).join('')}</select></label>
+          <label><span data-balab>Montant du bon (€ TTC)</span><input name="montant" value="${x.montantCents ? esc(fromCents(x.montantCents)) : ''}" inputmode="decimal" placeholder="ex. 300"></label></div>
+          <p class="muted sm" data-bamodeinfo></p></section>
+        <section class="box"><h2>3. Sur quoi ?</h2>
+          <p class="muted sm">Cochez les rubriques ou les spécialités où le bon marche. <b>Rien de coché = tout le site.</b></p>
+          ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
+        <section class="box"><h2>4. Durée de validité</h2><div class="g2"><label>Valable<select name="dureeMois">${d.durees.map(([m, l]) => `<option value="${m}"${+x.dureeMois === m ? ' selected' : ''}>${esc(l)}${m === 12 ? ' ★' : ''}</option>`).join('')}<option value=""${x.dureeMois ? '' : ' selected'}>Jusqu’à une date précise</option></select></label><label>Jusqu’au (inclus)<input type="date" name="fin" value="${esc(x.fin || d.dansUnAn)}" min="${esc(d.aujourdhui)}"></label></div>
+          <p class="muted sm">💡 Écrit sur le bon : ${esc(d.monnaie)}</p>
+          <label>Note pour l’équipe <small class="muted">(jamais montrée à la personne)</small><input name="note" value="${esc(x.note || '')}" maxlength="300" placeholder="ex. geste commercial après le mariage Dupont"></label></section>
+      </div>
+      <div class="pr-side"><section class="box"><h2>Le bon, en clair</h2><div class="ba-apercu" data-baprev></div><p class="muted sm" data-bainfo></p>
+        <p><button type="button" class="btn or" data-baoeil-f>👁 Voir ce que la personne recevra</button></p>
+        ${(x.envois || []).length ? `<p class="pr-grp">Envois</p><ul class="ba-env">${x.envois.slice().reverse().map(e => `<li>${esc(new Date(e.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${esc(e.par || '')}${e.email ? ' · e-mail : ' + esc(e.email) : ''}${e.sms ? ' · SMS : ' + esc(e.sms) : ''}</li>`).join('')}</ul>` : ''}</section></div>
+      ${ecrit ? `<div class="actions sticky pr-act"><button class="btn or" name="go" value="envoyer">📨 Enregistrer et envoyer (e-mail + SMS)</button><button class="btn ghost" name="go" value="garder">💾 Enregistrer sans envoyer</button>${id !== 'nouveau' && etatB !== 'annule' ? '<button type="button" class="btn ghost" data-baannul>⛔ Annuler le bon</button>' : ''}${etatB === 'annule' ? '<button type="button" class="btn ghost" data-bareact>↺ Rendre le bon à nouveau valable</button>' : ''}${id !== 'nouveau' ? '<button type="button" class="btn ghost pr-del" data-badel>🗑 Supprimer</button>' : ''}</div>` : x.utilise ? '' : '<p class="muted">Votre compte peut voir les bons, pas les modifier (droit « Prix »).</p>'}
+    </form>`);
+  }
+  ficheBon.after = id => {
+    const form = $('#baf'); if (!form) return;
+    const d = BAC.data, x0 = d.bons.find(y => y.id === id) || {};
+    if (x0.utilise) $$('input,select,textarea', form).forEach(i => { i.disabled = true; });
+    const lire = () => { const f = new FormData(form); return { id: id === 'nouveau' ? '' : id, beneficiaire: { prenom: f.get('prenom'), nomFamille: f.get('nomFamille'), email: f.get('email'), tel: f.get('tel') }, deLaPart: f.get('deLaPart'), message: f.get('message'), mode: f.get('mode'), pct: f.get('pct'), montant: f.get('montant'), rubriques: f.getAll('rubrique'), specialites: f.getAll('specialite'), fin: f.get('fin'), dureeMois: f.get('dureeMois'), lettre: f.get('lettre'), evenement: f.get('evenement'), dateEvenement: f.get('dateEvenement'), note: f.get('note') }; };
+    /* durée choisie → date de fin (à partir d'aujourd'hui, ou de la création du bon) ; date tapée à la main → « date précise » */
+    const depart = x0.creeLe ? x0.creeLe.slice(0, 10) : d.aujourdhui;
+    const plusMois = (j, m) => { const t = new Date(j + 'T12:00:00Z'); t.setUTCMonth(t.getUTCMonth() + m); return t.toISOString().slice(0, 10); };
+    form.dureeMois.addEventListener('change', () => { if (form.dureeMois.value) form.fin.value = plusMois(depart, +form.dureeMois.value); });
+    form.fin.addEventListener('change', () => { form.dureeMois.value = ''; });
+    /* lettre type choisie → son texte dans la case (repères {…} remplis à l'envoi) */
+    form.lettre.addEventListener('change', () => { const l = d.lettres.find(y => y.id === form.lettre.value); if (l) form.message.value = l.texte; });
+    let n = 0;
+    const apercu = async () => {
+      const b = lire(), k = ++n, pct = b.mode === 'pct';
+      $('[data-bapct]').style.display = pct ? '' : 'none';
+      $('[data-balab]').textContent = pct ? 'Remise maximum (€ TTC, facultatif)' : 'Montant du bon (€ TTC)';
+      $('[data-bamodeinfo]').textContent = { offert: 'La personne n’a rien à payer : les prestations cochées et la livraison sont offertes, jusqu’au montant du bon. Au-delà, elle paie la différence.', livraison: 'Les prestations cochées sont offertes jusqu’au montant du bon ; la personne paie seulement la livraison (et la différence au-delà du montant).', pct: 'La remise s’applique aux prestations cochées. Montant maximum vide = sans limite.' }[b.mode] || '';
+      try {
+        const r = await api(A + '/bons/apercu', { method: 'POST', body: b }); if (k !== n) return;
+        const nom = [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ');
+        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        $('[data-balettre]').innerHTML = r.message ? `<p class="pr-grp">La lettre telle que la personne la lira</p><div class="ba-lettre-t"><p>Bonjour${b.beneficiaire.prenom ? ' ' + esc(b.beneficiaire.prenom) : ''},</p>${r.message.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '';
+        $('[data-bainfo]').innerHTML = `${r.erreurs.length ? `<span class="pr-warn">⚠ ${r.erreurs.map(esc).join('<br>⚠ ')}</span><br>` : ''}En clair : <b>${esc(r.offre)}</b> ${esc(r.portee)} (${r.nbProduits} prestation${r.nbProduits > 1 ? 's' : ''} du site). Une seule utilisation, non cumulable avec une offre promo.`;
+      } catch { /* aperçu indisponible */ }
+    };
+    form.addEventListener('input', () => { clearTimeout(form._t); form._t = setTimeout(apercu, 250); });
+    form.addEventListener('change', apercu);
+    $('[data-baoeil-f]')?.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); });
+    /* cocher une rubrique coche ses spécialités (et inversement, tout décocher) */
+    form.addEventListener('change', e => { const i = e.target; if (i.name !== 'rubrique') return; $$('input[name=specialite]', i.closest('.ba-rub')).forEach(c => { c.checked = i.checked; }); });
+    apercu();
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const go = e.submitter?.value || 'garder', b = lire();
+      if (go === 'envoyer' && !b.beneficiaire.email && !b.beneficiaire.tel) { toast('Indiquez l’e-mail ou le portable de la personne pour lui envoyer le bon.', true); return; }
+      /* une rubrique cochée : ses spécialités n'ont pas besoin d'être envoyées en plus */
+      const rubs = new Set(b.rubriques); b.specialites = b.specialites.filter(sl => !d.rubriques.some(r => rubs.has(r.slug) && r.sous.some(so => so.slug === sl)));
+      try {
+        const r = await api(A + '/bons', { method: 'POST', body: b });
+        if (go === 'envoyer') { const e2 = await api(A + '/bons/' + r.id + '/envoyer', { method: 'POST', body: { email: !!b.beneficiaire.email, sms: !!b.beneficiaire.tel } }); toast(`Bon ${r.bon.code} envoyé · e-mail : ${e2.email || 'non'} · SMS : ${e2.sms || 'non'}.`, /non parti/.test((e2.email || '') + (e2.sms || ''))); }
+        else toast(`Bon ${r.bon.code} enregistré (pas encore envoyé).`);
+        location.hash = '#/bons/' + r.id; if (id === r.id) render();
+      } catch (err) { toast(err.message, true); }
+    });
+    const statut = async st => { try { await api(A + '/bons/' + id + '/statut', { method: 'POST', body: { statut: st } }); toast(st === 'annule' ? 'Bon annulé : il ne marche plus sur le site.' : 'Le bon est à nouveau valable.'); render(); } catch (err) { toast(err.message, true); } };
+    $('[data-baannul]')?.addEventListener('click', () => { if (confirm('Annuler ce bon d’achat ? Il ne marchera plus sur le site.')) statut('annule'); });
+    $$('[data-bareact]').forEach(b => b.addEventListener('click', () => statut('actif')));
+    $('[data-badel]')?.addEventListener('click', async () => { if (!confirm('Supprimer ce bon d’achat ?')) return; try { await api(A + '/bons/' + id + '/supprimer', { method: 'POST', body: {} }); toast('Bon supprimé.'); location.hash = '#/bons'; } catch (err) { toast(err.message, true); } });
   };
   async function promos(id) {
     const d = PR.data = await api(A + '/promos');
