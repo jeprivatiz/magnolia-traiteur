@@ -1519,6 +1519,19 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 /* remise sur une ligne du devis : prix barré + mention */
 .tab td small.rem { color: #a8322a; font-weight: 600; }
 .tab td s { color: var(--gris); font-size: .85em; }
+/* détail des cocktails et buffets sous leur ligne de devis (2026-12-18) */
+.tab tr:has(+ tr.compo) td { border-bottom: 0; padding-bottom: 2px; }
+.tab tr.compo td { padding-top: 0; }
+.tab .dv-compo { margin: 0 0 4px; padding: 10px 14px 6px; background: #f6f3ea; border-left: 3px solid #b08a4f; border-radius: 0 6px 6px 0; font-size: .84rem; color: #3a3324; }
+.tab .dv-compo summary { cursor: pointer; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8a6a2f; margin-bottom: 4px; }
+.tab .dv-cc { columns: 2 210px; column-gap: 24px; }
+.tab .dv-cb { break-inside: avoid-column; margin: 0 0 8px; }
+.tab .dv-cb p { margin: 0 0 3px; line-height: 1.4; }
+.tab .dv-cb .dv-ct { font-weight: 600; color: #1d3b2f; margin-top: 2px; }
+.tab .dv-cb ul { margin: 0; padding-left: 16px; }
+.tab .dv-cb li { margin: 0 0 2px; line-height: 1.38; }
+.tab .dv-cb li::marker { color: #b08a4f; }
+@media print { .tab .dv-compo { background: none; font-size: 8.5pt; padding: 4px 8px; } .tab .dv-compo summary { list-style: none; } }
 
 /* ---------- blog « Nos événements en reportage » (Jean-Luc, 2026-11-27) : bloc de l'accueil, liste /blog, reportage ---------- */
 .rep-sec { background: var(--creme); padding: clamp(48px, 7vw, 88px) 0; margin: clamp(40px, 6vw, 80px) 0; }
