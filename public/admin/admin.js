@@ -200,7 +200,7 @@ function nomPropre(v) {
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
     ['demandes', 'Nouvelles opportunités'],
-    ['suivi', 'Opportunités en cours'],
+    ['suivi', 'Opps en cours'], /* raccourci pour laisser la place à la bulle rouge (Jean-Luc, 2026-12-19) */
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
@@ -247,7 +247,7 @@ function nomPropre(v) {
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'devis' ? `<span class="bx-badge" title="Nombre de devis">${cache.devisNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -285,6 +285,13 @@ function nomPropre(v) {
     document.body.append(b);
   }
   /* met à jour le chiffre du menu (Nouvelles opportunités + CRM) sans redessiner la page */
+  /* bulles rouges « Opps en cours » et « Tous les devis » (Jean-Luc, 2026-12-19) : comptées avec la même liste que l'écran */
+  function badgesCrm(l, dv) {
+    cache.oppsNb = l.filter(d => d.type !== 'contact' && !d.archive && !aTraiter(d, dv)).map(d => opportunite(d, dv)).filter(o => !['ok', 'ko'].includes(o.cat)).length;
+    cache.devisNb = dv.length;
+    $$('#side .chip[data-tab=suivi] .bx-badge').forEach(x => { x.textContent = cache.oppsNb || ''; });
+    $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
+  }
   function badgeNouvelles(n) { cache.nouvelles = n; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = n || ''; }); }
   async function render() {
     if (versionPerimee) { location.reload(); return; }
@@ -308,7 +315,7 @@ function nomPropre(v) {
     if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
-    if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); }).catch(() => {});
+    if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); badgesCrm(l, dv); }).catch(() => {});
     app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
     bindShell();
     try {
@@ -6034,7 +6041,7 @@ function nomPropre(v) {
        (devis parti au client, IA ou commercial) ; celles sans devis envoyé (« À faire à la main », brouillon seul) vont à part */
     const aRecuDevis = d => !!d.devisAuto?.envoye || dv.some(v => v.demandeId === d.id && v.statut !== 'brouillon');
     const todoTous = list.filter(d => aTraiter(d, dv)), todo = todoTous.filter(aRecuDevis), sansDv = todoTous.filter(d => !aRecuDevis(d)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todoTous.includes(d) && !msgs.includes(d));
-    badgeNouvelles(todoTous.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
+    badgeNouvelles(todoTous.length); badgesCrm(list0, dv); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
     /* clic sur une case du compteur par source (Jean-Luc, 2026-12-17) : la liste montre ces opportunités-là (période choisie, traitées ou non) ;
        « À traiter » (ou un nouveau clic sur la case) revient à la liste habituelle */
     const SF = SRC_OPP.some(([k]) => k === demandes.src) ? demandes.src : '';
@@ -6433,7 +6440,7 @@ function nomPropre(v) {
     if (prods) cache.produits = prods;
     cache.factures = fac; await Promise.all([segmentsCharger(true), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
     cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
-    cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
+    cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL)); badgesCrm(dem, devisL);
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     return page('Opportunités en cours', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
@@ -7371,6 +7378,7 @@ function nomPropre(v) {
     if (id) return devisEdit(id);
     const [tous, eq, R0, prods] = await Promise.all([api(A + '/devis'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site'), cache.produits ? null : api(A + '/produits').catch(() => null)]);
     if (prods) cache.produits = prods; /* fiches : prix d'achat des produits et des suppléments pour la marge (point d'exclamation rouge) */
+    cache.devisNb = tous.length; $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     /* commercial du devis : celui choisi dans le devis ; ancien devis sans choix = premier de la liste (comme sur le devis client) */
     const comDe = d => d.commercial === null ? '' : String(d.commercial?.nom || (cache.R?.alertes?.personnes || []).find(x => x.nom)?.nom || '').trim();
