@@ -6978,3 +6978,4 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .da-tlbar>small{font-weight:600;margin-right:2px}
 .da-tlf .tl{margin:0 2px 0 0;vertical-align:middle}
 @media (max-width:860px){.da-tlbar{margin-left:0;width:100%}}
+.qs-tlf .tl{margin:0 3px 0 0;height:20px;min-width:22px;font-size:12px;padding:0 5px}
