@@ -6037,7 +6037,17 @@ function nomPropre(v) {
     const SF = SRC_OPP.some(([k]) => k === demandes.src) ? demandes.src : '';
     const [sfDu, sfAu] = dcpBornes();
     const parSrc = SF ? list0.filter(d => d.type !== 'contact' && !d.supprime && (x => x >= sfDu && x <= sfAu)(jourL(d.createdAt)) && srcOpp(d)[0] === SF).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
-    const voir = SF ? 'src' : demandes.voir || 'todo', shown = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : todo;
+    const voir = SF ? 'src' : demandes.voir || 'todo', shown0 = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : todo;
+    /* filtre T / L / T + L (Jean-Luc, 2026-12-19) : traiteur seul, lieu seul, ou traiteur + lieu, d'après la pastille de la carte
+       (devis signé, sinon envoyé, sinon le plus récent ; sans devis : la demande du site). Mémorisé (mg_dem_tl). */
+    const mainDv = d => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; };
+    const tlDe = d => { const m = mainDv(d); return (m ? m.tl : d.tl) || ''; };
+    if (demandes.tl === undefined) demandes.tl = ['T', 'L', 'TL'].includes(localStorage.getItem('mg_dem_tl')) ? localStorage.getItem('mg_dem_tl') : '';
+    const tlN = k => shown0.filter(d => d.type !== 'contact' && tlDe(d) === k).length;
+    const TLF = voir === 'msg' ? '' : demandes.tl;
+    const shown = TLF ? shown0.filter(d => d.type !== 'contact' && tlDe(d) === TLF) : shown0;
+    const tlChip = (k, lib) => `<button type="button" class="qs-chip da-tlf${TLF === k ? ' on' : ''}" data-tlf="${k}" title="${k ? 'Afficher seulement les opportunités ' + esc(lib) + ' (re-cliquer pour tout revoir)' : 'Afficher toutes les opportunités'}">${k ? tlPastille(k) + ' ' : ''}${esc(lib)} <b>${k ? tlN(k) : shown0.filter(d => d.type !== 'contact').length}</b></button>`;
+    const tlBarre = voir === 'msg' ? '' : `<div class="qs-chips da-tlbar"><small class="muted">Type :</small>${tlChip('', 'Toutes')}${tlChip('T', 'Traiteur')}${tlChip('L', 'Lieu')}${tlChip('TL', 'Traiteur + lieu')}</div>`;
     const tel = t => String(t || '').replace(/[^\d+]/g, '');
     const action = d => {
       if (d.type === 'contact') return `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traité : classer</button>`;
@@ -6061,7 +6071,7 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli">${`<label class="da-selc" title="Cocher pour archiver ou effacer plusieurs opportunités en une fois"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>`}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
+          <div class="qs-nm">${msg ? '' : tlOpp(d, mainDv(d))}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
           ${canalDe(d) || d.provenance ? `<div class="qs-li da-prov"><small>Provenance</small>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
@@ -6088,11 +6098,11 @@ function nomPropre(v) {
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
       ${dcpBox(list0)}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
-      <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
+      <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div>${tlBarre}</div>
       ${SF ? `<div class="dcp-filtre"><span>Affichage : <b>${esc((SRC_OPP.find(([k]) => k === SF) || [])[1] || '')}</b> · ${sfDu === sfAu ? 'le ' + esc(dateFr(sfDu)) : 'du ' + esc(dateFr(sfDu)) + ' au ' + esc(dateFr(sfAu))} · <b>${parSrc.length}</b> opportunité${parSrc.length > 1 ? 's' : ''}, traitées ou non</span><button type="button" class="btn sm" data-voir="todo">← Revenir à « À traiter »</button></div>` : ''}
       ${shown.length ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher (${shown.length})</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span>${voir === 'done' ? '' : `<button type="button" class="btn ghost sm" data-dalot="archiver"${DSEL.size ? '' : ' disabled'} title="Range les opportunités cochées dans « Déjà traitées » : rien n’est effacé ni envoyé">📦 Archiver</button>`}<button type="button" class="btn ghost sm da-eff" data-dalot="effacer"${DSEL.size ? '' : ' disabled'} title="Met les opportunités cochées à la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button>${voir === 'todo' && tlOn ? `<button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button>` : ''}</div>` : ''}
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
-        : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
+        : `<div class="vide"><p>${TLF && shown0.length ? 'Aucune opportunité « ' + esc(TL_LIB[TLF] || TLF) + ' » ici. Cliquez « Toutes » pour tout revoir.' : voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
   demandes.after = id => {
     if (id) return demande.after(id);
@@ -6101,6 +6111,7 @@ function nomPropre(v) {
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
+    $$('[data-tlf]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tlf; demandes.tl = demandes.tl === k ? '' : k; localStorage.setItem('mg_dem_tl', demandes.tl); DSEL.clear(); render(); }));
     /* « ✅ Déjà traité dans Teamleader » : une carte, plusieurs cartes cochées, ou annulation (Jean-Luc, 2026-12-15) */
     const majSel = () => { const n = $('[data-danb]'); if (n) n.textContent = DSEL.size; $$('[data-tllot],[data-dalot]').forEach(b => { b.disabled = !DSEL.size; }); };
     /* « 📦 Archiver » / « 🗑 Effacer » plusieurs opportunités cochées (Jean-Luc, 2026-12-17 : nettoyer les demandes d'essai).
