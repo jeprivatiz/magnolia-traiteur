@@ -6494,7 +6494,15 @@ function nomPropre(v) {
        de la liste, des compteurs et de la frise ; jamais effacées, on les retrouve avec « Voir les archivées » */
     /* « 🔎 Filtrer par règles » (Jean-Luc, 2026-12-14) : la liste, les compteurs et les onglets ne gardent que les opportunités qui suivent les règles */
     if (SVR.etat === undefined) Object.assign(SVR, filtreMem('mg_rg_suivi'));
-    const tout0 = cache.opps || [], tout = SVR.etat ? tout0.filter(o => RG.tester(ficheOpp(o), SVR.etat)) : tout0, all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
+    const tout0 = cache.opps || [], toutR = SVR.etat ? tout0.filter(o => RG.tester(ficheOpp(o), SVR.etat)) : tout0;
+    /* filtre T / L / T + L (Jean-Luc, 2026-12-19, comme Nouvelles opportunités) : pastille de la carte (devis principal, sinon demande) ;
+       la liste, les pavés et les compteurs ne gardent que ce type. Mémorisé (mg_suivi_tl). */
+    if (SV.tl === undefined) SV.tl = ['T', 'L', 'TL'].includes(mem.get('mg_suivi_tl')) ? mem.get('mg_suivi_tl') : '';
+    const tlDeO = o => (o.main ? o.main.tl : o.d.tl) || '';
+    const tout = SV.tl ? toutR.filter(o => tlDeO(o) === SV.tl) : toutR, all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
+    const tlNb = k => toutR.filter(o => !o.d.archive && (!k || tlDeO(o) === k)).length;
+    const tlChipS = (k, lib) => `<button type="button" class="qs-own-b qs-tlf${SV.tl === k ? ' on' : ''}" data-qtl="${k}" title="${k ? 'Afficher seulement les opportunités ' + esc(lib) + ' (re-cliquer pour tout revoir)' : 'Afficher toutes les opportunités'}">${k ? tlPastille(k) + ' ' : ''}${esc(lib)} <b>${tlNb(k)}</b></button>`;
+    const tlRow = `<div class="qs-orow qs-tl-row"><span class="qs-olab">Type</span>${tlChipS('', 'Toutes')}${tlChipS('T', 'Traiteur')}${tlChipS('L', 'Lieu')}${tlChipS('TL', 'Traiteur + lieu')}</div>`;
     const R = (() => { const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = (a, b, c) => new Date(a, b, c).getTime();
       if (SV.p === 'mois') return [D(y, m, 1), D(y, m + 1, 1)]; if (SV.p === 'mprec') return [D(y, m - 1, 1), D(y, m, 1)];
       if (SV.p === 'trim') { const t = m - m % 3; return [D(y, t, 1), D(y, t + 3, 1)]; } if (SV.p === 'an') return [D(y, 0, 1), D(y + 1, 0, 1)];
@@ -6532,7 +6540,7 @@ function nomPropre(v) {
     const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch || !!VUE_PAVE[SV.f];
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
     const nSel = SV.sel.size;
-    box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
+    box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners">${tlRow}<div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
       <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
@@ -6863,6 +6871,7 @@ function nomPropre(v) {
     box.addEventListener('click', async e => {
       const t = e.target.closest('button,a'); const o = id => (cache.opps || []).find(x => x.d.id === id);
       if (t?.dataset.qp != null) { SV.p = t.dataset.qp; return suiviDessin(); }
+      if (t?.dataset.qtl != null) { SV.tl = SV.tl === t.dataset.qtl ? '' : t.dataset.qtl; mem.set('mg_suivi_tl', SV.tl); SV.sel.clear(); return suiviDessin(); }
       if (t?.dataset.qo != null) { SV.o = t.dataset.qo; mem.set('mg_commercial', SV.o); return suiviDessin(); }
       if (t?.dataset.qf) { SV.f = t.dataset.qf; SV.sel.clear(); suiviDessin(); if (t.classList.contains('qk-b')) $('.qs-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (t?.dataset.qselnone != null) { SV.sel.clear(); return suiviDessin(); }
