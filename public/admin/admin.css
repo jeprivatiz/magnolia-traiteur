@@ -6973,3 +6973,8 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 
 /* paiement en plusieurs fois sans frais (Klarna) dans Outils */
 .p4-ok{background:#e6f4ea;border:1px solid #9fd1ac;color:#1d5b2c;border-radius:10px;padding:8px 12px}
+/* filtre T / L / T + L des Nouvelles opportunités (2026-12-19) */
+.da-tlbar{margin-left:auto;align-items:center}
+.da-tlbar>small{font-weight:600;margin-right:2px}
+.da-tlf .tl{margin:0 2px 0 0;vertical-align:middle}
+@media (max-width:860px){.da-tlbar{margin-left:0;width:100%}}
