@@ -5942,7 +5942,9 @@ function nomPropre(v) {
   /* « 📊 Opportunités reçues par source » (Jean-Luc, 2026-12-17) : combien de demandes sont arrivées de 1001 Salles, ABC Salles,
      Google Ads, par e-mail, par le site ou autrement, sur une période au choix. Compte TOUTES les demandes reçues (traitées ou non),
      par date de réception ; les simples messages (page Contact) ne sont pas comptés. Période mémorisée (mg_dem_cpt). */
-  const SRC_OPP = [['1001', '1001 Salles', '🏛'], ['abc', 'ABC Salles', '🏛'], ['ads', 'Google Ads', '📢'], ['mail', 'E-mail', '✉'], ['site', 'Site internet', '🌐'], ['autre', 'Autres', '➕']];
+  const SRC_OPP = [['1001', '1001 Salles', '🏛'], ['abc', 'ABC Salles', '🏛'], ['ads', 'Google Ads', '📢'], ['mail', 'E-mail', '✉'], ['site', 'Site internet', '🌐'], ['tel', 'Téléphone', '📞']];
+  /* « Autres » devient « 📞 Téléphone » (Jean-Luc, 2026-12-20) : nombre d'appels reçus par jour, tapé à la main dans la case
+     (server/appels-telephone.js), + les demandes sans autre source (créées par l'équipe, autres portails…) */
   const srcOpp = d => {
     const c = canalDe(d), p = String(d.provenance || '').trim(), t = c + ' ' + p + ' ' + (d.source || '');
     if (/1001[\s.-]*salles/i.test(t)) return ['1001', ''];
@@ -5950,7 +5952,7 @@ function nomPropre(v) {
     if (/google[\s-]*ads|adwords/i.test(c + ' ' + p)) return ['ads', ''];
     if (/^e-?mail\b/i.test(c) || (!c && /^e-?mail\b/i.test(d.source || ''))) return ['mail', /gmail/i.test(d.source || '') ? 'boîte Gmail d’un commercial' : 'boîte mail partagée'];
     if (c === 'Site' || d.visite || (!d.source && (d.historique || [])[0]?.par === 'site')) return ['site', p && p !== 'Site' ? p : 'Direct'];
-    return ['autre', c || (d.source ? String(d.source).replace(/^back-office$/i, 'Créée par l’équipe') : 'Non indiqué')];
+    return ['tel', c || (d.source ? String(d.source).replace(/^back-office$/i, 'Créée par l’équipe') : 'Non indiqué')];
   };
   const DCP_PER = [['aujourdhui', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois-ci'], ['moisDernier', 'Le mois dernier'], ['moisAvant', 'Le mois d’avant'], ['annee', 'Cette année'], ['perso', 'Choisir les dates : du … au …']];
   const DCP = (() => { try { return { per: 'mois', du: '', au: '', ...JSON.parse(localStorage.getItem('mg_dem_cpt') || '{}') }; } catch { return { per: 'mois', du: '', au: '' }; } })();
@@ -5990,33 +5992,51 @@ function nomPropre(v) {
     const parS = Object.fromEntries(SRC_OPP.map(([k]) => [k, { n: 0, ca: 0, marge: 0, partiel: false, det: new Map() }]));
     let ca = 0, marge = 0, partiel = false;
     for (const d of L) { const [k, det] = srcOpp(d), m = dcpMontant(d), S = parS[k]; S.n++; S.ca += m.ht; S.marge += m.marge; S.partiel = S.partiel || m.partiel; ca += m.ht; marge += m.marge; partiel = partiel || m.partiel; if (det) S.det.set(det, (S.det.get(det) || 0) + 1); }
-    return { total: L.length, ca, marge, partiel, parS };
+    /* appels téléphoniques tapés à la main : comptés dans la case Téléphone et dans le total (donc dans les %) */
+    let appels = 0; for (const [j, v] of Object.entries(demandes.appels?.jours || {})) if (j >= du && j <= au) appels += Number(v?.n) || 0;
+    parS.tel.appels = appels; parS.tel.n += appels;
+    return { total: L.length + appels, appels, ca, marge, partiel, parS };
   }
   /* deux grandes cases à droite de la Période (Jean-Luc, 2026-12-17) : chiffre d'affaires généré et marge de la période choisie */
   const dcpTot = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const lib = DCP.per === 'perso' ? (du === au ? 'du ' + dateFr(du) : `du ${dateFr(du)} au ${dateFr(au)}`) : ({ aujourdhui: 'd’aujourd’hui', hier: 'd’hier', semaine: 'de la semaine', mois: 'du mois', moisDernier: 'du mois dernier', moisAvant: 'du mois d’avant', annee: 'de l’année' }[DCP.per] || 'du mois');
-    return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} HT</b><small>${r.total} demande${r.total > 1 ? 's' : ''}, signé ou non</small></div>
+    return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} HT</b><small>${r.total - r.appels} demande${r.total - r.appels > 1 ? 's' : ''}, signé ou non</small></div>
       <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}${r.ca > 0 ? `<em class="qk-pc">${pctMarge(r.marge, r.ca)}</em>` : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
+  };
+  /* petit formulaire de la case Téléphone : le jour (aujourd'hui par défaut) et son nombre d'appels, modifiable à tout moment */
+  const DTEL = { jour: '' };
+  const dcpTelForm = () => {
+    const auj = jourL(new Date()), j = DTEL.jour || auj, v = demandes.appels?.jours?.[j], n = v?.n || 0;
+    return `<form class="dcp-telf" data-telf><label class="sm">Appels reçus le <input type="date" data-teljour value="${esc(j)}" max="${esc(auj)}"></label><span class="dcp-telrow"><button type="button" class="btn ghost sm" data-telpm="-1" aria-label="Un appel de moins">−</button><input type="number" inputmode="numeric" min="0" max="500" data-teln value="${n}" aria-label="Nombre d’appels"><button type="button" class="btn ghost sm" data-telpm="1" aria-label="Un appel de plus">+</button></span><button class="btn sm">Enregistrer</button>${v?.par ? `<small class="dcp-telpar">Noté par ${esc(v.par)}${v.at ? ' à ' + esc(new Date(v.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })) : ''}</small>` : ''}<small class="dcp-telmsg" data-telmsg></small></form>`;
   };
   const dcpHtml = liste => {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const jolie = x => new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
     const tuile = ([k, nom, ico]) => { const s = r.parS[k], det = [...s.det].sort((a, b) => b[1] - a[1]);
-      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant HT par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} HT</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}${s.ca > 0 ? ' · ' + pctMarge(s.marge, s.ca) : ''}</small>${det.length && (k === 'site' || k === 'autre' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
-    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} HT</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}${r.ca > 0 ? ' (' + pctMarge(r.marge, r.ca) + ')' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
+      return `<div class="dcp-t dcp-${k}${s.n ? '' : ' zero'}${demandes.src === k ? ' on' : ''}" role="button" tabindex="0" data-dcpk="${k}" title="${demandes.src === k ? 'Revenir à la liste « À traiter »' : 'Afficher ces ' + s.n + ' opportunité(s) en dessous'}"><small>${ico} ${esc(nom)}</small><b>${s.n}</b>${r.total ? `<small class="dcp-pc">${Math.round(100 * s.n / r.total)} %</small>` : ''}<small class="dcp-ca" title="Chiffre d’affaires généré par ces demandes (signé ou non) : un montant HT par demande, celui de son devis signé, sinon envoyé, sinon le plus récent, ou l’estimation du site">💶 ${eurosRond(s.ca)} HT</small><small class="dcp-mg" title="Marge hors taxes de ces devis (prix de vente HT − prix d’achat HT)${s.partiel ? ' ; * = au moins une ligne sans prix d’achat : marge incomplète' : ''}">${eurosRond(s.marge)} HT de marge${s.partiel ? ' *' : ''}${s.ca > 0 ? ' · ' + pctMarge(s.marge, s.ca) : ''}</small>${k === 'tel' ? `<small class="dcp-det">📞 appels reçus : ${s.appels || 0}${det.length ? '<br>' + det.slice(0, 4).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>') + (det.length > 4 ? '<br>…' : '') : ''}</small>${dcpTelForm()}` : det.length && (k === 'site' || k === 'mail') ? `<small class="dcp-det">${det.slice(0, 6).map(([x, n]) => `${esc(x)} : ${n}`).join('<br>')}${det.length > 6 ? '<br>…' : ''}</small>` : ''}</div>`; };
+    return `<p class="dcp-per">${du === au ? `Le <b>${jolie(du)}</b>` : `Du <b>${jolie(du)}</b> au <b>${jolie(au)}</b>`}  : <b>${r.total}</b> opportunité${r.total > 1 ? 's' : ''} reçue${r.total > 1 ? 's' : ''}${r.appels ? ` <span class="muted sm">(dont ${r.appels} appel${r.appels > 1 ? 's' : ''} téléphonique${r.appels > 1 ? 's' : ''})</span>` : ''} · chiffre d’affaires généré : <b>${eurosRond(r.ca)} HT</b> <span class="muted sm">(signé ou non)</span> · <b class="dcp-mgt">${eurosRond(r.marge)} HT de marge${r.partiel ? ' *' : ''}${r.ca > 0 ? ' (' + pctMarge(r.marge, r.ca) + ')' : ''}</b></p><div class="dcp-tuiles">${SRC_OPP.map(tuile).join('')}</div>`;
   };
   const dcpBox = liste => `<section class="box dcp-box"><h2>📊 Opportunités reçues par source</h2>
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span><div class="dcp-tots" data-dcptot>${dcpTot(liste)}</div></div>
       <div data-dcpres>${dcpHtml(liste)}</div>
-      <details class="dm-pli" data-dmpli="expl"${DM_PLI.expl ? ' open' : ''}><summary>ℹ️ Comment sont comptées ces opportunités</summary><p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>Autres</b> (autres portails, téléphone, créées par l’équipe…). Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant hors taxes par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></details></section>`;
+      <details class="dm-pli" data-dmpli="expl"${DM_PLI.expl ? ' open' : ''}><summary>ℹ️ Comment sont comptées ces opportunités</summary><p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>📞 Téléphone</b> : le nombre d’appels reçus au 07 63 66 98 92, que vous tapez vous-même dans la case (à tout moment de la journée, pour aujourd’hui ou un autre jour), plus les demandes sans autre source (créées par l’équipe, autres portails…). Les appels comptent dans les pourcentages comme les autres sources ; ils n’ont pas de chiffre d’affaires. Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant hors taxes par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></details></section>`;
   const dcpBrancher = liste => {
     const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); const t = $('[data-dcptot]'); if (t) t.innerHTML = dcpTot(liste); };
     const choisir = k => { demandes.src = demandes.src === k ? '' : k; demandes.srcVoir = !!demandes.src; DSEL.clear(); render(); };
     const zr = $('[data-dcpres]');
-    zr?.addEventListener('click', e => { const t = e.target.closest('[data-dcpk]'); if (t) choisir(t.dataset.dcpk); });
-    zr?.addEventListener('keydown', e => { const t = e.target.closest('[data-dcpk]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(t.dataset.dcpk); } });
+    zr?.addEventListener('click', e => {
+      if (e.target.closest('[data-telf]')) { const b = e.target.closest('[data-telpm]'); if (b) { const i = $('[data-teln]'); i.value = Math.max(0, Math.min(500, (parseInt(i.value, 10) || 0) + Number(b.dataset.telpm))); } return; }
+      const t = e.target.closest('[data-dcpk]'); if (t) choisir(t.dataset.dcpk); });
+    zr?.addEventListener('change', e => { if (!e.target.matches('[data-teljour]')) return; DTEL.jour = e.target.value; const i = $('[data-teln]'); if (i) i.value = demandes.appels?.jours?.[DTEL.jour]?.n || 0; });
+    zr?.addEventListener('submit', async e => {
+      if (!e.target.matches('[data-telf]')) return; e.preventDefault();
+      const f = e.target, jour = f.querySelector('[data-teljour]').value, n = parseInt(f.querySelector('[data-teln]').value, 10) || 0, msg = f.querySelector('[data-telmsg]');
+      try { const r = await api(A + '/appels-telephone', { method: 'POST', body: { jour, n } }); demandes.appels = { jours: r.jours }; DTEL.jour = jour; maj(); toast(`📞 ${n} appel${n > 1 ? 's' : ''} noté${n > 1 ? 's' : ''} pour le ${dateFr(jour)}`); }
+      catch (err) { if (msg) msg.textContent = err.message || 'Enregistrement impossible.'; }
+    });
+    zr?.addEventListener('keydown', e => { if (e.target.closest('[data-telf]')) return; const t = e.target.closest('[data-dcpk]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(t.dataset.dcpk); } });
     $('[data-dcpper]')?.addEventListener('change', e => { DCP.per = e.target.value; const sp = $('.dcp-dates'); if (sp) sp.hidden = DCP.per !== 'perso';
       if (DCP.per === 'perso') { const [a, b] = dcpBornes(); DCP.du = DCP.du || a; DCP.au = DCP.au || b; $('[data-dcpdu]').value = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
     $('[data-dcpdu]')?.addEventListener('change', e => { DCP.du = e.target.value; if (DCP.au && DCP.du > DCP.au) { DCP.au = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
@@ -6025,7 +6045,8 @@ function nomPropre(v) {
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
     if (id) return demande(id);
-    const [list0, dv, R0, prods, bxc] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), cache.R ? null : api(A + '/site').catch(() => null), cache.produits || api(A + '/produits').catch(() => null), api(A + '/boite/reglages').catch(() => null)]);
+    const [list0, dv, R0, prods, bxc, appels] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), cache.R ? null : api(A + '/site').catch(() => null), cache.produits || api(A + '/produits').catch(() => null), api(A + '/boite/reglages').catch(() => null), api(A + '/appels-telephone').catch(() => null)]);
+    if (appels) demandes.appels = appels;
     const tlOn = tlActif(bxc);
     if (R0) cache.R = R0; if (prods) cache.produits = prods;
     const chiffresDemande = d => { const x = dv.filter(v => v.demandeId === d.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))); const m = x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x[0]; return m ? k4Html(chiffres(m), '#/devis/' + m.id) + `<small>devis n° ${esc(m.numero)}</small>` : (d.lignes || []).length ? k4Html(chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents })) + '<small>estimation du site</small>' : ''; };
