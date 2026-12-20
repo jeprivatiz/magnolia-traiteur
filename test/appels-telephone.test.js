@@ -24,3 +24,16 @@ test('total des appels sur une période', () => {
   assert.strictEqual(AT.total(j, '2026-12-20', '2026-12-20'), 4);
   assert.strictEqual(AT.total({}, '2026-12-01', '2026-12-31'), 0);
 });
+
+test('moyenne de 5 appels : du premier jour du site jusqu’à hier', async () => {
+  const j = AT.joursMoyenne('2026-11-25', new Date('2026-12-20T09:00:00Z'));
+  assert.strictEqual(j[0], '2026-11-25'); assert.strictEqual(j.at(-1), '2026-12-19'); assert.strictEqual(j.length, 25);
+  assert.strictEqual(AT.joursMoyenne('2026-10-01', new Date('2026-12-20T09:00:00Z'))[0], '2026-11-21');
+  const docs = new Map([['demandes/a', { createdAt: '2026-11-28T10:00:00Z' }], [AT.DOC, { jours: { '2026-12-01': { n: 2 } } }]]);
+  const store = { get: async k => docs.get(k), set: async (k, v) => docs.set(k, v), list: async c => [...docs].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k, data })) };
+  const r = await AT.repriseMoyenne(store, new Date('2026-12-20T09:00:00Z'));
+  assert.deepStrictEqual(r, { depuis: '2026-11-28', jours: 21 });
+  const jours = docs.get(AT.DOC).jours;
+  assert.strictEqual(jours['2026-12-01'].n, 2); assert.strictEqual(jours['2026-12-19'].n, 5); assert.ok(!jours['2026-12-20']);
+  assert.strictEqual(await AT.repriseMoyenne(store), null);
+});

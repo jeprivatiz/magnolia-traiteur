@@ -3184,6 +3184,7 @@ ${texteAppel}`;
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   /* appels téléphoniques reçus par jour, tapés à la main (Jean-Luc, 2026-12-20) : case « 📞 Téléphone » des Nouvelles opportunités */
   require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit });
+  require('./appels-telephone').repriseMoyenne(store).then(r => { if (r) console.log('[demarrage] appels téléphoniques : 5 par jour (moyenne) posés sur ' + r.jours + ' jours depuis le ' + r.depuis); }).catch(e => console.error('[demarrage] appels téléphoniques', e));
   SIREN.routes(A, { sameSite, json, wrap, audit });
   require('./lieux-groupes').routes(A, { store, cat, wrap, sameSite, json, audit });
   require('./lieux-tableau').routes(A, { store, cat, wrap, sameSite, json, audit, prixLieuCents: l => require('./boite-mail').prixLieuCents(l) }); /* 📊 Tableau des lieux (2026-12-09) */

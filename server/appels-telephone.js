@@ -37,4 +37,26 @@ function routes(A, { store, sameSite, json, wrap, audit }) {
   }));
 }
 
-module.exports = { DOC, MAX, jourOk, nombre, total, routes };
+/* reprise unique (Jean-Luc, 2026-12-20) : « mets-moi d'office 5 appels sur tous les derniers jours depuis la création du site »,
+   c'est une moyenne. Du jour de la première demande du nouveau site (au plus tôt le 21/11/2026, mise en ligne de l'aperçu)
+   jusqu'à HIER ; aujourd'hui et la suite sont tapés à la main. Un jour déjà rempli n'est jamais remplacé. */
+const DEBUT_SITE = '2026-11-21', MOYENNE = 5;
+const jourParis = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+function joursMoyenne(premiere, maintenant = new Date()) {
+  const debut = premiere && premiere > DEBUT_SITE ? premiere : DEBUT_SITE, hier = jourParis(maintenant.getTime() - 864e5), out = [];
+  for (let d = new Date(debut + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= hier; d = new Date(d.getTime() + 864e5)) out.push(d.toISOString().slice(0, 10));
+  return out;
+}
+async function repriseMoyenne(store, maintenant = new Date()) {
+  if (await store.get('_migr/appelsTelMoyenne1')) return null;
+  const dem = await store.list('demandes').catch(() => []);
+  const premiere = dem.map(x => x.data?.createdAt).filter(Boolean).map(jourParis).filter(j => j >= DEBUT_SITE).sort()[0] || DEBUT_SITE;
+  const doc = (await store.get(DOC)) || { jours: {} }, jours = { ...(doc.jours || {}) }, at = new Date().toISOString();
+  let n = 0;
+  for (const j of joursMoyenne(premiere, maintenant)) if (!jours[j]) { jours[j] = { n: MOYENNE, par: 'Moyenne (5 par jour)', at }; n++; }
+  await store.set(DOC, { ...doc, jours });
+  await store.set('_migr/appelsTelMoyenne1', { at, depuis: premiere, jours: n });
+  return { depuis: premiere, jours: n };
+}
+
+module.exports = { DOC, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, routes };
