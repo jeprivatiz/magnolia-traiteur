@@ -6772,7 +6772,7 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dcp-t.zero b{color:#a9a294}
 .dcp-pc{color:#7a6f5c}
 .dcp-det{color:#5b5446;font-size:11.5px;line-height:1.35;margin-top:4px;overflow-wrap:anywhere}
-.dcp-1001,.dcp-abc{border-left-color:#7b5ea7}.dcp-ads{border-left-color:#2a7ae2}.dcp-mail{border-left-color:#d9822b}.dcp-site{border-left-color:#2e7d4f}.dcp-tel{border-left-color:#c9a24a}
+.dcp-1001,.dcp-abc{border-left-color:#7b5ea7}.dcp-1001t{border-left-color:#b5487a}.dcp-ads{border-left-color:#2a7ae2}.dcp-mail{border-left-color:#d9822b}.dcp-site{border-left-color:#2e7d4f}.dcp-tel{border-left-color:#c9a24a}
 @media (max-width:900px){.dcp-tuiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:520px){.dcp-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dcp-box>p.muted{margin-top:10px}
