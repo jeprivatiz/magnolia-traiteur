@@ -200,7 +200,7 @@ function nomPropre(v) {
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
     ['demandes', 'Nouvelles opportunités'],
-    ['suivi', 'Opportunités en cours'],
+    ['suivi', 'Opps en cours'], /* raccourci pour laisser la place à la bulle rouge (Jean-Luc, 2026-12-19) */
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
@@ -247,7 +247,7 @@ function nomPropre(v) {
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'devis' ? `<span class="bx-badge" title="Nombre de devis">${cache.devisNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -285,6 +285,13 @@ function nomPropre(v) {
     document.body.append(b);
   }
   /* met à jour le chiffre du menu (Nouvelles opportunités + CRM) sans redessiner la page */
+  /* bulles rouges « Opps en cours » et « Tous les devis » (Jean-Luc, 2026-12-19) : comptées avec la même liste que l'écran */
+  function badgesCrm(l, dv) {
+    cache.oppsNb = l.filter(d => d.type !== 'contact' && !d.archive && !aTraiter(d, dv)).map(d => opportunite(d, dv)).filter(o => !['ok', 'ko'].includes(o.cat)).length;
+    cache.devisNb = dv.length;
+    $$('#side .chip[data-tab=suivi] .bx-badge').forEach(x => { x.textContent = cache.oppsNb || ''; });
+    $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
+  }
   function badgeNouvelles(n) { cache.nouvelles = n; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = n || ''; }); }
   async function render() {
     if (versionPerimee) { location.reload(); return; }
@@ -308,7 +315,7 @@ function nomPropre(v) {
     if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
-    if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); }).catch(() => {});
+    if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); badgesCrm(l, dv); }).catch(() => {});
     app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
     bindShell();
     try {
@@ -5929,6 +5936,8 @@ function nomPropre(v) {
   /* un devis parti tout seul laisse la demande ici jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
   /* une demande dont l'IA n'a laissé qu'un brouillon (Boîte mail partagée, réponse auto coupée ou incomplète) reste ici tant que personne n'y a touché (Jean-Luc, 2026-12-15) */
   const aTraiter = (d, dv) => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.remiseNouvelle || d.devisAuto?.envoye || ((d.statut === 'demande' || (d.statut === 'devis_envoye' && dv.some(x => x.demandeId === d.id && x.auto))) && !dv.some(x => x.demandeId === d.id && !x.auto && !(d.devisAuto && x.statut === 'brouillon'))));
+  /* textes d'explication repliés, fermés à l'arrivée (Jean-Luc, 2026-12-20 : « beaucoup trop de texte ») ; ouverture gardée tant qu'on reste dans le back-office */
+  const DM_PLI = { info: false, expl: false };
   const DMR = { etat: undefined, segId: '' }; /* filtre par règles des Nouvelles opportunités */
   /* « 📊 Opportunités reçues par source » (Jean-Luc, 2026-12-17) : combien de demandes sont arrivées de 1001 Salles, ABC Salles,
      Google Ads, par e-mail, par le site ou autrement, sur une période au choix. Compte TOUTES les demandes reçues (traitées ou non),
@@ -6012,7 +6021,7 @@ function nomPropre(v) {
       <div class="row dcp-f"><label>Période <select data-dcpper>${DCP_PER.map(([k, l]) => `<option value="${k}"${DCP.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <span class="dcp-dates"${DCP.per === 'perso' ? '' : ' hidden'}><label>du <input type="date" data-dcpdu value="${esc(dcpBornes()[0])}"></label><label>au <input type="date" data-dcpau value="${esc(dcpBornes()[1])}"></label></span><div class="dcp-tots" data-dcptot>${dcpTot(liste)}</div></div>
       <div data-dcpres>${dcpHtml(liste)}</div>
-      <p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>📞 Téléphone</b> : le nombre d’appels reçus au 07 63 66 98 92, que vous tapez vous-même dans la case (à tout moment de la journée, pour aujourd’hui ou un autre jour), plus les demandes sans autre source (créées par l’équipe, autres portails…). Les appels comptent dans les pourcentages comme les autres sources ; ils n’ont pas de chiffre d’affaires. Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant hors taxes par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></section>`;
+      <details class="dm-pli" data-dmpli="expl"${DM_PLI.expl ? ' open' : ''}><summary>ℹ️ Comment sont comptées ces opportunités</summary><p class="muted sm">Toutes les demandes reçues dans la période, traitées ou non, rangées selon d’où elles viennent : <b>1001 Salles</b> et <b>ABC Salles</b> (e-mails des portails, ou visite du site par leur lien), <b>Google Ads</b> (visiteur arrivé sur le site par une annonce Google), <b>E-mail</b> (e-mail direct d’un client, sans portail), <b>Site internet</b> (les autres visites du site : Google sans annonce, visite directe…) et <b>📞 Téléphone</b> : le nombre d’appels reçus au 07 63 66 98 92, que vous tapez vous-même dans la case (à tout moment de la journée, pour aujourd’hui ou un autre jour), plus les demandes sans autre source (créées par l’équipe, autres portails…). Les appels comptent dans les pourcentages comme les autres sources ; ils n’ont pas de chiffre d’affaires. Les simples messages de la page Contact ne sont pas comptés. <b>💶 Chiffre d’affaires généré</b> : signé ou non, un seul montant hors taxes par demande (celui de son devis signé, sinon envoyé, sinon le plus récent ; sans devis, l’estimation du site). <b>Marge en vert</b> : hors taxes, comme partout dans le back-office (prix de vente HT moins prix d’achat HT) ; une * signale qu’une ligne n’a pas de prix d’achat, la marge est alors incomplète. <b>Cliquez sur une case</b> pour voir ses opportunités en dessous ; « À traiter » ramène à la liste habituelle.</p></details></section>`;
   const dcpBrancher = liste => {
     const maj = () => { localStorage.setItem('mg_dem_cpt', JSON.stringify(DCP)); if (demandes.src) return render(); const z = $('[data-dcpres]'); if (z) z.innerHTML = dcpHtml(liste); const t = $('[data-dcptot]'); if (t) t.innerHTML = dcpTot(liste); };
     const choisir = k => { demandes.src = demandes.src === k ? '' : k; demandes.srcVoir = !!demandes.src; DSEL.clear(); render(); };
@@ -6051,22 +6060,35 @@ function nomPropre(v) {
     DMR.n = list0.filter(d => d.type !== 'contact' && aTraiter(d, dv)).length;
     demandes.tous = list0; demandes.dv = dv; /* pour le compteur par source (toutes les demandes, sans le filtre par règles) */
     cache.devisL = dv;
-    const todo = list.filter(d => aTraiter(d, dv)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todo.includes(d) && !msgs.includes(d));
-    badgeNouvelles(todo.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
+    /* onglet « Sans devis » (Jean-Luc, 2026-12-19) : « À traiter » ne garde que les opportunités qui ont reçu un devis
+       (devis parti au client, IA ou commercial) ; celles sans devis envoyé (« À faire à la main », brouillon seul) vont à part */
+    const aRecuDevis = d => !!d.devisAuto?.envoye || dv.some(v => v.demandeId === d.id && v.statut !== 'brouillon');
+    const todoTous = list.filter(d => aTraiter(d, dv)), todo = todoTous.filter(aRecuDevis), sansDv = todoTous.filter(d => !aRecuDevis(d)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todoTous.includes(d) && !msgs.includes(d));
+    badgeNouvelles(todoTous.length); badgesCrm(list0, dv); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
     /* clic sur une case du compteur par source (Jean-Luc, 2026-12-17) : la liste montre ces opportunités-là (période choisie, traitées ou non) ;
        « À traiter » (ou un nouveau clic sur la case) revient à la liste habituelle */
     const SF = SRC_OPP.some(([k]) => k === demandes.src) ? demandes.src : '';
     const [sfDu, sfAu] = dcpBornes();
     const parSrc = SF ? list0.filter(d => d.type !== 'contact' && !d.supprime && (x => x >= sfDu && x <= sfAu)(jourL(d.createdAt)) && srcOpp(d)[0] === SF).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
-    const voir = SF ? 'src' : demandes.voir || 'todo', shown = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : todo;
+    const voir = SF ? 'src' : demandes.voir || 'todo', shown0 = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : voir === 'sans' ? sansDv : todo;
+    /* filtre T / L / T + L (Jean-Luc, 2026-12-19) : traiteur seul, lieu seul, ou traiteur + lieu, d'après la pastille de la carte
+       (devis signé, sinon envoyé, sinon le plus récent ; sans devis : la demande du site). Mémorisé (mg_dem_tl). */
+    const mainDv = d => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; };
+    const tlDe = d => { const m = mainDv(d); return (m ? m.tl : d.tl) || ''; };
+    if (demandes.tl === undefined) demandes.tl = ['T', 'L', 'TL'].includes(localStorage.getItem('mg_dem_tl')) ? localStorage.getItem('mg_dem_tl') : '';
+    const tlN = k => shown0.filter(d => d.type !== 'contact' && tlDe(d) === k).length;
+    const TLF = voir === 'msg' ? '' : demandes.tl;
+    const shown = TLF ? shown0.filter(d => d.type !== 'contact' && tlDe(d) === TLF) : shown0;
+    const tlChip = (k, lib) => `<button type="button" class="qs-chip da-tlf${TLF === k ? ' on' : ''}" data-tlf="${k}" title="${k ? 'Afficher seulement les opportunités ' + esc(lib) + ' (re-cliquer pour tout revoir)' : 'Afficher toutes les opportunités'}">${k ? tlPastille(k) + ' ' : ''}${esc(lib)} <b>${k ? tlN(k) : shown0.filter(d => d.type !== 'contact').length}</b></button>`;
+    const tlBarre = voir === 'msg' ? '' : `<div class="qs-chips da-tlbar"><small class="muted">Type :</small>${tlChip('', 'Toutes')}${tlChip('T', 'Traiteur')}${tlChip('L', 'Lieu')}${tlChip('TL', 'Traiteur + lieu')}</div>`;
     const tel = t => String(t || '').replace(/[^\d+]/g, '');
     const action = d => {
       if (d.type === 'contact') return `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traité : classer</button>`;
       const x = dv.filter(v => v.demandeId === d.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
       /* « Déjà traité dans Teamleader » (Jean-Luc, 2026-12-15) : classée sans rien envoyer ; « ↺ Annuler » dans Déjà traitées */
-      const tl = voir === 'todo' ? (tlOn ? `<button class="lnk sm da-tl" type="button" data-tl="${d.id}" title="Le client a déjà eu sa réponse dans Teamleader : on classe ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>` : '') : d.teamleader ? `<span class="pill da-tlp" title="Classée par ${esc(d.teamleader.par || '')} le ${esc(new Date(d.teamleader.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}">✅ Traité dans Teamleader</span><button class="lnk sm" type="button" data-tlx="${d.id}">↺ Annuler</button>` : '';
+      const tl = voir === 'todo' || voir === 'sans' ? (tlOn ? `<button class="lnk sm da-tl" type="button" data-tl="${d.id}" title="Le client a déjà eu sa réponse dans Teamleader : on classe ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>` : '') : d.teamleader ? `<span class="pill da-tlp" title="Classée par ${esc(d.teamleader.par || '')} le ${esc(new Date(d.teamleader.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}">✅ Traité dans Teamleader</span><button class="lnk sm" type="button" data-tlx="${d.id}">↺ Annuler</button>` : '';
       if (d.devisAuto?.envoye && !d.priseEnCharge) return `${x ? `<a class="lnk sm" href="#/devis/${x.id}">Voir le devis ${esc(x.numero || '')}</a>` : ''}${tl}`;
-      return `${tl && voir !== 'todo' ? tl : ''}${x ? `<a class="btn sm" href="#/devis/${x.id}">${x.statut === 'brouillon' ? 'Terminer le devis' : 'Ouvrir le devis'}</a>` : `<button class="btn sm" type="button" data-mk="${d.id}">Créer un devis</button><button class="btn ghost sm anc-btn" type="button" data-mkanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>`}${voir === 'todo' ? `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traitée : classer</button>${tl}` : ''}`;
+      return `${tl && voir !== 'todo' && voir !== 'sans' ? tl : ''}${x ? `<a class="btn sm" href="#/devis/${x.id}">${x.statut === 'brouillon' ? 'Terminer le devis' : 'Ouvrir le devis'}</a>` : `<button class="btn sm" type="button" data-mk="${d.id}">Créer un devis</button><button class="btn ghost sm anc-btn" type="button" data-mkanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>`}${voir === 'todo' || voir === 'sans' ? `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traitée : classer</button>${tl}` : ''}`;
     };
     /* cartes rangées comme le Suivi client (Jean-Luc, 2026-12-01) : Client · Événement · Demande · Montant,
        puis une seule ligne en bas avec l'état du devis automatique, « Je prends ce client » et les boutons */
@@ -6082,7 +6104,7 @@ function nomPropre(v) {
       ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli">${`<label class="da-selc" title="Cocher pour archiver ou effacer plusieurs opportunités en une fois"><input type="checkbox" data-dasel="${esc(d.id)}"${DSEL.has(d.id) ? ' checked' : ''} aria-label="Sélectionner"></label>`}<div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${msg ? '' : tlOpp(d, (() => { const x = dv.filter(v => v.demandeId === d.id); return x.find(v => v.statut === 'accepte') || x.find(v => v.statut === 'envoye') || x.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]; })())}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
+          <div class="qs-nm">${msg ? '' : tlOpp(d, mainDv(d))}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${msg ? '' : lieuxOppHtml(d, dv)}${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
           ${canalDe(d) || d.provenance ? `<div class="qs-li da-prov"><small>Provenance</small>${pillSource(canalDe(d))}${pillProv(d.provenance, canalDe(d))}</div>` : ''}
@@ -6105,23 +6127,26 @@ function nomPropre(v) {
     };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
+      <details class="dm-pli dm-info" data-dmpli="info"${DM_PLI.info ? ' open' : ''}><summary>ℹ️ Fonctionnement et envoi automatique des devis <span class="muted sm">${autoOn ? '✨ activé' : 'désactivé'}</span></summary>
       <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Opportunités en cours », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
-      <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
+      <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section></details>
       ${dcpBox(list0)}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
-      <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
+      <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('sans', 'Sans devis', sansDv.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div>${tlBarre}</div>
       ${SF ? `<div class="dcp-filtre"><span>Affichage : <b>${esc((SRC_OPP.find(([k]) => k === SF) || [])[1] || '')}</b> · ${sfDu === sfAu ? 'le ' + esc(dateFr(sfDu)) : 'du ' + esc(dateFr(sfDu)) + ' au ' + esc(dateFr(sfAu))} · <b>${parSrc.length}</b> opportunité${parSrc.length > 1 ? 's' : ''}, traitées ou non</span><button type="button" class="btn sm" data-voir="todo">← Revenir à « À traiter »</button></div>` : ''}
-      ${shown.length ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher (${shown.length})</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span>${voir === 'done' ? '' : `<button type="button" class="btn ghost sm" data-dalot="archiver"${DSEL.size ? '' : ' disabled'} title="Range les opportunités cochées dans « Déjà traitées » : rien n’est effacé ni envoyé">📦 Archiver</button>`}<button type="button" class="btn ghost sm da-eff" data-dalot="effacer"${DSEL.size ? '' : ' disabled'} title="Met les opportunités cochées à la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button>${voir === 'todo' && tlOn ? `<button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button>` : ''}</div>` : ''}
+      ${shown.length ? `<div class="da-lot"><label class="chk"><input type="checkbox" data-daall> Tout cocher (${shown.length})</label><span><b data-danb>${DSEL.size}</b> sélectionnée(s)</span>${voir === 'done' ? '' : `<button type="button" class="btn ghost sm" data-dalot="archiver"${DSEL.size ? '' : ' disabled'} title="Range les opportunités cochées dans « Déjà traitées » : rien n’est effacé ni envoyé">📦 Archiver</button>`}<button type="button" class="btn ghost sm da-eff" data-dalot="effacer"${DSEL.size ? '' : ' disabled'} title="Met les opportunités cochées à la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button>${(voir === 'todo' || voir === 'sans') && tlOn ? `<button type="button" class="btn ghost sm bx-tl" data-tllot${DSEL.size ? '' : ' disabled'} title="Ces clients ont déjà eu leur réponse dans Teamleader : on les classe ici, rien n’est envoyé">✅ Déjà traitées dans Teamleader</button>` : ''}</div>` : ''}
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
-        : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
+        : `<div class="vide"><p>${TLF && shown0.length ? 'Aucune opportunité « ' + esc(TL_LIB[TLF] || TLF) + ' » ici. Cliquez « Toutes » pour tout revoir.' : voir === 'sans' ? 'Aucune opportunité sans devis : toutes celles à traiter ont reçu un devis.' : voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
   demandes.after = id => {
     if (id) return demande.after(id);
     dcpBrancher(demandes.tous || []);
+    $$('[data-dmpli]').forEach(x => x.addEventListener('toggle', () => { DM_PLI[x.dataset.dmpli] = x.open; }));
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
+    $$('[data-tlf]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tlf; demandes.tl = demandes.tl === k ? '' : k; localStorage.setItem('mg_dem_tl', demandes.tl); DSEL.clear(); render(); }));
     /* « ✅ Déjà traité dans Teamleader » : une carte, plusieurs cartes cochées, ou annulation (Jean-Luc, 2026-12-15) */
     const majSel = () => { const n = $('[data-danb]'); if (n) n.textContent = DSEL.size; $$('[data-tllot],[data-dalot]').forEach(b => { b.disabled = !DSEL.size; }); };
     /* « 📦 Archiver » / « 🗑 Effacer » plusieurs opportunités cochées (Jean-Luc, 2026-12-17 : nettoyer les demandes d'essai).
@@ -6440,7 +6465,7 @@ function nomPropre(v) {
     if (prods) cache.produits = prods;
     cache.factures = fac; await Promise.all([segmentsCharger(true), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
     cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
-    cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
+    cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL)); badgesCrm(dem, devisL);
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     return page('Opportunités en cours', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
@@ -6501,7 +6526,15 @@ function nomPropre(v) {
        de la liste, des compteurs et de la frise ; jamais effacées, on les retrouve avec « Voir les archivées » */
     /* « 🔎 Filtrer par règles » (Jean-Luc, 2026-12-14) : la liste, les compteurs et les onglets ne gardent que les opportunités qui suivent les règles */
     if (SVR.etat === undefined) Object.assign(SVR, filtreMem('mg_rg_suivi'));
-    const tout0 = cache.opps || [], tout = SVR.etat ? tout0.filter(o => RG.tester(ficheOpp(o), SVR.etat)) : tout0, all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
+    const tout0 = cache.opps || [], toutR = SVR.etat ? tout0.filter(o => RG.tester(ficheOpp(o), SVR.etat)) : tout0;
+    /* filtre T / L / T + L (Jean-Luc, 2026-12-19, comme Nouvelles opportunités) : pastille de la carte (devis principal, sinon demande) ;
+       la liste, les pavés et les compteurs ne gardent que ce type. Mémorisé (mg_suivi_tl). */
+    if (SV.tl === undefined) SV.tl = ['T', 'L', 'TL'].includes(mem.get('mg_suivi_tl')) ? mem.get('mg_suivi_tl') : '';
+    const tlDeO = o => (o.main ? o.main.tl : o.d.tl) || '';
+    const tout = SV.tl ? toutR.filter(o => tlDeO(o) === SV.tl) : toutR, all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
+    const tlNb = k => toutR.filter(o => !o.d.archive && (!k || tlDeO(o) === k)).length;
+    const tlChipS = (k, lib) => `<button type="button" class="qs-own-b qs-tlf${SV.tl === k ? ' on' : ''}" data-qtl="${k}" title="${k ? 'Afficher seulement les opportunités ' + esc(lib) + ' (re-cliquer pour tout revoir)' : 'Afficher toutes les opportunités'}">${k ? tlPastille(k) + ' ' : ''}${esc(lib)} <b>${tlNb(k)}</b></button>`;
+    const tlRow = `<div class="qs-orow qs-tl-row"><span class="qs-olab">Type</span>${tlChipS('', 'Toutes')}${tlChipS('T', 'Traiteur')}${tlChipS('L', 'Lieu')}${tlChipS('TL', 'Traiteur + lieu')}</div>`;
     const R = (() => { const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = (a, b, c) => new Date(a, b, c).getTime();
       if (SV.p === 'mois') return [D(y, m, 1), D(y, m + 1, 1)]; if (SV.p === 'mprec') return [D(y, m - 1, 1), D(y, m, 1)];
       if (SV.p === 'trim') { const t = m - m % 3; return [D(y, t, 1), D(y, t + 3, 1)]; } if (SV.p === 'an') return [D(y, 0, 1), D(y + 1, 0, 1)];
@@ -6539,7 +6572,7 @@ function nomPropre(v) {
     const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch || !!VUE_PAVE[SV.f];
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
     const nSel = SV.sel.size;
-    box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
+    box.innerHTML = `${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}<div class="qs-owners">${tlRow}<div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
       <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
@@ -6870,6 +6903,7 @@ function nomPropre(v) {
     box.addEventListener('click', async e => {
       const t = e.target.closest('button,a'); const o = id => (cache.opps || []).find(x => x.d.id === id);
       if (t?.dataset.qp != null) { SV.p = t.dataset.qp; return suiviDessin(); }
+      if (t?.dataset.qtl != null) { SV.tl = SV.tl === t.dataset.qtl ? '' : t.dataset.qtl; mem.set('mg_suivi_tl', SV.tl); SV.sel.clear(); return suiviDessin(); }
       if (t?.dataset.qo != null) { SV.o = t.dataset.qo; mem.set('mg_commercial', SV.o); return suiviDessin(); }
       if (t?.dataset.qf) { SV.f = t.dataset.qf; SV.sel.clear(); suiviDessin(); if (t.classList.contains('qk-b')) $('.qs-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (t?.dataset.qselnone != null) { SV.sel.clear(); return suiviDessin(); }
@@ -7369,6 +7403,7 @@ function nomPropre(v) {
     if (id) return devisEdit(id);
     const [tous, eq, R0, prods] = await Promise.all([api(A + '/devis'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site'), cache.produits ? null : api(A + '/produits').catch(() => null)]);
     if (prods) cache.produits = prods; /* fiches : prix d'achat des produits et des suppléments pour la marge (point d'exclamation rouge) */
+    cache.devisNb = tous.length; $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     /* commercial du devis : celui choisi dans le devis ; ancien devis sans choix = premier de la liste (comme sur le devis client) */
     const comDe = d => d.commercial === null ? '' : String(d.commercial?.nom || (cache.R?.alertes?.personnes || []).find(x => x.nom)?.nom || '').trim();

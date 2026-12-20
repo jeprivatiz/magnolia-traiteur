@@ -1330,6 +1330,8 @@
       bonTout = !!(bon && bc?.total && reste <= 0);
       $('[data-sel-total]').textContent = euros(Math.max(0, reste)) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
+      /* 3 ou 4 fois sans frais : Klarna s'arrête à 4 500 € TTC, et jamais pour les plateaux repas payés en ligne */
+      { const p4 = $('.sel-4x'); if (p4) p4.hidden = reste > 450000 || pl; }
       { const pay = $('[data-pl-pay]'); if (pay) { pay.hidden = bonTout; $$('input', pay).forEach(i => { i.disabled = bonTout || !pl || !!i.closest('.pl-off'); }); } }
       sauver();
     };
