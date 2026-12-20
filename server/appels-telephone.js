@@ -73,4 +73,16 @@ async function moyenneA4(store) {
   return { jours: n };
 }
 
-module.exports = { DOC, DOC_ANCIEN, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, moyenneA4, routes };
+/* reprise unique (Jean-Luc, 2026-12-20) : 13 anciens clients en novembre 2026, chiffre relevé dans Teamleader.
+   Posé en un seul nombre sur le 30/11 (le mois compte juste ; la vue jour par jour montre les 13 ce jour-là).
+   Rien n'est fait si novembre a déjà des chiffres tapés à la main. */
+async function anciensNovembre(store) {
+  if (await store.get('_migr/anciensNovembre2026')) return null;
+  const doc = (await store.get(DOC_ANCIEN)) || { jours: {} }, jours = { ...(doc.jours || {}) }, at = new Date().toISOString();
+  const deja = Object.keys(jours).some(j => j.startsWith('2026-11-'));
+  if (!deja) { jours['2026-11-30'] = { n: 13, par: 'Teamleader (total de novembre)', at }; await store.set(DOC_ANCIEN, { ...doc, jours }); }
+  await store.set('_migr/anciensNovembre2026', { at, pose: !deja });
+  return { pose: !deja };
+}
+
+module.exports = { anciensNovembre, DOC, DOC_ANCIEN, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, moyenneA4, routes };

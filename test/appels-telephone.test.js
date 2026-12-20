@@ -47,3 +47,13 @@ test('correction 5 → 4 : seulement les jours posés par la moyenne', async () 
   assert.strictEqual(j['2026-12-02'].n, 5); assert.strictEqual(j['2026-12-03'].n, 2);
   assert.strictEqual(await AT.moyenneA4(store), null);
 });
+
+test('13 anciens clients en novembre, une seule fois, sans écraser', async () => {
+  const docs = new Map(), store = { get: async k => docs.get(k), set: async (k, v) => docs.set(k, v) };
+  assert.deepStrictEqual(await AT.anciensNovembre(store), { pose: true });
+  assert.strictEqual(AT.total(docs.get(AT.DOC_ANCIEN).jours, '2026-11-01', '2026-11-30'), 13);
+  assert.strictEqual(await AT.anciensNovembre(store), null);
+  const d2 = new Map([[AT.DOC_ANCIEN, { jours: { '2026-11-12': { n: 2 } } }]]), s2 = { get: async k => d2.get(k), set: async (k, v) => d2.set(k, v) };
+  assert.deepStrictEqual(await AT.anciensNovembre(s2), { pose: false });
+  assert.strictEqual(AT.total(d2.get(AT.DOC_ANCIEN).jours, '2026-11-01', '2026-11-30'), 2);
+});
