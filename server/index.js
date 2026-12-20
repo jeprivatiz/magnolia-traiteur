@@ -3184,6 +3184,7 @@ ${texteAppel}`;
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   /* appels téléphoniques reçus par jour, tapés à la main (Jean-Luc, 2026-12-20) : case « 📞 Téléphone » des Nouvelles opportunités */
   require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit });
+  require('./appels-telephone').anciensNovembre(store).then(r => { if (r) console.log('[demarrage] anciens clients de novembre (Teamleader) : ' + (r.pose ? '13 posés le 30/11' : 'novembre déjà rempli, rien changé')); }).catch(e => console.error('[demarrage] anciens clients novembre', e));
   require('./appels-telephone').moyenneA4(store).then(r => { if (r?.jours) console.log('[demarrage] appels téléphoniques : moyenne ramenée de 5 à 4 sur ' + r.jours + ' jours'); }).then(() => require('./appels-telephone').repriseMoyenne(store)).then(r => { if (r) console.log('[demarrage] appels téléphoniques : 4 par jour (moyenne) posés sur ' + r.jours + ' jours depuis le ' + r.depuis); }).catch(e => console.error('[demarrage] appels téléphoniques', e));
   SIREN.routes(A, { sameSite, json, wrap, audit });
   require('./lieux-groupes').routes(A, { store, cat, wrap, sameSite, json, audit });
