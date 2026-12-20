@@ -40,7 +40,7 @@ function routes(A, { store, sameSite, json, wrap, audit }) {
 /* reprise unique (Jean-Luc, 2026-12-20) : « mets-moi d'office 5 appels sur tous les derniers jours depuis la création du site »,
    c'est une moyenne. Du jour de la première demande du nouveau site (au plus tôt le 21/11/2026, mise en ligne de l'aperçu)
    jusqu'à HIER ; aujourd'hui et la suite sont tapés à la main. Un jour déjà rempli n'est jamais remplacé. */
-const DEBUT_SITE = '2026-11-21', MOYENNE = 5;
+const DEBUT_SITE = '2026-11-21', MOYENNE = 4; /* 5 au départ, ramené à 4 par Jean-Luc le 2026-12-20 (« plus proche de la réalité ») */
 const jourParis = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 function joursMoyenne(premiere, maintenant = new Date()) {
   const debut = premiere && premiere > DEBUT_SITE ? premiere : DEBUT_SITE, hier = jourParis(maintenant.getTime() - 864e5), out = [];
@@ -53,10 +53,20 @@ async function repriseMoyenne(store, maintenant = new Date()) {
   const premiere = dem.map(x => x.data?.createdAt).filter(Boolean).map(jourParis).filter(j => j >= DEBUT_SITE).sort()[0] || DEBUT_SITE;
   const doc = (await store.get(DOC)) || { jours: {} }, jours = { ...(doc.jours || {}) }, at = new Date().toISOString();
   let n = 0;
-  for (const j of joursMoyenne(premiere, maintenant)) if (!jours[j]) { jours[j] = { n: MOYENNE, par: 'Moyenne (5 par jour)', at }; n++; }
+  for (const j of joursMoyenne(premiere, maintenant)) if (!jours[j]) { jours[j] = { n: MOYENNE, par: `Moyenne (${MOYENNE} par jour)`, at }; n++; }
   await store.set(DOC, { ...doc, jours });
   await store.set('_migr/appelsTelMoyenne1', { at, depuis: premiere, jours: n });
   return { depuis: premiere, jours: n };
 }
+/* correction unique : les jours posés à 5 par la première reprise passent à 4 ; un chiffre tapé à la main n'est pas touché */
+async function moyenneA4(store) {
+  if (await store.get('_migr/appelsTelMoyenne4')) return null;
+  const doc = await store.get(DOC), jours = { ...(doc?.jours || {}) }, at = new Date().toISOString();
+  let n = 0;
+  for (const [j, v] of Object.entries(jours)) if (v?.n === 5 && /^Moyenne \(5 par jour\)$/.test(v.par || '')) { jours[j] = { n: MOYENNE, par: `Moyenne (${MOYENNE} par jour)`, at }; n++; }
+  if (n) await store.set(DOC, { ...doc, jours });
+  await store.set('_migr/appelsTelMoyenne4', { at, jours: n });
+  return { jours: n };
+}
 
-module.exports = { DOC, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, routes };
+module.exports = { DOC, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, moyenneA4, routes };
