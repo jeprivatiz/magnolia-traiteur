@@ -20,20 +20,24 @@ function total(jours, du, au) {
   return n;
 }
 
+/* case « 👥 Ancien client » (Jean-Luc, 2026-12-20) : même principe, nombre de demandes d'anciens clients tapé à la main */
+const DOC_ANCIEN = '_saisieManuelle/ancien';
+
 function routes(A, { store, sameSite, json, wrap, audit }) {
-  const lire = async () => (await store.get(DOC)) || { jours: {} };
-  A.get('/appels-telephone', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await lire())));
+  const lire = async p => (await store.get(p)) || { jours: {} };
+  const tout = async () => ({ jours: (await lire(DOC)).jours || {}, ancien: (await lire(DOC_ANCIEN)).jours || {} });
+  A.get('/appels-telephone', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await tout())));
   A.post('/appels-telephone', sameSite, json, wrap(async (req, res) => {
-    const jour = String(req.body?.jour || ''), n = nombre(req.body?.n);
+    const jour = String(req.body?.jour || ''), n = nombre(req.body?.n), ancien = req.body?.type === 'ancien', p = ancien ? DOC_ANCIEN : DOC;
     if (!jourOk(jour)) return res.status(400).json({ error: 'Date invalide.' });
-    if (n == null) return res.status(400).json({ error: `Tapez un nombre d’appels entre 0 et ${MAX}.` });
-    const doc = await lire(), jours = { ...(doc.jours || {}) };
+    if (n == null) return res.status(400).json({ error: `Tapez un nombre entre 0 et ${MAX}.` });
+    const doc = await lire(p), jours = { ...(doc.jours || {}) };
     const avant = jours[jour]?.n;
     if (n === 0) delete jours[jour];
     else jours[jour] = { n, par: req.ctx.name || req.ctx.email || '', at: new Date().toISOString() };
-    await store.set(DOC, { ...doc, jours });
-    audit(req.ctx, `appels téléphoniques du ${jour} : ${avant ?? 0} → ${n}`, DOC);
-    res.json({ ok: true, jours });
+    await store.set(p, { ...doc, jours });
+    audit(req.ctx, `${ancien ? 'anciens clients' : 'appels téléphoniques'} du ${jour} : ${avant ?? 0} → ${n}`, p);
+    res.json({ ok: true, ...(await tout()) });
   }));
 }
 
@@ -69,4 +73,4 @@ async function moyenneA4(store) {
   return { jours: n };
 }
 
-module.exports = { DOC, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, moyenneA4, routes };
+module.exports = { DOC, DOC_ANCIEN, MAX, jourOk, nombre, total, joursMoyenne, repriseMoyenne, moyenneA4, routes };
