@@ -4910,7 +4910,7 @@ ${texteAppel}`;
     };
     if (!ia.actif) return echec(['IA non activée (ANTHROPIC_API_KEY)']);
     if (R.devisAuto === false) return echec(['envoi automatique désactivé dans le back-office']);
-    let articles = [], manquants = [], idees = [], remplacements = [], lieuDansReponse = false;
+    let articles = [], manquants = [], idees = [], lieuDansReponse = false;
     try {
       const compact = IA.catalogueCompact(c);
       /* RÈGLE Jean-Luc (2026-12-16, D-2026-0055 : « juste un couscous pour 50 » devenu entrées + libanais + pâtisseries + animation
@@ -4930,19 +4930,13 @@ ${texteAppel}`;
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
         'Le lieu de réception (salle, lieu à privatiser) est géré à part par Magnolia : ne le mets ni dans "articles" ni dans "introuvables".',
         'Devis estimatif : mets SEULEMENT ce que le client demande dans son message, dans ses choix sur le site ou dans les cases qu’il a cochées lui-même (une seule prestation, la plus simple, par case). Si son message nomme un plat (ex. « un couscous »), le devis contient ce plat et RIEN d’autre. Tes autres idées vont dans "suggestions", jamais dans "articles".'].filter(Boolean).join('\n');
-      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: String(demande.message || '').split('\n').filter(l => !/^🎁 Offre traiteur/.test(l)).join('\n') }, texte, compact, T, [], { remplacer: true }), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: String(demande.message || '').split('\n').filter(l => !/^🎁 Offre traiteur/.test(l)).join('\n') }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       const tous = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
       /* garde-fou : une ligne que l'IA ne rattache à aucune demande du client n'entre pas dans le devis, elle devient une idée de l'e-mail */
       /* garde-fou du serveur (server/demande-stricte.js) : seulement ce que le client a vraiment demandé ; le reste devient une idée de l'e-mail */
       lieuDansReponse = IA.introuvables(rep).some(estLieuDemande);
       manquants = IA.introuvables(rep).filter(x => !estLieuDemande(x));
-      /* prestation la plus proche de ce qu'on n'a pas (Jean-Luc 2026-12-21 : danseurs antillais → DJ) : une par introuvable,
-         gardée même si le garde-fou ne retrouve pas les mots du client dans son nom ; le client est prévenu dans l'e-mail et sur le devis */
-      const nm = x => STRICT.norm(x);
-      const vusR = new Set();
-      remplacements = tous.filter(a => a.remplace && manquants.some(m => nm(m) === nm(a.remplace)) && !vusR.has(nm(a.remplace)) && vusR.add(nm(a.remplace)));
-      articles = STRICT.garder({ articles: tous.filter(a => !remplacements.includes(a)), sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
-      articles.push(...remplacements.filter(a => !articles.some(x => x.slug === a.slug)));
+      articles = STRICT.garder({ articles: tous, sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
       /* produit « pour N personnes » (plateau pour 2, coffret pour 8 à 10…) : assez pour ses invités, ex. 25 plateaux pour 2 pour 49 invités,
          sauf si le client a écrit lui-même une quantité (Jean-Luc 2026-12-16, plateau de fruits de mer à 95 € pour 49 invités) */
       const nbInv = +e.invites || 0, chiffres = (sesMots.match(/\d+/g) || []).map(Number).filter(n => n !== nbInv);
@@ -4971,9 +4965,9 @@ ${texteAppel}`;
     const d = await store.get('devis/' + devisId);
     let lignes = d.lignes || [];
     if (lieuDevis) lignes.push(LREMP.ligneLieu(lieuDevis, LREMP.prixTtcCents(lieuDevis)));
-    /* ce qu'on n'a pas (Jean-Luc 2026-12-21) : expliqué au client sur le devis et dans l'e-mail */
-    const remplacePar = m => remplacements.find(a => STRICT.norm(a.remplace) === STRICT.norm(m));
-    const phraseManquants = manquants.map(m => { const a = remplacePar(m); return `Pour « ${m} », que nous ne proposons pas tel quel${a ? `, nous avons mis à la place « ${a.titre} »` : ''} : nous reviendrons vers vous avec une proposition adaptée.`; }).join(' ');
+    /* ce qu'on n'a pas (Jean-Luc 2026-12-21, 05:14 : « il ne faut pas les mettre et dire simplement au client… ») : rien n'est remplacé,
+       le devis part avec le reste et le client lit, sur le devis et dans l'e-mail, qu'on revient vers lui à ce sujet */
+    const phraseManquants = `Pour ${manquants.map(m => '« ' + m + ' »').join(', ')} : nous revenons vers vous pour vous donner l’information sur ce que vous avez demandé.`;
     if (manquants.length) lignes.push({ type: 'titre', note: true, designation: phraseManquants });
     if (!articles.length && serveurs) { const h = Math.max(T.personnel?.minHeures || 4, 4); lignes.push({ designation: T.personnel?.label || 'Personnel de service', detail: `${serveurs} pers. × ${h} h`, qte: serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
@@ -9510,7 +9504,28 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     return a;
   }
   app.locals.alerte24h = alerte24h;
+  /* Jean-Luc 2026-12-21 (« Dès que son devis est préparé, envoie-lui ») : R-2026-0131 (Bruno) et R-2026-0132 (Marine), demandes Anniversaire
+     restées sans devis (lieu de réception / danseurs introuvables) : devis estimatif refait et envoyé UNE fois, avec la nouvelle règle,
+     si personne ne les a prises en charge entre-temps. Lancé après le démarrage (les envois du démarrage sont retenus pour validation). */
+  async function renvoyerAnniv1221() {
+    if (await store.get('_migr/anniv1221')) return null;
+    await store.set('_migr/anniv1221', { at: new Date().toISOString(), enCours: true });
+    const faits = [];
+    for (const { id, data: d } of await store.list('demandes')) {
+      if (!d || !['R-2026-0131', 'R-2026-0132'].includes(d.ref)) continue;
+      if (d.priseEnCharge || d.devisAuto?.envoye) { faits.push({ ref: d.ref, saute: 'déjà pris en charge ou envoyé' }); continue; }
+      const envies = Array.isArray(d.envies) && d.envies.length ? d.envies : (String(d.message || '').match(/^Envies : (.*)$/m)?.[1] || '').split(',').map(x => x.trim()).filter(Boolean);
+      const serveurs = envies.includes('Personnel de service') ? Math.max(1, Math.ceil((+d.evenement?.invites || 0) / 25)) : 0;
+      const r = await devisConseil({ ...d, id: d.id || id }, { envies, serveurs }).catch(e => ({ envoye: false, raisons: [e.message] }));
+      faits.push({ ref: d.ref, envoye: !!r?.envoye, numero: r?.numero || '', raisons: r?.raisons || [] });
+    }
+    await store.set('_migr/anniv1221', { at: new Date().toISOString(), faits });
+    console.log('[reprise] devis anniversaire 21/12 :', JSON.stringify(faits));
+    return faits;
+  }
+  app.locals.renvoyerAnniv1221 = renvoyerAnniv1221;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
+    setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
