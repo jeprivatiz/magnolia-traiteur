@@ -6350,7 +6350,7 @@ function nomPropre(v) {
   /* Archivage automatique des opportunités à date passée (Jean-Luc, 2026-12-21 ; même règle que server/archive-dates.js) :
      encore ouvertes (Demande, Devis envoyé, Relance, En discussion), archivées le lendemain de l'événement.
      Avertissement AVANT : celles dont l'événement tombe dans les 7 prochains jours, avec « archivée demain / dans N jours ». */
-  const ARCH_OUVERTS = ['demande', 'devis_envoye', 'relance', 'discussion'], ARCH_JOURS = 7;
+  const ARCH_OUVERTS = ['demande', 'devis_envoye', 'relance', 'discussion', 'accord'], ARCH_JOURS = 7;
   const archJour = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const archDate = d => { const x = String(d?.evenement?.date || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; };
   const archConcernee = d => !!d && d.type !== 'contact' && !d.supprime && !d.archive && !d.archiveDateNon && ARCH_OUVERTS.includes(d.statut || 'demande') && !!archDate(d);
@@ -6368,7 +6368,7 @@ function nomPropre(v) {
     const n = B.length, s = n > 1 ? 's' : '';
     return `<details class="ab-box${n ? '' : ' ab-calme'}"${n && ARCH_PLI.ouvert ? ' open' : ''} data-abpli><summary>${n ? `⏳ Attention : <b>${n} opportunité${s}</b> ser${n > 1 ? 'ont' : 'a'} archivée${s} automatiquement cette semaine (date de l’événement dépassée)` : '📦 Aucune opportunité à archiver cette semaine'}${R.length ? ` <span class="ab-rec">· ${R.length} archivée${R.length > 1 ? 's' : ''} automatiquement ces 7 derniers jours</span>` : ''}</summary>
       ${n ? `<ul class="ab-l">${B.map(({ d, date, jours }) => `<li><a href="#/demandes/${esc(d.id)}"><b>${esc(d.contact?.nom || '—')}</b>${d.contact?.societe ? ' · ' + esc(d.contact.societe) : ''}</a><span>${esc(d.evenement?.type || 'Événement')} le ${esc(dateFr(date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span class="pill">${esc(STATUTS[d.statut] || 'Demande')}</span><em>archivée ${quand(jours)}</em></li>`).join('')}</ul>` : ''}
-      <p class="muted sm">Les opportunités non signées (Demande, Devis envoyé, Relance, En discussion) sont retirées toutes seules le lendemain de la date de l’événement. Rien n’est effacé ni envoyé au client : on les retrouve dans Opportunités en cours › « 📦 Voir les archivées », et « ↩ Désarchiver » les remet (elles ne sont alors plus jamais archivées toutes seules). Les opportunités signées ou refusées ne sont jamais touchées.</p></details>`;
+      <p class="muted sm">Les opportunités encore ouvertes (Demande, Devis envoyé, Relance, En discussion, Accord en attente d’acompte) sont retirées toutes seules le lendemain de la date de l’événement. Rien n’est effacé ni envoyé au client : on les retrouve dans Opportunités en cours › « 📦 Voir les archivées », et « ↩ Désarchiver » les remet (elles ne sont alors plus jamais archivées toutes seules). Les opportunités réservées, terminées ou refusées ne sont jamais touchées.</p></details>`;
   }
   const brancherArchPli = box => box.querySelectorAll('[data-abpli]').forEach(x => x.addEventListener('toggle', () => { ARCH_PLI.ouvert = x.open; }));
   /* numéro du devis bien visible sur les cartes des opportunités (Jean-Luc 2026-12-12 : Barbara le demande pour les bons de
@@ -6587,6 +6587,7 @@ function nomPropre(v) {
     /* taux de signature : les opportunités archivées toutes seules (date passée, jamais signées) restent comptées,
        sinon le taux monterait tout seul à chaque archivage (Jean-Luc, 2026-12-21) */
     const baseTaux = [...base, ...archL.filter(o => o.d.archive?.auto === 'date' && mine(o) && inP(o))];
+    const signesTaux = baseTaux.filter(o => ['acc', 'ok'].includes(o.cat)); /* Accord archivé pour date passée : reste compté signé */
     /* pavés du haut avec montant total HT et marge HT (Jean-Luc, 2026-12-18 : « on est là surtout pour gagner de l'argent »),
        un montant par opportunité = celui de la case Montant de sa carte (devis signé > envoyé > plus récent, sinon estimation du site) */
     const oppCh = o => { if (o._ch === undefined) { try { o._ch = o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }); } catch { o._ch = null; } } return o._ch; };
@@ -6597,7 +6598,7 @@ function nomPropre(v) {
     const kpis = [[enCours.length, 'opportunités en cours', kmt(enCours), 'all'], [attente.length, 'en attente de réponse', kmt(attente), 'sent'],
       [aRelancer.length, 'à relancer ou à traiter', kmt(aRelancer), 'rel'],
       [eurosRond(somme(signes).ht) + ' HT', 'chiffre d’affaires signé', `<div class="qk-m qk-mg"><small>Marge${somme(signes).ht > 0 ? `<em class="qk-pc">${pctMarge(somme(signes).marge, somme(signes).ht)}</em>` : ''}</small><strong>${eurosRond(somme(signes).marge)} HT${somme(signes).partiel ? ' *' : ''}</strong></div><div class="qk-x">${signes.length} opportunité${signes.length > 1 ? 's' : ''} signée${signes.length > 1 ? 's' : ''}</div>`, 'sig'],
-      [baseTaux.length ? Math.round(signes.length / baseTaux.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''} sur <b>${baseTaux.length}</b> opportunité${baseTaux.length > 1 ? 's' : ''} (toutes, avec ou sans réponse, archivées pour date passée comprises), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
+      [baseTaux.length ? Math.round(signesTaux.length / baseTaux.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signesTaux.length}</b> signée${signesTaux.length > 1 ? 's' : ''} sur <b>${baseTaux.length}</b> opportunité${baseTaux.length > 1 ? 's' : ''} (toutes, avec ou sans réponse, archivées pour date passée comprises), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
     const inF = (o, k) => !mine(o) || !inP(o) ? false : k === 'all' ? !['ok', 'ko'].includes(o.cat) : k === 'sent' ? ['sent', 'late'].includes(o.cat)
       : k === 'rel' ? !!o.late : k === 'sig' ? ['acc', 'ok'].includes(o.cat) : o.cat === k;
     const VUE_PAVE = { rel: '⚠ À relancer ou à traiter', sig: '💶 Opportunités signées' };
