@@ -5,14 +5,14 @@
  *   il faut les retirer et les classer automatiquement », avec un avertissement AVANT (« dans 4 jours, ces dates seront déplacées »).
  *
  * Règle :
- *  - concernées : opportunités encore ouvertes (Demande, Devis envoyé, Relance, En discussion), Nouvelles ou En cours.
- *    Jamais les signées (Accord, Réservé, Terminé) ni les refusées : ce sont de vraies prestations / des dossiers déjà classés.
+ *  - concernées : opportunités encore ouvertes (Demande, Devis envoyé, Relance, En discussion, Accord), Nouvelles ou En cours.
+ *    Jamais les Réservé, Terminé ni les refusées : ce sont de vraies prestations / des dossiers déjà classés.
  *  - le lendemain de la date de l'événement (heure de Paris), la fiche est archivée (`archive.auto = 'date'`) ;
  *    si elle était encore dans « Nouvelles opportunités », elle y passe aussi en « Déjà traitées » (classee).
  *  - rien n'est effacé ni envoyé ; « ↩ Désarchiver » la remet, et elle n'est plus jamais archivée toute seule (`archiveDateNon`).
  *  - avertissement : les opportunités concernées dont l'événement tombe dans les 7 prochains jours (aujourd'hui compris).
  */
-const OUVERTS = ['demande', 'devis_envoye', 'relance', 'discussion'];
+const OUVERTS = ['demande', 'devis_envoye', 'relance', 'discussion', 'accord']; /* Accord (attente d'acompte) ajouté par Jean-Luc le 2026-12-21 */
 const AVANT_JOURS = 7;
 
 const jourParis = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });

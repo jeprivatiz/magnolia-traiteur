@@ -12,11 +12,12 @@ test('règle : ouvertes seulement, le lendemain de l’événement ; avertisseme
   const d = (statut, date, plus = {}) => ({ id: statut + date, statut, evenement: { date }, ...plus });
   assert.equal(AD.aArchiver(d('discussion', '2026-12-20'), auj), true);
   assert.equal(AD.aArchiver(d('demande', '2026-12-21'), auj), false, 'le jour même : pas encore');
-  for (const st of ['accord', 'reserve', 'termine', 'refuse']) assert.equal(AD.aArchiver(d(st, '2026-01-01'), auj), false, st + ' jamais touchée');
+  assert.equal(AD.aArchiver(d('accord', '2026-12-20'), auj), true, 'Accord (attente d’acompte) archivé aussi');
+  for (const st of ['reserve', 'termine', 'refuse']) assert.equal(AD.aArchiver(d(st, '2026-01-01'), auj), false, st + ' jamais touchée');
   assert.equal(AD.aArchiver(d('relance', '2026-12-01', { archiveDateNon: true }), auj), false, 'désarchivée à la main');
   assert.equal(AD.aArchiver(d('relance', '2026-12-01', { type: 'contact' }), auj), false);
   assert.equal(AD.aArchiver(d('relance', ''), auj), false, 'sans date');
-  const B = AD.bientot([d('demande', '2026-12-21'), d('devis_envoye', '2026-12-24'), d('relance', '2026-12-27'), d('relance', '2026-12-28'), d('accord', '2026-12-22')], auj);
+  const B = AD.bientot([d('demande', '2026-12-21'), d('devis_envoye', '2026-12-24'), d('relance', '2026-12-27'), d('relance', '2026-12-28'), d('reserve', '2026-12-22')], auj);
   assert.deepEqual(B.map(x => [x.date, x.jours]), [['2026-12-21', 1], ['2026-12-24', 4], ['2026-12-27', 7]]);
 });
 
