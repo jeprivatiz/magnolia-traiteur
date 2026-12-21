@@ -131,3 +131,7 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
   - Demi-meule raclée dans l'assiette : https://unsplash.com/fr/photos/8EfaUXB8qw4
   - Pommes de terre au fromage fondu : https://unsplash.com/fr/photos/bokko4cS-5s
   - Table de fromages entre amis (The Cheeserom) : https://unsplash.com/fr/photos/H5eCU_xNnsM
+
+## Danseurs et danseuses antillais (`/musique-animations/danseurs-antillais`, 2026-12-21, licence Pexels)
+  - Danseuse en madras et chapeau de paille : https://www.pexels.com/photo/33509410/
+  - Danseuse en tenue traditionnelle (Limón) : https://www.pexels.com/photo/36087601/
