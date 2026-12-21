@@ -1,0 +1,8 @@
+{
+ "nonce": "mxwukhwped2b32f0",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1FVWUo1Q/QoKIxMIV3PT\nvwMpuDlS9CTdfzZ/cijdG/AyxqNEJmkTX4dwXUxBz3RahTEItjqpga9U/9Yw/FG/\n7xcvt374IKRfILBlp2EiAsAtMYcS5sCXGE0ni0VH62+V7a15Q6zpEdaZXmlAIpxN\nG/mqhulbLfmLrBaFqiuNUn48KlOndLIbbuFvM+Xj1Zc+zzVXk8CwgCJ8mFqQtwtG\n9GnWNjLB5F3tYDQehmO8d6DCnnVLbhpDoWSLk+Flkm2L0wGG4aerijPp0qAsWGyb\nU+79dHdxtGYN766j+RLB3soMlf7kXonGGMkWhGKOvcRa1AtPSdEjgwhfdYOJkdEp\n4RtiMmeKM1VqEO7zpk4YjkVWNjVTVqu9y/eiJrzDC/NK2wrFqqeP63CeswWT8/fR\n+ehBCt7G6NKSKvR90AgDwt9kzyXak5chgua1aqVIt3dMzSbDclRbvT2sYkF+IaG9\nsiNBA3po9+8cVJMRe5ysJRdkmTrzF9+GdFub0im50VowjpKXDK0IfkA9kqEd70u/\nF9muTC3dblHSvVDYlqNn6TWLNnR+maKDfofGo0KC9hgKTwvCPPRdPfP62cbY9xfw\n3h4h0mvYd6GkBEB6P4GX3iHEQbZJMnQe0FiB2E8Il2s2DQV5ccUtidDuZOH45w6c\nXv1M7KqBUVsJiVhc8zeZDOsCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "cherche:devis:D-2026-0174",
+  "cherche:devis:D-2026-0173"
+ ]
+}
