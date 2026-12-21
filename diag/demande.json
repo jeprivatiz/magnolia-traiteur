@@ -1,0 +1,8 @@
+{
+ "nonce": "mxwvjlo46766e8f6",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtMTbsFQFHGPRB++2ibIY\njcsZlHFPkMAbf8wCn2kRzqUrBgSXQDHXuIjtOLk0+Q5mbdmAJwE6CqNMVkbkKDKf\nC4l7exufEohTeA15x147kJcd6U5RSdI+9JAnE8228Qg7L+L5aqpoeKGZHn8HkkBg\nfu4N+kkoVglubUSc3yjJY3myQqY6VDmctmtTFPXU717/+/DSgJjJ4xF0q5WlNoII\nsOzf2WeKNmeOelSZCpZHo/bQNkhDJiiajwTKcSEJK7wJSRniTjDQAJTjeFJ3Ssd1\n5VuQ8lMD1mzRuON4pLX9NC3IZBEAQ65OUsFc2SeFHBF4Sw2+YrWlFvaB582/g3/A\neoA2Zkld1DCCRqJDPtOBAlMwE0vVUd+phkO/nBYE4OwcqKR+yRIzun8L55lKgfhP\nUIMUTJgNkd7byg/Ac/a4JSsvpR1DceLMGpwZjlciy56EfkJ3mX5JQhGMRdpTnRzT\ntUp6pHZ3K97+bBgNqBa+bAf/4+hetE6B3DCRF/cCxsAmB6k3P2FXMtjJ7CH6DUFd\nkz1q29pEawMYkmBpu1uKi6kp8hpVb4E9k/Gdvs1juzhjbnyPvJ08Xo5qK4SyfwLR\nXH1428KU94e/zAt7m1kZl10oQl0JfB595rBbXeKQdHc0x55LvJyEQm2XNRFo1Vj1\ny4tVvKyxmDoK9HWS9+drq0ECAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:bilansAds?n=3&champs=lundi,semaine.sp",
+  "doc:_adsCache/campagnes"
+ ]
+}
