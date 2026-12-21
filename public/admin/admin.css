@@ -7000,3 +7000,36 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .dcp-telf>.btn{align-self:stretch}
 .dcp-telpar{color:#7a7262}.dcp-telmsg{color:#b3261e;font-weight:600}
 .dcp-t.on .dcp-telf input{color:#1f3d2e!important}
+
+/* Recherche dans tous les devis / toutes les opportunités (Jean-Luc, 2026-12-21) */
+.dv-rech { background: var(--bo-card); border: 1px solid var(--bo-line); border-radius: 14px; padding: 12px 16px; margin: 0 0 14px; box-shadow: 0 1px 2px rgba(20, 30, 25, .05); background-image: linear-gradient(90deg, var(--bo-green) 0 3px, transparent 3px); }
+.dv-rq { display: flex; align-items: center; gap: 8px; background: var(--champ, var(--bo-tint)); border: 1.5px solid var(--champ-bord, var(--bo-line)); border-radius: 12px; padding: 4px 12px; }
+.dv-rq:focus-within { border-color: var(--bo-gold); box-shadow: 0 0 0 3px #b8955a33; }
+.dv-rq input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; padding: 8px 0; color: var(--bo-ink); outline: 0; }
+.dv-rc { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin: 10px 0 0; }
+.dv-rc > label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--bo-soft); }
+.dv-rc select { border: 1px solid var(--champ-bord, var(--bo-line)); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 14px; color: var(--bo-ink); background: var(--champ, var(--bo-card)); }
+.dv-rc .qs-dates input { background: var(--champ, var(--bo-card)); border-color: var(--champ-bord, var(--bo-line)); }
+.dv-evr { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.dv-rn { margin: 10px 0 0; font-size: 14px; color: var(--bo-ink); }
+.dv-rn .lien { background: none; border: 0; padding: 0; color: #7a5a22; text-decoration: underline; cursor: pointer; font: inherit; }
+.dm-rech > .muted { margin: 6px 0 0; }
+.dm-rl { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; max-height: 70vh; overflow: auto; }
+.dm-ri { display: grid; grid-template-columns: 170px minmax(0, 1.3fr) minmax(0, 1fr) 120px; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--bo-line); border-radius: 12px; background: var(--bo-tint); color: var(--bo-ink); text-decoration: none; }
+.dm-ri:hover { border-color: var(--bo-gold); }
+.dm-ri small { display: block; font-size: 12px; color: var(--bo-soft); overflow: hidden; text-overflow: ellipsis; }
+.dm-rd { font-weight: 600; font-size: 13px; color: var(--bo-green); }
+.dm-rm { text-align: right; font-weight: 700; white-space: nowrap; }
+@media (max-width: 760px) {
+  .dm-ri { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .dm-rd { grid-column: 1 / -1; }
+  .dm-re { grid-column: 1; }
+  .dm-rm { grid-row: 2; grid-column: 2; }
+  .dv-rc > label { flex: 1 1 100%; }
+}
+.dvl tr[hidden], [data-dmres][hidden], .dv-rech [hidden], .vide[data-dvvide][hidden] { display: none !important; }
+.dv-rc .qs-dates { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; font-size: 13px; }
+.dv-rc .qs-dates input[type=date] { width: auto; min-width: 0; margin: 0; padding: 6px 8px; font-size: 14px; height: auto; }
+.dv-rc select { width: auto; min-width: 140px; margin: 0; height: auto; }
+.dv-rc > .btn { margin: 0; }
+@media (max-width: 760px) { .dv-rc .qs-dates { flex-wrap: wrap; } }

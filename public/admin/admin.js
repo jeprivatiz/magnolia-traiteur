@@ -247,7 +247,7 @@ function nomPropre(v) {
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'devis' ? `<span class="bx-badge" title="Nombre de devis">${cache.devisNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
@@ -288,9 +288,8 @@ function nomPropre(v) {
   /* bulles rouges « Opps en cours » et « Tous les devis » (Jean-Luc, 2026-12-19) : comptées avec la même liste que l'écran */
   function badgesCrm(l, dv) {
     cache.oppsNb = l.filter(d => d.type !== 'contact' && !d.archive && !aTraiter(d, dv)).map(d => opportunite(d, dv)).filter(o => !['ok', 'ko'].includes(o.cat)).length;
-    cache.devisNb = dv.length;
+    /* plus de bulle rouge sur « Tous les devis » (Jean-Luc, 2026-12-21 : le nombre de devis ne sert à rien) */
     $$('#side .chip[data-tab=suivi] .bx-badge').forEach(x => { x.textContent = cache.oppsNb || ''; });
-    $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
   }
   function badgeNouvelles(n) { cache.nouvelles = n; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = n || ''; }); }
   async function render() {
@@ -6053,6 +6052,28 @@ function nomPropre(v) {
     $('[data-dcpdu]')?.addEventListener('change', e => { DCP.du = e.target.value; if (DCP.au && DCP.du > DCP.au) { DCP.au = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
     $('[data-dcpau]')?.addEventListener('change', e => { DCP.au = e.target.value; if (DCP.du && DCP.au < DCP.du) { DCP.du = DCP.au; $('[data-dcpdu]').value = DCP.du; } maj(); });
   };
+  /* recherche dans toutes les opportunités (Jean-Luc, 2026-12-21) : nom, téléphone, e-mail, société, réf., n° de devis, lieu, produit
+     + date de l'événement du … au … ; cherche dans tous les onglets (à traiter, sans devis, messages, déjà traitées), triable par montant */
+  const DMQ = { q: '', e1: '', e2: '', tri: 'evt' };
+  const dmRechActive = () => !!(DMQ.q.trim() || DMQ.e1 || DMQ.e2);
+  const dmTrouve = it => {
+    if ((DMQ.e1 || DMQ.e2) && (!it.evd || (DMQ.e1 && it.evd < DMQ.e1) || (DMQ.e2 && it.evd > DMQ.e2))) return false;
+    const q = DMQ.q.trim(); if (!q) return true;
+    if (/^[\d\s.+()-]+$/.test(q) && q.replace(/\D/g, '').length >= 4) { const n = dvChiffres(q); return it.tels.includes(n) || it.tels.includes(n.replace(/^0/, '')); }
+    return rechNorm(q).split(/\s+/).filter(Boolean).every(m => it.hay.includes(m));
+  };
+  const dmResultats = () => {
+    const L = (demandes.rech || []).filter(dmTrouve);
+    const parEvt = (a, b) => (a.evd || '9999').localeCompare(b.evd || '9999') || b.ttc - a.ttc;
+    L.sort(DMQ.tri === 'mt' ? (a, b) => b.ttc - a.ttc || parEvt(a, b) : DMQ.tri === 'recu' ? (a, b) => String(b.d.createdAt).localeCompare(String(a.d.createdAt)) : parEvt);
+    const tot = L.reduce((t, x) => t + (x.ttc || 0), 0);
+    return `<p class="dv-rn"><b>${L.length}</b> opportunité${L.length > 1 ? 's' : ''} trouvée${L.length > 1 ? 's' : ''}${tot ? ` · <b>${euros(tot)}</b> TTC en tout 🔒` : ''}</p>
+      ${L.length ? `<div class="dm-rl">${L.slice(0, 200).map(({ d, ttc, ong, evd }) => { const c = d.contact || {}, e = d.evenement || {};
+        return `<a class="dm-ri" href="#/demandes/${esc(d.id)}"><span class="dm-rd">${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
+          <span class="dm-rc"><b>${esc(c.nom || '—')}</b>${c.societe ? ' · 🏢 ' + esc(c.societe) : ''}<small>${[c.tel ? '📞 ' + esc(c.tel) : '', c.email ? '✉ ' + esc(c.email) : ''].filter(Boolean).join(' · ')}</small></span>
+          <span class="dm-re">${esc(d.type === 'contact' ? (d.sujet || 'Message') : e.type || 'Type à définir')}${e.invites ? ` · 👥 ${esc(e.invites)} pers.` : ''}${e.ville ? ` · 📍 ${esc(e.ville)}` : ''}<small>${esc(d.ref || '')} · ${esc(ong)}</small></span>
+          <span class="dm-rm">${ttc ? euros(ttc) : '—'}<small>TTC</small></span></a>`; }).join('')}</div>${L.length > 200 ? '<p class="muted sm">Les 200 premières sont affichées : précisez la recherche.</p>' : ''}` : '<div class="vide"><p>Aucune opportunité ne correspond à cette recherche.</p></div>'}`;
+  };
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
     if (id) return demande(id);
@@ -6136,11 +6157,33 @@ function nomPropre(v) {
       <div class="qs-foot da-foot"><div class="da-etats">${etats}${d.remiseNouvelle?.rappel && !d.priseEnCharge ? `<span class="pill da-remise" title="Le client a cliqué sur « 📞 Rappelez-moi » sur la page de son devis">📞 Le client demande à être rappelé${d.remiseNouvelle.devis ? ' (devis ' + esc(d.remiseNouvelle.devis) + ')' : ''} · le ${dateH(d.remiseNouvelle.at)}</span>` : d.remiseNouvelle && !d.priseEnCharge ? `<span class="pill da-remise" title="Remise ici depuis Opportunités en cours : devis, notes et historique sont gardés">↩ Remise ici par ${esc(d.remiseNouvelle.par || '—')} le ${dateH(d.remiseNouvelle.at)}${d.remiseNouvelle.ancienCommercial ? ` · suivie avant par ${esc(d.remiseNouvelle.ancienCommercial)}` : ''}</span>` : ''}${!d.classee && (auto || msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ', '', auto ? 'Temps écoulé depuis la réception de la demande : le devis est parti tout seul, il tourne jusqu’à ce qu’un commercial prenne le client' : undefined) : ''}${pourquoi}</div><div class="qs-acts">${msg ? '' : `<button class="btn ghost sm da-recu" type="button" data-recu="${esc(d.id)}" title="Les e-mails et SMS exactement tels que le client les a reçus">📨 Voir ce que le client a reçu</button>`}${auto || (!msg && !d.priseEnCharge && aTraiter(d, dv)) ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
     </article>`;
     };
+    /* index de recherche : toutes les opportunités, quel que soit l'onglet */
+    const ongDe = d => todo.includes(d) ? 'À traiter' : sansDv.includes(d) ? 'Sans devis' : msgs.includes(d) ? 'Message' : d.classee || d.archive || d.teamleader || d.supprime ? 'Déjà traitée' : 'Opportunité en cours';
+    demandes.rech = list0.filter(d => !d.supprime).map(d => {
+      const c = d.contact || {}, e = d.evenement || {}, ds = dv.filter(v => v.demandeId === d.id), m = mainDv(d);
+      const ttc = d.type === 'contact' ? 0 : m ? chiffres(m).ttc || 0 : (d.lignes || []).length ? chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }).ttc || 0 : 0;
+      return { d, ttc, ong: ongDe(d), evd: String(e.date || '').slice(0, 10),
+        tels: [c.tel, ...ds.map(v => v.cli?.tel)].join(' · ').split('·').map(dvChiffres).filter(Boolean).join(' '),
+        hay: rechNorm([c.nom, c.prenom, c.societe, c.email, c.tel, d.ref, d.sujet, d.message, e.type, e.lieu, e.adresse, e.cp, e.ville, d.canal, ...(d.lignes || []).map(l => l.titre),
+          ...ds.flatMap(v => [v.numero, v.cli?.email, v.cli?.societe, v.commercial?.nom, ...(v.lieuxNoms || [])])].filter(Boolean).join(' | ')) };
+    });
+    const rechBox = `<section class="dv-rech dm-rech" aria-label="Rechercher une opportunité">
+      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dmq value="${esc(DMQ.q)}" placeholder="Rechercher une opportunité : nom, téléphone, e-mail, société, réf., n° de devis, ville, produit…" aria-label="Rechercher une opportunité" autocomplete="off"></label>
+      <div class="dv-rc">
+        <label><span>Date de l’événement</span><span class="qs-dates">du <input type="date" data-dmf="e1" value="${esc(DMQ.e1)}" aria-label="Événement à partir du"> au <input type="date" data-dmf="e2" value="${esc(DMQ.e2)}" aria-label="Événement jusqu’au"></span></label>
+        <span class="dv-evr">${evRacHtml(DMQ.e1, DMQ.e2, 'data-dmev')}</span>
+        <label><span>Trier par</span><select data-dmf="tri"><option value="evt"${DMQ.tri === 'evt' ? ' selected' : ''}>Date de l’événement</option><option value="mt"${DMQ.tri === 'mt' ? ' selected' : ''}>Montant, du plus gros au plus petit</option><option value="recu"${DMQ.tri === 'recu' ? ' selected' : ''}>Demande la plus récente</option></select></label>
+        <button type="button" class="btn ghost sm" data-dmraz${dmRechActive() ? '' : ' hidden'}>✕ Effacer la recherche</button>
+      </div>
+      <p class="muted sm">La recherche porte sur toutes les opportunités : nouvelles, en cours (avec leurs devis), messages et déjà traitées.</p>
+      <div data-dmres${dmRechActive() ? '' : ' hidden'}>${dmRechActive() ? dmResultats() : ''}</div>
+    </section>`;
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <details class="dm-pli dm-info" data-dmpli="info"${DM_PLI.info ? ' open' : ''}><summary>ℹ️ Fonctionnement et envoi automatique des devis <span class="muted sm">${autoOn ? '✨ activé' : 'désactivé'}</span></summary>
       <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Opportunités en cours », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section></details>
+      ${rechBox}
       ${dcpBox(list0)}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('sans', 'Sans devis', sansDv.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div>${tlBarre}</div>
@@ -6152,6 +6195,13 @@ function nomPropre(v) {
   demandes.after = id => {
     if (id) return demande.after(id);
     dcpBrancher(demandes.tous || []);
+    /* recherche : résultats redessinés sur place, sans recharger la page */
+    const dmMaj = () => { const z = $('[data-dmres]'), a = dmRechActive(); if (z) { z.hidden = !a; z.innerHTML = a ? dmResultats() : ''; } const r = $('[data-dmraz]'); if (r) r.hidden = !a;
+      $$('[data-dmev]').forEach(b => { const x = evRaccourcis().find(y => y[0] === b.dataset.dmev); b.classList.toggle('on', !!x && x[2] === DMQ.e1 && x[3] === DMQ.e2); }); };
+    let tq; $('[data-dmq]')?.addEventListener('input', e => { DMQ.q = e.target.value; clearTimeout(tq); tq = setTimeout(dmMaj, 120); });
+    $$('[data-dmf]').forEach(i => i.addEventListener('change', () => { DMQ[i.dataset.dmf] = i.value; dmMaj(); }));
+    $$('[data-dmev]').forEach(b => b.addEventListener('click', () => { const r = evRaccourcis().find(x => x[0] === b.dataset.dmev); const deja = r && DMQ.e1 === r[2] && DMQ.e2 === r[3]; DMQ.e1 = deja ? '' : r[2]; DMQ.e2 = deja ? '' : r[3]; $('[data-dmf=e1]').value = DMQ.e1; $('[data-dmf=e2]').value = DMQ.e2; dmMaj(); }));
+    $('[data-dmraz]')?.addEventListener('click', () => { Object.assign(DMQ, { q: '', e1: '', e2: '' }); $('[data-dmq]').value = ''; $('[data-dmf=e1]').value = ''; $('[data-dmf=e2]').value = ''; dmMaj(); $('[data-dmq]').focus(); });
     $$('[data-dmpli]').forEach(x => x.addEventListener('toggle', () => { DM_PLI[x.dataset.dmpli] = x.open; }));
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
@@ -7394,6 +7444,31 @@ function nomPropre(v) {
   };
   /* ---------- devis ---------- */
   const DVP = { d1: '', d2: '' }; /* période de création choisie dans la liste des devis (gardée en changeant d'écran) */
+  /* recherche dans tous les devis (Jean-Luc, 2026-12-21) : nom, téléphone, e-mail, société, n°, lieu, produit… + statut, événement, date */
+  const DVQ = { q: '', st: '', ty: '', e1: '', e2: '' }; /* gardée en ouvrant un devis puis en revenant à la liste */
+  let DVL = []; /* devis de la liste affichée (commercial + période), filtrés en direct par la recherche */
+  const dvChiffres = t => { let x = String(t || '').replace(/\D/g, ''); if (x.startsWith('0033')) x = '0' + x.slice(4); else if (x.startsWith('33') && x.length === 11) x = '0' + x.slice(2); return x; };
+  const dvHay = d => { const ev = d.evenement || {}, c = d.cli || {};
+    return rechNorm([d.numero, d.clientNom, c.nom, c.societe, c.email, c.tel, c.ville, ev.type, ev.lieu, ev.adresse, ev.cp, ev.ville, ...(d.lieuxNoms || []), d.commercial?.nom, d.nomProposition, d.nom, DSTAT[d.statut],
+      ...(d.lignes || []).map(l => l.designation)].filter(Boolean).join(' | ')); };
+  const dvTels = d => [d.cli?.tel, d.numero].join(' · ').split('·').map(dvChiffres).filter(Boolean).join(' ');
+  const dvTrouve = d => {
+    if (DVQ.st && d.statut !== DVQ.st) return false;
+    if (DVQ.ty && rechNorm(d.evenement?.type) !== rechNorm(DVQ.ty)) return false;
+    const ed = String(d.evenement?.date || '').slice(0, 10);
+    if ((DVQ.e1 || DVQ.e2) && (!ed || (DVQ.e1 && ed < DVQ.e1) || (DVQ.e2 && ed > DVQ.e2))) return false;
+    const q = DVQ.q.trim(); if (!q) return true;
+    /* numéro de téléphone tapé avec ou sans espaces, points, +33 */
+    if (/^[\d\s.+()-]+$/.test(q) && q.replace(/\D/g, '').length >= 4) { const n = dvChiffres(q); return dvTels(d).includes(n) || dvTels(d).includes(n.replace(/^0/, '')); }
+    const h = d._hay || (d._hay = dvHay(d));
+    return rechNorm(q).split(/\s+/).filter(Boolean).every(m => h.includes(m));
+  };
+  /* raccourcis « Date de l'événement » (Jean-Luc, 2026-12-21 : « cette semaine », de telle date à telle date) */
+  const evRaccourcis = () => { const n = new Date(), y = n.getFullYear(), m = n.getMonth(), lu = new Date(y, m, n.getDate() - ((n.getDay() + 6) % 7));
+    const j = k => new Date(lu.getFullYear(), lu.getMonth(), lu.getDate() + k);
+    return [['sem', 'Cette semaine', jourIso(j(0)), jourIso(j(6))], ['semp', 'Semaine prochaine', jourIso(j(7)), jourIso(j(13))], ['mois', 'Ce mois', jourIso(new Date(y, m, 1)), jourIso(new Date(y, m + 1, 0))], ['moisp', 'Mois prochain', jourIso(new Date(y, m + 1, 1)), jourIso(new Date(y, m + 2, 0))]]; };
+  const evRacHtml = (e1, e2, attr) => evRaccourcis().map(([k, l, a, b]) => `<button type="button" class="qs-own-b${e1 === a && e2 === b ? ' on' : ''}" ${attr}="${k}">${l}</button>`).join('');
+  const dvRechActive = () => !!(DVQ.q.trim() || DVQ.st || DVQ.ty || DVQ.e1 || DVQ.e2);
   const jourIso = x => { const t = new Date(x); return isNaN(t) ? '' : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
   const dvRaccourcis = () => { const n = new Date(), y = n.getFullYear(), m = n.getMonth();
     return [['tout', 'Tout', '', ''], ['mois', 'Ce mois', jourIso(new Date(y, m, 1)), jourIso(new Date(y, m + 1, 0))], ['mprec', 'Mois dernier', jourIso(new Date(y, m - 1, 1)), jourIso(new Date(y, m, 0))], ['an', 'Cette année', jourIso(new Date(y, 0, 1)), jourIso(new Date(y, 11, 31))], ['aprec', 'Année dernière', jourIso(new Date(y - 1, 0, 1)), jourIso(new Date(y - 1, 11, 31))]]; };
@@ -7409,12 +7484,26 @@ function nomPropre(v) {
       <div><small>Marge HT${partiel ? ' *' : ''}</small><b>${euros(mg)}</b><i>${pct(mg, ht)}</i></div>
       <div class="ok"><small>Signés</small><b>${sg.length}</b><i>${pct(sg.length, list.length)} des devis</i></div><div class="ok"><small>Signés HT</small><b>${euros(sum(sg, x => x.ht))}</b><i>${euros(sum(sg, x => x.ttc))} TTC</i></div></div>${partiel ? '<p class="muted sm">* Marge partielle : certains produits n’ont pas de prix d’achat (point d’exclamation rouge sur la ligne).</p>' : ''}</div>`;
   };
+  const dvRecherche = (tous, list, qui) => {
+    const types = [...new Set(tous.map(d => String(d.evenement?.type || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const n = list.filter(dvTrouve).length, horsFiltre = (qui || DVP.d1 || DVP.d2) && tous.length > list.length;
+    return `<section class="dv-rech" aria-label="Rechercher un devis">
+      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dvq value="${esc(DVQ.q)}" placeholder="Rechercher un devis : nom, téléphone, e-mail, société, n° de devis, ville, lieu, produit…" aria-label="Rechercher un devis" autocomplete="off"></label>
+      <div class="dv-rc">
+        <label><span>Statut</span><select data-dvf="st"><option value="">Tous</option>${Object.entries(DSTAT).map(([k, l]) => `<option value="${k}"${DVQ.st === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label><span>Nature de l’événement</span><select data-dvf="ty"><option value="">Toutes</option>${types.map(t => `<option value="${esc(t)}"${DVQ.ty === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label><span>Date de l’événement</span><span class="qs-dates">du <input type="date" data-dvf="e1" value="${esc(DVQ.e1)}" aria-label="Événement à partir du"> au <input type="date" data-dvf="e2" value="${esc(DVQ.e2)}" aria-label="Événement jusqu’au"></span></label>
+        <span class="dv-evr">${evRacHtml(DVQ.e1, DVQ.e2, 'data-dvev')}</span>
+        <button type="button" class="btn ghost sm" data-dvraz${dvRechActive() ? '' : ' hidden'}>✕ Effacer la recherche</button>
+      </div>
+      <p class="dv-rn"><span data-dvn>${dvRechActive() ? `<b>${n}</b> devis trouvé${n > 1 ? 's' : ''}` : `${list.length} devis`}</span>${horsFiltre ? ` · filtrés par ${[qui ? 'commercial' : '', DVP.d1 || DVP.d2 ? 'date de création' : ''].filter(Boolean).join(' et ')} <button type="button" class="lien" data-dvtous>Chercher dans tous les devis</button>` : ''}</p>
+    </section>`;
+  };
   async function devis(id) {
     if (id === 'nouveau') { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: {} }); location.replace('#/devis/' + r.id + (/[?&]anciens=1/.test(location.hash) ? '?anciens=1' : '')); return ''; }
     if (id) return devisEdit(id);
     const [tous, eq, R0, prods] = await Promise.all([api(A + '/devis'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site'), cache.produits ? null : api(A + '/produits').catch(() => null)]);
     if (prods) cache.produits = prods; /* fiches : prix d'achat des produits et des suppléments pour la marge (point d'exclamation rouge) */
-    cache.devisNb = tous.length; $$('#side .chip[data-tab=devis] .bx-badge').forEach(x => { x.textContent = cache.devisNb || ''; });
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     /* commercial du devis : celui choisi dans le devis ; ancien devis sans choix = premier de la liste (comme sur le devis client) */
     const comDe = d => d.commercial === null ? '' : String(d.commercial?.nom || (cache.R?.alertes?.personnes || []).find(x => x.nom)?.nom || '').trim();
@@ -7428,26 +7517,45 @@ function nomPropre(v) {
     const rac = dvRaccourcis(), choisi = rac.find(([, , a, b]) => a === DVP.d1 && b === DVP.d2);
     const filtre = `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-dvcom aria-label="Choisir le commercial"><option value=""${!qui ? ' selected' : ''}>Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial</option></select></label></div>
       <div class="dv-who dv-per"><span class="qs-olab">Date de création</span><span class="qs-dates">du <input type="date" data-dvd="d1" value="${esc(DVP.d1)}" aria-label="Créés à partir du"> au <input type="date" data-dvd="d2" value="${esc(DVP.d2)}" aria-label="Créés jusqu’au"></span>${rac.map(([k, l]) => `<button type="button" class="qs-own-b${choisi && choisi[0] === k ? ' on' : ''}" data-dvp="${k}">${l}</button>`).join('')}</div>
-      ${dvTotaux(list, qui)}`;
+      ${dvRecherche(tous, list, qui)}
+      ${dvTotaux(list.filter(dvTrouve), qui)}`;
+    DVL = list;
     if (tous.length && !list.length) return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', filtre + `<div class="vide"><p>Aucun devis${DVP.d1 || DVP.d2 ? ' créé sur cette période' : ''}${qui ? ' pour ce commercial' : ''}.</p></div>`);
     return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', list.length ? `${filtre}${peut('effacerDevis') ? `<div class="row sel-bar"><button type="button" class="btn ghost sm" data-toutb>☑ Tout cocher</button><button type="button" class="btn danger sm" data-effacer disabled>🗑 Effacer</button><span class="muted sm" data-nbsel>Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).</span></div>` : ''}<div class="table dvl"><table><thead><tr><th class="ck">${peut('effacerDevis') ? '<label class="ck-tout" title="Cocher tous les devis effaçables de la liste"><input type="checkbox" data-tout aria-label="Tout cocher"><span>Tout</span></label>' : ''}</th><th>N°</th><th class="dv-cree-h">Date de création</th><th>Client</th><th>Nature de l’événement</th><th>Date</th><th class="n">Personnes</th><th>Commercial</th><th class="n">Montants 🔒</th><th>Statut</th><th>Vu par le client</th></tr></thead><tbody>
       ${list.map(d => { /* sur téléphone : carte compacte (lignes « dv-meta » et « dv-pied », cachées sur ordinateur) ; jamais de « — » vide */
         const ev = d.evenement || {}, meta = [ev.type ? esc(ev.type) : '', ev.date ? '📅 ' + dateFr(ev.date) : '', ev.invites ? '👥 ' + esc(ev.invites) + ' pers.' : ''].filter(Boolean);
         const pied = ['🕓 Créé le ' + dateFr(d.createdAt), comDe(d) ? '👤 ' + esc(comDe(d)) : d.auto ? '<span class="pill ia-pill">✨ IA</span>' : '', d.vuLe ? '👁 Vu le ' + dateH(d.vuLe) : ''].filter(Boolean);
-        return `<tr data-href="#/devis/${d.id}"><td class="ck">${effacable(d) && peut('effacerDevis') ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num">${tlPastille(d.tl)}<b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}</td><td class="nw dv-x dv-cree" title="${esc(dateH(d.createdAt))}">${dateFr(d.createdAt)}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
+        return `<tr data-href="#/devis/${d.id}" data-dvi="${list.indexOf(d)}"${dvTrouve(d) ? '' : ' hidden'}><td class="ck">${effacable(d) && peut('effacerDevis') ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num">${tlPastille(d.tl)}<b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}</td><td class="nw dv-x dv-cree" title="${esc(dateH(d.createdAt))}">${dateFr(d.createdAt)}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div><div class="vide" data-dvvide${list.some(dvTrouve) ? ' hidden' : ''}><p>Aucun devis ne correspond à cette recherche.</p></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
   }
   devis.after = id => {
     if (id && id !== 'nouveau') return devisEdit.after(id);
     $('[data-dvcom]')?.addEventListener('change', e => { SV.o = e.target.value; mem.set('mg_commercial', SV.o); render(); });
     $$('tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('.ck')) return; location.hash = tr.dataset.href; }));
     /* cases à cocher + « Effacer » (le devis part dans la corbeille ; signés et facturés protégés) */
-    const coches = () => $$('[data-sel]').filter(x => x.checked);
-    const maj = () => { const n = coches().length; const b = $('[data-effacer]'); if (!b) return; const all = $$('[data-sel]'), plein = all.length > 0 && n === all.length; b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n} devis` : '🗑 Effacer'; $('[data-nbsel]').textContent = n ? `${n} devis coché${n > 1 ? 's' : ''}` : 'Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).'; const t = $('[data-tout]'); if (t) { t.checked = plein; t.indeterminate = n > 0 && !plein; } const tb = $('[data-toutb]'); if (tb) { tb.textContent = plein ? '☐ Tout décocher' : `☑ Tout cocher (${all.length})`; tb.disabled = !all.length; } };
-    const toutCocher = v => { $$('[data-sel]').forEach(x => { x.checked = v; }); maj(); };
+    const visibles = () => $$('[data-sel]').filter(x => !x.closest('tr')?.hidden);
+    const coches = () => visibles().filter(x => x.checked);
+    const maj = () => { const n = coches().length; const b = $('[data-effacer]'); if (!b) return; const all = visibles(), plein = all.length > 0 && n === all.length; b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n} devis` : '🗑 Effacer'; $('[data-nbsel]').textContent = n ? `${n} devis coché${n > 1 ? 's' : ''}` : 'Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).'; const t = $('[data-tout]'); if (t) { t.checked = plein; t.indeterminate = n > 0 && !plein; } const tb = $('[data-toutb]'); if (tb) { tb.textContent = plein ? '☐ Tout décocher' : `☑ Tout cocher (${all.length})`; tb.disabled = !all.length; } };
+    const toutCocher = v => { visibles().forEach(x => { x.checked = v; }); maj(); };
     $$('[data-sel]').forEach(x => x.addEventListener('change', maj));
     $('[data-tout]')?.addEventListener('change', e => toutCocher(e.target.checked));
-    $('[data-toutb]')?.addEventListener('click', () => { const all = $$('[data-sel]'); toutCocher(!(all.length && all.every(x => x.checked))); });
+    $('[data-toutb]')?.addEventListener('click', () => { const all = visibles(); toutCocher(!(all.length && all.every(x => x.checked))); });
     maj();
+    /* recherche en direct (sans recharger la liste) : lignes masquées, compteur et statistiques recalculés */
+    const appliquer = () => {
+      const L = DVL.filter(dvTrouve), act = dvRechActive();
+      $$('tr[data-dvi]').forEach(tr => { const d = DVL[+tr.dataset.dvi], ok = !!d && dvTrouve(d); tr.hidden = !ok; if (!ok) { const c = $('[data-sel]', tr); if (c) c.checked = false; } });
+      const v = $('[data-dvvide]'); if (v) v.hidden = L.length > 0;
+      const nb = $('[data-dvn]'); if (nb) nb.innerHTML = act ? `<b>${L.length}</b> devis trouvé${L.length > 1 ? 's' : ''}` : `${DVL.length} devis`;
+      const t = $('.dv-tot'); if (t) t.outerHTML = dvTotaux(L, SV.o && SV.o !== '' ? SV.o : '');
+      const z = $('[data-dvraz]'); if (z) z.hidden = !act;
+      maj();
+    };
+    $('[data-dvtous]')?.addEventListener('click', () => { SV.o = ''; mem.set('mg_commercial', ''); DVP.d1 = ''; DVP.d2 = ''; render(); });
+    let tq; $('[data-dvq]')?.addEventListener('input', e => { DVQ.q = e.target.value; clearTimeout(tq); tq = setTimeout(appliquer, 120); });
+    const majEvr = () => $$('[data-dvev]').forEach(b => { const r = evRaccourcis().find(x => x[0] === b.dataset.dvev); b.classList.toggle('on', !!r && r[2] === DVQ.e1 && r[3] === DVQ.e2); });
+    $$('[data-dvf]').forEach(i => i.addEventListener('change', () => { DVQ[i.dataset.dvf] = i.value; majEvr(); appliquer(); }));
+    $$('[data-dvev]').forEach(b => b.addEventListener('click', () => { const r = evRaccourcis().find(x => x[0] === b.dataset.dvev); const deja = r && DVQ.e1 === r[2] && DVQ.e2 === r[3]; DVQ.e1 = deja ? '' : r[2]; DVQ.e2 = deja ? '' : r[3]; $('[data-dvf=e1]').value = DVQ.e1; $('[data-dvf=e2]').value = DVQ.e2; majEvr(); appliquer(); }));
+    $('[data-dvraz]')?.addEventListener('click', () => { Object.assign(DVQ, { q: '', st: '', ty: '', e1: '', e2: '' }); $('[data-dvq]').value = ''; $$('[data-dvf]').forEach(i => { i.value = ''; }); majEvr(); appliquer(); $('[data-dvq]').focus(); });
     /* période de création : dates tapées ou raccourcis */
     $$('[data-dvd]').forEach(i => i.addEventListener('change', () => { DVP[i.dataset.dvd] = i.value; render(); }));
     $$('[data-dvp]').forEach(b => b.addEventListener('click', () => { const r = dvRaccourcis().find(x => x[0] === b.dataset.dvp); if (r) { DVP.d1 = r[2]; DVP.d2 = r[3]; render(); } }));
