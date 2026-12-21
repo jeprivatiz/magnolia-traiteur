@@ -6792,6 +6792,7 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dcp-big b{font-size:26px;line-height:1.15;color:#fff}
 .dcp-big small{color:#e8dcc0;font-size:12.5px}
 .dcp-big-mg{background:#1d7a3a}.dcp-big-mg small{color:#d7f2de}
+.dcp-big-ads{background:#4a2c17}.dcp-big-ads small{color:#ecd6bd}
 @media (max-width:700px){.dcp-tots{margin-left:0;width:100%}.dcp-big{flex:1 1 140px;min-width:0}.dcp-big b{font-size:21px}}
 .dcp-big{min-width:185px;padding:8px 14px}
 

@@ -6006,8 +6006,27 @@ function nomPropre(v) {
     const [du, au] = dcpBornes(), r = dcpCalcul(liste, du, au);
     const lib = DCP.per === 'perso' ? (du === au ? 'du ' + dateFr(du) : `du ${dateFr(du)} au ${dateFr(au)}`) : ({ aujourdhui: 'd’aujourd’hui', hier: 'd’hier', semaine: 'de la semaine', mois: 'du mois', moisDernier: 'du mois dernier', moisAvant: 'du mois d’avant', annee: 'de l’année' }[DCP.per] || 'du mois');
     return `<div class="dcp-big"><small>💶 Chiffre d’affaires généré ${esc(lib)}</small><b>${eurosRond(r.ca)} HT</b><small>${r.total - r.appels - r.anciens} demande${r.total - r.appels - r.anciens > 1 ? 's' : ''}, signé ou non</small></div>
-      <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}${r.ca > 0 ? `<em class="qk-pc">${pctMarge(r.marge, r.ca)}</em>` : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>`;
+      <div class="dcp-big dcp-big-mg"><small>Marge ${esc(lib)}</small><b>${eurosRond(r.marge)} HT${r.partiel ? ' *' : ''}${r.ca > 0 ? `<em class="qk-pc">${pctMarge(r.marge, r.ca)}</em>` : ''}</b><small>hors taxes${r.partiel ? ' · * prix d’achat manquant' : ''}</small></div>${peut('admin') ? `<div class="dcp-big dcp-big-ads" data-dcpads>${dcpAdsHtml(du, au, lib, r)}</div>` : ''}`;
   };
+  /* 3e case, marron foncé (Jean-Luc, 2026-12-21) : « Budget AdWords » = ce que Google Ads a coûté (HT) sur la même période, lu chez Windsor.ai ;
+     gardé en mémoire par période, relu au plus toutes les 5 minutes */
+  const ADS_M = new Map();
+  const dcpAdsHtml = (du, au, lib, r) => {
+    const k = du + '|' + au, m = ADS_M.get(k);
+    if (!m || (!m.enCours && Date.now() - m.t > 300e3)) dcpAdsLire(du, au, lib, r);
+    const v = ADS_M.get(k), d = v?.d, nAds = r.parS.ads?.n || 0;
+    if (!d) return `<small>📢 Budget AdWords ${esc(lib)}</small><b>${v?.err ? '—' : '…'}</b><small>${v?.err ? esc(v.err) : 'lecture chez Google Ads…'}</small>`;
+    const cpd = nAds ? d.sp * 100 / nAds : null, maj = d.maj ? new Date(d.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<small>📢 Budget AdWords ${esc(lib)}</small><b>${eurosRond(d.sp * 100)} HT</b><small title="Montant dépensé sur Google Ads pendant la période (hors taxes), ${d.cl} clics sur les annonces${maj ? ' ; chiffres de Google Ads mis à jour à ' + maj : ''}">${d.cl.toLocaleString('fr-FR')} clic${d.cl > 1 ? 's' : ''}${cpd != null ? ' · ' + eurosRond(cpd) + ' HT par demande Google Ads' : ''}</small>`;
+  };
+  function dcpAdsLire(du, au, lib, r) {
+    const k = du + '|' + au, ancien = ADS_M.get(k);
+    ADS_M.set(k, { ...ancien, enCours: true, t: ancien?.t || 0 });
+    api(A + `/google-ads/depense?du=${du}&au=${au}`)
+      .then(d => ADS_M.set(k, { d, t: Date.now() }))
+      .catch(e => ADS_M.set(k, { d: ancien?.d, t: Date.now(), err: e.data?.code === 'sans_cle' ? 'Google Ads pas encore relié (clé WINDSOR_API_KEY dans Railway)' : 'Google Ads ne répond pas, réessai dans 5 min' }))
+      .finally(() => { const [d0, a0] = dcpBornes(), z = $('[data-dcpads]'); if (z && d0 === du && a0 === au) z.innerHTML = dcpAdsHtml(du, au, lib, r); });
+  }
   /* petit formulaire des cases tapées à la main (Téléphone, Ancien client) : le jour (aujourd'hui par défaut) et son nombre, modifiable à tout moment */
   const MAN = { tel: { cle: 'jours', lib: 'Appels et SMS reçus le', un: 'appel ou SMS', ico: '📞', pl: 'appels ou SMS' }, ancien: { cle: 'ancien', lib: 'Anciens clients le', un: 'ancien client', ico: '👥' } };
   const DTEL = { tel: '', ancien: '' };
