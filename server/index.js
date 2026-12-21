@@ -4892,7 +4892,7 @@ ${texteAppel}`;
   };
   const CASE_LIEU = 'Lieu de réception';
   const estLieuDemande = x => /\b(lieu|lieux|salle|salles|privatis)/i.test(String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-  async function devisConseil(demande, { envies = [], serveurs = 0, pourquoi = [] } = {}) {
+  async function devisConseil(demande, { envies = [], serveurs = 0, pourquoi = [], exclure = [], excuse = '' } = {}) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const e = demande.evenement || {}, ct = demande.contact || {};
     const page = demande.pageOrigine?.nom || (demande.pageOrigine?.chemin === '/' ? 'Accueil' : demande.pageOrigine?.chemin || '');
@@ -4936,7 +4936,7 @@ ${texteAppel}`;
       /* garde-fou du serveur (server/demande-stricte.js) : seulement ce que le client a vraiment demandé ; le reste devient une idée de l'e-mail */
       lieuDansReponse = IA.introuvables(rep).some(estLieuDemande);
       manquants = IA.introuvables(rep).filter(x => !estLieuDemande(x));
-      articles = STRICT.garder({ articles: tous, sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
+      articles = STRICT.garder({ articles: tous, sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes.filter(a => !exclure.includes(a.slug));
       /* produit « pour N personnes » (plateau pour 2, coffret pour 8 à 10…) : assez pour ses invités, ex. 25 plateaux pour 2 pour 49 invités,
          sauf si le client a écrit lui-même une quantité (Jean-Luc 2026-12-16, plateau de fruits de mer à 95 € pour 49 invités) */
       const nbInv = +e.invites || 0, chiffres = (sesMots.match(/\d+/g) || []).map(Number).filter(n => n !== nbInv);
@@ -4989,7 +4989,7 @@ ${texteAppel}`;
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(ct.tel ? ['sms'] : [])], ia: true,
       /* le SEUL e-mail du client (Jean-Luc, 2026-12-16) : il reprend l'essentiel de l'ancien accusé de réception et le met à l'aise :
          une première proposition, retravaillée avec lui, on le rappelle (pas une commande en ligne) */
-      message: `Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. ${offreT ? ` Vos ${offreT.pct} % de réduction sur le traiteur sont déjà appliqués.` : ''} Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${lieuDevis ? `\n\nPour le lieu de réception, nous vous proposons « ${lieuDevis.nom} »${lieuDevis.ville ? ' (' + lieuDevis.ville + ')' : ''}, présenté en photos sur votre devis.${autresLieux.length ? ` Nous avons aussi d’autres lieux qui pourraient vous plaire :\n${autresLieux.map(l => '- ' + BM.lieuTexte(l, SITE)).join('\n')}` : ''}` : ''}${manquants.length ? '\n\n' + phraseManquants : ''}${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
+      message: `${excuse ? excuse + '\n\n' : ''}Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. ${offreT ? ` Vos ${offreT.pct} % de réduction sur le traiteur sont déjà appliqués.` : ''} Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${lieuDevis ? `\n\nPour le lieu de réception, nous vous proposons « ${lieuDevis.nom} »${lieuDevis.ville ? ' (' + lieuDevis.ville + ')' : ''}, présenté en photos sur votre devis.${autresLieux.length ? ` Nous avons aussi d’autres lieux qui pourraient vous plaire :\n${autresLieux.map(l => '- ' + BM.lieuTexte(l, SITE)).join('\n')}` : ''}` : ''}${manquants.length ? '\n\n' + phraseManquants : ''}${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
     audit(IA_CTX, 'devis estimatif envoyé (Demander un devis)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], conseil: true, estimatif: true, ...(manquants.length ? { aProposer: manquants } : {}) } });
     await prevenir(`✨ Devis estimatif ${dv.numero} envoyé par l’IA à ${ct.nom} : à rappeler`, `<p>L’IA a préparé le devis estimatif <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé au client, par e-mail${ct.tel ? ' et SMS' : ''}.</p>${lieuDevis ? `<p>📍 Lieu proposé : <b>${esc(lieuDevis.nom)}</b>${autresLieux.length ? ' (autres idées dans l’e-mail : ' + esc(autresLieux.map(l => l.nom).join(', ')) + ')' : ''}.</p>` : ''}${manquants.length ? `<p>⚠ <b>Pas dans notre catalogue, à proposer au client :</b> ${esc(manquants.join(', '))}.</p>` : ''}<p><b>${demande.conseil ? 'Le client veut être conseillé : merci' : 'Merci'} de le rappeler</b> pour ajuster son devis.</p><p><a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
@@ -9505,24 +9505,70 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     return a;
   }
   app.locals.alerte24h = alerte24h;
-  /* Jean-Luc 2026-12-21 (« Dès que son devis est préparé, envoie-lui ») : R-2026-0131 (Bruno) et R-2026-0132 (Marine), demandes Anniversaire
-     restées sans devis (lieu de réception / danseurs introuvables) : devis estimatif refait et envoyé UNE fois, avec la nouvelle règle,
-     si personne ne les a prises en charge entre-temps. Lancé après le démarrage (les envois du démarrage sont retenus pour validation). */
+  /* Demandes Anniversaire restées sans réponse (Jean-Luc 2026-12-21) : reprise lancée après le démarrage (les envois du démarrage sont
+     retenus pour validation), demande par demande, jamais deux fois (devisAuto.envoye / relance notée), sautée si l'équipe l'a prise en charge.
+     - R-2026-0131 Bruno (« Dès que son devis est préparé, envoie-lui ») : fait le 21/12 à 05:25 (D-2026-0172).
+     - R-2026-0132 Marine : son devis avait été coupé par une mise en ligne → devis estimatif (lieu + repas), et devis complémentaire
+       séparé avec la nouvelle fiche Danseurs et danseuses antillais (« envoie-lui un devis complémentaire avec les danseurs »).
+     - R-2026-0076, R-2026-0077, R-2026-0124 (« Envoie une relance aux 3 autres aujourd'hui ») : devis estimatif avec un mot d'excuse
+       quand il y a de quoi chiffrer (0124 : lieu), sinon e-mail d'excuse qui demande ce qu'il souhaite (0076) ; événement déjà passé (0077) :
+       excuse seulement. */
+  const EXCUSE_RETARD = 'Toutes nos excuses pour le délai de notre réponse.';
+  let repriseAnnivEnCours = false;
   async function renvoyerAnniv1221() {
-    if (await store.get('_migr/anniv1221')) return null;
-    await store.set('_migr/anniv1221', { at: new Date().toISOString(), enCours: true });
-    const faits = [];
-    for (const { id, data: d } of await store.list('demandes')) {
-      if (!d || !['R-2026-0131', 'R-2026-0132'].includes(d.ref)) continue;
-      if (d.priseEnCharge || d.devisAuto?.envoye) { faits.push({ ref: d.ref, saute: 'déjà pris en charge ou envoyé' }); continue; }
-      const envies = Array.isArray(d.envies) && d.envies.length ? d.envies : (String(d.message || '').match(/^Envies : (.*)$/m)?.[1] || '').split(',').map(x => x.trim()).filter(Boolean);
-      const serveurs = envies.includes('Personnel de service') ? Math.max(1, Math.ceil((+d.evenement?.invites || 0) / 25)) : 0;
-      const r = await devisConseil({ ...d, id: d.id || id }, { envies, serveurs }).catch(e => ({ envoye: false, raisons: [e.message] }));
-      faits.push({ ref: d.ref, envoye: !!r?.envoye, numero: r?.numero || '', raisons: r?.raisons || [] });
-    }
-    await store.set('_migr/anniv1221', { at: new Date().toISOString(), faits });
-    console.log('[reprise] devis anniversaire 21/12 :', JSON.stringify(faits));
-    return faits;
+    if (repriseAnnivEnCours) return null;
+    repriseAnnivEnCours = true;
+    try {
+      const fait = (await store.get('_migr/anniv1221b')) || { refs: {} };
+      if (fait.fini) return null;
+      const DANSE = 'danseurs-antillais';
+      for (const { id, data: d0 } of await store.list('demandes')) {
+        const ref = d0?.ref;
+        if (!['R-2026-0132', 'R-2026-0076', 'R-2026-0077', 'R-2026-0124'].includes(ref) || fait.refs[ref]) continue;
+        const d = { ...d0, id: d0.id || id }, ct = d.contact || {}, e = d.evenement || {};
+        const note = async x => { fait.refs[ref] = { at: new Date().toISOString(), ...x }; await store.set('_migr/anniv1221b', fait); };
+        if (d.priseEnCharge) { await note({ saute: 'prise en charge par l’équipe' }); continue; }
+        const envies = Array.isArray(d.envies) && d.envies.length ? d.envies : (String(d.message || '').match(/^Envies : (.*)$/m)?.[1] || '').split(',').map(x => x.trim()).filter(Boolean);
+        const passe = e.date && e.date < new Date().toISOString().slice(0, 10);
+        let r = null;
+        if (!passe && !d.devisAuto?.envoye) {
+          const serveurs = envies.includes('Personnel de service') ? Math.max(1, Math.ceil((+e.invites || 0) / 25)) : 0;
+          r = await devisConseil(d, { envies, serveurs, exclure: ref === 'R-2026-0132' ? [DANSE] : [], excuse: ref === 'R-2026-0132' ? '' : EXCUSE_RETARD }).catch(err => ({ envoye: false, raisons: [err.message] }));
+        }
+        /* Marine : devis complémentaire séparé, 2 danseurs pour 30 minutes (minimum de la fiche) */
+        let r2 = null;
+        const c = await cat.get(), pd = c.bySlug.get(DANSE);
+        if (ref === 'R-2026-0132' && pd && isEmail(ct.email)) {
+          const id2 = await devisDepuisDemande({ ...d, lignes: [], livraison: null, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, estimatif: true, titre: 'Devis complémentaire : danseurs et danseuses antillais',
+            intro: `Madame, Monsieur, en complément de votre devis, voici notre proposition pour le groupe de danseurs antillais que vous souhaitiez pour mettre l’ambiance en début de soirée. Le nombre d’artistes (de 2 à 6) et la durée (30 minutes ou 1 heure) sont ajustables.` });
+          const dd = await store.get('devis/' + id2);
+          const dur = (pd.groupes || []).flatMap(g => g.options || []).find(o => o.id === '30min');
+          const pu = (+pd.prixCents || 0) + (+dur?.supCents || 0), cout = pd.coutCents == null ? null : +pd.coutCents + (+dur?.coutCents || 0);
+          await store.set('devis/' + id2, { ...dd, canal: d.canal, lignes: SECTIONS.ranger([{ designation: pd.titre, detail: 'Show de 30 minutes en tenue traditionnelle madras, son et musique fournis', qte: Math.max(2, +pd.min || 2), unite: 'danseur', puCents: pu, coutCents: cout, tva: pd.tva ?? 20, produit: DANSE }], slug => c.bySlug.get(slug)) });
+          const dv2 = await store.get('devis/' + id2);
+          const { lien: l2, ttcCents: t2 } = await envoyerDevis(dv2, { canaux: ['email'], ia: true,
+            message: `Comme promis, voici un devis complémentaire pour le groupe de danseurs et danseuses antillais : ${euros(totaux(dv2).ttcCents)} TTC pour 2 artistes et un show de 30 minutes. Il est indépendant de votre premier devis et ajustable (de 2 à 6 artistes, 30 minutes ou 1 heure).\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous.` });
+          r2 = { numero: dv2.numero, ttcCents: t2, lien: l2 };
+        }
+        /* rien à chiffrer ou événement passé : e-mail d'excuse (relance) */
+        let relance = false;
+        if (!r?.envoye && isEmail(ct.email)) {
+          const R = c.reglages, prenom = prenomDe(ct.nom) || '';
+          const corps = passe
+            ? `<p>Bonjour ${esc(prenom)},</p><p>Vous nous aviez écrit pour votre ${esc(String(e.type || 'événement').toLowerCase())} du ${esc(dateFr(e.date))}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Toutes nos excuses : nous n’avons pas pu vous répondre à temps.</p><p>Si vous préparez un autre événement, nous serons ravis de vous aider : traiteur, lieu de réception, personnel. Répondez simplement à cet e-mail ou appelez-nous au ${esc(R.telephone || '07 63 66 98 92')}.</p><p>Bien cordialement,</p>`
+            : `<p>Bonjour ${esc(prenom)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre ${esc(String(e.type || 'événement').toLowerCase())}${e.date ? ' du ' + esc(dateFr(e.date)) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Toutes nos excuses pour le délai de notre réponse.</p><p>Pour vous envoyer votre devis, dites-nous simplement ce qui vous ferait plaisir : cocktail, buffet (antillais, libanais, paëlla…), repas servi à table, gâteau, boissons, personnel, lieu de réception… Il suffit de répondre à cet e-mail, ou de nous appeler au ${esc(R.telephone || '07 63 66 98 92')}. Vous pouvez aussi composer votre sélection sur notre site : <a href="${SITE}/anniversaire">${esc(SITE.replace(/^https?:\/\//, ''))}/anniversaire</a></p><p>Bien cordialement,</p>`;
+          await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: d.id, subject: `Magnolia Traiteur : votre demande ${ref}`, replyTo: R.email, html: MRL.cadre({ contenu: corps, R, siteUrl: SITE }), text: corps.replace(/<[^>]+>/g, ' ') });
+          relance = true;
+          const dd = (await store.get('demandes/' + d.id)) || d;
+          await store.set('demandes/' + d.id, { ...dd, historique: [...(dd.historique || []), { at: new Date().toISOString(), statut: dd.statut, par: 'IA', note: passe ? 'e-mail d’excuse (événement passé)' : 'relance : e-mail d’excuse, on lui demande ce qu’il souhaite' }] });
+        }
+        await note({ envoye: !!r?.envoye, numero: r?.numero || '', raisons: r?.raisons || [], ...(r2 ? { complementaire: r2.numero } : {}), relance });
+      }
+      fait.fini = new Date().toISOString();
+      await store.set('_migr/anniv1221b', fait);
+      console.log('[reprise] demandes anniversaire 21/12 :', JSON.stringify(fait.refs));
+      return fait.refs;
+    } finally { repriseAnnivEnCours = false; }
   }
   app.locals.renvoyerAnniv1221 = renvoyerAnniv1221;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
