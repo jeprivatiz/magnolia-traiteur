@@ -30,7 +30,9 @@ const FAMILLES = {
 /* mots qui ne disent rien du produit voulu */
 const VIDES = new Set('bonjour bonsoir madame monsieur devis personne invite convive environ merci voudrais voudrions souhaite souhaitons souhaiterais aimerais aimerions serait possible besoin cordialement salutations faire avoir prix tarif tarifs demande demander evenement date soir midi matin livraison livrer adresse salle pour avec dans sans chez notre votre nous vous sommes etre plus moins bien tres cela merci quelque chose recevoir proposition propose proposer environ total budget organiser organise prevoir prevu'.split(' '));
 const racine = m => m.replace(/(aux|x|s)$/, m.endsWith('aux') ? 'al' : '');
-const mots = t => [...new Set(norm(t).split(' ').filter(m => m.length >= 4 && !/^\d+$/.test(m)).map(racine).filter(m => m.length >= 4 && !VIDES.has(m)))];
+/* mots courts qui disent pourtant ce que veut le client (Marine Bessol 2026-12-21 : « et bien sûr un dj » perdu, « dj » n'a que 2 lettres) */
+const COURTS = new Set(['dj']);
+const mots = t => [...new Set(norm(t).split(' ').filter(m => COURTS.has(m) || (m.length >= 4 && !/^\d+$/.test(m))).map(m => COURTS.has(m) ? m : racine(m)).filter(m => COURTS.has(m) || (m.length >= 4 && !VIDES.has(m))))];
 const motsProduit = t => new Set(mots(t));
 const texteProduit = p => norm([p?.slug, p?.rubrique, p?.sous, p?.titre].join(' ').replace(/-/g, ' '));
 
