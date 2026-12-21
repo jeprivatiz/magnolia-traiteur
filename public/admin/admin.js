@@ -6071,34 +6071,90 @@ function nomPropre(v) {
     $('[data-dcpdu]')?.addEventListener('change', e => { DCP.du = e.target.value; if (DCP.au && DCP.du > DCP.au) { DCP.au = DCP.du; $('[data-dcpau]').value = DCP.au; } maj(); });
     $('[data-dcpau]')?.addEventListener('change', e => { DCP.au = e.target.value; if (DCP.du && DCP.au < DCP.du) { DCP.du = DCP.au; $('[data-dcpdu]').value = DCP.du; } maj(); });
   };
-  /* recherche dans toutes les opportunités (Jean-Luc, 2026-12-21) : nom, téléphone, e-mail, société, réf., n° de devis, lieu, produit
-     + date de l'événement du … au … ; cherche dans tous les onglets (à traiter, sans devis, messages, déjà traitées), triable par montant */
-  const DMQ = { q: '', e1: '', e2: '', tri: 'evt' };
-  const DMSEL = new Set(); /* opportunités cochées dans les résultats de la recherche (archiver / effacer, Jean-Luc 2026-12-21) */
-  const dmRechActive = () => !!(DMQ.q.trim() || DMQ.e1 || DMQ.e2);
-  const dmTrouve = it => {
-    if ((DMQ.e1 || DMQ.e2) && (!it.evd || (DMQ.e1 && it.evd < DMQ.e1) || (DMQ.e2 && it.evd > DMQ.e2))) return false;
-    const q = DMQ.q.trim(); if (!q) return true;
+  /* recherche dans les opportunités (Jean-Luc, 2026-12-21) : nom, téléphone, e-mail, société, réf., n° de devis, lieu, produit
+     + date de l'événement du … au … ; triable par montant ; cases pour archiver / effacer.
+     Deux écrans : « dm » = Nouvelles opportunités (cherche dans toutes), « sv » = Opportunités en cours (cherche dans les opportunités en cours) */
+  const rqEtat = () => ({ q: '', e1: '', e2: '', tri: 'evt', sel: new Set(), items: [] });
+  const RQ = { dm: rqEtat(), sv: rqEtat() };
+  const rqActive = k => !!(RQ[k].q.trim() || RQ[k].e1 || RQ[k].e2);
+  const rqTrouve = (k, it) => { const Q = RQ[k];
+    if ((Q.e1 || Q.e2) && (!it.evd || (Q.e1 && it.evd < Q.e1) || (Q.e2 && it.evd > Q.e2))) return false;
+    const q = Q.q.trim(); if (!q) return true;
     if (/^[\d\s.+()-]+$/.test(q) && q.replace(/\D/g, '').length >= 4) { const n = dvChiffres(q); return it.tels.includes(n) || it.tels.includes(n.replace(/^0/, '')); }
     return rechNorm(q).split(/\s+/).filter(Boolean).every(m => it.hay.includes(m));
   };
-  const dmResultats = () => {
-    const L = (demandes.rech || []).filter(dmTrouve);
+  /* une opportunité (demande + ses devis) → ligne de l'index de recherche */
+  const rqItem = (d, ds, m, ong) => { const c = d.contact || {}, e = d.evenement || {};
+    let ttc = 0; try { ttc = d.type === 'contact' ? 0 : m ? chiffres(m).ttc || 0 : (d.lignes || []).length ? chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }).ttc || 0 : 0; } catch { ttc = 0; }
+    return { d, ttc, ong, evd: String(e.date || '').slice(0, 10),
+      tels: [c.tel, ...ds.map(v => v.cli?.tel)].join(' · ').split('·').map(dvChiffres).filter(Boolean).join(' '),
+      hay: rechNorm([c.nom, c.prenom, c.societe, c.email, c.tel, d.ref, d.sujet, d.message, e.type, e.lieu, e.adresse, e.cp, e.ville, d.canal, d.commercial, ong, ...(d.lignes || []).map(l => l.titre),
+        ...ds.flatMap(v => [v.numero, v.cli?.email, v.cli?.societe, v.commercial?.nom, ...(v.lieuxNoms || [])])].filter(Boolean).join(' | ')) }; };
+  const rqResultats = k => { const Q = RQ[k];
+    const L = Q.items.filter(it => rqTrouve(k, it));
     const parEvt = (a, b) => (a.evd || '9999').localeCompare(b.evd || '9999') || b.ttc - a.ttc;
-    L.sort(DMQ.tri === 'mt' ? (a, b) => b.ttc - a.ttc || parEvt(a, b) : DMQ.tri === 'recu' ? (a, b) => String(b.d.createdAt).localeCompare(String(a.d.createdAt)) : parEvt);
+    L.sort(Q.tri === 'mt' ? (a, b) => b.ttc - a.ttc || parEvt(a, b) : Q.tri === 'recu' ? (a, b) => String(b.d.createdAt).localeCompare(String(a.d.createdAt)) : parEvt);
     const tot = L.reduce((t, x) => t + (x.ttc || 0), 0);
-    const vus = new Set(L.slice(0, 200).map(x => x.d.id)); for (const id of [...DMSEL]) if (!vus.has(id)) DMSEL.delete(id);
+    const vus = new Set(L.slice(0, 200).map(x => x.d.id)); for (const id of [...Q.sel]) if (!vus.has(id)) Q.sel.delete(id);
     const cochables = L.slice(0, 200).filter(x => !x.d.archive);
+    const sortie = k === 'dm' ? 'Sortent de Nouvelles opportunités sans aller dans Opportunités en cours' : 'Sortent des Opportunités en cours (« 📦 Voir les archivées » pour les revoir)';
     return `<p class="dv-rn"><b>${L.length}</b> opportunité${L.length > 1 ? 's' : ''} trouvée${L.length > 1 ? 's' : ''}${tot ? ` · <b>${euros(tot)}</b> TTC en tout 🔒` : ''}</p>
-      ${cochables.length ? `<div class="da-lot dm-lot"><label class="chk"><input type="checkbox" data-dmall${cochables.every(x => DMSEL.has(x.d.id)) ? ' checked' : ''}> Tout cocher (${cochables.length})</label><span><b data-dmnb>${DMSEL.size}</b> cochée(s)</span>
-        <button type="button" class="btn ghost sm" data-dmlot="archiver"${DMSEL.size ? '' : ' disabled'} title="Sortent de Nouvelles opportunités sans aller dans Opportunités en cours : rien n’est effacé ni envoyé au client">📦 Archiver</button>
-        <button type="button" class="btn ghost sm da-eff" data-dmlot="effacer"${DMSEL.size ? '' : ' disabled'} title="À la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button></div>` : ''}
+      ${cochables.length ? `<div class="da-lot dm-lot"><label class="chk"><input type="checkbox" data-dmall${cochables.every(x => Q.sel.has(x.d.id)) ? ' checked' : ''}> Tout cocher (${cochables.length})</label><span><b data-dmnb>${Q.sel.size}</b> cochée(s)</span>
+        <button type="button" class="btn ghost sm" data-dmlot="archiver"${Q.sel.size ? '' : ' disabled'} title="${sortie} : rien n’est effacé ni envoyé au client">📦 Archiver</button>
+        <button type="button" class="btn ghost sm da-eff" data-dmlot="effacer"${Q.sel.size ? '' : ' disabled'} title="À la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button></div>` : ''}
       ${L.length ? `<div class="dm-rl">${L.slice(0, 200).map(({ d, ttc, ong, evd }) => { const c = d.contact || {}, e = d.evenement || {};
-        return `<div class="dm-ri" role="link" tabindex="0" data-dmhref="#/demandes/${esc(d.id)}"><span class="dm-rd">${d.archive ? '<span class="dm-ck" title="Déjà archivée">📦</span>' : `<label class="dm-ck" title="Cocher pour archiver ou effacer"><input type="checkbox" data-dmsel="${esc(d.id)}"${DMSEL.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || '')}"></label>`}${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
+        return `<div class="dm-ri" role="link" tabindex="0" data-dmhref="#/demandes/${esc(d.id)}"><span class="dm-rd">${d.archive ? '<span class="dm-ck" title="Déjà archivée">📦</span>' : `<label class="dm-ck" title="Cocher pour archiver ou effacer"><input type="checkbox" data-dmsel="${esc(d.id)}"${Q.sel.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || '')}"></label>`}${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
           <span class="dm-rc"><b>${esc(c.nom || '—')}</b>${c.societe ? ' · 🏢 ' + esc(c.societe) : ''}<small>${[c.tel ? '📞 ' + esc(c.tel) : '', c.email ? '✉ ' + esc(c.email) : ''].filter(Boolean).join(' · ')}</small></span>
           <span class="dm-re">${esc(d.type === 'contact' ? (d.sujet || 'Message') : e.type || 'Type à définir')}${e.invites ? ` · 👥 ${esc(e.invites)} pers.` : ''}${e.ville ? ` · 📍 ${esc(e.ville)}` : ''}<small>${esc(d.ref || '')} · ${esc(ong)}</small></span>
           <span class="dm-rm">${ttc ? euros(ttc) : '—'}<small>TTC</small></span></div>`; }).join('')}</div>${L.length > 200 ? '<p class="muted sm">Les 200 premières sont affichées : précisez la recherche.</p>' : ''}` : '<div class="vide"><p>Aucune opportunité ne correspond à cette recherche.</p></div>'}`;
   };
+  const rqBox = (k, note) => { const Q = RQ[k], on = rqActive(k);
+    return `<section class="dv-rech dm-rech" data-rk="${k}" aria-label="Rechercher une opportunité">
+      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dmq value="${esc(Q.q)}" placeholder="Rechercher une opportunité : nom, téléphone, e-mail, société, réf., n° de devis, ville, produit…" aria-label="Rechercher une opportunité" autocomplete="off"></label>
+      <div class="dv-rc">
+        <label><span>Date de l’événement</span><span class="qs-dates">du <input type="date" data-dmf="e1" value="${esc(Q.e1)}" aria-label="Événement à partir du"> au <input type="date" data-dmf="e2" value="${esc(Q.e2)}" aria-label="Événement jusqu’au"></span></label>
+        <span class="dv-evr">${evRacHtml(Q.e1, Q.e2, 'data-dmev')}</span>
+        <label><span>Trier par</span><select data-dmf="tri"><option value="evt"${Q.tri === 'evt' ? ' selected' : ''}>Date de l’événement</option><option value="mt"${Q.tri === 'mt' ? ' selected' : ''}>Montant, du plus gros au plus petit</option><option value="recu"${Q.tri === 'recu' ? ' selected' : ''}>Demande la plus récente</option></select></label>
+        <button type="button" class="btn ghost sm" data-dmraz${on ? '' : ' hidden'}>✕ Effacer la recherche</button>
+      </div>
+      <p class="muted sm">${note}</p>
+      <div data-dmres${on ? '' : ' hidden'}>${on ? rqResultats(k) : ''}</div>
+    </section>`; };
+  /* branchement : résultats redessinés sur place (sans recharger la page), cases, Archiver / Effacer */
+  function rqBrancher(k) {
+    const root = $(`[data-rk="${k}"]`); if (!root) return;
+    const Q = RQ[k], zr = $('[data-dmres]', root);
+    const maj = () => { const a = rqActive(k); zr.hidden = !a; zr.innerHTML = a ? rqResultats(k) : ''; const r = $('[data-dmraz]', root); if (r) r.hidden = !a;
+      $$('[data-dmev]', root).forEach(b => { const x = evRaccourcis().find(y => y[0] === b.dataset.dmev); b.classList.toggle('on', !!x && x[2] === Q.e1 && x[3] === Q.e2); }); };
+    const nb = () => { const n = Q.sel.size; const b = $('[data-dmnb]', zr); if (b) b.textContent = n; $$('[data-dmlot]', zr).forEach(x => { x.disabled = !n; }); const all = $$('[data-dmsel]', zr), t = $('[data-dmall]', zr); if (t) { t.checked = all.length > 0 && all.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; } };
+    zr.addEventListener('change', e => {
+      const c = e.target.closest('[data-dmsel]'); if (c) { c.checked ? Q.sel.add(c.dataset.dmsel) : Q.sel.delete(c.dataset.dmsel); nb(); return; }
+      if (e.target.matches('[data-dmall]')) { $$('[data-dmsel]', zr).forEach(x => { x.checked = e.target.checked; x.checked ? Q.sel.add(x.dataset.dmsel) : Q.sel.delete(x.dataset.dmsel); }); nb(); }
+    });
+    zr.addEventListener('click', async e => {
+      const lot = e.target.closest('[data-dmlot]');
+      if (lot) {
+        const ids = [...Q.sel], n = ids.length, eff = lot.dataset.dmlot === 'effacer', s = n > 1 ? 's' : '';
+        if (!n) return;
+        if (!confirm(eff ? `Effacer ${n} opportunité${s} ?\n\nElle${n > 1 ? 's partent' : ' part'} dans la corbeille (restaurable${s} dans Équipe & activité › Supprimés). Rien n’est envoyé au client. Une opportunité dont le devis est signé n’est pas effacée.`
+          : `Archiver ${n} opportunité${s} ?\n\n${k === 'dm' ? `Elle${n > 1 ? 's sortent' : ' sort'} de Nouvelles opportunités et ne ${n > 1 ? 'vont' : 'va'} pas dans Opportunités en cours.` : `Elle${n > 1 ? 's sortent' : ' sort'} des Opportunités en cours.`} Rien n’est effacé ni envoyé au client : on ${n > 1 ? 'les' : 'la'} retrouve dans Opportunités en cours › « 📦 Voir les archivées ».`)) return;
+        lot.disabled = true;
+        try {
+          if (eff) { let ok = 0; const refus = []; for (const id of ids) { try { await api(`${A}/demandes/${encodeURIComponent(id)}`, { method: 'DELETE' }); ok++; } catch (err) { refus.push(err.message); } }
+            toast(`${ok} opportunité${ok > 1 ? 's' : ''} effacée${ok > 1 ? 's' : ''} (corbeille).${refus.length ? ' Non effacée(s) : ' + refus.length + ' — ' + refus[0] : ''}`, !!refus.length); }
+          else { const r = await api(A + '/actions/archiver-demandes', { method: 'POST', body: { ids, archive: true, classer: k === 'dm' } }); toast(`${r.n} opportunité${r.n > 1 ? 's' : ''} archivée${r.n > 1 ? 's' : ''}.`); }
+        } catch (err) { toast(err.message, true); }
+        Q.sel.clear(); cache.nouvelles = null; render(); return;
+      }
+      const ligne = e.target.closest('[data-dmhref]');
+      if (ligne && !e.target.closest('label,input,button,a')) location.hash = ligne.dataset.dmhref;
+    });
+    zr.addEventListener('keydown', e => { const l = e.target.closest?.('[data-dmhref]'); if (l && e.key === 'Enter' && e.target === l) location.hash = l.dataset.dmhref; });
+    let tq; $('[data-dmq]', root)?.addEventListener('input', e => { Q.q = e.target.value; clearTimeout(tq); tq = setTimeout(maj, 120); });
+    $$('[data-dmf]', root).forEach(i => i.addEventListener('change', () => { Q[i.dataset.dmf] = i.value; maj(); }));
+    $$('[data-dmev]', root).forEach(b => b.addEventListener('click', () => { const r = evRaccourcis().find(x => x[0] === b.dataset.dmev); const deja = r && Q.e1 === r[2] && Q.e2 === r[3]; Q.e1 = deja ? '' : r[2]; Q.e2 = deja ? '' : r[3]; $('[data-dmf=e1]', root).value = Q.e1; $('[data-dmf=e2]', root).value = Q.e2; maj(); }));
+    $('[data-dmraz]', root)?.addEventListener('click', () => { Object.assign(Q, { q: '', e1: '', e2: '' }); $('[data-dmq]', root).value = ''; $('[data-dmf=e1]', root).value = ''; $('[data-dmf=e2]', root).value = ''; maj(); $('[data-dmq]', root).focus(); });
+  }
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
     if (id) return demande(id);
@@ -6184,25 +6240,8 @@ function nomPropre(v) {
     };
     /* index de recherche : toutes les opportunités, quel que soit l'onglet */
     const ongDe = d => todo.includes(d) ? 'À traiter' : sansDv.includes(d) ? 'Sans devis' : msgs.includes(d) ? 'Message' : d.archive ? 'Archivée' : d.classee || d.archive || d.teamleader || d.supprime ? 'Déjà traitée' : 'Opportunité en cours';
-    demandes.rech = list0.filter(d => !d.supprime).map(d => {
-      const c = d.contact || {}, e = d.evenement || {}, ds = dv.filter(v => v.demandeId === d.id), m = mainDv(d);
-      const ttc = d.type === 'contact' ? 0 : m ? chiffres(m).ttc || 0 : (d.lignes || []).length ? chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }).ttc || 0 : 0;
-      return { d, ttc, ong: ongDe(d), evd: String(e.date || '').slice(0, 10),
-        tels: [c.tel, ...ds.map(v => v.cli?.tel)].join(' · ').split('·').map(dvChiffres).filter(Boolean).join(' '),
-        hay: rechNorm([c.nom, c.prenom, c.societe, c.email, c.tel, d.ref, d.sujet, d.message, e.type, e.lieu, e.adresse, e.cp, e.ville, d.canal, ...(d.lignes || []).map(l => l.titre),
-          ...ds.flatMap(v => [v.numero, v.cli?.email, v.cli?.societe, v.commercial?.nom, ...(v.lieuxNoms || [])])].filter(Boolean).join(' | ')) };
-    });
-    const rechBox = `<section class="dv-rech dm-rech" aria-label="Rechercher une opportunité">
-      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dmq value="${esc(DMQ.q)}" placeholder="Rechercher une opportunité : nom, téléphone, e-mail, société, réf., n° de devis, ville, produit…" aria-label="Rechercher une opportunité" autocomplete="off"></label>
-      <div class="dv-rc">
-        <label><span>Date de l’événement</span><span class="qs-dates">du <input type="date" data-dmf="e1" value="${esc(DMQ.e1)}" aria-label="Événement à partir du"> au <input type="date" data-dmf="e2" value="${esc(DMQ.e2)}" aria-label="Événement jusqu’au"></span></label>
-        <span class="dv-evr">${evRacHtml(DMQ.e1, DMQ.e2, 'data-dmev')}</span>
-        <label><span>Trier par</span><select data-dmf="tri"><option value="evt"${DMQ.tri === 'evt' ? ' selected' : ''}>Date de l’événement</option><option value="mt"${DMQ.tri === 'mt' ? ' selected' : ''}>Montant, du plus gros au plus petit</option><option value="recu"${DMQ.tri === 'recu' ? ' selected' : ''}>Demande la plus récente</option></select></label>
-        <button type="button" class="btn ghost sm" data-dmraz${dmRechActive() ? '' : ' hidden'}>✕ Effacer la recherche</button>
-      </div>
-      <p class="muted sm">La recherche porte sur toutes les opportunités : nouvelles, en cours (avec leurs devis), messages et déjà traitées.</p>
-      <div data-dmres${dmRechActive() ? '' : ' hidden'}>${dmRechActive() ? dmResultats() : ''}</div>
-    </section>`;
+    RQ.dm.items = list0.filter(d => !d.supprime).map(d => { const ds = dv.filter(v => v.demandeId === d.id); return rqItem(d, ds, mainDv(d), ongDe(d)); });
+    const rechBox = rqBox('dm', 'La recherche porte sur toutes les opportunités : nouvelles, en cours (avec leurs devis), messages et déjà traitées.');
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <details class="dm-pli dm-info" data-dmpli="info"${DM_PLI.info ? ' open' : ''}><summary>ℹ️ Fonctionnement et envoi automatique des devis <span class="muted sm">${autoOn ? '✨ activé' : 'désactivé'}</span></summary>
@@ -6221,39 +6260,7 @@ function nomPropre(v) {
   demandes.after = id => {
     if (id) return demande.after(id);
     dcpBrancher(demandes.tous || []);
-    /* recherche : résultats redessinés sur place, sans recharger la page */
-    const dmMaj = () => { const z = $('[data-dmres]'), a = dmRechActive(); if (z) { z.hidden = !a; z.innerHTML = a ? dmResultats() : ''; } const r = $('[data-dmraz]'); if (r) r.hidden = !a;
-      $$('[data-dmev]').forEach(b => { const x = evRaccourcis().find(y => y[0] === b.dataset.dmev); b.classList.toggle('on', !!x && x[2] === DMQ.e1 && x[3] === DMQ.e2); }); };
-    /* cases des résultats : clic sur la ligne = ouvrir ; case = cocher ; Archiver / Effacer (Jean-Luc, 2026-12-21) */
-    const zr = $('[data-dmres]');
-    const dmNb = () => { const n = DMSEL.size; const b = $('[data-dmnb]', zr); if (b) b.textContent = n; $$('[data-dmlot]', zr).forEach(x => { x.disabled = !n; }); const all = $$('[data-dmsel]', zr), t = $('[data-dmall]', zr); if (t) { t.checked = all.length > 0 && all.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; } };
-    zr?.addEventListener('change', e => {
-      const c = e.target.closest('[data-dmsel]'); if (c) { c.checked ? DMSEL.add(c.dataset.dmsel) : DMSEL.delete(c.dataset.dmsel); dmNb(); return; }
-      if (e.target.matches('[data-dmall]')) { $$('[data-dmsel]', zr).forEach(x => { x.checked = e.target.checked; x.checked ? DMSEL.add(x.dataset.dmsel) : DMSEL.delete(x.dataset.dmsel); }); dmNb(); }
-    });
-    zr?.addEventListener('click', async e => {
-      const lot = e.target.closest('[data-dmlot]');
-      if (lot) {
-        const ids = [...DMSEL], n = ids.length, eff = lot.dataset.dmlot === 'effacer', s = n > 1 ? 's' : '';
-        if (!n) return;
-        if (!confirm(eff ? `Effacer ${n} opportunité${s} ?\n\nElle${n > 1 ? 's partent' : ' part'} dans la corbeille (restaurable${s} dans Équipe & activité › Supprimés). Rien n’est envoyé au client. Une opportunité dont le devis est signé n’est pas effacée.`
-          : `Archiver ${n} opportunité${s} ?\n\nElle${n > 1 ? 's sortent' : ' sort'} de Nouvelles opportunités et ne ${n > 1 ? 'vont' : 'va'} pas dans Opportunités en cours. Rien n’est effacé ni envoyé au client : on ${n > 1 ? 'les' : 'la'} retrouve dans Opportunités en cours › « 📦 Voir les archivées ».`)) return;
-        lot.disabled = true;
-        try {
-          if (eff) { let ok = 0; const refus = []; for (const id of ids) { try { await api(`${A}/demandes/${encodeURIComponent(id)}`, { method: 'DELETE' }); ok++; } catch (err) { refus.push(err.message); } }
-            toast(`${ok} opportunité${ok > 1 ? 's' : ''} effacée${ok > 1 ? 's' : ''} (corbeille).${refus.length ? ' Non effacée(s) : ' + refus.length + ' — ' + refus[0] : ''}`, !!refus.length); }
-          else { const r = await api(A + '/actions/archiver-demandes', { method: 'POST', body: { ids, archive: true, classer: true } }); toast(`${r.n} opportunité${r.n > 1 ? 's' : ''} archivée${r.n > 1 ? 's' : ''}.`); }
-        } catch (err) { toast(err.message, true); }
-        DMSEL.clear(); cache.nouvelles = null; render(); return;
-      }
-      const ligne = e.target.closest('[data-dmhref]');
-      if (ligne && !e.target.closest('label,input,button,a')) location.hash = ligne.dataset.dmhref;
-    });
-    zr?.addEventListener('keydown', e => { const l = e.target.closest?.('[data-dmhref]'); if (l && e.key === 'Enter' && e.target === l) location.hash = l.dataset.dmhref; });
-    let tq; $('[data-dmq]')?.addEventListener('input', e => { DMQ.q = e.target.value; clearTimeout(tq); tq = setTimeout(dmMaj, 120); });
-    $$('[data-dmf]').forEach(i => i.addEventListener('change', () => { DMQ[i.dataset.dmf] = i.value; dmMaj(); }));
-    $$('[data-dmev]').forEach(b => b.addEventListener('click', () => { const r = evRaccourcis().find(x => x[0] === b.dataset.dmev); const deja = r && DMQ.e1 === r[2] && DMQ.e2 === r[3]; DMQ.e1 = deja ? '' : r[2]; DMQ.e2 = deja ? '' : r[3]; $('[data-dmf=e1]').value = DMQ.e1; $('[data-dmf=e2]').value = DMQ.e2; dmMaj(); }));
-    $('[data-dmraz]')?.addEventListener('click', () => { Object.assign(DMQ, { q: '', e1: '', e2: '' }); $('[data-dmq]').value = ''; $('[data-dmf=e1]').value = ''; $('[data-dmf=e2]').value = ''; dmMaj(); $('[data-dmq]').focus(); });
+    rqBrancher('dm');
     $$('[data-dmpli]').forEach(x => x.addEventListener('toggle', () => { DM_PLI[x.dataset.dmpli] = x.open; }));
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
     brancherArchPli(document);
@@ -6606,9 +6613,12 @@ function nomPropre(v) {
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL)); badgesCrm(dem, devisL);
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
+    /* même recherche que Nouvelles opportunités (Jean-Luc, 2026-12-21) : dans les opportunités en cours, archivées comprises (marquées 📦) */
+    RQ.sv.items = cache.opps.filter(o => !o.d.supprime).map(o => rqItem(o.d, devisL.filter(v => v.demandeId === o.d.id), o.main, o.d.archive ? 'Archivée' : STATUTS[o.d.statut] || o.d.statut || ''));
     return page('Opportunités en cours', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
       ${rappelsHtml(rap)}
       <div class="cf-box"><label class="cf-lab" for="cfQ">Retrouver un client et tout son historique</label><div class="cf-in"><input id="cfQ" type="search" data-cf autocomplete="off" placeholder="🔍 Nom, prénom, téléphone, e-mail, société ou n° de devis…" aria-label="Rechercher un client"><div class="cf-res" id="cfRes" hidden></div></div></div>
+      ${rqBox('sv', 'La recherche porte sur toutes les opportunités en cours (avec leurs devis), archivées comprises (marquées 📦).')}
       <div id="qs"></div>`);
   }
   /* commerciaux : comptes du back-office + personnes de « Alertes de l’équipe » (la liste du devis) + noms déjà attribués */
@@ -6991,6 +7001,7 @@ function nomPropre(v) {
     cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(x => x.type !== 'contact').map(x => opportunite(x, devisL)); suiviDessin();
   }
   suivi.after = () => {
+    rqBrancher('sv');
     suiviDessin();
     const box = $('#qs');
     brancherArchPli(box);
