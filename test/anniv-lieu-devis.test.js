@@ -41,19 +41,27 @@ test('Anniversaire : lieu de réception et demande introuvable n’empêchent pl
     assert.ok(!(lieu.capaciteMax < 50), 'lieu assez grand');
     /* Marine : Buffet + Antillais + Lieu, danseurs antillais introuvables → devis buffet antillais + lieu, danseurs cités */
     let dj = '';
-    const m = await demande((slug, p) => { dj = p.split('Prestations :')[1].split('\n').map(x => x.split('|')[0].trim()).find(x => /(^|-)dj(-|$)/.test(x)); return { articles: [{ slug, qte: 100, demande: 'Antillais' }, { slug: dj, qte: 1, demande: 'groupe de danseurs antillais', remplace: 'groupe de danseurs antillais' }], introuvables: ['lieu de réception pour 100 personnes avec espace extérieur (91, 94, 77)', 'groupe de danseurs antillais'] }; },
+    const m = await demande((slug, p) => { dj = p.split('Prestations :')[1].split('\n').map(x => x.split('|')[0].trim()).find(x => /(^|-)dj(-|$)/.test(x)); return { articles: [{ slug, qte: 100, demande: 'Antillais' }], introuvables: ['lieu de réception pour 100 personnes avec espace extérieur (91, 94, 77)', 'groupe de danseurs antillais'] }; },
       { prenom: 'marine', nomFamille: 'bessol', evenement: 'Anniversaire', invites: '100', envies: ['Buffet', 'Antillais', 'Paëlla', 'Lieu de réception'], budget: 'Je verrai selon le devis', message: 'Bonjour je souhaiterais organiser une belle fête avec un groupe de danseurs antillais' });
     assert.equal(m.devisAuto.envoye, true, JSON.stringify(m.devisAuto));
     assert.deepEqual(m.devisAuto.aProposer, ['groupe de danseurs antillais']);
     const dm = await devis(m.devisAuto.devisId);
     assert.ok(dm.lignes.some(l => /^lieu-/.test(l.produit || '')), 'lieu dans le devis');
     assert.ok(dm.lignes.some(l => /buffet-antillais/.test(l.produit || '')), 'buffet antillais dans le devis');
-    assert.ok(dj && dm.lignes.some(l => l.produit === dj), 'DJ mis à la place des danseurs');
-    assert.ok(dm.lignes.some(l => l.note && /danseurs antillais.*à la place.*proposition adaptée/.test(l.designation)), 'explication au client sur le devis');
+    assert.ok(!dm.lignes.some(l => l.produit === dj), 'rien mis à la place des danseurs');
+    assert.ok(dm.lignes.some(l => l.note && /danseurs antillais.*nous revenons vers vous pour vous donner l’information/.test(l.designation)), 'explication au client sur le devis');
     /* rien de trouvé du tout, pas de lieu demandé : toujours à faire à la main */
     const r = await demande(() => ({ articles: [], introuvables: ['groupe de danseurs antillais'] }),
       { prenom: 'leo', nomFamille: 'roy', evenement: 'Anniversaire', invites: '30', envies: ['DJ et animation'], message: 'Un groupe de danseurs antillais' });
     assert.equal(r.devisAuto.envoye, false);
     assert.match(r.devisAuto.raisons.join(' '), /danseurs antillais/);
+    /* reprise du 21/12 : la demande R-2026-0132 restée sans devis reçoit le sien, une seule fois */
+    const st = app.locals.store;
+    const x = (await st.list('demandes')).find(y => y.data.ref === r.ref);
+    await st.set('demandes/' + x.id, { ...x.data, ref: 'R-2026-0132', envies: ['Buffet', 'Antillais', 'Lieu de réception'], evenement: { ...x.data.evenement, invites: 100 } });
+    reponse = slug => ({ articles: [{ slug, qte: 100, demande: 'Antillais' }], introuvables: ['groupe de danseurs antillais'] });
+    const faits = await app.locals.renvoyerAnniv1221();
+    assert.equal(faits.length, 1); assert.equal(faits[0].envoye, true, JSON.stringify(faits));
+    assert.equal(await app.locals.renvoyerAnniv1221(), null, 'une seule fois');
   } finally { srv.close(); }
 });

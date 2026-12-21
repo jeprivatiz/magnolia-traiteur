@@ -175,7 +175,7 @@ function catalogueCompact(c) {
   return { visibles, texte: lignes.join('\n') };
 }
 
-function promptProduits(fiche, texte, compact, tarifs, anciens = [], { remplacer = false } = {}) {
+function promptProduits(fiche, texte, compact, tarifs, anciens = []) {
   return `Tu es conseiller commercial chez Magnolia Traiteur. À partir de la demande du client, compose sa commande en choisissant UNIQUEMENT des prestations de la liste ci-dessous (une ligne par prestation : identifiant | titre | rubrique | prix TTC / unité | minimum | choix possibles).
 Règles :
 - RÈGLE ABSOLUE (Jean-Luc) : le devis ne contient QUE ce que le client demande. JAMAIS de devis « à tiroirs », long et cher : n'ajoute aucune entrée, salade, dessert, pâtisserie, gâteau, pièce montée, boisson, animation, autre spécialité ni aucun complément qu'il n'a pas demandé. « Un couscous pour 50 personnes » = UNE ligne de couscous (la formule la plus simple, ex. Couscous 1 viande) pour 50, rien d'autre.
@@ -189,12 +189,11 @@ Règles :
 - Si le client veut un repas végan (ou vegan), ne prends QUE des prestations marquées VÉGAN. S'il veut un repas végétarien (sans viande ni poisson), ne prends QUE des prestations marquées VÉGAN ou VÉGÉTARIEN.
 - note : les choix du client pour cette prestation (ex. « entrées : accras, boudins »), sinon "". Pour un plat « supplément … la part » (ex. coq roussi), écris le nombre de parts : « plats : colombo de poulet × 20, coq roussi × 20 » (le supplément est ajouté tout seul sur le devis).
 - pourquoi : raison courte en français (12 mots maximum).
-${remplacer ? `- introuvables : tout ce que le client demande EXPLICITEMENT (plat, boisson, matériel, appareil, animation, service…) et qui n'est PAS dans la liste (ex. « groupe de danseurs antillais »). Les envies vagues (« quelque chose de festif ») n'y vont pas. Liste vide si tout est trouvé.
-- remplacements (devis estimatif, règle de Jean-Luc 2026-12-21 : le client reçoit TOUJOURS un devis) : pour CHAQUE introuvable, mets dans "articles" la prestation de la liste qui s'en approche le plus (ex. danseurs ou groupe de musique → DJ ou animation ; appareil à raclette → raclette party), avec "remplace" = le texte exact de l'introuvable, "demande" = les mots du client. Seulement si rien n'est vraiment proche, n'en mets pas.` : `- introuvables : tout ce que le client demande EXPLICITEMENT (plat, boisson, matériel, appareil, animation, service…) et qui n'est PAS dans la liste. Ne le remplace JAMAIS par une prestation différente : écris-le simplement dans "introuvables" (ex. « appareil à raclette »). Les envies vagues (« quelque chose de festif ») n'y vont pas. Liste vide si tout est trouvé.`}
+- introuvables : tout ce que le client demande EXPLICITEMENT (plat, boisson, matériel, appareil, animation, service…) et qui n'est PAS dans la liste. Ne le remplace JAMAIS par une prestation différente : écris-le simplement dans "introuvables" (ex. « appareil à raclette »). Les envies vagues (« quelque chose de festif ») n'y vont pas. Liste vide si tout est trouvé.
 ${anciens.length ? `- Voici d'anciens devis de Magnolia qui ressemblent à cette demande (les signés ont plu à un client) : si l'un d'eux correspond bien, PARS DE CE DEVIS mais garde SEULEMENT ses prestations qui répondent à la demande du client (jamais le reste), adapte les quantités au nombre d'invités, ajoute ce qu'il demande en plus. Indique son numéro dans "base" ; sinon "base" vaut "".
 Anciens devis proches :
 ${anciens.map(a => `${a.numero} (${a.statut}${a.modele ? ', modèle' : ''}${a.type ? ', ' + a.type : ''}${a.invites ? ', ' + a.invites + ' invités' : ''}) : ${a.lignes.map(l => l.slug + ' × ' + l.qte).join(', ')}`).join('\n')}
-` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":"","demande":""${remplacer ? ',"remplace":""' : ''}}],"introuvables":[],"suggestions":[]} (20 articles maximum).
+` : ''}Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"base":"${anciens.length ? 'numéro de l’ancien devis repris, ou vide' : ''}","articles":[{"slug":"identifiant","qte":nombre,"note":"","pourquoi":"","demande":""}],"introuvables":[],"suggestions":[]} (20 articles maximum).
 
 Client : ${JSON.stringify(fiche)}
 
@@ -239,7 +238,7 @@ function nettoyerArticles(liste, c, visibles) {
     const p = ok.get(str(x?.slug, 160)); if (!p || vus.has(p.slug)) return null; vus.add(p.slug);
     const min = Math.max(1, +p.min || 1);
     return { slug: p.slug, titre: p.titre, rubrique: c.rubriques.find(r => r.slug === p.rubrique)?.nom || '', unite: p.unite || '', prixCents: p.prixCents ?? null, min,
-      qte: Math.max(min, Math.min(100000, Math.round(+x.qte || min))), note: str(x.note, 300), pourquoi: str(x.pourquoi, 140), demande: str(x.demande, 160), ...(x?.remplace ? { remplace: str(x.remplace, 120) } : {}), photo: p.photos?.[0]?.src || '' };
+      qte: Math.max(min, Math.min(100000, Math.round(+x.qte || min))), note: str(x.note, 300), pourquoi: str(x.pourquoi, 140), demande: str(x.demande, 160), photo: p.photos?.[0]?.src || '' };
   }).filter(Boolean).slice(0, 25);
 }
 
