@@ -6074,6 +6074,7 @@ function nomPropre(v) {
   /* recherche dans toutes les opportunités (Jean-Luc, 2026-12-21) : nom, téléphone, e-mail, société, réf., n° de devis, lieu, produit
      + date de l'événement du … au … ; cherche dans tous les onglets (à traiter, sans devis, messages, déjà traitées), triable par montant */
   const DMQ = { q: '', e1: '', e2: '', tri: 'evt' };
+  const DMSEL = new Set(); /* opportunités cochées dans les résultats de la recherche (archiver / effacer, Jean-Luc 2026-12-21) */
   const dmRechActive = () => !!(DMQ.q.trim() || DMQ.e1 || DMQ.e2);
   const dmTrouve = it => {
     if ((DMQ.e1 || DMQ.e2) && (!it.evd || (DMQ.e1 && it.evd < DMQ.e1) || (DMQ.e2 && it.evd > DMQ.e2))) return false;
@@ -6086,12 +6087,17 @@ function nomPropre(v) {
     const parEvt = (a, b) => (a.evd || '9999').localeCompare(b.evd || '9999') || b.ttc - a.ttc;
     L.sort(DMQ.tri === 'mt' ? (a, b) => b.ttc - a.ttc || parEvt(a, b) : DMQ.tri === 'recu' ? (a, b) => String(b.d.createdAt).localeCompare(String(a.d.createdAt)) : parEvt);
     const tot = L.reduce((t, x) => t + (x.ttc || 0), 0);
+    const vus = new Set(L.slice(0, 200).map(x => x.d.id)); for (const id of [...DMSEL]) if (!vus.has(id)) DMSEL.delete(id);
+    const cochables = L.slice(0, 200).filter(x => !x.d.archive);
     return `<p class="dv-rn"><b>${L.length}</b> opportunité${L.length > 1 ? 's' : ''} trouvée${L.length > 1 ? 's' : ''}${tot ? ` · <b>${euros(tot)}</b> TTC en tout 🔒` : ''}</p>
+      ${cochables.length ? `<div class="da-lot dm-lot"><label class="chk"><input type="checkbox" data-dmall${cochables.every(x => DMSEL.has(x.d.id)) ? ' checked' : ''}> Tout cocher (${cochables.length})</label><span><b data-dmnb>${DMSEL.size}</b> cochée(s)</span>
+        <button type="button" class="btn ghost sm" data-dmlot="archiver"${DMSEL.size ? '' : ' disabled'} title="Sortent de Nouvelles opportunités sans aller dans Opportunités en cours : rien n’est effacé ni envoyé au client">📦 Archiver</button>
+        <button type="button" class="btn ghost sm da-eff" data-dmlot="effacer"${DMSEL.size ? '' : ' disabled'} title="À la corbeille (restaurables dans Équipe & activité › Supprimés) : rien n’est envoyé au client">🗑 Effacer</button></div>` : ''}
       ${L.length ? `<div class="dm-rl">${L.slice(0, 200).map(({ d, ttc, ong, evd }) => { const c = d.contact || {}, e = d.evenement || {};
-        return `<a class="dm-ri" href="#/demandes/${esc(d.id)}"><span class="dm-rd">${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
+        return `<div class="dm-ri" role="link" tabindex="0" data-dmhref="#/demandes/${esc(d.id)}"><span class="dm-rd">${d.archive ? '<span class="dm-ck" title="Déjà archivée">📦</span>' : `<label class="dm-ck" title="Cocher pour archiver ou effacer"><input type="checkbox" data-dmsel="${esc(d.id)}"${DMSEL.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || '')}"></label>`}${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
           <span class="dm-rc"><b>${esc(c.nom || '—')}</b>${c.societe ? ' · 🏢 ' + esc(c.societe) : ''}<small>${[c.tel ? '📞 ' + esc(c.tel) : '', c.email ? '✉ ' + esc(c.email) : ''].filter(Boolean).join(' · ')}</small></span>
           <span class="dm-re">${esc(d.type === 'contact' ? (d.sujet || 'Message') : e.type || 'Type à définir')}${e.invites ? ` · 👥 ${esc(e.invites)} pers.` : ''}${e.ville ? ` · 📍 ${esc(e.ville)}` : ''}<small>${esc(d.ref || '')} · ${esc(ong)}</small></span>
-          <span class="dm-rm">${ttc ? euros(ttc) : '—'}<small>TTC</small></span></a>`; }).join('')}</div>${L.length > 200 ? '<p class="muted sm">Les 200 premières sont affichées : précisez la recherche.</p>' : ''}` : '<div class="vide"><p>Aucune opportunité ne correspond à cette recherche.</p></div>'}`;
+          <span class="dm-rm">${ttc ? euros(ttc) : '—'}<small>TTC</small></span></div>`; }).join('')}</div>${L.length > 200 ? '<p class="muted sm">Les 200 premières sont affichées : précisez la recherche.</p>' : ''}` : '<div class="vide"><p>Aucune opportunité ne correspond à cette recherche.</p></div>'}`;
   };
   const DSEL = new Set(); /* cartes cochées (« Déjà traitées dans Teamleader » en une fois) */
   async function demandes(id) {
@@ -6177,7 +6183,7 @@ function nomPropre(v) {
     </article>`;
     };
     /* index de recherche : toutes les opportunités, quel que soit l'onglet */
-    const ongDe = d => todo.includes(d) ? 'À traiter' : sansDv.includes(d) ? 'Sans devis' : msgs.includes(d) ? 'Message' : d.classee || d.archive || d.teamleader || d.supprime ? 'Déjà traitée' : 'Opportunité en cours';
+    const ongDe = d => todo.includes(d) ? 'À traiter' : sansDv.includes(d) ? 'Sans devis' : msgs.includes(d) ? 'Message' : d.archive ? 'Archivée' : d.classee || d.archive || d.teamleader || d.supprime ? 'Déjà traitée' : 'Opportunité en cours';
     demandes.rech = list0.filter(d => !d.supprime).map(d => {
       const c = d.contact || {}, e = d.evenement || {}, ds = dv.filter(v => v.demandeId === d.id), m = mainDv(d);
       const ttc = d.type === 'contact' ? 0 : m ? chiffres(m).ttc || 0 : (d.lignes || []).length ? chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }).ttc || 0 : 0;
@@ -6218,6 +6224,32 @@ function nomPropre(v) {
     /* recherche : résultats redessinés sur place, sans recharger la page */
     const dmMaj = () => { const z = $('[data-dmres]'), a = dmRechActive(); if (z) { z.hidden = !a; z.innerHTML = a ? dmResultats() : ''; } const r = $('[data-dmraz]'); if (r) r.hidden = !a;
       $$('[data-dmev]').forEach(b => { const x = evRaccourcis().find(y => y[0] === b.dataset.dmev); b.classList.toggle('on', !!x && x[2] === DMQ.e1 && x[3] === DMQ.e2); }); };
+    /* cases des résultats : clic sur la ligne = ouvrir ; case = cocher ; Archiver / Effacer (Jean-Luc, 2026-12-21) */
+    const zr = $('[data-dmres]');
+    const dmNb = () => { const n = DMSEL.size; const b = $('[data-dmnb]', zr); if (b) b.textContent = n; $$('[data-dmlot]', zr).forEach(x => { x.disabled = !n; }); const all = $$('[data-dmsel]', zr), t = $('[data-dmall]', zr); if (t) { t.checked = all.length > 0 && all.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; } };
+    zr?.addEventListener('change', e => {
+      const c = e.target.closest('[data-dmsel]'); if (c) { c.checked ? DMSEL.add(c.dataset.dmsel) : DMSEL.delete(c.dataset.dmsel); dmNb(); return; }
+      if (e.target.matches('[data-dmall]')) { $$('[data-dmsel]', zr).forEach(x => { x.checked = e.target.checked; x.checked ? DMSEL.add(x.dataset.dmsel) : DMSEL.delete(x.dataset.dmsel); }); dmNb(); }
+    });
+    zr?.addEventListener('click', async e => {
+      const lot = e.target.closest('[data-dmlot]');
+      if (lot) {
+        const ids = [...DMSEL], n = ids.length, eff = lot.dataset.dmlot === 'effacer', s = n > 1 ? 's' : '';
+        if (!n) return;
+        if (!confirm(eff ? `Effacer ${n} opportunité${s} ?\n\nElle${n > 1 ? 's partent' : ' part'} dans la corbeille (restaurable${s} dans Équipe & activité › Supprimés). Rien n’est envoyé au client. Une opportunité dont le devis est signé n’est pas effacée.`
+          : `Archiver ${n} opportunité${s} ?\n\nElle${n > 1 ? 's sortent' : ' sort'} de Nouvelles opportunités et ne ${n > 1 ? 'vont' : 'va'} pas dans Opportunités en cours. Rien n’est effacé ni envoyé au client : on ${n > 1 ? 'les' : 'la'} retrouve dans Opportunités en cours › « 📦 Voir les archivées ».`)) return;
+        lot.disabled = true;
+        try {
+          if (eff) { let ok = 0; const refus = []; for (const id of ids) { try { await api(`${A}/demandes/${encodeURIComponent(id)}`, { method: 'DELETE' }); ok++; } catch (err) { refus.push(err.message); } }
+            toast(`${ok} opportunité${ok > 1 ? 's' : ''} effacée${ok > 1 ? 's' : ''} (corbeille).${refus.length ? ' Non effacée(s) : ' + refus.length + ' — ' + refus[0] : ''}`, !!refus.length); }
+          else { const r = await api(A + '/actions/archiver-demandes', { method: 'POST', body: { ids, archive: true, classer: true } }); toast(`${r.n} opportunité${r.n > 1 ? 's' : ''} archivée${r.n > 1 ? 's' : ''}.`); }
+        } catch (err) { toast(err.message, true); }
+        DMSEL.clear(); cache.nouvelles = null; render(); return;
+      }
+      const ligne = e.target.closest('[data-dmhref]');
+      if (ligne && !e.target.closest('label,input,button,a')) location.hash = ligne.dataset.dmhref;
+    });
+    zr?.addEventListener('keydown', e => { const l = e.target.closest?.('[data-dmhref]'); if (l && e.key === 'Enter' && e.target === l) location.hash = l.dataset.dmhref; });
     let tq; $('[data-dmq]')?.addEventListener('input', e => { DMQ.q = e.target.value; clearTimeout(tq); tq = setTimeout(dmMaj, 120); });
     $$('[data-dmf]').forEach(i => i.addEventListener('change', () => { DMQ[i.dataset.dmf] = i.value; dmMaj(); }));
     $$('[data-dmev]').forEach(b => b.addEventListener('click', () => { const r = evRaccourcis().find(x => x[0] === b.dataset.dmev); const deja = r && DMQ.e1 === r[2] && DMQ.e2 === r[3]; DMQ.e1 = deja ? '' : r[2]; DMQ.e2 = deja ? '' : r[3]; $('[data-dmf=e1]').value = DMQ.e1; $('[data-dmf=e2]').value = DMQ.e2; dmMaj(); }));

@@ -5113,7 +5113,9 @@ ${texteAppel}`;
       if (!d || !(await voitDoc(req, 'demandes', id))) continue;
       if (oui === !!d.archive) continue;
       const suite = { ...d };
-      if (oui) suite.archive = { at: new Date().toISOString(), par: qui };
+      if (oui) { suite.archive = { at: new Date().toISOString(), par: qui };
+        /* depuis la recherche de Nouvelles opportunités (Jean-Luc, 2026-12-21) : elle sort aussi de « Nouvelles » sans passer en « En cours » */
+        if (req.body?.classer && !d.classee) { suite.classee = true; suite.classeePar = 'archivée par ' + qui; } }
       else {
         delete suite.archive;
         /* archivée toute seule (date passée) puis remise à la main : plus jamais archivée automatiquement,
