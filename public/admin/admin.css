@@ -7045,3 +7045,9 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ab-l li a{color:var(--bo-green);text-decoration:none}
 .ab-l li em{margin-left:auto;font-style:normal;color:#b35c00}
 .ab-tag{display:inline-block;margin:0 0 8px;padding:4px 10px;border-radius:99px;background:#eef1ec;color:#3c4a40;font-size:12px;font-weight:600}
+/* cases des résultats de recherche des Nouvelles opportunités (2026-12-21) */
+.dm-ri { cursor: pointer; }
+.dm-rd { display: flex; align-items: center; gap: 8px; }
+.dm-ck { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; min-height: 26px; cursor: pointer; }
+.dm-ck input { width: 20px; height: 20px; margin: 0; accent-color: var(--bo-green); cursor: pointer; }
+.dm-lot { margin: 10px 0 0; }
