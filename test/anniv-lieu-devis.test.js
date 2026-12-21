@@ -55,13 +55,22 @@ test('Anniversaire : lieu de réception et demande introuvable n’empêchent pl
       { prenom: 'leo', nomFamille: 'roy', evenement: 'Anniversaire', invites: '30', envies: ['DJ et animation'], message: 'Un groupe de danseurs antillais' });
     assert.equal(r.devisAuto.envoye, false);
     assert.match(r.devisAuto.raisons.join(' '), /danseurs antillais/);
-    /* reprise du 21/12 : la demande R-2026-0132 restée sans devis reçoit le sien, une seule fois */
+    /* reprise du 21/12 : Marine (R-2026-0132) reçoit son devis + un devis complémentaire danseurs ; une demande vide reçoit une relance */
     const st = app.locals.store;
-    const x = (await st.list('demandes')).find(y => y.data.ref === r.ref);
-    await st.set('demandes/' + x.id, { ...x.data, ref: 'R-2026-0132', envies: ['Buffet', 'Antillais', 'Lieu de réception'], evenement: { ...x.data.evenement, invites: 100 } });
-    reponse = slug => ({ articles: [{ slug, qte: 100, demande: 'Antillais' }], introuvables: ['groupe de danseurs antillais'] });
+    const tous = (await st.list('demandes')).map(y => y.data);
+    const x = tous.find(y => y.ref === r.ref), y0 = tous.find(y => y.ref === b.ref);
+    await st.set('demandes/' + x.id, { ...x, ref: 'R-2026-0132', devisAuto: { envoye: false }, envies: ['Buffet', 'Antillais', 'Lieu de réception'], evenement: { ...x.evenement, invites: 100 } });
+    await st.set('demandes/' + y0.id, { ...y0, ref: 'R-2026-0076', devisAuto: { envoye: false }, envies: [], message: '30 ans de mon conjoint' });
+    reponse = (slug, p) => /Antillais|antillais/.test(p.split('Prestations :')[0]) && /Buffet/.test(p.split('Prestations :')[0]) ? { articles: [{ slug, qte: 100, demande: 'Antillais' }, { slug: 'danseurs-antillais', qte: 2, demande: 'danseurs antillais' }], introuvables: [] } : { articles: [], introuvables: [] };
     const faits = await app.locals.renvoyerAnniv1221();
-    assert.equal(faits.length, 1); assert.equal(faits[0].envoye, true, JSON.stringify(faits));
+    assert.equal(faits['R-2026-0132'].envoye, true, JSON.stringify(faits));
+    assert.ok(faits['R-2026-0132'].complementaire, 'devis complémentaire danseurs');
+    const dvs = (await st.list('devis')).map(z => z.data);
+    const princ = dvs.find(z => z.numero === faits['R-2026-0132'].numero), comp = dvs.find(z => z.numero === faits['R-2026-0132'].complementaire);
+    assert.ok(!princ.lignes.some(l => l.produit === 'danseurs-antillais'), 'danseurs pas dans le devis principal');
+    const ld = comp.lignes.find(l => l.produit === 'danseurs-antillais');
+    assert.equal(ld.puCents, 15000); assert.equal(ld.qte, 2);
+    assert.equal(faits['R-2026-0076'].relance, true, JSON.stringify(faits));
     assert.equal(await app.locals.renvoyerAnniv1221(), null, 'une seule fois');
   } finally { srv.close(); }
 });
