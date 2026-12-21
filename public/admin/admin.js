@@ -6185,6 +6185,7 @@ function nomPropre(v) {
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section></details>
       ${rechBox}
       ${dcpBox(list0)}
+      ${archBientotHtml(todoTous, list0.filter(d => d.type !== 'contact' && /^automatique/.test(d.classeePar || '')))}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('sans', 'Sans devis', sansDv.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div>${tlBarre}</div>
       ${SF ? `<div class="dcp-filtre"><span>Affichage : <b>${esc((SRC_OPP.find(([k]) => k === SF) || [])[1] || '')}</b> · ${sfDu === sfAu ? 'le ' + esc(dateFr(sfDu)) : 'du ' + esc(dateFr(sfDu)) + ' au ' + esc(dateFr(sfAu))} · <b>${parSrc.length}</b> opportunité${parSrc.length > 1 ? 's' : ''}, traitées ou non</span><button type="button" class="btn sm" data-voir="todo">← Revenir à « À traiter »</button></div>` : ''}
@@ -6204,6 +6205,7 @@ function nomPropre(v) {
     $('[data-dmraz]')?.addEventListener('click', () => { Object.assign(DMQ, { q: '', e1: '', e2: '' }); $('[data-dmq]').value = ''; $('[data-dmf=e1]').value = ''; $('[data-dmf=e2]').value = ''; dmMaj(); $('[data-dmq]').focus(); });
     $$('[data-dmpli]').forEach(x => x.addEventListener('toggle', () => { DM_PLI[x.dataset.dmpli] = x.open; }));
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
+    brancherArchPli(document);
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
     $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
@@ -6395,6 +6397,30 @@ function nomPropre(v) {
   /* ---------- suivi client : une fiche par opportunité et sa frise (Demande → Devis envoyé → Relance → Accord client → Réservé / Refusé), comme Je Privatise ---------- */
   const H1 = 36e5;
   const OUVERT = ['demande', 'devis_envoye', 'relance'];
+  /* Archivage automatique des opportunités à date passée (Jean-Luc, 2026-12-21 ; même règle que server/archive-dates.js) :
+     encore ouvertes (Demande, Devis envoyé, Relance, En discussion), archivées le lendemain de l'événement.
+     Avertissement AVANT : celles dont l'événement tombe dans les 7 prochains jours, avec « archivée demain / dans N jours ». */
+  const ARCH_OUVERTS = ['demande', 'devis_envoye', 'relance', 'discussion', 'accord'], ARCH_JOURS = 7;
+  const archJour = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const archDate = d => { const x = String(d?.evenement?.date || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; };
+  const archConcernee = d => !!d && d.type !== 'contact' && !d.supprime && !d.archive && !d.archiveDateNon && ARCH_OUVERTS.includes(d.statut || 'demande') && !!archDate(d);
+  function archBientot(L) {
+    const t0 = Date.parse(archJour() + 'T00:00:00Z');
+    return (L || []).filter(archConcernee).map(d => ({ d, date: archDate(d), jours: Math.round((Date.parse(archDate(d) + 'T00:00:00Z') - t0) / 864e5) + 1 }))
+      .filter(x => x.jours >= 1 && x.jours <= ARCH_JOURS).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  /* L = opportunités de la page ; recents = celles déjà archivées toutes seules ces 7 derniers jours */
+  const ARCH_PLI = { ouvert: true };
+  function archBientotHtml(L, recents = []) {
+    const B = archBientot(L), R = (recents || []).filter(d => d.archive?.auto === 'date' && Date.now() - Date.parse(d.archive.at || 0) < ARCH_JOURS * 864e5);
+    if (!B.length && !R.length) return '';
+    const quand = j => j === 1 ? '<b>demain</b>' : `<b>dans ${j} jours</b>`;
+    const n = B.length, s = n > 1 ? 's' : '';
+    return `<details class="ab-box${n ? '' : ' ab-calme'}"${n && ARCH_PLI.ouvert ? ' open' : ''} data-abpli><summary>${n ? `⏳ Attention : <b>${n} opportunité${s}</b> ser${n > 1 ? 'ont' : 'a'} archivée${s} automatiquement cette semaine (date de l’événement dépassée)` : '📦 Aucune opportunité à archiver cette semaine'}${R.length ? ` <span class="ab-rec">· ${R.length} archivée${R.length > 1 ? 's' : ''} automatiquement ces 7 derniers jours</span>` : ''}</summary>
+      ${n ? `<ul class="ab-l">${B.map(({ d, date, jours }) => `<li><a href="#/demandes/${esc(d.id)}"><b>${esc(d.contact?.nom || '—')}</b>${d.contact?.societe ? ' · ' + esc(d.contact.societe) : ''}</a><span>${esc(d.evenement?.type || 'Événement')} le ${esc(dateFr(date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span class="pill">${esc(STATUTS[d.statut] || 'Demande')}</span><em>archivée ${quand(jours)}</em></li>`).join('')}</ul>` : ''}
+      <p class="muted sm">Les opportunités encore ouvertes (Demande, Devis envoyé, Relance, En discussion, Accord en attente d’acompte) sont retirées toutes seules le lendemain de la date de l’événement. Rien n’est effacé ni envoyé au client : on les retrouve dans Opportunités en cours › « 📦 Voir les archivées », et « ↩ Désarchiver » les remet (elles ne sont alors plus jamais archivées toutes seules). Les opportunités réservées, terminées ou refusées ne sont jamais touchées.</p></details>`;
+  }
+  const brancherArchPli = box => box.querySelectorAll('[data-abpli]').forEach(x => x.addEventListener('toggle', () => { ARCH_PLI.ouvert = x.open; }));
   /* numéro du devis bien visible sur les cartes des opportunités (Jean-Luc 2026-12-12 : Barbara le demande pour les bons de
      commande et de livraison) : grande étiquette dorée, la fin du numéro (celle qu'on dit à Barbara) en plus gros */
   const numDevisHtml = v => { const n = String(v.numero || ''), m = /^(.*?)(\d+)$/.exec(n); return `<a class="qs-numdv" href="#/devis/${esc(v.id)}" title="Le numéro à donner à Barbara pour le bon de commande ou de livraison">🧾 Devis n° ${m ? `${esc(m[1])}<b>${esc(m[2])}</b>` : `<b>${esc(n)}</b>`}</a>`; };
@@ -6608,6 +6634,10 @@ function nomPropre(v) {
     const base = all.filter(o => mine(o) && inP(o));
     const sum = (l, f) => l.reduce((a, o) => a + (f(o) || 0), 0);
     const signes = base.filter(o => ['acc', 'ok'].includes(o.cat)), perdus = base.filter(o => o.cat === 'ko');
+    /* taux de signature : les opportunités archivées toutes seules (date passée, jamais signées) restent comptées,
+       sinon le taux monterait tout seul à chaque archivage (Jean-Luc, 2026-12-21) */
+    const baseTaux = [...base, ...archL.filter(o => o.d.archive?.auto === 'date' && mine(o) && inP(o))];
+    const signesTaux = baseTaux.filter(o => ['acc', 'ok'].includes(o.cat)); /* Accord archivé pour date passée : reste compté signé */
     /* pavés du haut avec montant total HT et marge HT (Jean-Luc, 2026-12-18 : « on est là surtout pour gagner de l'argent »),
        un montant par opportunité = celui de la case Montant de sa carte (devis signé > envoyé > plus récent, sinon estimation du site) */
     const oppCh = o => { if (o._ch === undefined) { try { o._ch = o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }); } catch { o._ch = null; } } return o._ch; };
@@ -6618,7 +6648,7 @@ function nomPropre(v) {
     const kpis = [[enCours.length, 'opportunités en cours', kmt(enCours), 'all'], [attente.length, 'en attente de réponse', kmt(attente), 'sent'],
       [aRelancer.length, 'à relancer ou à traiter', kmt(aRelancer), 'rel'],
       [eurosRond(somme(signes).ht) + ' HT', 'chiffre d’affaires signé', `<div class="qk-m qk-mg"><small>Marge${somme(signes).ht > 0 ? `<em class="qk-pc">${pctMarge(somme(signes).marge, somme(signes).ht)}</em>` : ''}</small><strong>${eurosRond(somme(signes).marge)} HT${somme(signes).partiel ? ' *' : ''}</strong></div><div class="qk-x">${signes.length} opportunité${signes.length > 1 ? 's' : ''} signée${signes.length > 1 ? 's' : ''}</div>`, 'sig'],
-      [base.length ? Math.round(signes.length / base.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''} sur <b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''} (toutes, avec ou sans réponse), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
+      [baseTaux.length ? Math.round(signesTaux.length / baseTaux.length * 100) + ' %' : '—', 'taux de signature', `<div class="qk-x"><b>${signesTaux.length}</b> signée${signesTaux.length > 1 ? 's' : ''} sur <b>${baseTaux.length}</b> opportunité${baseTaux.length > 1 ? 's' : ''} (toutes, avec ou sans réponse, archivées pour date passée comprises), dont <b>${base.filter(o => o.cat === 'ok').length}</b> payée${base.filter(o => o.cat === 'ok').length > 1 ? 's' : ''} (acompte reçu).</div>`, 'sig']];
     const inF = (o, k) => !mine(o) || !inP(o) ? false : k === 'all' ? !['ok', 'ko'].includes(o.cat) : k === 'sent' ? ['sent', 'late'].includes(o.cat)
       : k === 'rel' ? !!o.late : k === 'sig' ? ['acc', 'ok'].includes(o.cat) : o.cat === k;
     const VUE_PAVE = { rel: '⚠ À relancer ou à traiter', sig: '💶 Opportunités signées' };
@@ -6638,6 +6668,7 @@ function nomPropre(v) {
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
       <div class="kpis qk qk-ht">${kpis.map(([v, l, plus, f]) => { const on = SV.f === f && f !== 'all'; return `<button type="button" class="qk-b${on ? ' on' : ''}" data-qf="${on ? 'all' : f}" title="${on ? 'Revenir aux opportunités en cours' : 'Voir ces opportunités dans la liste en dessous'}"><b>${esc(v)}</b><span>${esc(l)}</span>${plus || ''}<em class="qk-voir">${on ? '✕ Revenir à la liste' : 'Voir la liste ›'}</em></button>`; }).join('')}</div>
+      ${archBientotHtml(all.filter(mine).map(o => o.d), archL.filter(mine).map(o => o.d))}
       <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${VUE_PAVE[SV.f] ? esc(VUE_PAVE[SV.f]) + ` <b>${cnt(SV.f)}</b>` : SV.f === 'ok' ? 'Opportunités réservées' : voirArch ? '📦 Opportunités archivées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
         : [['all', 'En cours'], ['late', '⚠ À relancer'], ['sent', 'Envoyées'], ['disc', '💬 En discussion'], ['acc', 'Attente d’acompte'], ['draft', 'Devis à envoyer']].map(([k, l]) => `<button type="button" class="qs-chip${SV.f === k ? ' on' : ''}${k === 'late' && cnt('late') ? ' hot' : ''}" data-qf="${k}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')
           + `<span class="qs-sp"></span><button type="button" class="qs-arch ok" data-qf="ok">Voir les opportunités réservées <b>${cnt('ok')}</b>${(cache.alertesP || []).length ? ` <span class="ap-compte" title="Événement dans 20 jours ou moins, pas entièrement payé">⚠ ${cache.alertesP.length} à encaisser</span>` : ''}</button><button type="button" class="qs-arch ko" data-qf="ko">Voir les opportunités refusées <b>${cnt('ko')}</b></button><button type="button" class="qs-arch ar" data-qf="arch" title="Fiches archivées : cachées de la liste, jamais effacées">📦 Voir les archivées <b>${archL.filter(o => mine(o)).length}</b></button>`}</div>
@@ -6786,7 +6817,7 @@ function nomPropre(v) {
     const vRap = devisRappel(o.dv, o.d.id), rap = !!vRap;
     const apR = alerteP(a => (o.main && a.devisId === o.main.id) || a.demandeId === o.d.id);
     return `<article class="qs-card qs-v2${apR ? ' ap-carte' : ''}${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
-      ${rapTag(vRap, c.tel)}${origineTag(o.d)}
+      ${rapTag(vRap, c.tel)}${origineTag(o.d)}${o.d.archive?.auto === 'date' ? `<div class="ab-tag">📅 Archivée automatiquement le ${esc(dateFr(o.d.archive.at, { day: 'numeric', month: 'short' }))} : date de l’événement passée</div>` : ''}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
@@ -6911,6 +6942,7 @@ function nomPropre(v) {
   suivi.after = () => {
     suiviDessin();
     const box = $('#qs');
+    brancherArchPli(box);
     brancherBarreRegles(box, SVR, 'mg_rg_suivi', 'Filtrer les opportunités en cours par règles', () => (cache.opps || []).filter(o => !o.d.archive).map(ficheOpp), suiviDessin);
     box.addEventListener('input', e => { if (e.target.matches('[data-qs]')) { SV.s = e.target.value; const p = e.target.selectionStart; suiviDessin(); const i = $('[data-qs]'); i.focus(); i.setSelectionRange(p, p); } });
     box.addEventListener('change', e => {
