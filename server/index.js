@@ -27,6 +27,7 @@ const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles �
 const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
+const ARCH_DATES = require('./archive-dates');
 const MRL = require('./mail-relance');
 const SIG = require('./signature');
 const STATS = require('./statistiques');
@@ -3729,7 +3730,7 @@ ${texteAppel}`;
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
-    if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; } /* « 📦 Archiver » : changé seulement par son bouton */
+    if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; if (before?.archiveDateNon) data.archiveDateNon = true; } /* « 📦 Archiver » : changé seulement par son bouton */
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
     /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » avec une raison annule aussi le devis signé ;
        « ↺ Réactiver la fiche » le remet comme avant */
@@ -5108,7 +5109,13 @@ ${texteAppel}`;
       if (!d || !(await voitDoc(req, 'demandes', id))) continue;
       if (oui === !!d.archive) continue;
       const suite = { ...d };
-      if (oui) suite.archive = { at: new Date().toISOString(), par: qui }; else delete suite.archive;
+      if (oui) suite.archive = { at: new Date().toISOString(), par: qui };
+      else {
+        delete suite.archive;
+        /* archivée toute seule (date passée) puis remise à la main : plus jamais archivée automatiquement,
+           et si elle venait de « Nouvelles opportunités », elle y retourne (Jean-Luc, 2026-12-21) */
+        if (d.archive?.auto) { suite.archiveDateNon = true; if (/^automatique/.test(d.classeePar || '')) { delete suite.classee; delete suite.classeePar; } }
+      }
       await store.set('demandes/' + id, suite);
       n++;
     }
@@ -9572,9 +9579,22 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     } finally { repriseAnnivEnCours = false; }
   }
   app.locals.renvoyerAnniv1221 = renvoyerAnniv1221;
+  /* « Archiver les opportunités à date passée » (Jean-Luc, 2026-12-21) : server/archive-dates.js ; une ligne au Journal d'activité */
+  async function archiverDatesPassees(now = Date.now()) {
+    const faits = await ARCH_DATES.tour(store, now);
+    if (faits.length) {
+      audit({ name: 'Automatique' }, 'opportunités archivées automatiquement (date de l’événement passée)', 'demandes', faits.length + ' fiche' + (faits.length > 1 ? 's' : '') + ' : ' + faits.slice(0, 30).map(f => `${f.nom || f.ref} (${f.date})`).join(', '));
+      log.log?.(`[archive dates passées] ${faits.length} opportunité(s) archivée(s)`);
+    }
+    return faits;
+  }
+  app.locals.archiverDatesPassees = archiverDatesPassees;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
+    /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */
+    setTimeout(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 40e3).unref();
+    setInterval(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 36e5).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
     setInterval(() => TACHES.tour().catch(e => log.error?.('[rappel tâches]', e)), 6e4).unref();
