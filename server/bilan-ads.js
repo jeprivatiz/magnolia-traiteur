@@ -74,14 +74,14 @@ const ligneJour = x => ({ d: String(x.date || '').slice(0, 10), id: String(x.cam
 function creerCache({ store, windsor, log = console, maintenant = () => Date.now() }) {
   let memo = null, enCours = null;
   async function charger() { if (!memo) memo = await store.get('_adsCache/campagnes'); return memo; }
-  async function rafraichir({ force = false } = {}) {
+  async function rafraichir({ force = false, ageMax = RAFRAICHIR_MS } = {}) {
     if (enCours) return enCours;
     enCours = (async () => {
       const c = await charger(), auj = jourParis(maintenant());
       if (!c || !c.rows || (c.debut || '9') > DEBUT_HISTO) {
         const rows = (await windsor.lire(CHAMPS_JOUR, DEBUT_HISTO, auj)).map(ligneJour).filter(r => estJour(r.d));
         memo = { debut: DEBUT_HISTO, maj: maintenant(), rows };
-      } else if (force || maintenant() - (c.maj || 0) > RAFRAICHIR_MS) {
+      } else if (force || maintenant() - (c.maj || 0) > ageMax) {
         const du = ajJ(auj, -40);
         const neuves = (await windsor.lire(CHAMPS_JOUR, du, auj)).map(ligneJour).filter(r => estJour(r.d));
         memo = { ...c, maj: maintenant(), rows: c.rows.filter(r => r.d < du).concat(neuves) };
@@ -93,8 +93,8 @@ function creerCache({ store, windsor, log = console, maintenant = () => Date.now
     })().finally(() => { enCours = null; });
     return enCours;
   }
-  async function lignes({ force = false } = {}) {
-    try { return (await rafraichir({ force })).rows; }
+  async function lignes({ force = false, ageMax } = {}) {
+    try { return (await rafraichir({ force, ageMax })).rows; }
     catch (e) { const c = await charger(); if (c?.rows?.length && e.code !== 'sans_cle') { log.error?.('[bilan ads] données de la veille gardées :', e.message); return c.rows; } throw e; }
   }
   return { lignes, rafraichir, etat: async () => { const c = await charger(); return c ? { maj: c.maj, n: c.rows?.length || 0, premier: c.rows?.[0]?.d || null } : null; } };
@@ -542,6 +542,19 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
       const toutes = await cache.lignes();
       const r = rapportPeriode(toutes, du, au, { geo: req.query.geo === '0' ? null : await geoSur(du, au) });
       res.json({ ...r, debutHisto: DEBUT_HISTO, cache: await cache.etat() });
+    } catch (e) { erreur(res, e); }
+  }));
+  /* case « Budget AdWords » de Nouvelles opportunités (Jean-Luc, 2026-12-21) : dépense HT de la période choisie.
+     Période qui touche aujourd'hui ou hier : chiffres relus chez Windsor s'ils ont plus d'une heure. */
+  A.get('/google-ads/depense', peut('admin'), wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const auj = jourParis(maintenant());
+    let du = estJour(req.query.du) ? req.query.du : auj, au = estJour(req.query.au) ? req.query.au : auj;
+    if (du > au) [du, au] = [au, du];
+    try {
+      const toutes = await cache.lignes(au >= ajJ(auj, -1) ? { ageMax: 3600e3 } : {});
+      const t = total(entre(toutes, du, au));
+      res.json({ du, au, sp: t.sp, cl: t.cl, maj: (await cache.etat())?.maj || null });
     } catch (e) { erreur(res, e); }
   }));
   A.get('/google-ads/annees', peut('admin'), wrap(async (req, res) => {

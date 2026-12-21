@@ -168,3 +168,26 @@ test('d’une année sur l’autre : même mois et même semaine les années d�
   const vieux = B.comparatifAnnees(rows, 'mois', '2024-02', { hier: '2026-12-13' });
   assert.equal(vieux.periodes.length, 1); assert.equal(vieux.periodes[0].actif, false);
 });
+
+/* case « Budget AdWords » de Nouvelles opportunités (2026-12-21) : dépense HT de la période choisie */
+test('route /google-ads/depense : somme des dépenses de la période', async () => {
+  const docs = new Map(), routesA = {};
+  const store = { get: async k => docs.get(k) || null, set: async (k, v) => { docs.set(k, v); }, list: async () => [] };
+  const A = { get: (p, ...h) => { routesA['GET ' + p] = h[h.length - 1]; }, post: () => {} };
+  const id = f => f;
+  const fetchImpl = fauxWindsor();
+  B.routes({}, A, { store, wrap: id, json: id, sameSite: id, peut: () => id, env: { WINDSOR_API_KEY: 'x' }, log: {}, fetchImpl, maintenant: () => Date.parse('2026-12-21T09:00:00Z') });
+  const appel = async q => { let out, code = 200; const res = { set() {}, status(c) { code = c; return res; }, json(j) { out = j; } }; await routesA['GET /google-ads/depense']({ query: q }, res); return { code, out }; };
+  const { out } = await appel({ du: '2026-12-14', au: '2026-12-20' });
+  /* 7 jours × (60 + 90 + 25 + 70) = 1 715 € */
+  assert.equal(out.sp, 1715);
+  assert.equal(out.cl, 7 * 4 * 30);
+  const j = await appel({ du: '2026-12-20', au: '2026-12-14' });
+  assert.equal(j.out.du, '2026-12-14');
+  /* sans clé Windsor : erreur 409 sans_cle */
+  const routesB = {}; const A2 = { get: (p, ...h) => { routesB[p] = h[h.length - 1]; }, post: () => {} };
+  B.routes({}, A2, { store: { get: async () => null, set: async () => {}, list: async () => [] }, wrap: id, json: id, sameSite: id, peut: () => id, env: {}, log: {}, fetchImpl });
+  let code, body; const res = { set() {}, status(c) { code = c; return res; }, json(x) { body = x; } };
+  await routesB['/google-ads/depense']({ query: {} }, res);
+  assert.equal(code, 409); assert.equal(body.code, 'sans_cle');
+});
