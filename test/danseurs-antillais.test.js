@@ -39,6 +39,10 @@ test('Danseurs antillais : en ligne dans Musique & spectacles, prix d’achat ja
     assert.match(h, /Danseurs et danseuses antillais/);
     assert.match(h, /150 € TTC/);
     assert.match(h, /madras/);
+    /* photos de Jean-Luc en tête de galerie, photos Pexels gardées ensuite */
+    const imgs = [...h.matchAll(/data-gal-item[^>]*|<img src="(\/site\/c\/musique\/[^"]+)"[^>]*data-gal-item/g)].map(m => m[1]).filter(Boolean);
+    assert.deepEqual(imgs.slice(0, 4), D.PHOTOS_JL.map(x => x.src));
+    assert.ok(imgs.includes('/site/c/musique/danseuse-antillaise-madras.webp'));
     assert.doesNotMatch(h, /coutCents|\b72,00 €|\b90,00 €/);
   } finally { srv.close(); }
 });
