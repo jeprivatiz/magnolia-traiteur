@@ -4890,6 +4890,8 @@ ${texteAppel}`;
     }
     return 0;
   };
+  const CASE_LIEU = 'Lieu de réception';
+  const estLieuDemande = x => /\b(lieu|lieux|salle|salles|privatis)/i.test(String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   async function devisConseil(demande, { envies = [], serveurs = 0, pourquoi = [] } = {}) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const e = demande.evenement || {}, ct = demande.contact || {};
@@ -4908,14 +4910,15 @@ ${texteAppel}`;
     };
     if (!ia.actif) return echec(['IA non activée (ANTHROPIC_API_KEY)']);
     if (R.devisAuto === false) return echec(['envoi automatique désactivé dans le back-office']);
-    let articles = [], manquants = [], idees = [];
+    let articles = [], manquants = [], idees = [], remplacements = [], lieuDansReponse = false;
     try {
       const compact = IA.catalogueCompact(c);
       /* RÈGLE Jean-Luc (2026-12-16, D-2026-0055 : « juste un couscous pour 50 » devenu entrées + libanais + pâtisseries + animation
          + pièce montée + boissons) : le devis ne contient QUE ce que le client a demandé ; les autres idées vont dans l'e-mail.
          Les cases cochées d'office par la page et le budget ne font JAMAIS ajouter de prestation. */
       const precochees = new Set(views.enviesDePage(demande.pageOrigine?.chemin || ''));
-      const cochees = envies.filter(x => !precochees.has(x)), parPage = envies.filter(x => precochees.has(x));
+      const enviesIa = envies.filter(x => x !== CASE_LIEU); /* le lieu de réception est choisi plus bas dans nos lieux, pas dans le catalogue */
+      const cochees = enviesIa.filter(x => !precochees.has(x)), parPage = enviesIa.filter(x => precochees.has(x));
       /* le message enregistré commence par « Envies : … » et « Budget : … » (repris à part ci-dessus) : on garde ses vrais mots */
       const sesMots = String(demande.message || '').split('\n').filter(l => !/^(Envies|Budget) : |^🎁 Offre traiteur/.test(l)).join('\n').trim();
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site (contexte seulement).` : '',
@@ -4925,22 +4928,40 @@ ${texteAppel}`;
         demande.budget ? (views.BUDGETS_IA[demande.budget] || `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).`) : '',
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
+        'Le lieu de réception (salle, lieu à privatiser) est géré à part par Magnolia : ne le mets ni dans "articles" ni dans "introuvables".',
         'Devis estimatif : mets SEULEMENT ce que le client demande dans son message, dans ses choix sur le site ou dans les cases qu’il a cochées lui-même (une seule prestation, la plus simple, par case). Si son message nomme un plat (ex. « un couscous »), le devis contient ce plat et RIEN d’autre. Tes autres idées vont dans "suggestions", jamais dans "articles".'].filter(Boolean).join('\n');
-      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: String(demande.message || '').split('\n').filter(l => !/^🎁 Offre traiteur/.test(l)).join('\n') }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ typeEvenement_PAS_un_produit: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: String(demande.message || '').split('\n').filter(l => !/^🎁 Offre traiteur/.test(l)).join('\n') }, texte, compact, T, [], { remplacer: true }), { effort: 'medium', maxTokens: 6000 }));
       const tous = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => +a.prixCents > 0);
       /* garde-fou : une ligne que l'IA ne rattache à aucune demande du client n'entre pas dans le devis, elle devient une idée de l'e-mail */
       /* garde-fou du serveur (server/demande-stricte.js) : seulement ce que le client a vraiment demandé ; le reste devient une idée de l'e-mail */
-      articles = STRICT.garder({ articles: tous, sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
+      lieuDansReponse = IA.introuvables(rep).some(estLieuDemande);
+      manquants = IA.introuvables(rep).filter(x => !estLieuDemande(x));
+      /* prestation la plus proche de ce qu'on n'a pas (Jean-Luc 2026-12-21 : danseurs antillais → DJ) : une par introuvable,
+         gardée même si le garde-fou ne retrouve pas les mots du client dans son nom ; le client est prévenu dans l'e-mail et sur le devis */
+      const nm = x => STRICT.norm(x);
+      const vusR = new Set();
+      remplacements = tous.filter(a => a.remplace && manquants.some(m => nm(m) === nm(a.remplace)) && !vusR.has(nm(a.remplace)) && vusR.add(nm(a.remplace)));
+      articles = STRICT.garder({ articles: tous.filter(a => !remplacements.includes(a)), sesMots, envies, lignes: demande.lignes || [], bySlug: c.bySlug }).gardes;
+      articles.push(...remplacements.filter(a => !articles.some(x => x.slug === a.slug)));
       /* produit « pour N personnes » (plateau pour 2, coffret pour 8 à 10…) : assez pour ses invités, ex. 25 plateaux pour 2 pour 49 invités,
          sauf si le client a écrit lui-même une quantité (Jean-Luc 2026-12-16, plateau de fruits de mer à 95 € pour 49 invités) */
       const nbInv = +e.invites || 0, chiffres = (sesMots.match(/\d+/g) || []).map(Number).filter(n => n !== nbInv);
       if (nbInv && !chiffres.length) articles = articles.map(a => { const n = pourCombien(c.bySlug.get(a.slug)); return n > 1 && a.unite !== 'personne' ? { ...a, qte: Math.max(a.min || 1, Math.ceil(nbInv / n), a.qte) } : a; });
       idees = IA.suggestions({ suggestions: [...(Array.isArray(rep?.suggestions) ? rep.suggestions : []), ...tous.filter(a => !articles.includes(a)).map(a => a.slug)] }, compact.visibles, articles.map(a => a.slug));
-      manquants = IA.introuvables(rep);
     } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
-    /* produit demandé introuvable (Jean-Luc 2026-12-15, Marina TEP : « appareil à raclette ») : pas de devis, l'équipe rappelle le client */
-    if (manquants.length) return echec([`demandé par le client mais introuvable dans notre catalogue : ${manquants.map(x => '« ' + x + ' »').join(', ')}`]);
-    if (!articles.length && !serveurs) return echec(['rien de précis à chiffrer dans la demande']);
+    /* Lieu de réception (Jean-Luc 2026-12-21, R-2026-0131 / R-2026-0132 : demandes Anniversaire restées sans devis parce que
+       « lieu de réception » n'est pas un produit du catalogue) : on choisit nous-mêmes un de NOS lieux (assez grand, même
+       département d'abord, avec un tarif) et il entre dans le devis estimatif ; deux autres lieux sont proposés dans l'e-mail. */
+    const lieuDemande = envies.includes(CASE_LIEU) || lieuDansReponse;
+    const lieuxP = lieuDemande ? BM.lieuxProposes(c.lieux, { invites: e.invites, cp: e.cp }, 6).filter(l => LREMP.prixTtcCents(l)) : [];
+    const lieuDevis = lieuxP[0] || null, autresLieux = lieuxP.slice(1, 3);
+    /* produit demandé introuvable (Jean-Luc 2026-12-15, Marina TEP : « appareil à raclette ») : l'IA ne le remplace jamais par autre chose.
+       Jean-Luc 2026-12-21 : le client reçoit QUAND MÊME son devis avec ce qui a été trouvé ; ce qui manque est cité dans l'e-mail
+       (« nous revenons vers vous ») et dans l'alerte de l'équipe. Rien de trouvé du tout → devis à la main, comme avant. */
+    if (!articles.length && !lieuDevis && (!serveurs || manquants.length)) return echec([
+      ...(manquants.length ? [`demandé par le client mais introuvable dans notre catalogue : ${manquants.map(x => '« ' + x + ' »').join(', ')}`] : []),
+      ...(lieuDemande ? ['lieu de réception demandé : aucun de nos lieux avec un tarif ne convient (' + (+e.invites || '?') + ' invités)'] : []),
+      ...(manquants.length || lieuDemande ? [] : ['rien de précis à chiffrer dans la demande'])]);
     const km = articles.length ? await kmServeur(e.cp, e.ville, R) : 0;
     const f = { type: e.type, date: e.date, invites: e.invites, cp: e.cp, ville: e.ville, serveurs, heures: T.personnel?.minHeures || 4 };
     const calc = await demandeCommandeIa({ f, nom: ct.nom, clientId: demande.clientId, canalIa: demande.canal, articles, km, texte: '', ctx: IA_CTX, c, T, sauver: false });
@@ -4949,6 +4970,11 @@ ${texteAppel}`;
       intro: `Madame, Monsieur, merci pour votre demande. Suite à votre demande, voici un devis estimatif pour votre ${String(e.type || 'événement').toLowerCase()}${+e.invites ? ' de ' + e.invites + ' invités' : ''}, préparé d’après ce que vous nous avez indiqué. Un commercial Magnolia va vous contacter très vite pour l’ajuster avec vous : menu, quantités, personnel, boissons.` });
     const d = await store.get('devis/' + devisId);
     let lignes = d.lignes || [];
+    if (lieuDevis) lignes.push(LREMP.ligneLieu(lieuDevis, LREMP.prixTtcCents(lieuDevis)));
+    /* ce qu'on n'a pas (Jean-Luc 2026-12-21) : expliqué au client sur le devis et dans l'e-mail */
+    const remplacePar = m => remplacements.find(a => STRICT.norm(a.remplace) === STRICT.norm(m));
+    const phraseManquants = manquants.map(m => { const a = remplacePar(m); return `Pour « ${m} », que nous ne proposons pas tel quel${a ? `, nous avons mis à la place « ${a.titre} »` : ''} : nous reviendrons vers vous avec une proposition adaptée.`; }).join(' ');
+    if (manquants.length) lignes.push({ type: 'titre', note: true, designation: phraseManquants });
     if (!articles.length && serveurs) { const h = Math.max(T.personnel?.minHeures || 4, 4); lignes.push({ designation: T.personnel?.label || 'Personnel de service', detail: `${serveurs} pers. × ${h} h`, qte: serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     /* « −10 % sur le traiteur » promis dans l'e-mail du lieu 1001/ABC Salles (Jean-Luc 2026-12-17) : appliqué ligne par ligne
@@ -4969,10 +4995,10 @@ ${texteAppel}`;
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(ct.tel ? ['sms'] : [])], ia: true,
       /* le SEUL e-mail du client (Jean-Luc, 2026-12-16) : il reprend l'essentiel de l'ancien accusé de réception et le met à l'aise :
          une première proposition, retravaillée avec lui, on le rappelle (pas une commande en ligne) */
-      message: `Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. ${offreT ? ` Vos ${offreT.pct} % de réduction sur le traiteur sont déjà appliqués.` : ''} Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
+      message: `Merci d’avoir pensé à Magnolia Traiteur pour votre ${String(e.type || 'réception').toLowerCase()}${e.date ? ' du ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}.\n\nVoici une première proposition, établie à partir de ce que vous nous avez indiqué : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. ${offreT ? ` Vos ${offreT.pct} % de réduction sur le traiteur sont déjà appliqués.` : ''} Ce n’est qu’une base de départ, rien n’est figé : nous allons la retravailler ensemble, selon vos envies, votre budget ou le nombre d’invités.${lieuDevis ? `\n\nPour le lieu de réception, nous vous proposons « ${lieuDevis.nom} »${lieuDevis.ville ? ' (' + lieuDevis.ville + ')' : ''}, présenté en photos sur votre devis.${autresLieux.length ? ` Nous avons aussi d’autres lieux qui pourraient vous plaire :\n${autresLieux.map(l => '- ' + BM.lieuTexte(l, SITE)).join('\n')}` : ''}` : ''}${manquants.length ? '\n\n' + phraseManquants : ''}${idees.length ? `\n\nSi vous le souhaitez, nous pouvons aussi vous proposer : ${idees.join(', ')}. Il suffit de nous le dire.` : ''}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités. Vous pouvez déjà consulter votre devis en ligne.` });
     audit(IA_CTX, 'devis estimatif envoyé (Demander un devis)', 'devis/' + devisId, dv.numero);
-    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], conseil: true, estimatif: true } });
-    await prevenir(`✨ Devis estimatif ${dv.numero} envoyé par l’IA à ${ct.nom} : à rappeler`, `<p>L’IA a préparé le devis estimatif <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé au client, par e-mail${ct.tel ? ' et SMS' : ''}.</p><p><b>${demande.conseil ? 'Le client veut être conseillé : merci' : 'Merci'} de le rappeler</b> pour ajuster son devis.</p><p><a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
+    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], conseil: true, estimatif: true, ...(manquants.length ? { aProposer: manquants } : {}) } });
+    await prevenir(`✨ Devis estimatif ${dv.numero} envoyé par l’IA à ${ct.nom} : à rappeler`, `<p>L’IA a préparé le devis estimatif <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé au client, par e-mail${ct.tel ? ' et SMS' : ''}.</p>${lieuDevis ? `<p>📍 Lieu proposé : <b>${esc(lieuDevis.nom)}</b>${autresLieux.length ? ' (autres idées dans l’e-mail : ' + esc(autresLieux.map(l => l.nom).join(', ')) + ')' : ''}.</p>` : ''}${manquants.length ? `<p>⚠ <b>Pas dans notre catalogue, à proposer au client :</b> ${esc(manquants.join(', '))}.</p>` : ''}<p><b>${demande.conseil ? 'Le client veut être conseillé : merci' : 'Merci'} de le rappeler</b> pour ajuster son devis.</p><p><a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
       `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
     return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
