@@ -90,4 +90,27 @@ async function creerDanseursAntillais(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX_1H, PRIX_30, MIN, MAX, ACHAT, fiche, creerDanseursAntillais };
+/* Photos envoyées par Jean-Luc (2026-12-21, « rajoute ces photos dans la galerie ») : vrais danseurs en madras, placées EN TÊTE
+   de la galerie (plus parlantes que les photos de banque, gardées ensuite). Une fois (_migr/danseursPhotos2) ; les photos
+   ajoutées au back-office entre-temps sont gardées. */
+const PHOTOS_JL = [
+  { src: '/site/c/musique/danseuses-antillaises-madras-duo.webp', alt: 'Deux danseuses antillaises en robes madras à volants' },
+  { src: '/site/c/musique/danseuses-antillaises-musiciens-soiree.webp', alt: 'Danseuses antillaises en madras et leurs musiciens lors d’une soirée' },
+  { src: '/site/c/musique/danseuse-antillaise-madras-jupe.webp', alt: 'Danseuse antillaise qui fait tourner sa jupe en madras' },
+  { src: '/site/c/musique/danseurs-antillais-madras-plein-air.webp', alt: 'Danseurs antillais en madras et chapeaux de paille' },
+];
+async function photosDanseurs2(store) {
+  if (await store.get('_migr/danseursPhotos2')) return false;
+  const p = await store.get('produits/' + SLUG);
+  let fait = false;
+  if (p) {
+    const deja = new Set(PHOTOS_JL.map(x => x.src));
+    const autres = (p.photos || []).filter(x => x && !deja.has(x.src || x));
+    await store.set('produits/' + SLUG, { ...p, photos: [...PHOTOS_JL.map(x => ({ ...x })), ...autres], updatedAt: new Date().toISOString() });
+    fait = true;
+  }
+  await store.set('_migr/danseursPhotos2', { at: new Date().toISOString(), fait });
+  return true;
+}
+
+module.exports = { SLUG, NOM, PRIX_1H, PRIX_30, MIN, MAX, ACHAT, PHOTOS_JL, fiche, creerDanseursAntillais, photosDanseurs2 };
