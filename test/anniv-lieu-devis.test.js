@@ -74,3 +74,9 @@ test('Anniversaire : lieu de réception et demande introuvable n’empêchent pl
     assert.equal(await app.locals.renvoyerAnniv1221(), null, 'une seule fois');
   } finally { srv.close(); }
 });
+
+test('Garde-fou : « un dj » dans le message garde le DJ (Marine Bessol, 2026-12-21)', () => {
+  const S = require('../server/demande-stricte');
+  const bySlug = new Map([['dj-soiree', { slug: 'dj-soiree', rubrique: 'musique-animations', titre: 'DJ pour votre soirée' }], ['buffet-x', { slug: 'buffet-x', rubrique: 'x', titre: 'Buffet' }]]);
+  assert.deepEqual(S.garder({ articles: [{ slug: 'dj-soiree' }, { slug: 'buffet-x' }], sesMots: 'Et bien sûr un dj pour le reste de la soirée', envies: [], bySlug }).gardes.map(a => a.slug), ['dj-soiree']);
+});
