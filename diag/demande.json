@@ -1,0 +1,7 @@
+{
+ "nonce": "mxwxdx2l2fb72ed7",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAlzfjvVTVyFxOuBUwCsi0\nMiixfQ1VHL3SALSSahsOHBV/8/Qa6ciSbB03NmCpGoS0pIcDxoPSAtsPezWhZfzG\nQAkcLsUBVuPcYsNmJfoALGoeBmN4exo0LEkxCql9cBzDhOVdnZA5ghn8MfEdt4rZ\nr6MllpewbnH7ib3KS2BcgxvKV8zTuU4SO7qfo2z6ua3BqTKz1zpzOl0FLivVr3wm\n9mlXU/ltAh42E8casrR38WtZ6Bg4Qx9KaNTe1UodwZ7yWd3BR2P2fSSau9JqVwIn\nkRFwkKJdGNSs2qlg8SJoxo/tDWS7OjZQeg6q6RszLhN8oTLyrQbaFwb29BgHmtuM\nD84k8EfByRKTBthKbVisuTFSpU6cugFkKR0bwjrK+agbuRnDq9Jm/kjC0kQt966Y\n3XgVdoXKDJk+C6d2dpLnpk9MYtNFtnD+EfV6PyFCL992RUNYdjd9U0Kk2YyUPfTn\n+AA6Wj7UBSwPaJIFaSiJVzjhO9eOBy5OGit7ZMXqdwVSt/UX+tdKAFMqoC0+QMUU\nk1V872rDcDTUQvxDOZXetgsJtpc8nSvdiRvuxGDQv9ZzWoTnt5oRD4D+ggJfHmiw\n4mfnYONGpdBKVgtriW201eO+Gi8AgdH/dQCpij+c7ljqzPB9uOaTsyeKGnVS2aQg\nytyPwG5X8hAjsx295aIz3ikCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:demandes?n=400&champs=ref,contact.nom,statut,archive,classee,priseEnCharge.par,evenement.type,evenement.date,totalEstimeCents"
+ ]
+}
