@@ -4774,12 +4774,14 @@ ${texteAppel}`;
     let articles = [], manquants = [];
     if (prestations) {
       const compact = IA.catalogueCompact(c);
-      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, texte,
+        lieu ? `Le lieu « ${lieu.nom} »${rmp ? ` (à la place de « ${rmp.de.nom} »)` : ''} est DÉJÀ sur le devis : ne mets sa location ni dans "articles" ni dans "introuvables". Une autre salle, du matériel ou un service demandés en plus, et absents de la liste, vont bien dans "introuvables".` : ''].filter(Boolean).join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
       /* garde-fou (Jean-Luc 2026-12-16, « on va perdre tous nos clients ») : une ligne que l'IA ne rattache à aucune demande écrite
          du client ne part jamais dans le devis. Seule exception : le devis traiteur complémentaire ABC/1001 Salles (indicatif). */
       if (!indicatif) articles = articles.filter(a => a.demande);
-      manquants = indicatif ? [] : IA.introuvables(rep);
+      /* la location du lieu déjà sur le devis n'est jamais « introuvable » (Jean-Luc 2026-12-22, Péniche Notre-Dame de Paris) */
+      manquants = indicatif ? [] : DSEP.sansLeLieu(IA.introuvables(rep), { acceptes: lieu ? [lieu, lieuDemande] : [], trouver: n => lieuDuMail(c, n) });
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
     /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */

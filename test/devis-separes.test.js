@@ -24,14 +24,35 @@ test('outils : portails concernés, découpage des lignes', () => {
   assert.equal(MS.typeDevis({ lignes: c.lieu, evenement: { lieu: 'Le Loft de Tito' }, separe: 'lieu' }, tr, [{ nom: 'Le Loft de Tito' }]), 'L');
 });
 
+test('le lieu déjà sur le devis n’est jamais « introuvable » ; matériel, 2e salle et autre lieu le restent', () => {
+  const BM = require('../server/boite-mail');
+  const nd = { slug: 'nd', nom: 'La Péniche Notre-Dame de Paris' }, bercy = { slug: 'bercy', nom: 'Péniche Croisière de Bercy' };
+  const champs = { slug: 'champs', nom: 'L’Appartement des Champs-Élysées et sa terrasse', autresNoms: "L'Appart Terrasse des Champs" }, tito = { slug: 'tito', nom: 'Le Loft de Tito' };
+  const trouver = n => BM.trouverLieu([nd, bercy, champs, tito], n);
+  const f = (l, ...acceptes) => DS.sansLeLieu(l, { acceptes, trouver });
+  /* phrases réelles des demandes restées en brouillon */
+  assert.deepEqual(f(['location du lieu (La Péniche de Notre Dame de Paris)'], nd), []);
+  assert.deepEqual(f(['location du lieu (La Péniche Croisière de Bercy)'], bercy), []);
+  assert.deepEqual(f(["location de salle (L'Appart Terrasse des Champs)"], tito, champs), []);
+  assert.deepEqual(f(["mise à disposition d'un espace / salle de séminaire"], tito, champs), []);
+  assert.deepEqual(f(['lieu de réception (château ou salle de réception)'], nd), []);
+  /* toujours signalés */
+  assert.deepEqual(f(['location du lieu (La Péniche Croisière de Bercy)'], nd), ['location du lieu (La Péniche Croisière de Bercy)'], 'un autre de nos lieux');
+  const congres = ['location de la salle de conférence pour 120 personnes', "location de la salle d'exposition pour les stands partenaires", 'micros', 'wifi'];
+  assert.deepEqual(f(congres, bercy), congres.slice(1), 'la 2e salle et le matériel');
+  for (const x of ['location de salle avec sonorisation', 'location de sonorisation pour la salle', 'espace photobooth', 'nappes pour la salle', 'appareil à raclette', "location d'un espace photobooth"]) assert.deepEqual(f([x], nd), [x]);
+  assert.deepEqual(f(['location du lieu']), ['location du lieu'], 'aucun lieu sur le devis');
+});
+
 test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés dans un seul e-mail ; Mariages.net → 1 devis', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ds-'));
   const { createApp } = require('../server/index');
   const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
-  let buf = null, portail = '1001 Salles', email = 'claire@client.test', phrase = 'Faites-moi aussi une proposition pour le traiteur.', lieuLu = 'Loft de Tito';
+  let buf = null, portail = '1001 Salles', email = 'claire@client.test', phrase = 'Faites-moi aussi une proposition pour le traiteur.', lieuLu = 'Loft de Tito', introuvables = ['location du lieu (Le Loft de Tito)'], promptVu = '';
   const iaAsk = async p => {
     if (/Tu tries la boîte mail/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Loft de Tito + cocktail', portail, aRepondre: true, client: { prenom: 'claire', nom: 'dupont', email, tel: '06 11 22 33 44' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 40 }, lieu: lieuLu, prestations: 'Faites-moi aussi une proposition pour le traiteur : un cocktail dînatoire' });
-    return JSON.stringify({ articles: [{ slug: buf.slug, qte: 40, demande: 'buffet' }] });
+    promptVu = p;
+    return JSON.stringify({ articles: [{ slug: buf.slug, qte: 40, demande: 'buffet' }], introuvables });
   };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
@@ -66,6 +87,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     const r = t.ia.devis;
     assert.equal(r.envoye, true, JSON.stringify(r));
     assert.equal(r.separes, true);
+    assert.match(promptVu, /« Le Loft de Tito » est DÉJÀ sur le devis/);
     const d1 = (await call('/api/admin/devis/' + r.devisId)).j, d2 = (await call('/api/admin/devis/' + r.devis2Id)).j;
     assert.deepEqual(d1.lignes.filter(l => l.type !== 'titre').map(l => l.produit), ['lieu-' + tito.slug], 'devis 1 = le lieu seul');
     assert.ok(d2.lignes.some(l => l.produit === buf.slug), 'devis 2 = le traiteur');
@@ -88,6 +110,13 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     assert.doesNotMatch(page2, /dl-lieu/);
     assert.match(page2, /Proposition traiteur/);
     if (process.env.MG_CAPTURE) { fs.writeFileSync(process.env.MG_CAPTURE + '-d1.html', await (await fetch(base + '/devis/' + d1.token)).text()); fs.writeFileSync(process.env.MG_CAPTURE + '-d2.html', page2); fs.writeFileSync(process.env.MG_CAPTURE + '-base.txt', base); }
+
+    /* un vrai manque (matériel) garde toujours les devis en brouillon, sans citer le lieu */
+    introuvables = ['location du lieu (Loft de Tito)', 'appareil à raclette']; email = 'lea@client.test';
+    const tR = await recevoir('a2', cle);
+    assert.equal(tR.ia.devis.envoye, false);
+    assert.deepEqual(tR.ia.devis.raisons, ['demandé par le client mais introuvable dans notre catalogue : « appareil à raclette »']);
+    introuvables = [];
 
     /* autre portail (Mariages.net) : un seul devis lieu + traiteur, comme avant */
     portail = 'Mariages.net'; email = 'paul@client.test';
