@@ -6,6 +6,7 @@
    Le devis du lieu garde la ligne du lieu (et ses suppléments) ; tout le reste (buffets, boissons, personnel, matériel…)
    part dans le devis traiteur. Les deux partent ensemble, dans un seul e-mail (comme « Envoyer les N devis »). */
 const SECTIONS = require('../public/js/devis-sections.js');
+const { pourRecherche } = require('./util');
 
 const PORTAILS_LIEU = new Set(['1001 salles', 'abc salles']);
 /* nom du portail déjà normalisé par nomPortail de boite-mail.js (« 1001 Salles » → « 1001 salles ») */
@@ -59,4 +60,31 @@ function cadeauChampagne(ttcCents) {
     ligne: { designation: `🍾 ${nom} · offert${magnum ? '' : 'e'}`, detail: 'Cadeau de Magnolia Traiteur', qte: 1, unite: 'cadeau', puCents: 0, coutCents: null, tva: 20, cadeau: true } };
 }
 
-module.exports = { cadeauChampagne, SEUIL_MAGNUM_CENTS, portailLieu, traiteurExplicite, couper, aSeparer, titres, PORTAILS_LIEU };
+/* Le lieu demandé n'est pas « introuvable » quand il est déjà sur le devis (Jean-Luc, 2026-12-22, Regis T / Péniche Notre-Dame de Paris).
+   La liste donnée à l'IA ne contient que les PRODUITS, pas les lieux : elle répondait « location du lieu (La Péniche de Notre Dame de Paris) »
+   introuvable, et le devis restait en brouillon à tort.
+   Retire UNE demande qui n'est que la location du lieu. Restent bloquants : un matériel ou un service cité avec (« salle avec micros »),
+   une deuxième salle, un autre de nos lieux. acceptes = le lieu du devis + le lieu demandé s'il est remplacé ; trouver(nom) = un de nos lieux. */
+const net = x => pourRecherche(String(x || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+const QUE_LE_LIEU = /^(la |le |une |un )?(((location|privatisation|reservation|mise a disposition)( (seule|exclusive|complete))?( (de|du|d|des))?( (la|le|l|un|une|votre))? )(lieu|salle|espace|peniche|bateau|loft|appartement|villa|chateau|domaine)|lieu|salle de (reception|seminaire|conference|reunion|mariage))\b/;
+const AUTRE_CHOSE = /\b(avec|plus|ainsi|sono\w*|son|micros?|video\w*|projec\w*|ecrans?|wi ?fi|lumieres?|eclairage|mobilier|tables?|chaises?|vaisselle|nappes?|materiel|equipements?|photobooth|scene|piste|dj|hebergement|chambres?|parking|voiturier|vestiaire|traiteur|cuisine|repas|buffet|cocktail|boissons?|personnel|decoration|deux|2|seconde?|deuxieme)\b/;
+function sansLeLieu(manquants, { acceptes = [], trouver = () => null } = {}) {
+  const ok = new Set(acceptes.filter(Boolean).map(l => l.slug));
+  let retire = false;
+  return (manquants || []).filter(x => {
+    if (retire || !ok.size) return true;
+    let autre = false;
+    /* nom entre parenthèses ou guillemets : le lieu du devis → on l'oublie ; un autre de nos lieux → vraie demande en plus */
+    const reste = net(String(x).replace(/\(([^)]*)\)|«([^»]*)»|"([^"]*)"/g, (tout, a, b, c) => {
+      const l = trouver((a || b || c || '').trim());
+      if (!l) return tout;
+      if (!ok.has(l.slug)) autre = true;
+      return ' ';
+    }));
+    if (autre || !QUE_LE_LIEU.test(reste) || AUTRE_CHOSE.test(reste)) return true;
+    retire = true;
+    return false;
+  });
+}
+
+module.exports = { sansLeLieu, cadeauChampagne, SEUIL_MAGNUM_CENTS, portailLieu, traiteurExplicite, couper, aSeparer, titres, PORTAILS_LIEU };
