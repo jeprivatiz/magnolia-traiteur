@@ -6110,7 +6110,7 @@ function nomPropre(v) {
   };
   const rqBox = (k, note) => { const Q = RQ[k], on = rqActive(k);
     return `<section class="dv-rech dm-rech" data-rk="${k}" aria-label="Rechercher une opportunité">
-      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dmq value="${esc(Q.q)}" placeholder="Rechercher une opportunité : nom, téléphone, e-mail, société, réf., n° de devis, ville, produit…" aria-label="Rechercher une opportunité" autocomplete="off"></label>
+      <label class="dv-rq"><span aria-hidden="true">🔎</span><input type="search" data-dmq value="${esc(Q.q)}" placeholder="Nom, téléphone, e-mail, société, n° de devis, ville…" aria-label="Rechercher une opportunité" autocomplete="off"></label>
       <div class="dv-rc">
         <label><span>Date de l’événement</span><span class="qs-dates">du <input type="date" data-dmf="e1" value="${esc(Q.e1)}" aria-label="Événement à partir du"> au <input type="date" data-dmf="e2" value="${esc(Q.e2)}" aria-label="Événement jusqu’au"></span></label>
         <span class="dv-evr">${evRacHtml(Q.e1, Q.e2, 'data-dmev')}</span>
@@ -6241,7 +6241,8 @@ function nomPropre(v) {
     /* index de recherche : toutes les opportunités, quel que soit l'onglet */
     const ongDe = d => todo.includes(d) ? 'À traiter' : sansDv.includes(d) ? 'Sans devis' : msgs.includes(d) ? 'Message' : d.archive ? 'Archivée' : d.classee || d.archive || d.teamleader || d.supprime ? 'Déjà traitée' : 'Opportunité en cours';
     RQ.dm.items = list0.filter(d => !d.supprime).map(d => { const ds = dv.filter(v => v.demandeId === d.id); return rqItem(d, ds, mainDv(d), ongDe(d)); });
-    const rechBox = rqBox('dm', 'La recherche porte sur toutes les opportunités : nouvelles, en cours (avec leurs devis), messages et déjà traitées.');
+    /* cadre repliable comme dans Opportunités en cours (Jean-Luc, 2026-12-22) */
+    const rechBox = `<section class="box sv-haut dm-haut"><h2>🔎 Rechercher une opportunité</h2>${rqBox('dm', 'La recherche porte sur toutes les opportunités : nouvelles, en cours (avec leurs devis), messages et déjà traitées.')}</section>`;
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
     return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <details class="dm-pli dm-info" data-dmpli="info"${DM_PLI.info ? ' open' : ''}><summary>ℹ️ Fonctionnement et envoi automatique des devis <span class="muted sm">${autoOn ? '✨ activé' : 'désactivé'}</span></summary>

@@ -7065,3 +7065,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .sv-rg { padding-top: 12px; padding-bottom: 12px; }
 .sv-rg .rg-barre { margin: 8px 0 0; }
 .sv-rg-on { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--bo-gold); }
+/* iPhone : cases de date de la recherche lisibles (Safari les écrase quand elles sont vides), case de recherche sans 2e bordure (2026-12-22) */
+.dv-rc .qs-dates input[type=date], .dv-per .qs-dates input[type=date] { min-width: 9.5em; min-height: 40px; -webkit-appearance: none; appearance: none; }
+.dv-rq input[type=search] { border: 0 !important; box-shadow: none !important; background: transparent !important; padding-left: 0; }
+.dm-haut .dv-rech { margin-top: 8px; }
