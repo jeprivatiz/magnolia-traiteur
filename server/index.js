@@ -4399,6 +4399,11 @@ ${texteAppel}`;
   }));
   /* plusieurs devis du même client dans UN seul e-mail (+ un SMS) : bouton « Envoyer les N devis », ou l'IA (devis lieu + devis traiteur
      des portails de lieux, Jean-Luc 2026-12-15). Mode essai de la Boîte mail : vers l'adresse d'essai, sans SMS. */
+  /* texte de l'e-mail « lieu + traiteur, 2 devis » (envoi automatique de la Boîte mail et reprise des brouillons) */
+  function messageDeuxDevis({ rmp, portail, lieu, e, t1, t2, indicatif = false }) {
+    const debut = rmp ? rmp.texte + '\n\n' : '';
+    return `${debut}Merci pour votre demande${portail ? ' reçue par ' + portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. ${indicatif ? `Vous trouverez ci-dessous notre devis pour la location du lieu (${euros(t1)} TTC). Nous y joignons, simplement à titre indicatif, un devis traiteur complémentaire (${euros(t2)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable.` : `Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC).`} Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+  }
   async function envoyerDevisGroupe(liste, { canaux = ['email'], message = '', par = '', signature, ia = false, essaiA = '', ctx = null } = {}) {
     const cl0 = await store.get('clients/' + liste[0].clientId);
     const cl = essaiA ? { ...cl0, email: essaiA, tel: '' } : cl0;
@@ -4869,8 +4874,7 @@ ${texteAppel}`;
     /* les deux devis (lieu + traiteur) dans un seul e-mail + un SMS */
     const envoyerDeux = async () => {
       const t1 = totaux(dv).ttcCents, t2 = totaux(dv2).ttcCents;
-      const debut = rmp ? rmp.texte + '\n\n' : '';
-      const message = `${debut}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. ${indicatif ? `Vous trouverez ci-dessous notre devis pour la location du lieu (${euros(t1)} TTC). Nous y joignons, simplement à titre indicatif, un devis traiteur complémentaire (${euros(t2)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable.` : `Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC).`} Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+      const message = messageDeuxDevis({ rmp, portail: an.portail, lieu, e, t1, t2, indicatif });
       const { liens, ttcCents } = await envoyerDevisGroupe([dv, dv2], { canaux: ['email', ...(cl.tel ? ['sms'] : [])], message, ia: true, essaiA });
       for (const x of [dv, dv2]) audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + x.id, `${x.numero} (lieu + traiteur, envoi groupé)`);
       await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ...deux, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
@@ -9543,6 +9547,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
      - R-2026-0076, R-2026-0077, R-2026-0124 (« Envoie une relance aux 3 autres aujourd'hui ») : devis estimatif avec un mot d'excuse
        quand il y a de quoi chiffrer (0124 : lieu), sinon e-mail d'excuse qui demande ce qu'il souhaite (0076) ; événement déjà passé (0077) :
        excuse seulement. */
+  /* devis lieu + traiteur restés en brouillon à tort (« location du lieu introuvable »), envoi demandé par Jean-Luc le 2026-12-22 */
+  const REFS_LIEU_INTROUVABLE = ['R-2026-0142', 'R-2026-0144', 'R-2026-0145'];
   const REFS_PENICHE_CHAMPS = []; /* références choisies par Jean-Luc */
   const EXCUSE_RETARD = 'Toutes nos excuses pour le délai de notre réponse.';
   let repriseAnnivEnCours = false;
@@ -9639,6 +9645,48 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     } finally { reprisePenicheEnCours = false; }
   }
   app.locals.renvoyerPenicheChamps = renvoyerPenicheChamps;
+  /* Jean-Luc 2026-12-22 (« OUI envoie tous les devis ») : les 2 devis déjà préparés de chaque demande partent tels quels au client, une seule fois ;
+     demande sautée si l'équipe s'en est occupée ou si un devis a changé de statut entre-temps. */
+  let repriseLieuEnCours = false;
+  async function envoyerBrouillonsLieu(refs = REFS_LIEU_INTROUVABLE) {
+    if (repriseLieuEnCours) return null;
+    repriseLieuEnCours = true;
+    try {
+      const fait = (await store.get('_migr/brouillonsLieu1')) || { refs: {} };
+      const reste = refs.filter(r => !fait.refs[r]);
+      if (!reste.length) return null;
+      for (const { id, data: d } of await store.list('demandes')) {
+        if (!reste.includes(d?.ref)) continue;
+        /* noté AVANT l'envoi : un redémarrage au mauvais moment ne peut pas envoyer deux fois */
+        const note = async x => { fait.refs[d.ref] = { at: new Date().toISOString(), ...x }; await store.set('_migr/brouillonsLieu1', fait); };
+        const a = d.devisAuto || {}, c = await cat.get(), cl = await store.get('clients/' + d.clientId);
+        const dv = a.devisId && await store.get('devis/' + a.devisId), dv2 = a.devis2Id && await store.get('devis/' + a.devis2Id);
+        const t = d.ticketId ? await store.get('tickets/' + d.ticketId) : null;
+        const lieuDe = n => (c.lieux || []).find(l => l.slug === n) || null;
+        const lieu = dv && lieuDe(String((dv.lignes || []).find(l => /^lieu-/.test(l.produit || ''))?.produit || '').replace(/^lieu-/, ''));
+        const pourquoi = d.statut !== 'demande' || d.priseEnCharge || d.classee || d.archive || a.envoye ? 'déjà traitée'
+          : !dv || !dv2 || dv.statut !== 'brouillon' || dv2.statut !== 'brouillon' || dv.envoyeLe || dv2.envoyeLe || dv.clientId !== d.clientId || dv2.clientId !== d.clientId ? 'devis changés ou déjà envoyés'
+            : !lieu ? 'lieu absent du devis' : !isEmail(cl?.email) ? 'pas d’e-mail du client'
+              : !t || t.supprime || (t.messages || []).some(m => m.sens === 'sortant') ? 'e-mail déjà traité'
+                : [...controleMarge(dv), ...controleMarge(dv2)].join(' ');
+        if (pourquoi) { await note({ saute: pourquoi }); continue; }
+        await note({ enCours: true });
+        try {
+          const rmp = d.lieuRemplace ? LREMP.remplacement(c.lieux, lieuDe(d.lieuRemplace.deSlug)) : null;
+          const message = messageDeuxDevis({ rmp, portail: d.canal, lieu, e: d.evenement || {}, t1: totaux(dv).ttcCents, t2: totaux(dv2).ttcCents });
+          const { ttcCents } = await envoyerDevisGroupe([dv, dv2], { canaux: ['email', ...(cl.tel ? ['sms'] : [])], message, ia: true });
+          for (const x of [dv, dv2]) audit(IA_CTX, 'devis envoyé (reprise demandée par Jean-Luc)', 'devis/' + x.id, x.numero);
+          const now = new Date().toISOString(), dd = await store.get('demandes/' + id), t2 = await store.get('tickets/' + t.id);
+          await store.set('demandes/' + id, { ...dd, devisAuto: { ...a, essaye: now, envoye: true, numero: dv.numero, ttcCents, raisons: [] } });
+          await store.set('tickets/' + t.id, { ...t2, ia: { ...t2.ia, devis: { ...(t2.ia?.devis || {}), envoye: true, raisons: [], ttcCents, a: cl.email } }, suspens: false, raison: '', statut: BM.statutApresEnvoi({ envoye: true }), updatedAt: now,
+            messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte: `✨ Devis ${dv.numero} (lieu) et ${dv2.numero} (traiteur) envoyés au client ${cl.email}${cl.tel ? ' (e-mail + SMS)' : ''}, à la demande de Jean-Luc. ${BM.CLOTURE_AUTO}` }] });
+          await note({ envoye: true, numeros: [dv.numero, dv2.numero] });
+        } catch (e) { await note({ envoye: false, erreur: e.message }); log.error?.('[reprise brouillons lieu]', d.ref, e); }
+      }
+      return fait.refs;
+    } finally { repriseLieuEnCours = false; }
+  }
+  app.locals.envoyerBrouillonsLieu = envoyerBrouillonsLieu;
   /* « Archiver les opportunités à date passée » (Jean-Luc, 2026-12-21) : server/archive-dates.js ; une ligne au Journal d'activité */
   async function archiverDatesPassees(now = Date.now()) {
     const faits = await ARCH_DATES.tour(store, now);
@@ -9650,6 +9698,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   }
   app.locals.archiverDatesPassees = archiverDatesPassees;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
+    setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
