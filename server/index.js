@@ -9687,6 +9687,51 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     } finally { repriseLieuEnCours = false; }
   }
   app.locals.envoyerBrouillonsLieu = envoyerBrouillonsLieu;
+  /* Jean-Luc 2026-12-22 : la Péniche Croisière de Bercy (300 personnes) est trop grande pour les 45 invités de Françoise Cosres → 2e devis,
+     sur la même demande, pour la péniche de Nicolas. Le 1er devis reste en place. Réutilisable : ajouter { réf. de la demande : slug du lieu }. */
+  const AUTRES_LIEUX = { 'R-2026-0170': 'la-peniche-de-nicolas' };
+  let autreLieuEnCours = false;
+  async function envoyerAutreLieu(voulus = AUTRES_LIEUX) {
+    if (autreLieuEnCours) return null;
+    autreLieuEnCours = true;
+    try {
+      const fait = (await store.get('_migr/autreLieu1')) || { refs: {} };
+      const reste = Object.keys(voulus).filter(r => !fait.refs[r]);
+      if (!reste.length) return null;
+      const c = await cat.get(), devis = (await store.list('devis')).map(x => x.data);
+      for (const { id, data: d } of await store.list('demandes')) {
+        if (!reste.includes(d?.ref)) continue;
+        /* noté AVANT l'envoi : un redémarrage au mauvais moment ne peut pas envoyer deux fois */
+        const note = async x => { fait.refs[d.ref] = { at: new Date().toISOString(), ...x }; await store.set('_migr/autreLieu1', fait); };
+        const lieu = (c.lieux || []).find(l => l.slug === voulus[d.ref] && l.statut !== 'masque'), prix = lieu && LREMP.prixTtcCents(lieu);
+        const e = d.evenement || {}, cl = await store.get('clients/' + d.clientId), siens = devis.filter(v => v?.demandeId === d.id);
+        const pourquoi = d.classee || d.archive ? 'demande classée ou archivée'
+          : siens.some(v => v.statut === 'accepte') ? 'un devis est déjà signé'
+            : siens.some(v => (v.lignes || []).some(l => l.produit === 'lieu-' + voulus[d.ref])) ? 'devis de ce lieu déjà fait'
+              : !lieu ? 'lieu introuvable' : !prix ? 'lieu sans tarif' : +lieu.capacite > 0 && +e.invites > +lieu.capacite ? 'trop d’invités pour ce lieu'
+                : !isEmail(cl?.email) ? 'pas d’e-mail du client' : '';
+        if (pourquoi) { await note({ saute: pourquoi }); continue; }
+        await note({ enCours: true });
+        try {
+          const now = new Date().toISOString(), type = String(e.type || 'événement').toLowerCase();
+          const grand = (c.lieux || []).find(l => l.nom === d.lieuDemande);
+          const devisId = await devisDepuisDemande({ ...d, id: d.id || id, lignes: [], livraison: null }, IA_CTX, { commercial: d.commercial || null, auto: true, iaDraft: true, canal: d.canal, ...(d.ticketId ? { ticketId: d.ticketId } : {}),
+            intro: `Madame, Monsieur, en complément de notre premier devis, voici notre proposition pour votre ${type} à « ${lieu.nom} », un lieu mieux adapté au nombre de vos invités.` });
+          const v = await store.get('devis/' + devisId), offre = OTS.poser({ lieu, dateEvt: e.date, now });
+          const dv = { ...v, lignes: [LREMP.ligneLieu(lieu, prix)], evenement: { ...v.evenement, lieu: lieu.nom, adresse: '', cp: '', ville: lieu.ville || '' }, ...(offre ? { offreTraiteur: offre } : {}), updatedAt: now };
+          await store.set('devis/' + devisId, dv);
+          const marge = controleMarge(dv);
+          if (marge.length) { await note({ envoye: false, numero: dv.numero, raisons: marge }); continue; }
+          const message = `Vous nous avez demandé un devis pour « ${d.lieuDemande || 'un de nos lieux'} »${e.date ? ' le ' + dateFr(e.date) : ''}. ${grand?.capacite ? `Ce lieu accueille jusqu’à ${grand.capacite} personnes : il nous paraît trop grand` : 'Ce lieu nous paraît trop grand'} pour vos ${e.invites} invités.\n\nNous vous proposons donc un lieu plus intime, qui vous conviendra mieux : « ${lieu.nom} »${lieu.ville ? ', à ' + lieu.ville : ''}${lieu.capacite ? ` (jusqu’à ${lieu.capacite} personnes)` : ''}, au tarif de ${euros(prix)} TTC. Vous trouverez le devis ci-dessous.\n\nNotre premier devis reste bien sûr à votre disposition. N’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
+          const { ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], message, ia: true });
+          audit(IA_CTX, 'devis d’un autre lieu envoyé (demande de Jean-Luc)', 'devis/' + devisId, dv.numero);
+          await note({ envoye: true, numero: dv.numero, ttcCents, sms: !!cl.tel });
+        } catch (err) { await note({ envoye: false, erreur: err.message }); log.error?.('[devis autre lieu]', d.ref, err); }
+      }
+      return fait.refs;
+    } finally { autreLieuEnCours = false; }
+  }
+  app.locals.envoyerAutreLieu = envoyerAutreLieu;
   /* « Archiver les opportunités à date passée » (Jean-Luc, 2026-12-21) : server/archive-dates.js ; une ligne au Journal d'activité */
   async function archiverDatesPassees(now = Date.now()) {
     const faits = await ARCH_DATES.tour(store, now);
@@ -9699,6 +9744,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.locals.archiverDatesPassees = archiverDatesPassees;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
+    setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
