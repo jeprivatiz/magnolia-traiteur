@@ -48,6 +48,7 @@ function nbRelances(d, dem) {
 /* raison de ne pas relancer (texte) ou null si la relance peut partir ; `etape` = index du modèle à envoyer */
 function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
   if (!d || d.statut !== 'envoye') return { raison: 'devis pas à l’état « envoyé »' };
+  if (d.complementaire) return { raison: 'péniche en complément : la relance part sur le devis demandé' };
   if (!vraiEnvoi(d)) return { raison: 'jamais envoyé au vrai client' };
   if (dem && (dem.archive || !OUVERTES.has(dem.statut))) return { raison: 'opportunité fermée ou en cours de discussion' };
   if (SR.devisSansRelance(d, bySlug, now)) return { raison: 'plateaux repas' };

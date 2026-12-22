@@ -33,7 +33,7 @@ function lieuxChoisis(d, devisDem = [], lieux = [], trouver = null) {
   if (d.petitBudget?.lieu) noms.push(d.petitBudget.lieu);
   /* anciennes demandes reçues par e-mail (avant le champ lieuDemande) : le devis de l'IA porte le lieu demandé dans « lieu de l'événement » */
   if (!noms.length && !d.lieuRemplace) {
-    for (const v of devisDem) if (v.ticketId && !v.premierPrix && v.separe !== 'traiteur' && v.evenement?.lieu) { noms.push(v.evenement.lieu); break; }
+    for (const v of devisDem) if (v.ticketId && !v.premierPrix && !v.complementaire && v.separe !== 'traiteur' && v.evenement?.lieu) { noms.push(v.evenement.lieu); break; }
   }
   return sansDoublons(noms.map(n => nomPropreLieu(n, lieux, trouver)).filter(Boolean));
 }

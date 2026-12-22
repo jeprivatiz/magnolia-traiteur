@@ -37,7 +37,7 @@ function etatTicket(t, { devis = [], client = null, demande = null } = {}) {
   const pb = !!r.petitBudget;
   if (r.envoye && r.essai) {
     const ok = !!(dv.length || pb) && !!client?.email;
-    return { ...base, cas: 'essai', texte: `${pb ? 'E-mail « petit budget »' : dv.length > 1 ? 'Les 2 devis sont partis' : 'Le devis est parti'} en mode essai à ${r.essai}, pas au client.`,
+    return { ...base, cas: 'essai', texte: `${pb ? 'E-mail « petit budget »' : dv.length > 1 ? `Les ${dv.length} devis sont partis` : 'Le devis est parti'} en mode essai à ${r.essai}, pas au client.`,
       raisons: [], envoyable: ok, petitBudget: pb, devis: dv, ...(client?.email ? {} : { manque: 'pas d’e-mail du client' }) };
   }
   /* adresse du client retrouvée depuis (Jean-Luc 2026-12-17) : la raison « pas d'e-mail » ne bloque plus */
@@ -46,7 +46,7 @@ function etatTicket(t, { devis = [], client = null, demande = null } = {}) {
   const vraies = raisons.filter(x => !INTERRUPTEUR.test(x));
   if (!dv.length && !pb) return { ...base, cas: 'aucun', texte: 'Aucun devis préparé.', raisons, envoyable: false, refaire: false, devis: [] };
   const ok = !vraies.length && !!client?.email;
-  return { ...base, cas: 'bloque', texte: vraies.length ? `${dv.length > 1 ? '2 devis préparés' : pb ? 'E-mail « petit budget » préparé' : 'Devis préparé'}, pas envoyé : il faut d’abord le compléter.` : `${dv.length > 1 ? '2 devis prêts' : pb ? 'E-mail « petit budget » prêt' : 'Devis prêt'}, pas envoyé (${raisons.join(' ; ') || 'envoi automatique arrêté'}).`,
+  return { ...base, cas: 'bloque', texte: vraies.length ? `${dv.length > 1 ? `${dv.length} devis préparés` : pb ? 'E-mail « petit budget » préparé' : 'Devis préparé'}, pas envoyé : il faut d’abord le compléter.` : `${dv.length > 1 ? `${dv.length} devis prêts` : pb ? 'E-mail « petit budget » prêt' : 'Devis prêt'}, pas envoyé (${raisons.join(' ; ') || 'envoi automatique arrêté'}).`,
     raisons, envoyable: ok, petitBudget: pb, devis: dv, ...(client?.email ? {} : { manque: 'pas d’e-mail du client' }) };
 }
 
