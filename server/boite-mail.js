@@ -462,7 +462,7 @@ function routes(app, A, deps) {
     if (!t) {
       t = { id: 't_' + rid(8), numero: await numero(), createdAt: now, statut: 'nouveau', sujet, de, boite, responsable: '', categorie: '', portail: portailDe({ de, sujet, texte }), messages: [], taches: [], nonLu: true, enCours: true };
     } else {
-      t = { ...t, nonLu: true, enCours: true, archive: false, ...(t.statut === 'cloture' || t.statut === 'attente' ? { statut: 'en_cours' } : {}) };
+      t = { ...t, nonLu: true, enCours: true, archive: false, classeMain: '', ...(t.statut === 'cloture' || t.statut === 'attente' ? { statut: 'en_cours' } : {}) };
     }
     t.messages = [...(t.messages || []), msg];
     await ecrireT(t);
@@ -861,16 +861,18 @@ function routes(app, A, deps) {
     fs.createReadStream(f).pipe(res);
   }));
 
+  /* `classeMain` = clôturé, archivé ou mis en indésirable par quelqu'un de l'équipe (pas par le rangement automatique) :
+     l'e-mail quitte aussi le cadre « 📭 Demandes de devis dont le client n'a rien reçu » (Jean-Luc 2026-12-22) */
   /* actions sur un ou plusieurs tickets : statut, responsable, archiver, indésirable, lu / non lu, client, supprimer, relancer l'IA */
   async function agir(t, quoi, v, ctx) {
     const par = ctx.name || 'équipe', now = new Date().toISOString();
     const trace = texte => ({ id: rid(6), at: now, sens: 'systeme', texte, par });
     switch (quoi) {
-      case 'statut': if (!STATUTS[v]) throw Object.assign(new Error('Statut inconnu.'), { status: 400 }); return { ...t, statut: v, ...(v === 'cloture' ? { suspens: false } : {}), messages: [...t.messages, trace(`${par} : statut « ${STATUTS[v]} »`)] };
+      case 'statut': if (!STATUTS[v]) throw Object.assign(new Error('Statut inconnu.'), { status: 400 }); return { ...t, statut: v, classeMain: v === 'cloture' ? now : '', ...(v === 'cloture' ? { suspens: false } : {}), messages: [...t.messages, trace(`${par} : statut « ${STATUTS[v]} »`)] };
       case 'responsable': return { ...t, responsable: str(v, 80), ...(str(v, 80) && t.statut === 'nouveau' ? { statut: 'en_cours' } : {}), messages: [...t.messages, trace(str(v, 80) ? `${par} a confié ce ticket à ${str(v, 80)}` : `${par} a retiré le responsable`)] };
-      case 'archiver': return { ...t, archive: true, suspens: false, messages: [...t.messages, trace(`${par} a archivé ce ticket`)] };
-      case 'desarchiver': return { ...t, archive: false, messages: [...t.messages, trace(`${par} a sorti ce ticket des archives`)] };
-      case 'spam': return { ...t, categorie: 'spam', archive: true, suspens: false, statut: 'cloture', messages: [...t.messages, trace(`${par} a classé ce ticket en indésirable`)] };
+      case 'archiver': return { ...t, archive: true, classeMain: now, suspens: false, messages: [...t.messages, trace(`${par} a archivé ce ticket`)] };
+      case 'desarchiver': return { ...t, archive: false, classeMain: '', messages: [...t.messages, trace(`${par} a sorti ce ticket des archives`)] };
+      case 'spam': return { ...t, categorie: 'spam', archive: true, classeMain: now, suspens: false, statut: 'cloture', messages: [...t.messages, trace(`${par} a classé ce ticket en indésirable`)] };
       case 'categorie': if (!CATEGORIES[v]) throw Object.assign(new Error('Catégorie inconnue.'), { status: 400 }); return { ...t, categorie: v, messages: [...t.messages, trace(`${par} : classé « ${CATEGORIES[v]} »`)] };
       case 'lu': return { ...t, nonLu: false };
       case 'nonlu': return { ...t, nonLu: true };
