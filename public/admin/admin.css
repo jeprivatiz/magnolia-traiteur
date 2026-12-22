@@ -7069,3 +7069,15 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .dv-rc .qs-dates input[type=date], .dv-per .qs-dates input[type=date] { min-width: 9.5em; min-height: 40px; -webkit-appearance: none; appearance: none; }
 .dv-rq input[type=search] { border: 0 !important; box-shadow: none !important; background: transparent !important; padding-left: 0; }
 .dm-haut .dv-rech { margin-top: 8px; }
+/* 📭 Demandes sans devis : cases à cocher par e-mail, par jour, et barre d'actions groupées (Jean-Luc 2026-12-22) */
+.bx-nr .bx-nr-ck, .bx-nr .bx-nr-j, .bx-nr .bx-nr-tout { display: inline-flex; align-items: center; gap: 9px; margin: 0; cursor: pointer; font-weight: inherit; }
+.bx-nr .bx-nr-ck { margin: -8px -4px -8px -8px; padding: 8px; }
+.bx-nr .bx-nr-ck input, .bx-nr .bx-nr-j input, .bx-nr .bx-nr-tout input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--bo-green); cursor: pointer; }
+.bx-nr .bx-nr-tout { min-height: 42px; font-weight: 600; }
+.bx-nr .sp-jour .bx-nr-j { font-size: 1rem; color: inherit; min-height: 32px; }
+.bx-nr .bx-nr-l > .bx-nr-c.on { outline: 2px solid var(--or); outline-offset: 1px; }
+.bx-nr-nl { font-size: .8rem; font-weight: 700; color: var(--bleu); white-space: nowrap; }
+.bx-nr .bx-nr-lot { position: sticky; bottom: 12px; z-index: 5; margin: 12px 0 0; background: #fbf6e9; color: #14221b; border: 1px solid var(--or); box-shadow: 0 8px 24px -8px rgba(20, 34, 27, .4); }
+.bx-nr .bx-nr-lot[hidden] { display: none; }
+/* téléphone : une seule ligne qui défile au doigt, au-dessus de la bulle de Barbara */
+@media (max-width: 860px) { .bx-nr .bx-nr-lot { bottom: 88px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; } .bx-nr .bx-nr-lot > * { flex: none; } .bx-nr .bx-nr-lot .bx-tl { order: 9; } }

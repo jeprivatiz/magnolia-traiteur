@@ -66,3 +66,38 @@ test('Boîte mail : devis ABC Salles préparé (réponse auto coupée) → list�
     assert.equal((await call(`/api/admin/boite-non-recus/${L[0].ticketId}/envoyer`, { method: 'POST', body: {} })).status, 409, 'pas deux fois');
   } finally { srv.close(); }
 });
+
+test('rangé à la main (clôturé, archivé, indésirable) → quitte la liste ; rangement automatique ou « non lu » → y reste (Jean-Luc 2026-12-22)', async () => {
+  const essai = { id: 'e', portail: 'ABC salles', statut: 'cloture', ia: { devis: { envoye: true, essai: 'x@y.z', devisId: 'd1' } }, messages: [] };
+  const ctx = { devis: [{ id: 'd1', envois: [{ essai: 'x@y.z' }] }], client: { nom: 'C', email: 'c@c.test' } };
+  assert.ok(DNR.etatTicket({ ...essai, archive: true, archiveAuto: '2026-12-17' }, ctx), 'archivé tout seul : le client attend toujours');
+  assert.equal(DNR.etatTicket({ ...essai, classeMain: '2026-12-22' }, ctx), null);
+  assert.equal(DNR.etatTicket({ ...essai, archive: true }, ctx), null, 'archivé à la main avant cette version');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-dnr2-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, body) => {
+    const r = await fetch(base + u, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return r.json();
+  };
+  try {
+    await call('/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    const now = new Date().toISOString();
+    for (const id of ['a', 'b', 'c', 'd', 'e']) await app.locals.store.set('tickets/' + id, { id, numero: id, createdAt: now, updatedAt: now, statut: 'nouveau', sujet: 'Vous avez 5 demande(s)', de: { email: 'noreply@1001salles.com' }, portail: '1001 salles', categorie: 'autre', ia: {}, messages: [], taches: [], ...(id === 'e' ? { archive: true, archiveAuto: now } : {}) });
+    const ids = async () => (await call('/api/admin/boite-non-recus')).liste.map(x => x.ticketId).sort().join('');
+    assert.equal(await ids(), 'abcde');
+    assert.equal((await call('/api/admin/boite/lot', { ids: ['a', 'e'], quoi: 'archiver' })).n, 2);
+    assert.equal(await ids(), 'bcd');
+    await call('/api/admin/boite/lot', { ids: ['b'], quoi: 'statut', valeur: 'cloture' });
+    await call('/api/admin/boite/lot', { ids: ['c'], quoi: 'spam' });
+    await call('/api/admin/boite/lot', { ids: ['d'], quoi: 'nonlu' });
+    const L = (await call('/api/admin/boite-non-recus')).liste;
+    assert.equal(L.length, 1); assert.equal(L[0].nonLu, true);
+    await call('/api/admin/boite/lot', { ids: ['a'], quoi: 'desarchiver' });
+    assert.equal(await ids(), 'ad', 'sorti des archives : revient');
+  } finally { srv.close(); }
+});

@@ -18,8 +18,11 @@ const signe = d => !!d && (['accepte', 'signe'].includes(d.statut) || !!d.signat
 /* t : ticket ; devis : devis liés à sa demande (lieu, traiteur, premiers prix) ; client : fiche du client */
 function etatTicket(t, { devis = [], client = null, demande = null } = {}) {
   if (!t || t.supprime || t.teamleader) return null;
+  /* rangé à la main par l'équipe (clôturé, archivé, indésirable) : plus rien à faire ici (Jean-Luc 2026-12-22).
+     Le rangement automatique (`archiveAuto`, e-mail relié à une opportunité) ne compte pas : le client attend toujours son devis. */
+  if (t.classeMain || t.archive && !t.archiveAuto) return null;
   const r = t.ia?.devis;
-  const base = { ticketId: t.id, numero: t.numero, at: t.createdAt, sujet: t.sujet || '', portail: t.portail || t.ia?.analyse?.portail || '',
+  const base = { ticketId: t.id, numero: t.numero, at: t.createdAt, sujet: t.sujet || '', nonLu: !!t.nonLu, portail: t.portail || t.ia?.analyse?.portail || '',
     client: client?.nom || t.clientNom || r?.clientNom || '', email: client?.email || '', tel: client?.tel || '', demandeId: r?.demandeId || t.demandeId || '' };
   /* l'équipe a déjà répondu dans le fil, ou a clôturé l'e-mail : c'est traité */
   if ((t.messages || []).some(m => m.sens === 'sortant') || t.statut === 'cloture' && !(r?.envoye && r?.essai)) return null;
