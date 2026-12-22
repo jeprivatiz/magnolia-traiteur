@@ -118,6 +118,21 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     assert.deepEqual(tR.ia.devis.raisons, ['demandé par le client mais introuvable dans notre catalogue : « appareil à raclette »']);
     introuvables = [];
 
+    /* reprise des brouillons bloqués à tort (Jean-Luc 2026-12-22) : les 2 devis tels quels, un e-mail au vrai client, jamais deux fois */
+    const S = app.locals.store, dR = await S.get('demandes/' + tR.ia.devis.demandeId);
+    const auClient = async () => (await S.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email' && (o.payload.to || []).some(x => x.email === 'lea@client.test'));
+    assert.equal(await app.locals.envoyerBrouillonsLieu([]), null);
+    assert.equal((await auClient()).length, 0);
+    const rep = await app.locals.envoyerBrouillonsLieu([dR.ref]);
+    assert.equal(rep[dR.ref].envoye, true, JSON.stringify(rep));
+    const mR = await auClient(); assert.equal(mR.length, 1); assert.match(mR[0].payload.subject, /^Vos 2 devis/); assert.match(mR[0].payload.htmlContent, /deux devis : la location du lieu/);
+    for (const k of ['devisId', 'devis2Id']) assert.equal((await S.get('devis/' + tR.ia.devis[k])).statut, 'envoye');
+    assert.equal((await S.get('demandes/' + dR.id)).devisAuto.envoye, true); assert.equal((await S.get('tickets/' + tR.id)).suspens, false);
+    assert.equal(await app.locals.envoyerBrouillonsLieu([dR.ref]), null, 'jamais deux fois');
+    /* déjà envoyé (équipe ou IA) : sauté */
+    const d1ref = (await S.get('demandes/' + d1.demandeId)).ref, nbR = (await S.list('_outbox')).length;
+    assert.ok((await app.locals.envoyerBrouillonsLieu([d1ref]))[d1ref].saute); assert.equal((await S.list('_outbox')).length, nbR);
+
     /* autre portail (Mariages.net) : un seul devis lieu + traiteur, comme avant */
     portail = 'Mariages.net'; email = 'paul@client.test';
     const t2 = await recevoir('b2', cle);
