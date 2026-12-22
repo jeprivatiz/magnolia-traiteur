@@ -146,6 +146,11 @@ function trouverLieu(lieux, nom) {
   const L = (lieux || []).filter(l => l.statut !== 'masque');
   return L.find(l => nomsLieu(l).includes(q)) || L.find(l => nomsLieu(l).some(m => (m.length >= 5 && q.includes(m)) || (q.length >= 5 && m.includes(q)))) || null;
 }
+/* lieu cité dans un texte libre (message du formulaire du site) : nom entier du lieu, ou l'un de ses « autres noms » */
+function lieuNomme(lieux, texte) {
+  const t = ' ' + normL(texte) + ' ';
+  return (lieux || []).find(l => nomsLieu(l).some(m => m.includes(' ') && t.includes(' ' + m + ' '))) || null;
+}
 /* nos lieux à proposer quand le lieu demandé sur un portail n'est pas chez nous (comme Romain dans Teamleader, Jean-Luc 2026-12-09) :
    lieux visibles assez grands, ceux du même département d'abord, puis ceux qui ont un tarif */
 function lieuxProposes(lieux, { invites = 0, cp = '', departement = '' } = {}, n = 4) {
@@ -972,4 +977,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };

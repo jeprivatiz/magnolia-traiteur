@@ -99,4 +99,30 @@ async function migrerBoreas(store) {
   return { fait: ok };
 }
 
-module.exports = { migrerBoreas, TEXTE_BOREAS, migrer2, remplacement, message, trace, prixTtcCents, prixHtCents, achatTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
+/* La Petite Péniche en Bas des Champs (nom de l'annonce 1001 Salles) → péniche de Nicolas (Jean-Luc, 2026-12-22) : « leur dire que la péniche
+   a été déplacée et maintenant elle se trouve à Boulogne, et envoyer la petite péniche de Nicolas à la place, systématiquement ».
+   Elle n'a pas de fiche chez nous : on en crée une MASQUÉE (jamais sur le site), qui sert seulement à reconnaître son nom. Une fois. */
+const SLUG_CHAMPS = 'petite-peniche-en-bas-des-champs';
+const TEXTE_CHAMPS = 'Merci pour votre demande concernant la Petite Péniche en Bas des Champs. Nous vous informons que cette péniche a été déplacée : elle se trouve maintenant à Boulogne. Pour répondre au mieux à votre demande, nous vous proposons à la place la petite péniche de Nicolas, « Le Loft flottant de Nicolas », amarrée à Boulogne-Billancourt, et nous vous joignons son devis.';
+async function migrerPenicheChamps(store) {
+  if (await store.get('_migr/lieuPenicheChamps1')) return { fait: false };
+  const tous = await store.list('lieux');
+  const nicolas = tous.find(x => x.data?.slug === 'la-peniche-de-nicolas') || tous.find(x => /(peniche|loft flottant) de nicolas/.test(sansAccent(x.data?.nom)));
+  const deja = tous.find(x => x.data?.slug === SLUG_CHAMPS || /peniche.*bas des champs/.test(sansAccent(x.data?.nom)));
+  if (nicolas && !deja?.data.remplacePar) {
+    const regle = { remplacePar: nicolas.data.slug || nicolas.id, texteRemplacement: deja?.data.texteRemplacement || TEXTE_CHAMPS };
+    await store.set('lieux/' + (deja?.id || SLUG_CHAMPS), deja ? { ...deja.data, ...regle } : {
+      slug: SLUG_CHAMPS, nom: 'La Petite Péniche en Bas des Champs', statut: 'masque', maison: false, ordre: 999, type: 'Péniche à quai',
+      description: '', adresse: '', ville: 'Boulogne-Billancourt', departement: '92', capacite: null, equipements: [], evenements: [], photos: [], avis: [], prixTexte: 'Sur devis',
+      autresNoms: 'Petite péniche des Champs\nPéniche des Champs-Élysées\nPéniche en bas des Champs-Élysées', ...regle });
+  }
+  /* la fiche de Nicolas disait « Paris » alors que son adresse est à Boulogne : l'e-mail se contredisait */
+  if (nicolas && /^paris$/i.test(String(nicolas.data.ville || '').trim()) && /boulogne/i.test(nicolas.data.adresse || '')) await store.set('lieux/' + nicolas.id, { ...nicolas.data, ville: 'Boulogne-Billancourt' });
+  await store.set('_migr/lieuPenicheChamps1', { at: new Date().toISOString(), par: nicolas?.data?.slug || '' });
+  return { fait: !!nicolas };
+}
+
+/* seulement l'explication (« la péniche a été déplacée… »), sans la phrase qui annonce le devis : e-mail « petit budget » */
+const annonce = r => { const L = String(r?.texte || '').split(/(?<=[.!?])\s+/), k = L.findIndex(p => /devis/i.test(p)); return (k < 0 ? L : L.slice(0, k)).join(' '); };
+
+module.exports = { migrerPenicheChamps, SLUG_CHAMPS, annonce, migrerBoreas, TEXTE_BOREAS, migrer2, remplacement, message, trace, prixTtcCents, prixHtCents, achatTtcCents, ligneLieu, nomCourt, texteDefaut, TEXTE_TITO, migrer };
