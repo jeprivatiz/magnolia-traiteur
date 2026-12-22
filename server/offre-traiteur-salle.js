@@ -28,7 +28,7 @@ const DEPART_ANCIENS = '2026-12-18T00:00:00.000Z';
 function duDevis(c, d, now = new Date()) {
   if (!d || d.offreTraiteur?.applique) return null;
   if (d.offreTraiteur) return valide(d.offreTraiteur, now) ? d.offreTraiteur : null;
-  if (d.statut === 'accepte' || d.statut === 'refuse' || d.statut === 'brouillon' || d.separe === 'traiteur' || d.devisTraiteur || / · à titre indicatif$/.test(d.titre || '')) return null;
+  if (d.complementaire || d.statut === 'accepte' || d.statut === 'refuse' || d.statut === 'brouillon' || d.separe === 'traiteur' || d.devisTraiteur || / · à titre indicatif$/.test(d.titre || '')) return null;
   if (!PORTAILS.includes(String(d.canal || '').trim().toLowerCase().replace(/\s+/g, ' '))) return null;
   const ln = (d.lignes || []).find(l => /^lieu-/.test(l.produit || '')), lieu = ln && (c?.lieux || []).find(x => 'lieu-' + x.slug === ln.produit);
   if (!ln) return null;

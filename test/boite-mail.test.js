@@ -61,7 +61,8 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
   try {
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const c = await app.locals.catalogue.get();
-    lieu = c.lieux.find(l => l.statut !== 'masque' && l.capacite >= 30) || c.lieux[0];
+    /* pas une péniche : à 30 personnes elle recevrait aussi les petites péniches en complément (test/peniches-complement.test.js) */
+    lieu = c.lieux.find(l => l.statut !== 'masque' && l.capacite >= 30 && !require('../server/peniches-complement').estPeniche(l));
     const lv = (await call('/api/admin/lieux/' + lieu.slug)).j;
     assert.equal((await call('/api/admin/lieux/' + lieu.slug, { method: 'PUT', body: { ...lv, prixTexte: '1 200 €', capacite: Math.max(30, lv.capacite || 0), statut: 'visible' } })).status, 200);
 

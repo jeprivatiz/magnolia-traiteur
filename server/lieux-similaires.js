@@ -70,7 +70,7 @@ const texte = (L, site) => L?.length ? '\n\nCes lieux pourraient aussi vous plai
    Devis 1001 / ABC Salles fait AVANT cette règle (pas de champ `similaires`) : choisis à la volée d'après sa ligne de lieu. */
 const PORTAILS = ['1001 salles', 'abc salles'];
 function calcules(c, d) {
-  if (!d || d.statut === 'accepte' || d.statut === 'refuse' || d.separe === 'traiteur' || !PORTAILS.includes(String(d.canal || '').trim().toLowerCase().replace(/\s+/g, ' '))) return [];
+  if (!d || d.complementaire || d.complements?.length || d.statut === 'accepte' || d.statut === 'refuse' || d.separe === 'traiteur' || !PORTAILS.includes(String(d.canal || '').trim().toLowerCase().replace(/\s+/g, ' '))) return [];
   const ln = (d.lignes || []).find(l => /^lieu-/.test(l.produit || '')), lieu = ln && (c.lieux || []).find(x => 'lieu-' + x.slug === ln.produit);
   return lieu ? choisir(c.lieux, lieu, { invites: +d.evenement?.invites || 0, exclure: [d.lieuRemplace?.deSlug] }).map(l => l.slug) : [];
 }
