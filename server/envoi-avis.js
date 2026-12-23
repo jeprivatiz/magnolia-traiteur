@@ -33,7 +33,7 @@ const TL = require('./avis-teamleader');
 
 const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', TOK = '_avistoken/';
 const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
-const BON = { pct: 10, dureeMois: 12 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 1 an, une fois */
+const BON = { pct: 10, dureeMois: 3 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 3 mois, pas plus (Jean-Luc, 2026-12-23), une fois */
 const mailNet = e => String(e || '').trim().toLowerCase();
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
@@ -100,7 +100,11 @@ function prestations({ devis = [], demandes = [], factures = [], bons = [], bySl
   return [...par.values()].map(x => ({ id: x.id, date: x.date, clientId: x.clientId, nom: x.nom, evenement: x.evenement, devisIds: x.devis.map(d => d.id), numeros: x.devis.map(d => d.numero).filter(Boolean), ...genreDe(x.devis, { bySlug }) }));
 }
 
-const finBon = now => { const d = new Date(now); d.setMonth(d.getMonth() + BON.dureeMois); return jourParis(d.getTime()); };
+/* même jour 3 mois plus tard ; ramené au dernier jour du mois s'il n'existe pas (30 novembre → 28 février, jamais le 2 mars) */
+const finBon = now => {
+  const [a, m, j] = jourParis(new Date(now).getTime()).split('-').map(Number), i = m - 1 + BON.dureeMois;
+  return new Date(Date.UTC(a, i, Math.min(j, new Date(Date.UTC(a, i + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+};
 
 /* pourquoi rien ne part pour ce client ('' = tout va bien) */
 function blocage(cl) {
@@ -146,13 +150,13 @@ ${bon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
 <p style="margin:6px 0;font-size:28px;font-weight:700;color:#ffffff">${bon.pct} % offerts</p>
 <p style="margin:0 0 14px;font-size:14px">sur votre prochaine commande sur notre nouveau site</p>
 <a href="${esc(bon.lien)}" style="background:#b8913a;color:#ffffff;padding:12px 22px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700">Utiliser mon bon</a>
-<p style="margin:14px 0 0;font-size:13px;color:#e8dcc0">Code ${esc(bon.code)}, valable une fois jusqu’au ${esc(dateLongue(bon.fin))}</p></td></tr></table>
+<p style="margin:14px 0 0;font-size:13px;color:#e8dcc0">Code ${esc(bon.code)}, valable 3 mois, une fois, jusqu’au ${esc(dateLongue(bon.fin))}</p></td></tr></table>
 <p style="font-size:12px;line-height:1.5;color:#6b736d;margin:8px 0 0">Ce bon est à vous, que vous laissiez un avis ou non. Hors location de lieux et livraison, non cumulable avec une autre offre.</p>` : ''}`;
   const pied = `<p style="font-size:12px;line-height:1.5;color:#6b736d;margin:16px 0 8px">Votre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? ` <a href="${esc(desinscription)}" style="color:#6b736d">Ne plus recevoir nos e-mails</a>` : ''}</p>`;
   return {
     sujet,
     html: MRL.cadre({ contenu, R, siteUrl }).replace('<!--pied-->', '<!--pied-->' + pied),
-    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.\n\n${g.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable une fois jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
+    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.\n\n${g.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable 3 mois, une fois, jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
   };
 }
 
@@ -427,4 +431,4 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   return { tour, routes, tableau, classer, reglages, importerTl };
 }
 
-module.exports = { creerEnvoiAvis, prestations, genreDe, email, sembleSouci, nomPublic, jourEnvoi, blocage, GENRES, NOTES, COLL, REGL };
+module.exports = { creerEnvoiAvis, finBon, prestations, genreDe, email, sembleSouci, nomPublic, jourEnvoi, blocage, GENRES, NOTES, COLL, REGL };
