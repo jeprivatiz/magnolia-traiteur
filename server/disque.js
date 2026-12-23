@@ -49,12 +49,13 @@ function categorie(f, { uploadDir, boiteDir, tarifsDir, dbDir }) {
   if (f.abs.startsWith(uploadDir + path.sep)) return VID.test(f.abs) ? 'videos' : IMG.test(f.abs) ? 'photos' : 'documents';
   if (boiteDir && f.abs.startsWith(boiteDir + path.sep)) return 'boite';
   if (tarifsDir && f.abs.startsWith(tarifsDir + path.sep)) return 'tarifs';
+  if (/[\\/]prive[\\/]depenses[\\/]/.test(f.abs)) return 'depenses';
   if (path.dirname(f.abs) === dbDir && /\.json$/i.test(f.abs)) return 'base';
   return 'autres';
 }
 const LIBELLES = {
   videos: 'Vidéos envoyées depuis le back-office', photos: 'Photos envoyées depuis le back-office', documents: 'PDF et autres fichiers envoyés',
-  base: 'Base de données (clients, devis, factures, historique…)', boite: 'Pièces jointes de la boîte mail', tarifs: 'Documents signés des fournisseurs',
+  base: 'Base de données (clients, devis, factures, historique…)', boite: 'Pièces jointes de la boîte mail', tarifs: 'Documents signés des fournisseurs', depenses: 'Factures des dépenses (opportunités)',
   tmp: 'Fichiers temporaires (restés après une coupure)', autres: 'Autres fichiers',
 };
 
