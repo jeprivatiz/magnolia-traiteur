@@ -6531,7 +6531,7 @@ function nomPropre(v) {
     const main = dv.find(x => x.statut === 'accepte') || dv.find(x => x.statut === 'envoye') || dv[0];
     const h = d.historique || [], at = st => (h.filter(x => x.statut === st && !x.reouverture).pop() || {}).at;
     const envoyeLe = main && main.statut !== 'brouillon' ? main.envoyeLe : at('devis_envoye');
-    const relances = [...(main?.relances || []).map(r => ({ at: r.at, how: /sms/i.test(r.modele || '') ? 'SMS' : 'e-mail', envoi: true })), ...(d.relancesNotees || []).map(r => ({ ...r, envoi: !!r.modele }))]
+    const relances = [...(main?.relances || []).map(r => ({ at: r.at, par: r.par || '', ia: !!(r.ia || r.auto), how: /sms/i.test(r.modele || '') ? 'SMS' : 'e-mail', envoi: true })), ...(d.relancesNotees || []).map(r => ({ ...r, envoi: !!r.modele }))]
       .filter(r => r.at).sort((x, y) => String(x.at).localeCompare(String(y.at)));
     const last = [d.createdAt, envoyeLe, ...relances.map(r => r.at), ...h.map(x => x.at)].filter(Boolean).map(String).sort().pop();
     const age = (Date.now() - Date.parse(last)) / H1;
@@ -6815,17 +6815,36 @@ function nomPropre(v) {
   function frise(o) {
     const st = o.d.statut, decided = ['accord', 'reserve', 'termine', 'refuse'].includes(st), sent = !!o.envoyeLe;
     const disc = st === 'discussion', apres = decided || disc, rel = o.relances[o.relances.length - 1];
+    const plan = (o.main?.statut === 'envoye' && o.main.relancesPlan) || [];
     const sig = o.main?.statut === 'accepte' && o.main.signature, tDisc = o.at('discussion'), tAcc = sig ? o.main.signature.at : o.at('accord'), tRes = o.at('reserve'), tRef = o.at('refuse');
     /* fin d'une étape = la première étape franchie après elle (relance, discussion, accord, réservé, refusé) */
-    const fin = t0 => [rel?.at, tDisc, tAcc, tRes, tRef].filter(x => x && Date.parse(x) > Date.parse(t0)).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    const fin = t0 => [...o.relances.map(r => r.at), tDisc, tAcc, tRes, tRef].filter(x => x && Date.parse(x) > Date.parse(t0)).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     const out = [etape('done', 'Demande', d1(o.d.createdAt) + (o.d.source ? ' · ' + (/boîte partagée/.test(o.d.source) ? '📥 e-mail' : /IA/.test(o.d.source) ? '✨ IA' : 'tél.') : o.d.lignes ? ' · site' : ''), '✓')];
     out.push(sent ? etape('done', 'Devis envoyé', d1(o.envoyeLe) + (o.envoyePar ? ' · par ' + o.envoyePar : ''), '✓', !apres && !(rel && Date.parse(rel.at) > Date.parse(o.envoyeLe)) ? chronoHtml(o.envoyeLe, '', 'run', 'Temps écoulé depuis l’envoi du devis') : chronoFige(o.envoyeLe, fin(o.envoyeLe), 'Temps entre l’envoi du devis et l’étape suivante')) : `<button type="button" class="qs-stb" data-qdevis="${o.d.id}" title="Préparer le devis">${etape('now todo', 'Devis à envoyer', o.main ? 'brouillon, pas encore envoyé' : 'à préparer').replace(/<\/i><\/div>$/, decided ? '</i></div>' : `</i>${chronoHtml(o.d.createdAt)}</div>`)}</button>`);
-    const relC = () => !rel ? '' : !apres ? chronoHtml(rel.at, '', 'run', 'Temps écoulé depuis la dernière relance') : chronoFige(rel.at, fin(rel.at), 'Temps entre la dernière relance et l’étape suivante');
+    /* les 3 relances, une étape chacune (Jean-Luc, 2026-12-23) : envoyée (date), prévue (vraie date d'envoi calculée par le
+       serveur, relancesPlan) ou ne partira pas (raison). Une relance seulement notée (appel…) prend la place de la prochaine. */
+    const RANG = ['1re', '2e', '3e'], envoyees = o.relances.filter(r => r.envoi && (!o.d.reactiveeLe || String(r.at) > o.d.reactiveeLe));
+    const notee = rel && !rel.envoi && (!o.d.reactiveeLe || String(rel.at) > o.d.reactiveeLe) ? rel : null;
+    const relC = r => r === rel && !apres ? chronoHtml(r.at, '', 'run', 'Temps écoulé depuis la dernière relance') : chronoFige(r.at, fin(r.at), 'Temps entre cette relance et l’étape suivante');
     const relB = h => `<button type="button" class="qs-stb" data-qrel="${o.d.id}" title="Choisir un modèle et envoyer une relance">${h}</button>`;
-    out.push(relB(o.late && sent ? etape('warn', 'À relancer', 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!')
-      : o.nRel ? etape(apres ? 'done' : 'done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + (DELAIS_RELANCE_H[o.nRel] || DELAI_RELANCE_H) * H1)}` : ''), '✓', relC())
-      : rel ? etape(apres ? 'done' : 'done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓', relC())
-      : etape(apres ? 'skip' : 'opt', 'Relance', apres ? 'si besoin' : sent ? 'relance 1 le ' + d1(Date.parse(o.envoyeLe) + DELAI_RELANCE1_H * H1) : '+ relancer')));
+    const relQuand = x => new Date(x).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short' }) + ' vers\u00a0' + new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric' }).replace(/^0/, '').replace(' ', '\u00a0');
+    /* qui a fait la relance et quand (Jean-Luc, 2026-12-23) : « faite par l’IA » ou le nom du commercial ; le compteur repart de zéro à chaque relance */
+    const faite = r => { const ia = r.ia || /^ia\b/i.test(r.par || ''); return (ia ? 'faite par l’IA ✨ · ' : r.par ? 'faite par ' + r.par + ' · ' : '') + d1(r.at).replace(' ', '\u00a0') + (r.how === 'SMS' ? ' · SMS' : ''); };
+    const offreFin = o.main?.offreDerniere && !o.main.offreDerniere.finie ? o.main.offreDerniere.jusqua : '';
+    for (let i = 0; i < NB_RELANCES; i++) {
+      const nom = RANG[i] + ' relance', r = envoyees[i], p = plan.find(x => x.n === i + 1), suivante = i === Math.min(envoyees.length, NB_RELANCES - 1), der = i === NB_RELANCES - 1;
+      const reste = der ? envoyees.length - NB_RELANCES : 0;
+      let h;
+      if (r) h = etape(!apres && r === rel ? 'done relok' : 'done', nom + ' envoyée', faite(r) + (reste > 0 ? ` · + ${reste} autre${reste > 1 ? 's' : ''}` : '') + (der && !apres && offreFin ? ' · sans réponse, «\u00a0Refusé\u00a0» le ' + d1(offreFin) : ''), '✓', relC(r));
+      else if (notee && i === envoyees.length) h = etape(apres ? 'done' : 'done relok', nom + ' notée', faite(notee) + (notee.how === 'appel' ? ' · appel' : ''), '✓', relC(notee));
+      else if (apres) h = etape('skip', nom, 'non envoyée');
+      else if (!sent) h = etape('opt attend', nom, i ? DELAIS_RELANCE_H[i] + ' h après la ' + RANG[i - 1] : DELAIS_RELANCE_H[0] + ' h après le devis');
+      else if (p?.prevue) h = etape('opt prevue', nom, 'prévue ' + relQuand(p.prevue));
+      else if (o.late && suivante) h = etape('warn', nom + ' à faire', p?.non ? 'pas d’envoi automatique : ' + p.non : 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!');
+      else h = etape('skip arret', nom, 'ne partira pas' + (p?.non && i === envoyees.length ? ' : ' + p.non : ''));
+      out.push(suivante ? relB(h) : h);
+    }
+    const iDisc = out.length;
     /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial échange avec le client et lui refait ses devis ;
        un chronomètre tourne depuis le clic, jusqu'à « Accord client » (ou Réservé / Refusé) */
     const parDisc = (o.d.historique || []).filter(x => x.statut === 'discussion').pop()?.par || '';
@@ -6844,7 +6863,8 @@ function nomPropre(v) {
     }
     let lastI = -1; out.forEach((x, i) => { if (/class="qs-st (done|now|warn|lost)/.test(x)) lastI = i; });
     for (let i = 1; i <= lastI; i++) out[i] = out[i].replace('class="qs-st ', 'class="qs-st reach ');
-    return `<div class="qs-tl">${out.join('')}</div>`;
+    /* 2 groupes : une seule ligne sur ordinateur, 2 lignes sur iPad, liste de haut en bas sur iPhone (admin.css) */
+    return `<div class="qs-tl">${[out.slice(0, iDisc), out.slice(iDisc)].map(g => `<div class="qs-g">${g.join('')}</div>`).join('')}</div>`;
   }
   function badge(o) {
     if (o.d.annulee) return `<span class="qs-tag t-ko">Annulée${o.d.annulee.rembourseCents ? ' · remboursé ' + euros(o.d.annulee.rembourseCents) : ''}</span>`;
@@ -6896,7 +6916,7 @@ function nomPropre(v) {
   /* « Refusé » (Jean-Luc, 2026-11-27) : une raison est toujours demandée avant de classer la fiche ; « Autre… » en crée une,
      qui reviendra ensuite dans la liste (raisons déjà utilisées sur les fiches). */
   /* nombre de relances avant de classer la fiche : à la dernière, elle passe en « Refusé » toute seule (même valeur dans server/index.js) */
-  const NB_RELANCES = 3, DELAI_RELANCE_H = 48, DELAI_RELANCE1_H = 24, DELAIS_RELANCE_H = [24, 48, 72]; /* relance 1 = 24 h après le devis, relance 2 = 48 h après, relance 3 = 72 h après (Jean-Luc, 2026-12-23) */
+  const NB_RELANCES = 3, DELAI_RELANCE_H = 48, DELAIS_RELANCE_H = [24, 48, 72]; /* relance 1 = 24 h après le devis, relance 2 = 48 h après, relance 3 = 72 h après (Jean-Luc, 2026-12-23) */
   const MOTIFS_REFUS = ['Sans réponse après ' + NB_RELANCES + ' relances', 'Pas de budget', 'Trop cher', 'Le client ne répond plus', 'Date indisponible', 'A choisi un autre traiteur', 'Événement annulé ou reporté', 'Hors zone de livraison', 'Proposition ne correspond pas au besoin'];
   const motifsRefus = () => [...new Set([...MOTIFS_REFUS, ...(cache.opps || []).map(x => String(x.d.motifRefus || '').trim()).filter(Boolean)])];
   function formRefus(o) {

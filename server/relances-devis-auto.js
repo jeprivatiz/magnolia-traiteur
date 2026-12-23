@@ -30,9 +30,9 @@ const ETAPES = ['relance-j3', 'relance-j7', 'relance-derniere'];
 const OUVERTES = new Set(['devis_envoye', 'relance']);
 const PAR_TOUR = 25; /* garde-fou : au plus 25 relances par passage (toutes les 15 min) */
 
+const FMT_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', hour12: false, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit' });
 function heureParis(now) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', hour12: false, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date(now)).map(x => [x.type, x.value]));
+  const p = Object.fromEntries(FMT_PARIS.formatToParts(new Date(now)).map(x => [x.type, x.value]));
   return { h: parseInt(p.hour, 10), dimanche: /^dim/i.test(p.weekday || ''), jour: `${p.year}-${p.month}-${p.day}` };
 }
 /* créneau d'envoi : 9 h – 19 h, lundi → samedi, hors jours fériés */
@@ -40,6 +40,14 @@ function creneauOk(now, feries = () => []) {
   const t = heureParis(now);
   if (t.dimanche || t.h < 9 || t.h >= 19) return false;
   return !feries(+t.jour.slice(0, 4)).includes(t.jour);
+}
+/* premier moment où l'envoi est permis à partir de `t` : dans la journée, sinon le prochain jour ouvert à 9 h */
+function prochainCreneau(t, feries = () => []) {
+  for (let i = 0; i < 20 && !creneauOk(t, feries); i++) {
+    const { h } = heureParis(t), avant = h % 24 < 9 && creneauOk(t + (9 - h % 24) * 36e5, feries);
+    t = t - t % 36e5 + (avant ? 9 - h % 24 : 33 - h % 24) * 36e5; /* 9 h aujourd'hui, ou 9 h le lendemain */
+  }
+  return t;
 }
 
 const vraiEnvoi = d => (d.envois || []).some(e => e && e.at && !e.essai);
@@ -89,28 +97,57 @@ function actionApresEnvoi(d, dem, client) {
   return '';
 }
 
+/* ce qui empêche toute relance, sans tenir compte des délais : { raison, court } (court = texte de la frise) ou null */
+function blocage(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
+  if (!d || d.statut !== 'envoye') return { raison: 'devis pas à l’état « envoyé »', court: 'devis pas en attente' };
+  if (d.complementaire) return { raison: 'péniche en complément : la relance part sur le devis demandé', court: 'péniche en complément' };
+  if (!vraiEnvoi(d)) return { raison: 'jamais envoyé au vrai client', court: 'devis pas envoyé au client par le site' };
+  if (dem && (dem.archive || !OUVERTES.has(dem.statut))) return { raison: 'opportunité fermée ou en cours de discussion', court: dem.archive ? 'opportunité archivée' : 'opportunité fermée ou en discussion' };
+  if (SR.devisSansRelance(d, bySlug, now)) return { raison: 'plateaux repas', court: 'plateaux repas' };
+  if (tropProche(d, now)) return { raison: 'événement passé ou dans moins de 2 jours', court: 'événement trop proche' };
+  if (!client?.email) return { raison: 'pas d’e-mail', court: 'pas d’e-mail' };
+  if (client.nePasContacter || client.desinscrit?.email) return { raison: 'client désinscrit', court: 'client désinscrit' };
+  if (nbRelances(d, dem) >= NB) return { raison: 'relances terminées', court: 'relances terminées' };
+  const act = actionApresEnvoi(d, dem, client);
+  if (act) return { raison: 'action de l’équipe après l’envoi (' + act + ') : relances automatiques arrêtées', court: act };
+  return null;
+}
+function tropProche(d, now) {
+  const date = String(d.evenement?.date || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= SR.jourParis(now + 2 * 864e5);
+}
+/* délai compté depuis le premier envoi du devis, puis depuis la relance automatique précédente */
+const depart = d => [...(d.envois || []).filter(x => x && !x.essai).map(x => x.at), ...(d.relances || []).filter(r => r && r.auto).map(r => r.at), d.envoyeLe]
+  .filter(Boolean).map(x => Date.parse(x)).filter(x => !isNaN(x)).sort((a, b) => b - a)[0];
+
 /* raison de ne pas relancer (texte) ou null si la relance peut partir ; `etape` = index du modèle à envoyer */
 function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
-  if (!d || d.statut !== 'envoye') return { raison: 'devis pas à l’état « envoyé »' };
-  if (d.complementaire) return { raison: 'péniche en complément : la relance part sur le devis demandé' };
-  if (!vraiEnvoi(d)) return { raison: 'jamais envoyé au vrai client' };
-  if (dem && (dem.archive || !OUVERTES.has(dem.statut))) return { raison: 'opportunité fermée ou en cours de discussion' };
-  if (SR.devisSansRelance(d, bySlug, now)) return { raison: 'plateaux repas' };
-  const date = String(d.evenement?.date || '');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= SR.jourParis(now + 2 * 864e5)) return { raison: 'événement passé ou dans moins de 2 jours' };
-  if (!client?.email) return { raison: 'pas d’e-mail' };
-  if (client.nePasContacter || client.desinscrit?.email) return { raison: 'client désinscrit' };
-  const n = nbRelances(d, dem);
-  if (n >= NB) return { raison: 'relances terminées' };
-  const act = actionApresEnvoi(d, dem, client);
-  if (act) return { raison: 'action de l’équipe après l’envoi (' + act + ') : relances automatiques arrêtées' };
-  /* délai compté depuis le premier envoi du devis, puis depuis la relance automatique précédente */
-  const t = [...(d.envois || []).filter(x => x && !x.essai).map(x => x.at), ...(d.relances || []).filter(r => r && r.auto).map(r => r.at), d.envoyeLe]
-    .filter(Boolean).map(x => Date.parse(x)).filter(x => !isNaN(x)).sort((a, b) => b - a)[0];
+  const b = blocage(d, { dem, client, bySlug, now });
+  if (b) return { raison: b.raison };
+  const n = nbRelances(d, dem), t = depart(d);
   const delai = (DELAIS_H[n] ?? 48) * 36e5;
   if (!t || now - t < delai) return { raison: `action de moins de ${DELAIS_H[n] ?? 48} h` };
   if (now - t > J30) return { raison: 'plus de 30 jours sans nouvelle' };
   return { etape: n, modele: ETAPES[n] };
+}
+
+/* relances encore à venir, pour la frise des opportunités (Jean-Luc, 2026-12-23) : pour chaque numéro restant, la vraie date
+   d'envoi prévue (`prevue`, 9 h – 19 h, ni dimanche ni jour férié) ou la raison pour laquelle elle ne partira pas (`non`).
+   Mêmes règles que l'envoi (blocage, délais) : la frise ne peut pas annoncer autre chose que ce qui part. */
+function planRelances(d, { dem, client, bySlug = new Map(), now = Date.now(), feries = () => [], actif = true } = {}) {
+  const out = [];
+  let non = actif ? blocage(d, { dem, client, bySlug, now })?.court || '' : 'relances automatiques arrêtées', t = depart(d);
+  if (!non && !t) non = 'date d’envoi inconnue';
+  for (let n = nbRelances(d, dem); n < NB; n++) {
+    if (!non) {
+      const du = prochainCreneau(Math.max(now, t + DELAIS_H[n] * 36e5), feries);
+      if (du - t > J30) non = 'plus de 30 jours sans nouvelle';
+      else if (tropProche(d, du)) non = 'événement trop proche';
+      else { out.push({ n: n + 1, prevue: new Date(du).toISOString() }); t = du; continue; }
+    }
+    out.push({ n: n + 1, non });
+  }
+  return out;
 }
 
 /* ---------- Dernière offre sur la Relance 3 (Jean-Luc, 2026-12-18) ----------
@@ -166,4 +203,4 @@ function lignesOffre(o, jusquaTexte) {
 }
 const sansOffre = d => ({ ...d, lignes: (d.lignes || []).filter(l => l?.promo?.id !== ID_OFFRE) });
 
-module.exports = { memeContenu, actionApresEnvoi, examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, DELAIS_H, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };
+module.exports = { memeContenu, actionApresEnvoi, examiner, planRelances, prochainCreneau, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, DELAIS_H, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };

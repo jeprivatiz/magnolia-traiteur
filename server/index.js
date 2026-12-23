@@ -3576,12 +3576,21 @@ ${texteAppel}`;
     const dvParDem = new Map();
     if (coll === 'demandes') for (const { data: v } of await store.list('devis')) if (v?.demandeId) { if (!dvParDem.has(v.demandeId)) dvParDem.set(v.demandeId, []); dvParDem.get(v.demandeId).push(v); }
     const lieuxDe = d => { try { return coll === 'demandes' ? { lieuxChoisis: LOPP.lieuxChoisis(d, dvParDem.get(d.id) || [], cT.lieux || [], trouverL) } : { lieuxNoms: views.lieuxDuDevis(cT, d).map(l => l.nom) }; } catch { return {}; } };
+    /* frise des opportunités (Jean-Luc, 2026-12-23) : relances à venir de chaque devis envoyé (date réelle ou raison de l'arrêt) */
+    const plans = new Map();
+    if (coll === 'devis') {
+      const RD = require('./relances-devis-auto'), actif = ((await store.get('_relancesDevis/reglages')) || {}).actif !== false;
+      await Promise.all(docs.filter(d => d.statut === 'envoye').map(async d => {
+        const client = d.clientId ? await store.get('clients/' + d.clientId) : null;
+        plans.set(d.id, RD.planRelances(d, { dem: d.demandeId ? demById.get(d.demandeId) : null, client, bySlug: cT.bySlug, feries: DIF.feries, actif }));
+      }));
+    }
     return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId));
       /* coordonnées du client pour la recherche de la liste des devis (Jean-Luc 2026-12-21 : nom, téléphone, e-mail, société…) */
       const cliDe = () => { if (coll !== 'devis') return {}; const c = canaux.get(d.clientId) || {}, dm = d.demandeId ? demById.get(d.demandeId) : null, ct = dm?.contact || {};
         const un = L => [...new Set(L.map(x => String(x || '').trim()).filter(Boolean))].join(' · ');
         return { cli: { tel: un([c.tel, c.telAutre, ct.tel]), email: un([c.email, ct.email]), societe: c.societe || ct.societe || '', ville: [c.cp, c.ville].filter(Boolean).join(' '), nom: c.nom || ct.nom || '' } }; };
-      return { ...d, ...lieuxDe(d), ...cliDe(), tl: DSEP.portailLieu(canalAuto) ? 'L' : tlDe(d), canalAuto,
+      return { ...d, ...lieuxDe(d), ...cliDe(), ...(plans.has(d.id) ? { relancesPlan: plans.get(d.id) } : {}), tl: DSEP.portailLieu(canalAuto) ? 'L' : tlDe(d), canalAuto,
         provenance: coll === 'demandes' ? prov(d) : prov(d.demandeId ? demById.get(d.demandeId) : null) }; });
   }
   A.get('/sources', wrap(async (req, res) => {
@@ -3791,7 +3800,7 @@ ${texteAppel}`;
     const before = await store.get(coll + '/' + id);
     if (before && !(await voitDoc(req, coll, id))) return res.status(404).json({ error: 'Introuvable : ce dossier est suivi par un autre commercial.' });
     let data = { ...(req.body || {}) };
-    delete data._maj; delete data.canalAuto; if (coll === 'devis') delete data.cli;
+    delete data._maj; delete data.canalAuto; if (coll === 'devis') { delete data.cli; delete data.relancesPlan; }
     if ('canal' in data) data.canal = SRC.propre(data.canal);
     if (coll === 'produits' && before && !req.ctx.droits.prix && empreintePrix(data) !== empreintePrix(before)) return refus(res, 'prix');
     if (coll === 'devis') {

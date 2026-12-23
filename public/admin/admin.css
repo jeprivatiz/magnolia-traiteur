@@ -7159,3 +7159,37 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .fo-chk input{flex:none;margin-top:3px}
 .fo-m [hidden]{display:none!important}
 @media (max-width:760px){.fo-case{min-height:44px;padding:9px 14px;font-size:14px}}
+/* Frise des opportunités : 3 relances détaillées (Jean-Luc, 2026-12-23). Une ligne sur ordinateur, 2 lignes sur iPad
+   (Demande → 3e relance, puis En discussion → Réservé ou Refusé), liste de haut en bas sur iPhone. */
+.qs-g{display:contents}
+.qs-g:first-child>.qs-st:first-child:before{display:none}
+.qs-st{padding:0 4px;overflow-wrap:break-word}
+.qs-st.prevue .qs-dot{border-color:#2b5d95;border-style:solid}
+.qs-st.prevue b{color:var(--bo-ink)}.qs-st.prevue i{color:light-dark(#2b5d95,#9dc0ea)}
+.qs-st.attend i,.qs-st.arret i{color:var(--bo-soft)}
+.qs-st.arret b{color:var(--bo-soft);font-weight:500}
+/* « Réservé » ou « Refusé » : deux fins possibles, pas deux étapes à la suite */
+.qs-st.opt.refuse:before{display:none}
+/* 9 étapes : compteur en format court dans la frise (« 2 j 12:00:06 »), pour ne pas déborder sur l'étape voisine */
+.qs-tl .qs-chrono .chr-l{display:none}.qs-tl .qs-chrono .chr-c{display:inline}
+.qs-st.opt.refuse:after{content:"ou";position:absolute;left:0;top:0;transform:translateX(-50%);font-size:12px;line-height:18px;font-style:italic;color:var(--bo-soft)}
+@container (max-width:1040px){
+  .qs-tl{flex-direction:column;align-items:stretch;gap:16px}
+  .qs-g{display:flex;align-items:flex-start}
+  .qs-g:last-child>:first-child .qs-st:before,.qs-g:last-child>.qs-st:first-child:before{display:none}
+}
+@container (max-width:600px){
+  .qs-tl{gap:0}
+  .qs-g{flex-direction:column;align-items:stretch}
+  .qs-tl .qs-st{display:grid;grid-template-columns:20px minmax(0,1fr) auto;column-gap:12px;align-items:start;text-align:left;padding:6px 6px;font-size:13px;flex:1 1 auto}
+  .qs-stb{flex:0 0 auto}
+  .qs-tl .qs-st b{grid-column:2;font-size:14px;line-height:1.3}
+  .qs-tl .qs-st i{grid-column:2;line-height:1.35}
+  .qs-tl .qs-dot{grid-column:1;grid-row:1 / span 2;margin:0}
+  .qs-tl .qs-st>.qs-chrono{grid-column:3;grid-row:1 / span 2;align-self:center;margin:0}
+  .qs-tl .qs-g .qs-st:before{display:block!important;left:15px;right:auto;width:2px;top:0;bottom:0;height:auto}
+  .qs-tl .qs-g:first-child>.qs-st:first-child:before{top:10px;background:var(--bo-green)}
+  .qs-tl .qs-g:last-child>:last-child .qs-st:before,.qs-tl .qs-g:last-child>.qs-st:last-child:before{bottom:calc(100% - 12px)}
+  .qs-tl .qs-g .qs-st.opt.refuse:before{display:none!important}
+  .qs-tl .qs-st.opt.refuse:after{left:16px;top:-9px;background:var(--bo-card);padding:0 2px}
+}
