@@ -123,7 +123,16 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.doesNotMatch((await call('/temoignages')).j, /il manquait deux desserts/);
     for (let i = 0; i < 40 && !mails.length; i++) await new Promise(r => setTimeout(r, 25));
     assert.ok(mails.some(m => m.to === 'infos@magnoliatraiteur.fr' && /à rappeler/.test(m.subject) && /06 11 22 33 44/.test(m.html)));
-    assert.equal((await call(`/api/admin/actions/envoi-avis/rappele/${id('c2')}`, { method: 'POST', body: {} })).status, 200);
+    /* client rappelé : l'avis négatif est publié à son tour ; sauf s'il contient des coordonnées */
+    const rappele = fait => call(`/api/admin/actions/envoi-avis/rappele/${id('c2')}`, { method: 'POST', body: { fait } });
+    assert.equal((await rappele(true)).j.publie, true);
+    assert.match((await call('/temoignages')).j, /il manquait deux desserts/);
+    await rappele(false);
+    assert.doesNotMatch((await call('/temoignages')).j, /il manquait deux desserts/);
+    const av2 = await store.get('avis/' + n.avisId);
+    await store.set('avis/' + n.avisId, { ...av2, texte: 'Déçu, appelez-moi au 06 11 22 33 44' });
+    assert.equal((await rappele(true)).j.publie, false);
+    assert.equal((await store.get('avis/' + n.avisId)).statut, 'attente');
 
     /* archiver une prestation à venir : rien ne partira ; effacer : la ligne disparaît et rien n'est redemandé */
     const lot = (action, ids) => call('/api/admin/actions/envoi-avis/lot', { method: 'POST', body: { action, ids } });

@@ -9,7 +9,8 @@
  *  - jamais pour un événement antérieur à la mise en route (`depuis`), ni plus de 14 jours après l'événement :
  *    remettre l'envoi en marche ne déclenche donc jamais une rafale vers d'anciens clients ;
  *  - 4 ou 5 étoiles sans problème signalé → avis publié tout seul (collection `avis`) ;
- *    sinon → « Client à rappeler », équipe prévenue, avis gardé « À relire » (non publié) dans la liste des avis.
+ *    sinon → « Client à rappeler », équipe prévenue, avis gardé « À relire » (non publié) dans la liste des avis,
+ *    puis publié au clic sur « Client rappelé » (Jean-Luc, 2026-12-23) : cacher les avis négatifs serait trompeur.
  *  - le même e-mail offre un bon de 10 % pour la prochaine commande (server/bons-achat.js), à TOUS les clients :
  *    il ne dépend jamais de l'avis, un avis récompensé serait trompeur.
  *
@@ -267,6 +268,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       if (d.efface || !voit(d)) continue;
       const cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
       const { token, ...x } = d; // eslint-disable-line no-unused-vars
+      if (x.statut === 'rappeler') x.coordonnees = COORD_RE.test(x.texte || ''); /* jamais publié tout seul : à corriger d'abord */
       /* retirée à l'avance : visible (et récupérable) jusqu'au jour de l'événement, puis rangée dans les archives */
       if (x.statut === 'stop' && !x.archive && x.date < auj) x.archive = x.retire || { at: x.createdAt, par: '' };
       lignes.push({ ...x, avenir: x.date >= auj, nom: nomPropre(cl?.nom || d.nom || ''), tel: cl?.tel || '', prestation: (GENRES[d.genre] || {}).nom || '' });
@@ -345,9 +347,17 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     A.post('/actions/envoi-avis/rappele/:id', sameSite, json, peut('site'), wrap(async (req, res) => {
       const x = (await tableau({ vis: await visibles(req) })).lignes.find(l => l.id === req.params.id);
       if (!x || x.statut !== 'rappeler') return res.status(404).json({ error: 'Ligne introuvable.' });
-      await maj(x.id, () => ({ rappele: req.body?.fait === false ? null : { at: new Date().toISOString(), par: req.ctx.name || '' } }));
-      audit(req.ctx, req.body?.fait === false ? 'avis client : à rappeler de nouveau' : 'avis client : client rappelé', COLL + '/' + x.id, x.nom);
-      res.json({ ok: true });
+      const fait = req.body?.fait !== false;
+      await maj(x.id, () => ({ rappele: fait ? { at: new Date().toISOString(), par: req.ctx.name || '' } : null }));
+      /* client rappelé : son avis paraît sur le site ; « à rappeler de nouveau » le remet en attente. Un avis masqué ou déjà réglé à la main ne bouge pas,
+         et un texte avec un lien, un e-mail ou un téléphone attend d'être corrigé */
+      const av = x.avisId ? await store.get('avis/' + x.avisId) : null;
+      let publie = false;
+      if (av && fait && av.statut === 'attente' && !COORD_RE.test(av.texte || '')) { await store.set('avis/' + x.avisId, { ...av, statut: 'visible', apresRappel: true }); publie = true; }
+      if (av && !fait && av.statut === 'visible' && av.apresRappel) await store.set('avis/' + x.avisId, { ...av, statut: 'attente', apresRappel: false });
+      cat.invalidate();
+      audit(req.ctx, req.body?.fait === false ? 'avis client : à rappeler de nouveau' : `avis client : client rappelé${publie ? ', avis publié' : ''}`, COLL + '/' + x.id, x.nom);
+      res.json({ ok: true, publie });
     }));
   }
   return { tour, routes, tableau, classer, reglages };
