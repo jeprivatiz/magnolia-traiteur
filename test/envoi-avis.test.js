@@ -132,6 +132,19 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await AV.tour(now + 3 * J, { forcer: true })).envoyes, 0);
     await lot('desarchiver', [id6]);
     assert.equal((await AV.tour(now + 3 * J, { forcer: true })).envoyes, 1);
+    /* « Ne pas demander d'avis » sur une ligne à venir (15 jours) : rien ne part, le devis ne bouge pas, on peut remettre */
+    await cl('c7'); await dv('v7', 'c7', jour(now + 14 * J)); await cl('c8'); await dv('v8', 'c8', jour(now + 20 * J));
+    const id7 = `c7_${jour(now + 14 * J)}`, ligne = async i => (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === i);
+    assert.equal((await ligne(id7)).statut, 'prevu');
+    assert.ok(!(await ligne(`c8_${jour(now + 20 * J)}`)), 'au-delà de 15 jours');
+    const devisAvant = JSON.stringify(await store.get('devis/v7'));
+    assert.equal((await lot('retirer', [id7])).j.n, 1);
+    assert.equal((await ligne(id7)).statut, 'stop'); assert.ok(!(await ligne(id7)).archive, 'reste visible');
+    assert.equal((await AV.tour(now + 15 * J, { forcer: true })).liste.includes(id7), false);
+    assert.equal(JSON.stringify(await store.get('devis/v7')), devisAvant);
+    await lot('desarchiver', [id7]);
+    assert.equal((await ligne(id7)).statut, 'prevu');
+    assert.equal((await lot('retirer', [id('c2')])).j.n, 0, 'une demande déjà partie ne se retire pas');
     await lot('effacer', [id('c1')]);
     assert.ok(!(await call('/api/admin/actions/envoi-avis')).j.lignes.some(x => x.id === id('c1')));
     assert.equal((await AV.tour(now, { forcer: true })).envoyes, 0);

@@ -24,7 +24,7 @@ const { plusJours, jourParis } = require('./archive-dates');
 const { dateLongue } = require('./bons-achat');
 
 const COLL = 'demandesAvis', REGL = 'demandesAvisReglages/reglages', TOK = '_avistoken/';
-const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 7, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
+const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
 const BON = { pct: 10, dureeMois: 12 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 1 an, une fois */
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
@@ -267,15 +267,19 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       if (d.efface || !voit(d)) continue;
       const cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
       const { token, ...x } = d; // eslint-disable-line no-unused-vars
-      lignes.push({ ...x, nom: nomPropre(cl?.nom || d.nom || ''), tel: cl?.tel || '', prestation: (GENRES[d.genre] || {}).nom || '' });
+      /* retirée à l'avance : visible (et récupérable) jusqu'au jour de l'événement, puis rangée dans les archives */
+      if (x.statut === 'stop' && !x.archive && x.date < auj) x.archive = x.retire || { at: x.createdAt, par: '' };
+      lignes.push({ ...x, avenir: x.date >= auj, nom: nomPropre(cl?.nom || d.nom || ''), tel: cl?.tel || '', prestation: (GENRES[d.genre] || {}).nom || '' });
     }
     /* prestations des prochains jours, et celles qui attendent leur créneau ou un e-mail */
     for (const x of L) {
       if (connus.has(x.id) || !voit(x) || x.date < conf.depuis || x.date > plusJours(auj, AVENIR_J) || x.date < plusJours(auj, -RETARD_MAX_J)) continue;
       const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, prevu = jourEnvoi(x.date, feries);
-      lignes.push({ ...x, nom: nomPropre(cl?.nom || x.nom || ''), tel: cl?.tel || '', prestation: GENRES[x.genre].nom, statut: 'prevu', prevuLe: prevu < auj ? auj : prevu, raison: blocage(cl) });
+      lignes.push({ ...x, nom: nomPropre(cl?.nom || x.nom || ''), tel: cl?.tel || '', prestation: GENRES[x.genre].nom, avenir: x.date >= auj, statut: 'prevu', prevuLe: prevu < auj ? auj : prevu, raison: blocage(cl) });
     }
-    return { actif: conf.actif, depuis: conf.depuis, lignes: lignes.sort((a, b) => b.date.localeCompare(a.date) || a.nom.localeCompare(b.nom, 'fr')) };
+    /* à venir d'abord, la plus proche en tête ; puis les terminées, la plus récente en tête */
+    lignes.sort((a, b) => b.avenir - a.avenir || (a.avenir ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) || a.nom.localeCompare(b.nom, 'fr'));
+    return { actif: conf.actif, depuis: conf.depuis, lignes };
   }
 
   /* ---------- pages et adresses ---------- */
@@ -313,24 +317,25 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       audit(req.ctx, n.actif ? 'envoi des avis clients : en marche' : 'envoi des avis clients : arrêté', REGL);
       res.json({ ok: true, actif: n.actif });
     }));
-    /* cases cochées : archiver / désarchiver / effacer ; une prestation pas encore envoyée et archivée ou effacée ne reçoit rien */
+    /* cases cochées : archiver / désarchiver / effacer ; bouton d'une ligne à venir : retirer (relivraison, cas spécial…), annulé par désarchiver ; une prestation pas encore envoyée et archivée ou effacée ne reçoit rien */
     A.post('/actions/envoi-avis/lot', sameSite, json, peut('site'), wrap(async (req, res) => {
       const action = req.body?.action, ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 500);
-      if (!['archiver', 'desarchiver', 'effacer'].includes(action)) return res.status(400).json({ error: 'Action inconnue.' });
+      if (!['archiver', 'desarchiver', 'effacer', 'retirer'].includes(action)) return res.status(400).json({ error: 'Action inconnue.' });
       const T = new Map((await tableau({ vis: await visibles(req) })).lignes.map(x => [x.id, x])), at = new Date().toISOString(), par = req.ctx.name || '';
       let n = 0;
       for (const id of ids) {
         const x = T.get(id); if (!x) continue;
         const d = await store.get(COLL + '/' + id);
+        if (action === 'retirer' && x.statut !== 'prevu') continue;
         if (action === 'desarchiver') {
           if (!d) continue;
           if (d.statut === 'stop') await store.delete(COLL + '/' + id); /* jamais envoyée : elle reprend sa place dans les envois à venir */
           else await store.set(COLL + '/' + id, { ...d, archive: null });
         } else {
-          const { tel, prestation, prevuLe, raison, ...neuve } = x; // eslint-disable-line no-unused-vars
+          const { tel, prestation, prevuLe, raison, avenir, ...neuve } = x; // eslint-disable-line no-unused-vars
           const base = d || { ...neuve, statut: 'stop', createdAt: at };
           /* effacée : seul le strict nécessaire reste, pour ne jamais redemander un avis pour cette prestation */
-          await store.set(COLL + '/' + id, action === 'archiver' ? { ...base, archive: { at, par } } : { id, date: base.date, devisIds: base.devisIds, statut: base.statut, efface: { at, par } });
+          await store.set(COLL + '/' + id, action === 'retirer' ? { ...base, retire: { at, par } } : action === 'archiver' ? { ...base, archive: { at, par } } : { id, date: base.date, devisIds: base.devisIds, statut: base.statut, efface: { at, par } });
         }
         n++;
       }
