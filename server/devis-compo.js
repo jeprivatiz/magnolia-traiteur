@@ -66,8 +66,8 @@ function composition(p) {
   return blocs || null;
 }
 
-function html(p) {
-  const blocs = composition(p);
+function html(p, ligne = null) {
+  const blocs = require('./regimes').surBlocs(composition(p), ligne); /* menu adapté au régime du client (2026-12-23) */
   if (!blocs) return '';
   const fort = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
   const corps = blocs.map(b => `<div class="dv-cb">${b.titre ? `<p class="dv-ct">${fort(b.titre)}</p>` : ''}${b.notes.map(n => `<p>${fort(n)}</p>`).join('')}${b.items.length ? `<ul>${b.items.map(i => `<li>${fort(i)}</li>`).join('')}</ul>` : ''}</div>`).join('');

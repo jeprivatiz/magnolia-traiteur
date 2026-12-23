@@ -7138,3 +7138,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
   .ea-t .ea-r { margin-top: 6px; }
   .ea-lot { margin-left: 0; }
 }
+
+/* menu adapté à une allergie ou un régime, sous la ligne du devis (2026-12-23) */
+#lines .lg-adapt { margin: 4px 0 2px; padding: 6px 10px; background: #f3efe2; border-left: 3px solid #1e6b3c; border-radius: 0 6px 6px 0; font-size: .82rem; line-height: 1.45; color: #1f2a24; white-space: normal; }
+#lines .lg-adapt summary { cursor: pointer; font-weight: 600; }

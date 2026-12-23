@@ -65,12 +65,27 @@ function propre(gs, choix) {
 }
 const manques = (gs, choix) => gs.map(g => ({ g, n: (choix[g.id] || []).length })).filter(x => x.n < x.g.min || x.n > x.g.max);
 
+/* menu adapté (régime, allergie, 2026-12-23) : une option retirée pour tous n'est plus proposée au client ; son remplaçant prend sa place */
+function sansRetires(gs, l) {
+  const RG = require('./regimes');
+  if (!RG.adaptationsDe(l).some(a => !RG.partielle(a))) return gs;
+  return gs.map(g => {
+    const options = [];
+    for (const o of g.options) {
+      const r = RG.retraitDe(l, o.label);
+      if (!r) options.push(o);
+      else if (r.par && !g.options.some(x => RG.memes(x.label, r.par))) options.push({ id: o.id + '-r', label: r.par, supCents: 0 });
+    }
+    const libres = options.filter(o => !o.supCents).length, min = Math.min(g.min, libres);
+    return { ...g, options, min, max: Math.max(min, Math.min(g.max, options.length)) };
+  }).filter(g => g.options.length);
+}
 /* formules à choix d'un devis : [{ cle, i, designation, qte, groupes, choix, enregistre, complet }] */
 function formules(d, bySlug) {
   const K = cles(d), out = [];
   (d?.lignes || []).forEach((l, i) => {
     if (!K[i]) return;
-    const gs = groupes(bySlug?.get?.(l.produit)); if (!gs.length) return;
+    const gs = sansRetires(groupes(bySlug?.get?.(l.produit)), l); if (!gs.length) return;
     const st = d.choixFormules?.[K[i]];
     const choix = propre(gs, st ? st.groupes : lusDansLigne(l, gs));
     out.push({ cle: K[i], i, designation: String(l.designation || ''), qte: l.qte, groupes: gs, choix, enregistre: st ? { par: st.par || '', at: st.at || '' } : null, complet: !manques(gs, choix).length });
