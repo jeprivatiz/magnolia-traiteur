@@ -205,3 +205,25 @@ test('fiche ouverte puis enregistrée sans changement : pas une action ; vraie m
     assert.notEqual((await store.get('clients/c9')).modifieLe, '2026-01-01T00:00:00.000Z', 'vraie modification');
   } finally { srv.close(); }
 });
+
+test('Relance 3 avec magnum : « Avant de classer votre dossier… » puis « nous classerons » (Jean-Luc, 2026-12-23)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rdmg-'));
+  const mails = [];
+  const brevo = { live: false, async sendEmail(o) { mails.push(o); return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const store = app.locals.store, now = Date.now();
+  const rel = [{ at: iso(now - 6 * J), modele: 'Relance 1', auto: true, par: 'IA' }, { at: iso(now - 3.5 * J), modele: 'Relance 2', auto: true, par: 'IA' }];
+  await store.set('clients/c1', { id: 'c1', ...cl });
+  await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
+  await store.set('devis/d1', { ...base(), token: 'tk', createdAt: iso(now - 8 * J), envoyeLe: iso(now - 8 * J), envois: [{ at: iso(now - 8 * J) }], relances: rel, evenement: { date: jour(now + 20 * J), type: 'Mariage' }, lignes: [{ designation: 'Colombo', puCents: 2000, coutCents: 900, qte: 50, tva: 10 }] });
+  await store.set('_relancesDevis/reglages', { actif: true, offre: { actif: true, type: 'magnum', dureeH: 72 } });
+  const r = await app.locals.tourRelancesDevis(now, { forcer: true });
+  assert.equal(r.liste[0].magnum, true, JSON.stringify(r));
+  const t = mails.at(-1).text;
+  assert.doesNotMatch(t, /Nous classons donc/);
+  const a = t.indexOf('Avant de classer votre dossier'), b = t.indexOf('nous classerons votre dossier');
+  assert.ok(a > 0 && b > a, t);
+  assert.match(mails.at(-1).subject, /magnum de champagne offert si vous signez sous 72 h/);
+  assert.equal((await store.get('demandes/m1')).statut, 'relance', '« Refusé » seulement à la fin de l’offre');
+});
