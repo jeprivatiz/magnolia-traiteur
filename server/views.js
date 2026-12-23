@@ -2639,7 +2639,7 @@ function votreAvis(c, { d, note = 0, question = '', quand = '', auteur = '', not
   return layout(c, { title: 'Votre avis', body: `<section class="wrap va-page">${repondu ? merci : form}</section>`, path: '/votre-avis', bodyClass: 'p-votre-avis', conseil: false }).replace('<head>', '<head><meta name="robots" content="noindex">');
 }
 /* information due aux lecteurs : comment les avis sont recueillis et triés (code de la consommation) */
-const REGLE_AVIS = 'Les avis de 4 et 5 étoiles sont publiés automatiquement. Quand un client signale un problème, nous l’appelons d’abord et son avis n’est pas publié tout de suite. Le bon de réduction envoyé après chaque prestation est offert à tous, avec ou sans avis.';
+const REGLE_AVIS = 'Les avis de 4 et 5 étoiles sont publiés automatiquement. Quand un client signale un problème, nous l’appelons d’abord, puis son avis est publié. Le bon de réduction envoyé après chaque prestation est offert à tous, avec ou sans avis.';
 
 function contact(c) {
   const R = c.reglages;
