@@ -3965,6 +3965,8 @@ ${texteAppel}`;
     /* une opportunité dont un devis est signé reste (effacement groupé de Nouvelles opportunités, Jean-Luc 2026-12-17) */
     if (coll === 'demandes' && before && (await store.list('devis')).some(x => x.data?.demandeId === id && x.data.statut === 'accepte'))
       return res.status(400).json({ error: `L’opportunité ${before.ref || ''} a un devis signé : elle ne peut pas être effacée.` });
+    if (coll === 'demandes' && before && (await store.list('depenses')).some(x => x.data?.demandeId === id))
+      return res.status(400).json({ error: `L’opportunité ${before.ref || ''} a des dépenses notées : elle ne peut pas être effacée.` });
     if (before) await store.set('_corbeille/' + coll + '-' + id + '-' + Date.now(), { path: coll + '/' + id, data: before, par: req.ctx.name, at: new Date().toISOString() });
     await store.delete(coll + '/' + id);
     cat.invalidate();
@@ -3975,11 +3977,12 @@ ${texteAppel}`;
   /* « 🗑 Supprimés » (Jean-Luc 2026-12-09, Équipe & activité, Administrateur seulement) : tout ce que l'équipe a supprimé, par qui et quand,
      pour vérifier qu'aucune demande client n'est détournée. Les e-mails de la Boîte mail ne sont jamais effacés (simple marque « supprimé »),
      le reste part dans la corbeille (_corbeille) avec son contenu : tout peut être restauré. */
-  const TYPES_SUPP = { demandes: '📥 Demande', devis: '📄 Devis', clients: '👤 Contact', entreprises: '🏢 Entreprise', blog: '📰 Article', factures: '🧾 Facture', ticket: '✉ E-mail (boîte partagée)' };
+  const TYPES_SUPP = { demandes: '📥 Demande', devis: '📄 Devis', clients: '👤 Contact', entreprises: '🏢 Entreprise', blog: '📰 Article', factures: '🧾 Facture', depenses: '💸 Dépense', ticket: '✉ E-mail (boîte partagée)' };
   const titreSupp = (coll, d) => {
     if (!d) return '';
     if (coll === 'devis') return [d.numero, d.nomProposition, d.client?.nom || d.clientNom].filter(Boolean).join(' · ');
     if (coll === 'demandes') return [d.ref, d.contact?.nom, d.evenement?.type, d.evenement?.date ? dateFr(d.evenement.date) : '', d.evenement?.invites ? d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · ');
+    if (coll === 'depenses') return [d.fournisseur, euros(d.ttcCents), d.ref].filter(Boolean).join(' · ');
     return d.nom || d.titre || d.raisonSociale || d.email || '';
   };
   /* « 🏷 Modification prix et produit » (Équipe & activité, Administrateur seulement) */
@@ -5838,6 +5841,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* « Clôturer » / « Annuler » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) */
   const FIN_OPP = require('./cloture').routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creerAvoir, rid });
+  /* factures fournisseurs rattachées à une opportunité, acomptes et soldes payés, marge réelle (Jean-Luc, 2026-12-23, server/depenses.js) */
+  require('./depenses').routes(A, { store, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
+    disque: octets => { const pl = DISQUE.place(uploadDir); if (pl && pl.libre < octets + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); throw Object.assign(new Error(DISQUE.MSG_PLEIN), { saisie: true, status: 507 }); } } });
 
   /* ---------- appels et visios programmés avec un client (fiche client) : agenda des commerciaux, invitation au client, rappel avant l'heure ---------- */
   const parisMs = (date, heure = '09:00') => {

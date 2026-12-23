@@ -15,6 +15,7 @@ const EFFACEES = [
   ['demandes', 'Nouvelles opportunités'],
   ['devis', 'Devis'],
   ['factures', 'Factures et avoirs'],
+  ['depenses', 'Dépenses des opportunités (factures fournisseurs)'],
   ['prepas', 'Bons de préparation (Bon de commande)'],
   ['prepasEtat', 'Cases cochées des bons de préparation'],
   ['prepasRetires', 'Bons de préparation retirés'],

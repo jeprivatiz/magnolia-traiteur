@@ -184,7 +184,7 @@ function nomPropre(v) {
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
+  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
   const PERSO = ['bilan-ads', 'estimation-romain', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
@@ -192,7 +192,7 @@ function nomPropre(v) {
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'bons', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'depenses', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'bons', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['agenda', 'Agenda'], /* juste après le Tableau de bord (Jean-Luc, 2026-12-15) */
@@ -206,6 +206,7 @@ function nomPropre(v) {
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
+    ['depenses', 'Dépenses'], /* factures fournisseurs rattachées aux opportunités (Jean-Luc et Stéphanie, 2026-12-23) */
     ['clients', 'Contacts'],
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
@@ -248,7 +249,7 @@ function nomPropre(v) {
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Dépenses, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -303,7 +304,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -6437,12 +6438,14 @@ function nomPropre(v) {
         <section class="box"><h2>Suivi</h2>${d.type !== 'contact' ? finOppHtml(d) + (d.annulee || d.cloture ? '<p><button type="button" class="btn ghost sm" data-finrouvrir>↺ Rouvrir l’opportunité</button></p>' : '') : ''}${d.type !== 'contact' && !aTraiter(d, dv) && d.statut !== 'termine' && !d.annulee ? '<p><button type="button" class="btn ghost sm qs-renouv" data-dmnouv title="Devis, notes et historique sont gardés">↩ Remettre en Nouvelles opportunités</button></p>' : ''}<label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${h.annule ? 'Annulé (' + esc(h.motif || '') + ')' : (h.reouverture ? '↺ Rouverte : ' : '') + (STATUTS[h.statut] || h.statut)}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
+      ${d.type !== 'contact' ? '<section class="box" id="opDep"><h2>💸 Dépenses de cette opportunité</h2><div data-depz><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.message ? `<section class="box"><h2>Message du client</h2><p class="pre">${esc(d.message)}</p></section>` : ''}
       ${(d.lignes || []).length ? `<section class="box"><h2>Sélection du client</h2><div class="table"><table><thead><tr><th>Prestation</th><th>Choix</th><th class="n">Qté</th><th class="n">Estimé</th></tr></thead><tbody>${d.lignes.map(l => `<tr><td><b>${titreHtml(l.titre)}</b>${l.variante ? `<small>${esc(l.variante)}</small>` : ''}</td><td>${esc(l.resume)}${l.personnel ? `<small>+ personnel ${l.personnel.nb} × ${l.personnel.heures} h</small>` : ''}${l.pack ? `<small>+ pack ${esc(l.pack.id)}</small>` : ''}${l.note ? `<small>Note : ${esc(l.note)}</small>` : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.surDevis ? 'sur devis' : euros(l.totalCents)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total estimé (livraison comprise)</td><td class="n">${euros(d.totalEstimeCents)}</td></tr></tbody></table></div></section>` : ''}
       <section class="box"><h2>Devis liés</h2>${dv.length ? `<ul class="list">${dv.map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>` : '<p class="muted">Pas encore de devis : « Créer le devis » reprend toutes les lignes de la sélection, avec le personnel, les packs et la livraison.</p>'}</section>
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
   demande.after = id => {
+    if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') }); if (q.has('ajouter')) history.replaceState(null, '', `#/demandes/${id}?depenses=1`); }
     $('[data-dmsrc]')?.addEventListener('change', async e => { const v = e.target.value; if (v === NOUV_SRC) return; try { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, canal: v } }); cache.demande.canal = v; toast(v ? `Source enregistrée : ${v}.` : 'Source retirée.'); } catch (err) { toast(err.message, true); } });
     $('[data-statut]')?.addEventListener('change', async e => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, statut: e.target.value } }); toast('Statut mis à jour.'); render(); });
     $('[data-savenotes]')?.addEventListener('click', async () => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, notes: $('[data-notes]').value } }); toast('Note enregistrée.'); });
@@ -6668,7 +6671,7 @@ function nomPropre(v) {
     const [dem, devisL, eq, cl, fac, R, prods, rap] = await Promise.all([Promise.all([api(A + '/demandes'), chargerAlertesP()]).then(r => r[0]), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null), api(A + '/actions/rappels').catch(() => [])]);
     if (prods) cache.produits = prods;
     cache.factures = fac; await Promise.all([segmentsCharger(true), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
-    cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
+    cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R; cache.depR = await api(A + '/actions/depenses/resume').catch(() => ({}));
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL)); badgesCrm(dem, devisL);
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
@@ -6987,7 +6990,7 @@ function nomPropre(v) {
       </div>
       ${alertePHtml(apR, 'ap-bande')}${frise(o)}${obsCarte(o)}${SV.rsv === o.d.id ? formReserver(o) : ''}${SV.rel?.id === o.d.id ? formRelance(o) : ''}${SV.refus === o.d.id ? formRefus(o) : ''}
       ${o.late ? `<div class="qs-alert"><b>⚠ Plus de ${o.envoyeLe ? DELAI_RELANCE_H : 24} h sans nouvelles.</b> <span>${o.envoyeLe ? `Rappelez ${esc(first || 'ce client')} ou relancez-le.` : `La demande de ${esc(first || 'ce client')} attend son devis.`}</span><span class="sp"></span>${tel ? `<a class="qs-pill dark" href="tel:${esc(tel)}" data-qappel="${o.d.id}">📞 Appeler</a>` : ''}${o.envoyeLe && c.email ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="mail">✉ Relancer par e-mail</button>` : ''}${o.envoyeLe && tel ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="sms">💬 Relancer par SMS</button>` : ''}${o.envoyeLe ? '' : `<button class="qs-pill dark" type="button" data-qdevis="${o.d.id}">✎ Préparer le devis</button>`}<button class="qs-pill" type="button" data-qfait="${o.d.id}">✓ Relance faite (noter)</button></div>` : ''}
-      <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${o.main && o.d.statut !== 'refuse' ? `<a class="qs-back qs-mod" href="#/devis/${esc(o.main.id)}?lignes=1" title="Ouvrir directement les lignes du devis">✏️ Modifier le devis</a>` : ''}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.annulee || o.d.cloture ? '↺ Rouvrir l’opportunité' : o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${o.d.statut !== 'termine' && !o.d.annulee ? `<button class="qs-back qs-renouv" type="button" data-qnouv="${o.d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
+      <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${o.main && o.d.statut !== 'refuse' ? `<a class="qs-back qs-mod" href="#/devis/${esc(o.main.id)}?lignes=1" title="Ouvrir directement les lignes du devis">✏️ Modifier le devis</a>` : ''}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.annulee || o.d.cloture ? '↺ Rouvrir l’opportunité' : o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${depBouton(o.d.id)}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${o.d.statut !== 'termine' && !o.d.annulee ? `<button class="qs-back qs-renouv" type="button" data-qnouv="${o.d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
     </article>`;
   }
   /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : fenêtre ouverte au clic sur « En discussion » ;
@@ -7076,6 +7079,197 @@ function nomPropre(v) {
       } catch (err) { go.disabled = false; go.textContent = '✓ Ajouter à mon agenda'; toast(err.message, true); }
     });
   }
+  /* ---------- 💸 Dépenses d'une opportunité (Jean-Luc, 2026-12-23, demande de Stéphanie ; server/depenses.js) ----------
+     factures des lieux, traiteurs, staff, gâteaux… avec leurs PDF, acomptes et soldes payés, et la marge réelle. Interne à l'équipe. */
+  const DEP_ETAT = { retard: 'En retard', a_regler: 'À régler', acompte: 'Acompte versé', regle: 'Réglé' };
+  const DEP_ICO = { lieu: '🏛', traiteur: '🍽', staff: '🤵', gateau: '🎂', boissons: '🍾', materiel: '🪑', animation: '🎵', transport: '🚚', autre: '📦' };
+  const depPct = p => p == null ? '' : ' · ' + String(p).replace('.', ',') + ' %';
+  const depEtat = d => `<span class="dep-et ${d.etat}">${DEP_ETAT[d.etat]}</span>`;
+  const depBarre = d => `<div class="dep-barre" role="img" aria-label="${euros(d.regleCents)} payés sur ${euros(d.ttcCents)}"><i style="width:${Math.min(100, Math.round(100 * d.regleCents / d.ttcCents))}%"></i></div>`;
+  const depDocs = d => (d.fichiers || []).map(f => `<span class="dep-doc"><a href="${A}/actions/depenses/${esc(d.id)}/fichier/${esc(f.id)}" target="_blank" rel="noopener" title="Ouvrir ${esc(f.nom)}">📄 ${esc(f.nom)}</a></span>`).join('');
+  /* une bulle par facture fournisseur ; `opp` = nom de l'opportunité (écran Dépenses seulement) */
+  function depCarte(d, opp) {
+    const infos = [d.objet && esc(d.objet), d.numero && 'n° ' + esc(d.numero), d.date && 'du ' + dateFr(d.date)].filter(Boolean).join(' · '), f = peut('factures');
+    return `<article class="dep-c ${d.etat}" data-depid="${esc(d.id)}">
+      <div class="dep-h"><span class="dep-ty">${DEP_ICO[d.type] || '📦'} ${esc(d.typeNom)}</span>${depEtat(d)}</div>
+      <div class="dep-n"><b>${esc(d.fournisseur)}</b><strong>${euros(d.ttcCents)} <small>TTC</small></strong></div>
+      ${opp ? `<p class="dep-opp"><a href="#/demandes/${esc(d.demandeId)}?depenses=1">📂 ${opp}</a></p>` : ''}
+      <p class="muted sm">${infos ? infos + ' · ' : ''}${euros(d.htCents)} HT</p>
+      ${depBarre(d)}<p class="sm dep-reste">Payé <b>${euros(d.regleCents)}</b>${d.resteCents ? ` · reste <b>${euros(d.resteCents)}</b>${d.echeance ? ` à payer avant le <b>${dateFr(d.echeance)}</b>` : ''}` : ''}</p>
+      ${d.reglements.length ? `<ul class="dep-r">${d.reglements.map(r => `<li><span><b>${r.libelle}</b> ${euros(r.montantCents)} le ${dateFr(r.date)} <small>${esc(r.moyen)}${r.note ? ' · ' + esc(r.note) : ''}${r.par ? ' · noté par ' + esc(r.par) : ''}</small></span>${f ? `<button type="button" class="lnk sm" data-depx="${esc(r.id)}" title="Retirer ce paiement (erreur de saisie)" aria-label="Retirer ce paiement">✕</button>` : ''}</li>`).join('')}</ul>` : ''}
+      ${d.note ? `<p class="sm dep-note">📝 ${esc(d.note)}</p>` : ''}
+      <div class="dep-docs">${depDocs(d) || '<span class="dep-sans">⚠ Pas encore de facture jointe</span>'}</div>
+      <div class="dep-act">${f && d.resteCents ? '<button type="button" class="btn sm" data-deppay>💶 Noter un paiement</button>' : ''}<button type="button" class="btn ghost sm" data-depmod>${d.fichiers.length ? '✏ Modifier' : '📎 Joindre / modifier'}</button>${f ? '<button type="button" class="btn ghost sm danger" data-depdel>🗑 Supprimer</button>' : ''}</div>
+    </article>`;
+  }
+  function depBilan(b) {
+    const cl = b.margePct == null ? '' : b.margePct < SEUIL_MARGE ? 'neg' : 'pos', prevu = b.achatPrevuHtCents;
+    const src = b.annulee ? 'argent gardé après l’annulation' : b.numeros.length ? `devis ${b.numeros.map(esc).join(' + ')}${b.signe ? ' signé' + (b.numeros.length > 1 ? 's' : '') : ', pas encore signé'}` : 'aucun devis';
+    return `<div class="dep-b"><div><small>Vente HT</small><b>${euros(b.venteHtCents)}</b><i>${src}</i></div>
+      <div><small>Dépenses HT</small><b>${euros(b.htCents)}</b><i>${euros(b.ttcCents)} TTC${prevu ? ` · prévu au devis : <span class="dep-nw">${euros(prevu)} HT</span>${b.sansAchat ? ' (partiel)' : ''}` : ''}</i></div>
+      <div class="${b.n && b.venteHtCents ? cl : ''}"><small>Marge réelle HT</small><b>${b.n && b.venteHtCents ? euros(b.margeHtCents) + depPct(b.margePct) : '—'}</b><i>d’après les dépenses saisies</i></div>
+      <div class="${b.resteCents ? 'du' : ''}"><small>Reste à payer aux fournisseurs</small><b>${euros(b.resteCents)}</b><i>${euros(b.regleCents)} déjà payés</i></div></div>
+      ${b.parType.length > 1 ? `<div class="dep-pt">${b.parType.map(t => `<span>${DEP_ICO[t.type]} ${esc(t.nom)} <b>${euros(t.ttcCents)}</b>${t.resteCents ? ` <em>reste ${euros(t.resteCents)}</em>` : ' <em class="ok">réglé</em>'}</span>`).join('')}</div>` : ''}`;
+  }
+  /* cadre « Dépenses » de la fiche opportunité */
+  async function depCadre(id, options = {}) {
+    const z = $('[data-depz]'); if (!z) return;
+    let D; try { D = await api(`${A}/actions/depenses/opportunite/${encodeURIComponent(id)}`); } catch (err) { z.innerHTML = `<p class="err">${esc(err.message)}</p>`; return; }
+    if (!z.isConnected) return;
+    const recharge = () => depCadre(id);
+    z.innerHTML = `${depBilan(D.bilan)}<p><button type="button" class="btn" data-depadd>+ Ajouter une dépense</button></p>
+      ${D.depenses.length ? `<div class="dep-l">${D.depenses.map(d => depCarte(d)).join('')}</div>` : '<p class="muted">Aucune dépense pour l’instant. Ajoutez la facture du lieu, du traiteur, du staff, du gâteau… avec son PDF.</p>'}`;
+    z.querySelector('[data-depadd]').addEventListener('click', () => depForm({ demandeId: id, D, apres: recharge }));
+    depBrancher(z, D, recharge);
+    if (options.voir) $('#opDep')?.scrollIntoView({ block: 'start' });
+    if (options.ajouter) depForm({ demandeId: id, D, apres: recharge });
+  }
+  function depBrancher(z, D, apres) {
+    z.querySelectorAll('[data-depid]').forEach(c => c.addEventListener('click', async e => {
+      const d = D.depenses.find(x => x.id === c.dataset.depid), t = e.target.closest('button'); if (!d || !t) return;
+      const u = `${A}/actions/depenses/${encodeURIComponent(d.id)}`;
+      if ('deppay' in t.dataset) return depPayer(d, D, apres);
+      if ('depmod' in t.dataset) return depForm({ d, D, apres });
+      try {
+        if (t.dataset.depx) {
+          const r = d.reglements.find(x => x.id === t.dataset.depx);
+          if (!await confirmer(`<h2>Retirer ce paiement ?</h2><p>${euros(r.montantCents)} payés à <b>${esc(d.fournisseur)}</b> le ${dateFr(r.date)}. La somme redevient « à régler ».</p>`, 'Retirer le paiement')) return;
+          await api(u + '/reglement-retirer', { method: 'POST', body: { reglement: r.id } }); toast('Paiement retiré.'); return apres();
+        }
+        if ('depdel' in t.dataset) {
+          if (!await confirmer(`<h2>Supprimer cette dépense ?</h2><p><b>${esc(d.fournisseur)}</b>, ${euros(d.ttcCents)} TTC${d.reglements.length ? `, avec ${d.reglements.length > 1 ? 'ses paiements notés' : 'son paiement noté'}` : ''}. Un administrateur peut la retrouver dans Équipe &amp; activité › Supprimés.</p>`, '🗑 Supprimer')) return;
+          await api(u, { method: 'DELETE' }); toast('Dépense supprimée.'); return apres();
+        }
+      } catch (err) { toast(err.message, true); }
+    }));
+  }
+  function depFenetre(titre, corps) {
+    const md = document.createElement('div'); md.className = 'modal dm-evm fo-m dep-m'; md.setAttribute('role', 'dialog'); md.setAttribute('aria-modal', 'true');
+    md.innerHTML = `<div class="modal-in"><div class="bh"><h2>${titre}</h2><button class="x" type="button" data-close aria-label="Fermer">×</button></div><form class="dm-evf" novalidate>${corps}</form></div>`;
+    document.body.append(md);
+    md.addEventListener('click', e => { if (e.target.closest('[data-close]')) md.remove(); }); /* pas de fermeture en cliquant à côté : la saisie serait perdue */
+    return md;
+  }
+  const depJour = () => new Date().toLocaleDateString('sv-SE');
+  const depChampsPaiement = (D, montant) => `<div class="g3"><label>Montant payé (€ TTC)<input name="pmontant" inputmode="decimal" value="${montant ? fromCents(montant) : ''}" placeholder="ex. 450"></label><label>Payé le<input type="date" name="pdate" value="${depJour()}"></label><label>Payé par<select name="pmoyen">${D.moyens.map(m => `<option>${esc(m)}</option>`).join('')}</select></label></div>`;
+  function depPayer(d, D, apres) {
+    const md = depFenetre(`💶 Paiement · ${esc(d.fournisseur)}`, `<div class="fo-compte"><div><small>Facture TTC</small><b>${euros(d.ttcCents)}</b></div><div><small>Déjà payé</small><b>${euros(d.regleCents)}</b></div><div><small>Reste à payer</small><b>${euros(d.resteCents)}</b></div></div>
+      ${depChampsPaiement(D, d.resteCents)}<label>Remarque <small class="muted">(facultatif)</small><input name="pnote" maxlength="200" placeholder="ex. virement du 23/12"></label>
+      <p class="sm" data-depdit></p><p class="muted sm">Ce bouton <b>note</b> le paiement, il n’envoie pas d’argent : faites le virement de votre côté.</p>
+      <div class="row"><button class="btn">💶 Noter ce paiement</button><button type="button" class="btn ghost" data-close>Annuler</button></div>`);
+    const f = md.querySelector('form'), dit = md.querySelector('[data-depdit]');
+    const maj = () => { const c = toCents(f.pmontant.value) || 0, r = d.resteCents - c; dit.innerHTML = c <= 0 ? '' : r > 0 ? `C’est un <b>acompte</b> : il restera ${euros(r)} à payer.` : r === 0 ? 'C’est le <b>solde</b> : la facture sera réglée.' : `⚠ C’est plus que le reste à payer (${euros(d.resteCents)}).`; };
+    maj(); f.pmontant.addEventListener('input', maj); f.pmontant.focus(); f.pmontant.select();
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const c = toCents(f.pmontant.value); if (!(c > 0)) return toast('Indiquez le montant payé.', true);
+      const b = f.querySelector('.row .btn'); b.disabled = true;
+      try { const r = await api(`${A}/actions/depenses/${encodeURIComponent(d.id)}/reglement`, { method: 'POST', body: { montantCents: c, date: f.pdate.value, moyen: f.pmoyen.value, note: f.pnote.value } }); md.remove(); toast(r.depense.resteCents ? `✓ Acompte noté, reste ${euros(r.depense.resteCents)}.` : '✓ Facture réglée.'); apres(); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+  }
+  /* ajouter (demandeId) ou modifier (d) une dépense */
+  function depForm({ demandeId, d, D, apres }) {
+    const x = d || { type: '', tva: 20 }, tvas = [[20, '20 %'], [10, '10 %'], [5.5, '5,5 %'], [0, 'Pas de TVA'], ['mixte', 'Plusieurs taux']];
+    const md = depFenetre(d ? `✏ ${esc(d.fournisseur)}` : '💸 Ajouter une dépense', `
+      <label class="vt-zone dep-zone"><input type="file" multiple hidden accept="application/pdf,image/*,.heic,.heif" data-depf><span class="vt-zi">⬆</span><b>${d ? 'Ajouter un document' : 'Déposer la facture'}</b><small>PDF ou photo · cliquez ou glissez les fichiers ici</small></label>
+      <ul class="dep-fl" data-depfl></ul>
+      <div class="g2"><label>Type de dépense<select name="type"><option value="">Choisir…</option>${D.types.map(([k, n]) => `<option value="${k}"${x.type === k ? ' selected' : ''}>${DEP_ICO[k]} ${esc(n)}</option>`).join('')}</select></label>
+      <label>Fournisseur<input name="fournisseur" list="depFs" maxlength="120" autocomplete="off" value="${esc(x.fournisseur || '')}" placeholder="Nom du lieu, du traiteur, de l’extra…"></label></div><datalist id="depFs">${(D.fournisseurs || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="g3"><label>Montant TTC (€)<input name="ttc" inputmode="decimal" value="${d ? fromCents(x.ttcCents) : ''}" placeholder="ex. 1 200"></label><label>TVA<select name="tva">${tvas.map(([k, n]) => `<option value="${k}"${String(x.tva) === String(k) ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Montant HT (€)<input name="ht" inputmode="decimal"></label></div>
+      <div class="g3"><label>N° de facture<input name="numero" maxlength="60" value="${esc(x.numero || '')}"></label><label>Date de la facture<input type="date" name="date" value="${esc(x.date || '')}"></label><label>À payer avant le<input type="date" name="echeance" value="${esc(x.echeance || '')}"></label></div>
+      <label>Remarque <small class="muted">(facultatif)</small><input name="note" maxlength="500" value="${esc(x.note || '')}" placeholder="ex. acompte de 30 % à la réservation"></label>
+      ${d || !peut('factures') ? '' : `<fieldset class="dep-pay"><legend>Où en est le paiement ?</legend><div class="dep-ch">${[['', 'Pas encore payé'], ['acompte', 'Acompte versé'], ['tout', 'Tout est payé']].map(([k, n], i) => `<label class="chk"><input type="radio" name="paie" value="${k}"${i ? '' : ' checked'}> ${n}</label>`).join('')}</div><div data-deppz hidden>${depChampsPaiement(D)}</div></fieldset>`}
+      <div class="row"><button class="btn">${d ? 'Enregistrer' : '+ Ajouter la dépense'}</button><button type="button" class="btn ghost" data-close>Annuler</button></div>`);
+    const f = md.querySelector('form'), zone = md.querySelector('.dep-zone'), fl = md.querySelector('[data-depfl]'), ajout = [], existants = [...(d?.fichiers || [])];
+    const dessinF = () => { fl.innerHTML = existants.map(y => `<li>📄 ${esc(y.nom)}${peut('factures') ? ` <button type="button" class="lnk sm" data-depfr="${esc(y.id)}">Retirer</button>` : ''}</li>`).join('') + ajout.map((y, i) => `<li class="neuf">📎 ${esc(y.name)} <button type="button" class="lnk sm" data-depfa="${i}">Retirer</button></li>`).join(''); };
+    const prendre = l => { for (const y of l) { if (y.size > 20 * 1024 * 1024) toast(`« ${y.name} » est trop lourd (20 Mo maximum).`, true); else if (ajout.length >= 10) { toast('10 fichiers maximum à la fois.', true); break; } else ajout.push(y); } dessinF(); };
+    dessinF();
+    md.querySelector('[data-depf]').addEventListener('change', e => { prendre([...e.target.files]); e.target.value = ''; });
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('sur'); }); zone.addEventListener('dragleave', () => zone.classList.remove('sur'));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('sur'); prendre([...e.dataTransfer.files]); });
+    fl.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.depfa) { ajout.splice(+b.dataset.depfa, 1); return dessinF(); }
+      const y = existants.find(z => z.id === b.dataset.depfr);
+      if (!await confirmer(`<h2>Retirer ce document ?</h2><p>${esc(y.nom)}</p>`, 'Retirer')) return;
+      try { await api(`${A}/actions/depenses/${encodeURIComponent(d.id)}/fichier-retirer`, { method: 'POST', body: { fichier: y.id } }); existants.splice(existants.indexOf(y), 1); dessinF(); toast('Document retiré.'); apres(); } catch (err) { toast(err.message, true); }
+    });
+    if (d) f.ht.value = fromCents(d.htCents);
+    const maj = () => {
+      const c = toCents(f.ttc.value), mixte = f.tva.value === 'mixte';
+      f.ht.readOnly = !mixte; f.ht.placeholder = mixte ? 'à recopier de la facture' : '';
+      if (!mixte) f.ht.value = c > 0 ? fromCents(Math.round(c / (1 + +f.tva.value / 100))) : '';
+      const p = f.paie?.value, z = md.querySelector('[data-deppz]');
+      if (z) { z.hidden = !p; f.pmontant.readOnly = p === 'tout'; if (p === 'tout') f.pmontant.value = c > 0 ? fromCents(c) : ''; }
+    };
+    maj();
+    f.addEventListener('input', maj);
+    f.addEventListener('change', e => { if (e.target.name === 'paie' && e.target.value === 'acompte') f.pmontant.value = ''; if (e.target === f.tva && f.tva.value === 'mixte') f.ht.value = ''; maj(); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const manque = (m, champ) => { toast(m, true); champ.focus(); }, c = toCents(f.ttc.value), h = toCents(f.ht.value), p = f.paie?.value;
+      if (!f.type.value) return manque('Choisissez le type de dépense.', f.type);
+      if (!f.fournisseur.value.trim()) return manque('Indiquez le fournisseur.', f.fournisseur);
+      if (!(c > 0)) return manque('Indiquez le montant TTC.', f.ttc);
+      if (f.tva.value === 'mixte' && !(h > 0 && h <= c)) return manque('Recopiez le montant HT de la facture.', f.ht);
+      const body = { type: f.type.value, fournisseur: f.fournisseur.value, ttcCents: c, tva: f.tva.value === 'mixte' ? 'mixte' : +f.tva.value, htCents: h, numero: f.numero.value, date: f.date.value, echeance: f.echeance.value, note: f.note.value };
+      if (p) { const m = toCents(f.pmontant.value); if (!(m > 0)) return manque('Indiquez le montant payé.', f.pmontant); body.reglement = { montantCents: m, date: f.pdate.value, moyen: f.pmoyen.value }; }
+      const form = new FormData(); form.append('donnees', JSON.stringify(body)); ajout.forEach(y => form.append('fichiers', y));
+      const b = f.querySelector('.row .btn'), lib = b.textContent; b.disabled = true; b.textContent = ajout.length ? 'Envoi des documents…' : 'Enregistrement…';
+      try { await api(d ? `${A}/actions/depenses/${encodeURIComponent(d.id)}/modifier` : `${A}/actions/depenses/opportunite/${encodeURIComponent(demandeId)}`, { method: 'POST', form }); md.remove(); toast(d ? '✓ Dépense enregistrée.' : '✓ Dépense ajoutée.'); apres(); }
+      catch (err) { toast(err.message, true); b.disabled = false; b.textContent = lib; }
+    });
+  }
+  /* bouton des cartes d'Opportunités en cours */
+  const depBouton = id => { const r = cache.depR?.[id]; return `<a class="qs-back dep-q${r?.retard ? ' retard' : ''}" href="#/demandes/${esc(id)}?depenses=1" title="Factures des fournisseurs, acomptes et soldes payés">💸 Dépenses${r ? ` · ${euros(r.ttcCents)}${r.resteCents ? ` (reste ${euros(r.resteCents)})` : ' ✓'}` : ''}</a>`; };
+
+  /* écran CRM › Dépenses : toutes les factures fournisseurs, par facture ou par opportunité */
+  const DPS = { vue: 'factures', etat: '', type: '', per: '', q: '' };
+  async function depenses() {
+    cache.dep = await api(A + '/actions/depenses');
+    return page('Dépenses', '<button type="button" class="btn" data-depnew>+ Ajouter une dépense</button>', '<p class="muted intro">Factures des lieux, traiteurs, staff, gâteaux… rattachées à leur opportunité : ce qui est payé, ce qui reste à payer, et la marge réelle. Visible seulement par l’équipe.</p><div id="depE"></div>');
+  }
+  function depEcran() {
+    const box = $('#depE'), D = cache.dep; if (!box) return;
+    const opp = new Map(D.opportunites.map(o => [o.id, o])), nomO = o => `${esc(o.client)}${o.evenement ? ' · ' + esc(o.evenement) : ''}${o.date ? ' du ' + dateFr(o.date) : ''}`;
+    const mots = rechNorm(DPS.q).split(/\s+/).filter(Boolean), auj = depJour(), mois = auj.slice(0, 7), prec = new Date(+auj.slice(0, 4), +auj.slice(5, 7) - 2, 15).toLocaleDateString('sv-SE').slice(0, 7);
+    const debut = { mois, prec, an: auj.slice(0, 4) }[DPS.per] || '';
+    const base = D.depenses.filter(d => { const o = opp.get(d.demandeId), t = rechNorm([d.fournisseur, d.objet, d.numero, d.note, d.typeNom, o?.client, o?.societe, o?.ref, fromCents(d.ttcCents)].join(' '));
+      return (!DPS.type || d.type === DPS.type) && String(d.date || d.createdAt).startsWith(debut) && mots.every(m => t.includes(m)); });
+    const som = (l, k) => l.reduce((t, d) => t + d[k], 0), du = base.filter(d => d.resteCents), ret = base.filter(d => d.etat === 'retard');
+    const dans = d => !DPS.etat || (DPS.etat === 'du' ? !!d.resteCents : d.etat === DPS.etat), L = base.filter(dans).sort((a, b) => DPS.etat === 'du' || DPS.etat === 'retard' ? String(a.echeance || '9999').localeCompare(String(b.echeance || '9999')) : 0);
+    const pave = (k, n, c, l, cl = '') => `<button type="button" class="dep-pv ${cl}${DPS.etat === k ? ' on' : ''}" data-depe="${k}"><small>${n}</small><b>${euros(c)}</b><i>${l.length} facture${l.length > 1 ? 's' : ''}</i></button>`;
+    const O = [...new Set(L.map(d => d.demandeId))].map(id => opp.get(id)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const carteO = o => `<article class="dep-c ${o.resteCents ? 'a_regler' : 'regle'}"><div class="dep-n"><b>${esc(o.client)}</b>${o.ref ? `<small class="muted">${esc(o.ref)}</small>` : ''}</div><p class="muted sm">${[esc(o.evenement), o.date && dateFr(o.date), `${o.n} dépense${o.n > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</p>${depBilan(o)}${o.existe ? `<div class="dep-act"><a class="btn ghost sm" href="#/demandes/${esc(o.id)}?depenses=1">📂 Ouvrir l’opportunité</a></div>` : ''}</article>`;
+    box.innerHTML = `<div class="dep-pvs">${pave('', 'Total TTC', som(base, 'ttcCents'), base)}${pave('regle', 'Réglées', som(base.filter(d => d.etat === 'regle'), 'ttcCents'), base.filter(d => d.etat === 'regle'), 'ok')}${pave('du', 'Reste à payer', som(du, 'resteCents'), du, 'du')}${pave('retard', 'En retard', som(ret, 'resteCents'), ret, 'ret')}</div>
+      <div class="dep-fil"><input type="search" data-depq value="${esc(DPS.q)}" placeholder="🔍 Fournisseur, client, n° de facture, montant…" aria-label="Rechercher une dépense">
+        <select data-dept aria-label="Type de dépense"><option value="">Tous les types</option>${D.types.map(([k, n]) => `<option value="${k}"${DPS.type === k ? ' selected' : ''}>${DEP_ICO[k]} ${esc(n)}</option>`).join('')}</select>
+        <select data-depp aria-label="Période">${[['', 'Toutes les dates'], ['mois', 'Factures de ce mois'], ['prec', 'Factures du mois dernier'], ['an', 'Factures de cette année']].map(([k, n]) => `<option value="${k}"${DPS.per === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+        <span class="dep-vue">${[['factures', 'Par facture'], ['opps', 'Par opportunité']].map(([k, n]) => `<button type="button" class="${DPS.vue === k ? 'on' : ''}" data-depv="${k}" aria-pressed="${DPS.vue === k}">${n}</button>`).join('')}</span></div>
+      ${!L.length ? `<p class="vide">${D.depenses.length ? 'Aucune dépense ne correspond à ces filtres.' : 'Aucune dépense pour l’instant.'}</p>` : `<div class="dep-l${DPS.vue === 'opps' ? ' large' : ''}">${DPS.vue === 'opps' ? O.map(carteO).join('') : L.map(d => depCarte(d, nomO(opp.get(d.demandeId)))).join('')}</div>`}`;
+    depBrancher(box, D, depRecharge);
+  }
+  async function depRecharge() { try { cache.dep = await api(A + '/actions/depenses'); depEcran(); } catch (err) { toast(err.message, true); } }
+  depenses.after = () => {
+    depEcran();
+    const box = $('#depE');
+    box.addEventListener('input', e => { if (!e.target.matches('[data-depq]')) return; DPS.q = e.target.value; const p = e.target.selectionStart; depEcran(); const i = $('[data-depq]'); i.focus(); i.setSelectionRange(p, p); });
+    box.addEventListener('change', e => { if (e.target.matches('[data-dept]')) DPS.type = e.target.value; else if (e.target.matches('[data-depp]')) DPS.per = e.target.value; else return; depEcran(); });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-depe],[data-depv]'); if (!b) return; if (b.dataset.depv) DPS.vue = b.dataset.depv; else DPS.etat = b.dataset.depe; depEcran(); });
+    $('[data-depnew]').addEventListener('click', depChoisirOpp);
+  };
+  /* depuis l'écran Dépenses : d'abord choisir l'opportunité */
+  async function depChoisirOpp() {
+    let L; try { L = (await api(A + '/demandes')).filter(d => d.type !== 'contact' && !d.supprime); } catch (err) { return toast(err.message, true); }
+    const rang = d => d.statut === 'refuse' ? 2 : ['accord', 'reserve', 'termine'].includes(d.statut) ? 0 : 1; /* commandes d'abord */
+    L.sort((a, b) => rang(a) - rang(b) || String(b.evenement?.date || '').localeCompare(String(a.evenement?.date || '')));
+    const md = depFenetre('💸 Pour quelle opportunité ?', '<input type="search" name="q" autocomplete="off" placeholder="🔍 Nom du client, société, référence…" aria-label="Rechercher une opportunité"><div class="dep-ops" data-depops></div>');
+    const f = md.querySelector('form'), z = md.querySelector('[data-depops]');
+    const dessin = () => { const m = rechNorm(f.q.value).split(/\s+/).filter(Boolean), R = L.filter(d => { const t = rechNorm([d.contact?.nom, d.contact?.societe, d.ref, d.evenement?.type, d.evenement?.ville].join(' ')); return m.every(y => t.includes(y)); }).slice(0, 30);
+      z.innerHTML = R.map(d => `<a href="#/demandes/${esc(d.id)}?depenses=1&ajouter=1" data-close><b>${esc(d.contact?.nom || 'Client')}</b><span>${[esc(d.contact?.societe || ''), esc(d.evenement?.type || ''), d.evenement?.date ? dateFr(d.evenement.date) : '', esc(d.ref || '')].filter(Boolean).join(' · ')}</span><em>${esc(STATUTS[d.statut] || '')}</em></a>`).join('') || '<p class="muted">Aucune opportunité trouvée.</p>'; };
+    dessin(); f.q.addEventListener('input', dessin); f.addEventListener('submit', e => e.preventDefault()); f.q.focus();
+  }
+
   /* ---------- « Annuler » / « Clôturer » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) ----------
      petites cases en tête de la carte ; une fenêtre montre l'argent reçu et ce qui va se passer avant de valider */
   function finOppHtml(d) {
