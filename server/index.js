@@ -9523,8 +9523,11 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.get('/brochure', wrap(async (req, res) => {
     const c = await cat.get();
     const pdf = fs.existsSync(PDF_BROCHURE) ? '/telecharger-la-brochure?v=' + views.V : '';
-    res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').type('html')
-      .send(BROCHURE.html(c, { base: baseBrochure(req), v: views.V, pdf, barre: !('impression' in req.query), multiple4: 'vistaprint' in req.query, lieuxUrl: env.BROCHURE_LIEUX_URL }));
+    const page = BROCHURE.html(c, { base: baseBrochure(req), v: views.V, pdf, barre: !('impression' in req.query), multiple4: 'vistaprint' in req.query, lieuxUrl: env.BROCHURE_LIEUX_URL });
+    res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').set('Vary', 'Accept-Encoding').type('html');
+    /* 1,4 Mo de page (QR codes dessinés) : compressée, elle s'ouvre vite sur téléphone (2026-12-23) */
+    if (req.acceptsEncodings('gzip')) return res.set('Content-Encoding', 'gzip').send(await require('util').promisify(require('zlib').gzip)(page));
+    res.send(page);
   }));
   app.get('/envoyer-la-brochure', (req, res) => { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').type('html').send(BROCHURE.pageEnvoyer({ base: req.protocol + '://' + req.get('host') })); });
   app.get('/b/:cle', wrap(async (req, res) => { res.set('Cache-Control', 'no-store').redirect(302, BROCHURE.cible(await cat.get(), req.params.cle, await QRM.lire(store))); }));
