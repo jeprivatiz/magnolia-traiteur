@@ -65,6 +65,32 @@ test('créneau : 9 h – 19 h à Paris, pas le dimanche ni un jour férié', () 
   assert.equal(RDA.creneauOk(Date.parse('2026-12-25T10:00:00Z'), F), false, 'Noël');
 });
 
+test('frise : dates réelles des relances à venir, ou raison de l’arrêt', () => {
+  const feries = require('../server/diffusion').feries, C = { dem: dem(), client: cl, feries };
+  const envoye = t => base({ createdAt: t, updatedAt: t, envoyeLe: t, envois: [{ at: t }], evenement: { date: '2027-03-20' } });
+  /* devis envoyé jeudi 24 décembre à 15 h 30 : + 24 h = Noël → samedi 26 à 9 h ; + 48 h = lundi 28 à 9 h ; + 72 h = jeudi 31 à 9 h */
+  const p = RDA.planRelances(envoye('2026-12-24T14:30:00Z'), { ...C, now: Date.parse('2026-12-24T15:00:00Z') });
+  assert.deepEqual(p, [{ n: 1, prevue: '2026-12-26T08:00:00.000Z' }, { n: 2, prevue: '2026-12-28T08:00:00.000Z' }, { n: 3, prevue: '2026-12-31T08:00:00.000Z' }]);
+  assert.equal(RDA.prochainCreneau(Date.parse('2026-12-17T06:10:00Z'), feries), Date.parse('2026-12-17T08:00:00Z'), 'tôt le matin → 9 h');
+  assert.equal(RDA.prochainCreneau(Date.parse('2026-12-17T18:20:00Z'), feries), Date.parse('2026-12-18T08:00:00Z'), 'le soir → 9 h le lendemain');
+  assert.equal(RDA.prochainCreneau(Date.parse('2026-12-19T23:30:00Z'), feries), Date.parse('2026-12-21T08:00:00Z'), 'samedi minuit passé → lundi');
+  assert.equal(RDA.prochainCreneau(Date.parse('2027-03-27T19:00:00Z'), feries), Date.parse('2027-03-30T07:00:00Z'), 'week-end de Pâques et heure d’été');
+  assert.equal(RDA.prochainCreneau(NOW, feries), NOW);
+  /* ce qui est annoncé part vraiment à cette heure-là */
+  const t1 = Date.parse(p[0].prevue);
+  assert.equal(RDA.creneauOk(t1, feries), true);
+  assert.equal(RDA.examiner(envoye('2026-12-24T14:30:00Z'), { ...C, now: t1 }).modele, 'relance-j3');
+  /* 1re envoyée : il reste la 2e et la 3e */
+  const r1 = base({ relances: [{ at: iso(NOW - H), modele: 'Relance 1', auto: true }], evenement: { date: '2027-03-20' } });
+  assert.deepEqual(RDA.planRelances(r1, { ...C, dem: dem({ statut: 'relance' }), now: NOW }).map(x => x.n), [2, 3]);
+  /* arrêts : action de l'équipe, interrupteur coupé, événement trop proche pour la dernière seulement */
+  assert.deepEqual(RDA.planRelances(base({ modifieLe: iso(NOW - J) }), { ...C, now: NOW }).map(x => x.non), Array(3).fill('devis modifié'));
+  assert.match(RDA.planRelances(base(), { ...C, now: NOW, actif: false })[0].non, /arrêtées/);
+  const proche = RDA.planRelances({ ...base(), evenement: { date: '2026-12-23' } }, { ...C, now: NOW });
+  assert.ok(proche[0].prevue && proche[1].prevue);
+  assert.equal(proche[2].non, 'événement trop proche');
+});
+
 test('tour : envoie la Relance 1 avec le modèle d’Outils, la note sur le devis, puis l’interrupteur coupe tout', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rda-'));
   const mails = [];
