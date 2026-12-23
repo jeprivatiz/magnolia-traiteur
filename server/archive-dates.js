@@ -47,4 +47,4 @@ async function tour(store, now = Date.now()) {
   return faits;
 }
 
-module.exports = { OUVERTS, AVANT_JOURS, jourParis, dateEvt, concernee, aArchiver, bientot, tour };
+module.exports = { OUVERTS, AVANT_JOURS, jourParis, plusJours, dateEvt, concernee, aArchiver, bientot, tour };

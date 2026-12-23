@@ -1542,6 +1542,18 @@
     try { await post('/api/avis', Object.fromEntries(new FormData(avisForm))); avisForm.innerHTML = '<p class="ok">Merci beaucoup ! Votre avis sera publié après relecture par l’équipe.</p>'; }
     catch (err) { toast(err.message); }
   });
+  /* « Votre avis » : lien reçu par e-mail après la prestation (Jean-Luc, 2026-12-23) */
+  const votreAvis = $('[data-votre-avis]');
+  votreAvis?.addEventListener('change', e => { if (e.target.name === 'note') $('[data-va-mot]').textContent = e.target.dataset.mot; });
+  votreAvis?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('[data-va-err]'), b = $('button', votreAvis); err.hidden = true; b.disabled = true;
+    try {
+      const r = await post('/api' + location.pathname, Object.fromEntries(new FormData(votreAvis)));
+      votreAvis.parentNode.innerHTML = `<h1>Merci beaucoup !</h1><p class="lead">${r.rappel ? 'Nous avons bien lu votre message et nous vous rappelons très vite.' : 'Votre avis nous fait très plaisir. À bientôt !'}</p><p><a class="btn btn-line" href="/">Retour au site</a></p>`;
+      window.scrollTo(0, 0);
+    } catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; }
+  });
   /* espace client (Jean-Luc 2026-11-30) : connexion e-mail + mot de passe, lien « première connexion / oubli », onglets */
   const lien = $('[data-lien]'), conn = $('[data-connexion]');
   $$('[data-bascule]').forEach(b => b.addEventListener('click', () => {
