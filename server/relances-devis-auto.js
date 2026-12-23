@@ -4,7 +4,7 @@
  * un devis envoyé sans réponse ni action de l'équipe reçoit tout seul la relance suivante,
  * avec les modèles d'Outils › Modèles d'e-mails et de relance :
  *   Relance 1 (relance-j3) → 24 h après le devis (Jean-Luc, 2026-12-23 ; 48 h avant), Relance 2 (relance-j7) → 48 h après la Relance 1,
- *   Relance 3 · dernière (relance-derniere) → 48 h après la Relance 2. Délais comptés depuis la dernière action sur le devis.
+ *   Relance 3 · dernière (relance-derniere) → 72 h après la Relance 2 (« nous classons votre dossier »). Délais comptés depuis la dernière action sur le devis.
  * RÈGLE (Jean-Luc, 2026-12-23) : dès que l'équipe a fait quelque chose sur le dossier après l'envoi du devis, les relances
  * automatiques s'arrêtent pour ce devis (voir actionApresEnvoi) : c'est le commercial qui suit le client.
  *
@@ -24,7 +24,7 @@ const { derniereAction } = require('./relances');
 const SR = require('./sans-relance');
 
 const H48 = 48 * 36e5, J30 = 30 * 864e5;
-const DELAIS_H = [24, 48, 48]; /* délai avant chaque relance, depuis la dernière action (Jean-Luc, 2026-12-23) */
+const DELAIS_H = [24, 48, 72]; /* délai avant chaque relance, depuis l'étape précédente (Jean-Luc, 2026-12-23 : 24 h, 48 h, 72 h) */
 const NB = 3;
 const ETAPES = ['relance-j3', 'relance-j7', 'relance-derniere'];
 const OUVERTES = new Set(['devis_envoye', 'relance']);
