@@ -30,7 +30,7 @@ test('historique complet d’un client, notes et appels conservés', async () =>
     const d = (await call('/api/admin/devis/' + dv.j.id)).j;
     assert.equal((await call('/api/admin/actions/envoyer-devis/' + d.id, { method: 'POST', body: { canaux: ['email'] } })).status, 200);
     await call('/devis/' + d.token);
-    assert.equal((await call('/api/devis/' + d.token + '/accepter', { method: 'POST', body: { nom: 'Claire Martin' } })).status, 200);
+    assert.equal((await call('/api/devis/' + d.token + '/accepter', { method: 'POST', body: { nom: 'Claire Martin', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     const fa = await call('/api/admin/actions/facture-depuis-devis/' + d.id, { method: 'POST', body: { type: 'acompte' } });
     await call('/api/admin/actions/facture-payee/' + fa.j.id, { method: 'POST', body: { payee: true, moyen: 'Virement' } });
     const cid = dem.clientId;

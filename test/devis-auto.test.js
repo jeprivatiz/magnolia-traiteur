@@ -49,7 +49,7 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3, 'le devis parti tout seul reste à prendre, avec les 2 incomplètes');
     /* le client signe en ligne avant qu'un commercial l'ait prise : elle reste dans Demandes de devis (Jean-Luc, 2026-12-01) */
     assert.ok(va.token);
-    assert.equal((await call('/api/devis/' + va.token + '/accepter', { method: 'POST', body: { nom: 'Alice Complete' } })).status, 200);
+    assert.equal((await call('/api/devis/' + va.token + '/accepter', { method: 'POST', body: { nom: 'Alice Complete', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     const aS = (await call('/api/admin/demandes/' + a.id)).j;
     assert.equal(aS.statut, 'accord'); assert.ok(!aS.priseEnCharge, 'signé mais pas encore pris : reste à appeler');
     assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3);
@@ -124,6 +124,6 @@ test('raisons de traitement à la main', () => {
   assert.deepEqual(raisonsDevisManuel(d, c), []);
   assert.match(raisonsDevisManuel({ ...d, lignes: [{ ...d.lignes[0], qte: 5 }] }, c).join(), /minimum/);
   assert.match(raisonsDevisManuel({ ...d, lignes: [{ ...d.lignes[0], choix: { g: ['a'] } }] }, c).join(), /2 choix/);
-  assert.match(raisonsDevisManuel({ ...d, evenement: { ...d.evenement, date: new Date().toISOString().slice(0, 10) } }, c).join(), /moins de 2 jours/);
+  assert.match(raisonsDevisManuel({ ...d, evenement: { ...d.evenement, date: new Date().toISOString().slice(0, 10) } }, c).join(), /moins de 4 jours/);
   assert.match(raisonsDevisManuel({ ...d, contact: {} }, c).join(), /téléphone/);
 });

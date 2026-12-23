@@ -61,7 +61,7 @@ test('envoi groupé de bout en bout', async () => {
     const dv = await call('/api/admin/actions/devis-depuis-demande/' + dem.id, { method: 'POST' });
     const d = (await call('/api/admin/devis/' + dv.j.id)).j;
     await call('/api/admin/actions/envoyer-devis/' + d.id, { method: 'POST', body: { canaux: ['email'] } });
-    assert.equal((await call('/api/devis/' + d.token + '/accepter', { method: 'POST', body: { nom: 'Claire Martin' } })).status, 200);
+    assert.equal((await call('/api/devis/' + d.token + '/accepter', { method: 'POST', body: { nom: 'Claire Martin', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     await call('/api/admin/diffusion/criteres');
     const s1 = await sel('email', { criteres: { statut: 'commandes', montantMin: 10000 } });
     assert.equal(s1.nb, 1); assert.match(s1.lignes[0].nom, /claire/i);

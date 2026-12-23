@@ -37,7 +37,7 @@ test('fiche client : prénom / nom, livraison, et devis depuis une demande du si
     assert.equal(c.prenom, 'Paul'); assert.equal(c.nomFamille, 'DURAND');
     /* demande du site : nouvelle fiche « Client », code postal / ville / horaire dans la livraison */
     const pr = (await call('/api/admin/produits')).j.find(p => p.prixCents && p.statut !== 'masque');
-    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'Claire MARTIN', email: 'claire@example.test', tel: '0612345678', evenement: 'Anniversaire', date: '2027-03-14', invites: 30, cp: '92160', ville: 'Antony', horaire: 'Midi (11 h – 13 h)', km: 30, lignes: [{ slug: pr.slug, qte: pr.min || 10 }] } });
+    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'Claire MARTIN', email: 'claire@example.test', tel: '0612345678', evenement: 'Anniversaire', date: '2027-03-14', invites: 30, cp: '92160', ville: 'Antony', horaire: 'Midi (11 h – 13 h)', km: 30, lignes: [{ slug: pr.slug, qte: Math.max(pr.min || 10, Math.ceil(40000 / pr.prixCents)) }] } });
     assert.equal(r.status, 200);
     const cl = (await call('/api/admin/clients?par=10&q=claire')).j.items[0];
     const fc = (await call('/api/admin/clients/' + cl.id)).j;

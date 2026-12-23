@@ -23,7 +23,7 @@ test('SMS à chaque commande validée par le client', async () => {
   let n = 0;
   const devis = async lignes => {
     const id = 'v_sms' + ++n;
-    await store.set('devis/' + id, { id, numero: 'D-TEST-' + n, token: 'jetonessaisms' + n, statut: 'envoye', clientId: 'c_sms', evenement: { type: 'Anniversaire', date: '2027-06-12', invites: 40 }, lignes: lignes || [{ designation: 'Buffet', qte: 40, puCents: 2500, tva: 10 }], createdAt: new Date().toISOString() });
+    await store.set('devis/' + id, { id, numero: 'D-TEST-' + n, token: 'jetonessaisms' + n, statut: 'envoye', clientId: 'c_sms', evenement: { type: 'Anniversaire', date: '2027-06-12', invites: 40, adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' }, lignes: lignes || [{ designation: 'Buffet', qte: 40, puCents: 2500, tva: 10 }], createdAt: new Date().toISOString() });
     await store.set('_devistoken/' + require('crypto').createHash('sha256').update('jetonessaisms' + n).digest('hex'), { id });
     return id;
   };

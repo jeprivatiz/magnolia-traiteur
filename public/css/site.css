@@ -509,6 +509,8 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .sel-tot .tot { font-size: 1.15rem; padding-top: 10px; }
 .sel-tot .tot b { font-family: var(--serif); font-size: 1.7rem; color: var(--vert); }
 @media (max-width: 920px) { .sel { grid-template-columns: 1fr; } .sel-r { position: static; } .sel-i { grid-template-columns: 72px 1fr; } .sel-i > img, .sel-i > .noimg { width: 72px; height: 72px; } .sel-p { grid-column: 2; } }
+/* minimum de commande sous la liste, le formulaire reste à droite (2026-12-23) */
+@media (min-width: 921px) { .sel > .sel-l, .sel > .sel-mincmd { grid-column: 1; } .sel > .sel-r { grid-column: 2; grid-row: 1 / span 2; } .sel:has(> .sel-mincmd:not([hidden])) { grid-template-rows: auto 1fr; } }
 .merci { max-width: 640px; margin: 40px auto; text-align: center; background: var(--creme); padding: 40px 24px; border-radius: var(--rayon); }
 .merci .row { justify-content: center; }
 
@@ -2557,7 +2559,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-pay .check { padding: 10px 12px; border: 1px solid var(--ligne, #e4ddcc); border-radius: 12px; background: #fff; }
 .pl-pay .pl-off { opacity: .55; }
 
-[data-ev][hidden], [data-pl][hidden] { display: none !important; }
+[data-ev][hidden], [data-pl][hidden], [data-adr][hidden] { display: none !important; }
 .pl-pay .check { align-items: center; }
 .pl-pay .check input[type=radio] { flex: 0 0 22px; width: 22px !important; height: 22px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: #1d3b2f; }
 .pl-pay .check small { color: var(--gris); }

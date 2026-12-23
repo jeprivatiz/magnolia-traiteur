@@ -81,7 +81,7 @@ test('vraie demande : e-mail et SMS au client, alerte à l’équipe sans doublo
     /* vraie demande de mariage incomplète */
     const cat = await app.locals.catalogue.get();
     const prod = cat.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length);
-    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1) }] } });
+    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1, Math.ceil(40000 / prod.prixCents)) }] } });
     assert.equal(r.status, 200);
     await new Promise(ok => setTimeout(ok, 400));
     const envois = (await call('/api/admin/actions/envois')).j.envois;
@@ -97,7 +97,7 @@ test('vraie demande : e-mail et SMS au client, alerte à l’équipe sans doublo
     const h = (await call('/api/admin/alertes-auto')).j.historique;
     assert.deepEqual(h.map(x => `${x.pour}:${x.canal}:${x.statut}`).sort(), ['client:email:test', 'client:sms:test', 'equipe:sms:test']);
     /* autre événement : aucune règle allumée -> accusé de réception habituel */
-    await call('/api/demandes', { method: 'POST', body: { nom: 'Bob Test', email: 'bob@example.test', tel: '0699999999', evenement: 'Baptême', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1) }] } });
+    await call('/api/demandes', { method: 'POST', body: { nom: 'Bob Test', email: 'bob@example.test', tel: '0699999999', evenement: 'Baptême', date: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1, Math.ceil(40000 / prod.prixCents)) }] } });
     await new Promise(ok => setTimeout(ok, 300));
     const e2 = (await call('/api/admin/actions/envois')).j.envois;
     assert.ok(e2.some(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'bob@example.test' && /est bien reçue/.test(e.payload.subject)));
@@ -148,7 +148,7 @@ test('vraie demande : le SMS client porte le lien personnel, sur l’adresse pub
     assert.ok(trop.sms > 1); assert.equal(DIF.comptage(trop.envoye).sms, 1, 'aperçu du texte court qui partira');
     const cat = await app.locals.catalogue.get();
     const prod = cat.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length);
-    await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1) }] } });
+    await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1, Math.ceil(40000 / prod.prixCents)) }] } });
     await new Promise(ok => setTimeout(ok, 400));
     const sms = (await call('/api/admin/actions/envois')).j.envois.filter(e => e.kind === 'sms' && /612345678$/.test(e.payload.recipient));
     assert.equal(sms.length, 1);

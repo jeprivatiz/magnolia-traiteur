@@ -55,7 +55,7 @@ test('bon créé au back-office : page du bon, appliqué à la demande puis au d
     assert.equal(v.status, 200); assert.ok(v.j.bon.slugs.includes(p.slug));
     assert.equal((await call('/api/bons/MAG-AAAA-AAAA')).status, 404);
     /* demande avec le bon : tout offert (livraison comprise) */
-    const qte = Math.max(10, p.min || 1);
+    const qte = Math.max(10, p.min || 1, Math.ceil(40000 / p.prixCents)); /* minimum 400 € du traiteur */
     const d = await call('/api/demandes', { method: 'POST', body: { nom: 'Zoé BON', email: 'zoe@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: qte, cp: '91140', ville: 'Villebon-sur-Yvette', km: 24, lignes: [{ slug: p.slug, qte }], bon: code } });
     assert.equal(d.status, 200, JSON.stringify(d.j));
     const dem = (await store.list('demandes')).map(x => x.data).find(x => x.bonAchat);

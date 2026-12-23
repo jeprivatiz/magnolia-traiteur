@@ -386,7 +386,8 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
     }
   }
   const e = demande.evenement || {};
-  const jours = +(T.devisAutoDelaiJours ?? 2);
+  const DL = require('./regles-traiteur');
+  const jours = Math.max(+(T.devisAutoDelaiJours ?? 2), DL.aDuTraiteur(lignes.map(l => l.slug), catalogue.bySlug) ? DL.delaiJours(T) : 0); /* du traiteur : 4 jours au moins (Jean-Luc, 2026-12-23) */
   const ev = /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? Date.parse(e.date + 'T12:00:00') : NaN;
   const auj = Date.parse(new Date(now).toISOString().slice(0, 10) + 'T12:00:00');
   if (Number.isNaN(ev)) r.push('date de l’événement manquante');

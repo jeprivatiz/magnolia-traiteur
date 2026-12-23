@@ -1124,7 +1124,7 @@
     if (evt.date) form.date.value = evt.date;
     if (evt.invites) form.invites.value = evt.invites;
     form.date.min = new Date().toISOString().slice(0, 10);
-    for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k]; nomVersCases(form);
+    for (const k of ['nom', 'email', 'tel', 'societe', 'adresse', 'cp']) if (contact[k]) form[k].value = contact[k]; nomVersCases(form);
     let km = 0, hors = false, zonePl = null;
     /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
        la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
@@ -1186,10 +1186,36 @@
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
       return tot < l0.minSpe ? { min: +l0.minSpe, manque: l0.minSpe - tot, nom: l0.speNom || 'cette spécialité' } : null;
     };
+    /* minimum du traiteur (Jean-Luc, 2026-12-23) : 400 € TTC hors livraison, avant remises ; une ligne sur devis = total inconnu, pas de blocage */
+    const MIN_TR = +form.dataset.minTraiteur || 0;
+    const minTrManque = items => {
+      if (!MIN_TR || items.every(l => +l.minCmd > 0) || !aTraiteur(items) || items.some(l => lineTotal(l) == null)) return 0;
+      return Math.max(0, MIN_TR - items.reduce((s, l) => s + lineTotal(l), 0));
+    };
     /* plateaux repas seuls (Jean-Luc, 2026-12-01) : commande directe, sans demande de devis. Pas de type d'événement ni d'invités
        (le nombre de plateaux est connu), livraison entre 9 h et midi à l'adresse complète, paiement par virement ou carte */
     let pl = false;
     const dateMinPl = () => { const h = +new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2); return new Date(Date.now() + (h < 12 ? 1 : 2) * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
+    /* délai du traiteur (Jean-Luc, 2026-12-23) : 4 jours au moins dès que la sélection contient à manger ou à boire (plateaux repas à part) ;
+       même règle au serveur (server/regles-traiteur.js) */
+    const DELAI_J = +form.dataset.delaiJours || 4, horsDelai = new Set((form.dataset.horsDelai || '').split(' '));
+    const jourParis = j => { const d = new Date(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + j); return d.toISOString().slice(0, 10); };
+    const aTraiteur = items => items.some(l => !l.lieu && !/^lieu-/.test(l.slug || '') && !horsDelai.has(l.slug));
+    const dateMinEv = items => jourParis(aTraiteur(items) ? DELAI_J : 0);
+    let delaiKo = false;
+    const verifDelai = () => {
+      const items = sel.all(), t = !pl && aTraiteur(items), box = $('[data-delai]', form), info = $('[data-delai-info]', form);
+      if (!pl) form.date.min = dateMinEv(items);
+      delaiKo = !!(t && form.date.value && form.date.value < form.date.min);
+      info.hidden = !t || delaiKo; box.hidden = !delaiKo;
+      if (delaiKo) box.innerHTML = `⚠ Pour nos prestations traiteur, il nous faut <b>au moins ${DELAI_J} jours</b> : première date possible le <b>${esc(new Date(form.date.min + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }))}</b>. Pour une date plus proche, appelez-nous${MG.tel ? ` au <a href="tel:${esc(MG.tel.replace(/\s/g, ''))}">${esc(MG.tel)}</a>` : ''} : nous regardons ensemble ce qui est possible.`;
+    };
+    /* adresse complète de livraison : toujours, sauf réception dans un de nos lieux */
+    const modeAdresse = items => {
+      const v = pl || !items.some(l => l.lieu || /^lieu-/.test(l.slug || ''));
+      $$('[data-adr]', form).forEach(el => { el.hidden = !v; $$('input', el).forEach(i => { i.disabled = !v; }); });
+    };
+    form.date.addEventListener('change', () => verifDelai());
     const modePlateaux = items => {
       const v = !!(items.length && items.every(l => +l.minCmd > 0));
       const nb = items.filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
@@ -1200,7 +1226,7 @@
       $$('[data-ev]').forEach(el => { el.hidden = v; $$('input,select,textarea', el).forEach(i => { i.disabled = v; }); });
       $$('[data-pl]').forEach(el => { el.hidden = !v; $$('input,select,textarea', el).forEach(i => { if (!i.closest('.pl-off')) i.disabled = !v; }); });
       const btn = $('[data-send]', form); if (btn && !btn.disabled) btn.textContent = v ? 'Valider ma commande' : 'Envoyer ma demande de devis';
-      form.date.min = v ? dateMinPl() : new Date().toISOString().slice(0, 10);
+      form.date.min = v ? dateMinPl() : dateMinEv(items);
       if (v && form.date.value && form.date.value < form.date.min) form.date.value = '';
       verifDispo();
     };
@@ -1315,8 +1341,9 @@
       bx.hidden = new Set(items.map(coteDe)).size < 2;
       if (!bx.hidden) bx.firstChild.innerHTML = '⚠ <b>Les plateaux repas et notre carte événementielle se commandent séparément.</b> Retirez l’un ou l’autre de votre sélection : envoyez d’abord une demande, puis faites la seconde.';
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
-      const ms = mc ? null : minSpeManque(items);
-      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
+      const mt = mc ? 0 : minTrManque(items), ms = mc || mt ? null : minSpeManque(items);
+      bm.hidden = !mc && !ms && !mt; { const mi = $('[data-min-info]', form); if (mi) mi.hidden = !MIN_TR || items.every(l => +l.minCmd > 0) || !aTraiteur(items); }
+      if (mt) bm.innerHTML = `⚠ Commande minimum <b>${euros(MIN_TR).replace(',00', '')} TTC hors frais de livraison</b>. Il manque encore <b>${euros(mt)}</b> : ajoutez des quantités ou d’autres prestations.`; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       /* bon d'achat (Jean-Luc 2026-12-18) : non cumulable, calculé sur les prix pleins, livraison comprise si « tout offert » */
       const bon = bonGarde(), bc = bon ? bonCalc(bon, items, lineTotal, hors || (fp && fp.devis) ? 0 : fl) : null;
@@ -1329,7 +1356,7 @@
       /* commande de plateaux entièrement couverte par le bon : rien à régler, pas de moyen de paiement à choisir */
       bonTout = !!(bon && bc?.total && reste <= 0);
       $('[data-sel-total]').textContent = euros(Math.max(0, reste)) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
-      modePlateaux(items);
+      modePlateaux(items); verifDelai(); modeAdresse(items);
       /* 3 ou 4 fois sans frais : Klarna s'arrête à 4 500 € TTC, et jamais pour les plateaux repas payés en ligne */
       { const p4 = $('.sel-4x'); if (p4) p4.hidden = reste > 450000 || pl; }
       { const pay = $('[data-pl-pay]'); if (pay) { pay.hidden = bonTout; $$('input', pay).forEach(i => { i.disabled = bonTout || !pl || !!i.closest('.pl-off'); }); } }
@@ -1373,15 +1400,18 @@
       if (new Set(items.map(coteDe)).size > 1) { toast('Les plateaux repas et notre carte événementielle se commandent séparément : retirez l’un ou l’autre de votre sélection.'); $('[data-sel-mixte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const mc = minCmdManque(items);
       if (mc) { toast(`Livraison des plateaux repas dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min)} de commande : ajoutez encore ${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      const mt = minTrManque(items);
+      if (mt) { toast(`Commande minimum ${euros(MIN_TR).replace(',00', '')} TTC hors frais de livraison : il manque ${euros(mt)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (delaiKo) { toast(`Traiteur : commande au moins ${DELAI_J} jours à l’avance. Pour une date plus proche, appelez-nous.`); $('[data-delai]', form).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { signalerManques(form); return; }
       if (pl) { const vides = sacsManquants(); if (vides.length) { vides.forEach(i => i.closest('label').classList.add('manque')); vides[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => vides[0].focus({ preventScroll: true }), 400); toast(vides.length > 1 ? `Indiquez le prénom de chaque personne : il manque ${vides.length} prénoms, entourés en rouge.` : 'Indiquez le prénom de la personne pour le sac entouré en rouge.'); return; } }
       if (pl && zonePl && zonePl.devis) { toast(window.MGLivr.messagePlateaux(zonePl)); $('[data-sel-offerte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));
-      store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
+      store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp, adresse: f.adresse || contact.adresse || '' });
       store.set('mg_evt', { evt: f.evenement, date: f.date, invites: +f.invites });
       try {
         const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '', bon: bonGarde()?.code || '', ...(pl && bonTout ? { paiement: 'bon' } : {}), ...(pl ? { plateaux: true } : {}) });
@@ -1693,7 +1723,7 @@
       if (fcBlocs.length && !fcTous()) { const b = fcBlocs.find(x => !fcEtat(x)); $('[data-accept-msg]').textContent = '☑️ Cochez d’abord tous vos choix dans le devis (plus haut) : la signature sera alors possible.'; b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.add('fc-flash'); setTimeout(() => b.classList.remove('fc-flash'), 1800); return; }
       if (!acc.checkValidity()) { acc.reportValidity(); return; }
       try {
-        await post(`/api/devis/${token}/accepter`, { nom: acc.nom.value });
+        await post(`/api/devis/${token}/accepter`, { nom: acc.nom.value, ...(acc.adresse ? { adresse: acc.adresse.value, complement: acc.complement.value, cp: acc.cp?.value, ville: acc.ville?.value } : {}) });
         await conversion('signature', token, +acc.closest('[data-sign]').dataset.ttc || 0); /* devis signé en ligne, avec son montant TTC */
         location.reload();
       }
