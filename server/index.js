@@ -2549,10 +2549,12 @@ async function createApp(opts = {}) {
   async function changerStatut(demandeId, statut, par, extra) {
     const d = await store.get('demandes/' + demandeId);
     if (!d || d.statut === statut) return;
+    if (d.cloture && statut === 'reserve') return; /* clôturée sans règlement (2026-12-23) : le client paie plus tard, elle reste clôturée */
     /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial refait les devis pendant l'échange ; un nouvel envoi
        ne fait pas revenir la fiche à « Devis envoyé » (le chronomètre de la discussion continue) */
     if (statut === 'devis_envoye' && d.statut === 'discussion') return;
-    const h = { ...d, ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
+    const { annulee: _an, cloture: _cl, ...dn } = d; /* nouvelle étape (nouveau devis envoyé…) : la fiche n'est plus annulée ni clôturée */
+    const h = { ...dn, ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
     /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
        jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
     /* pas de prise en charge par l'IA ou le client : sinon, pendant que l'IA envoie son devis, la demande filait quelques secondes
@@ -3818,6 +3820,9 @@ ${texteAppel}`;
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
+    /* « Clôturer » / « Annuler » (2026-12-23) : posés seulement par leurs boutons, retirés dès qu'on change d'étape */
+    if (coll === 'demandes') for (const k of ['annulee', 'cloture']) { if (before?.[k] && (!data.statut || data.statut === before.statut)) data[k] = before[k]; else delete data[k]; }
+    if (coll === 'demandes' && before?.annulee && !data.annulee) await FIN_OPP.rouvrirFactures(id);
     if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; if (before?.archiveDateNon) data.archiveDateNon = true; } /* « 📦 Archiver » : changé seulement par son bouton */
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
     /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » avec une raison annule aussi le devis signé ;
@@ -5619,7 +5624,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });
     const T = await tarifs(), d = f.devisId ? await store.get('devis/' + f.devisId) : null;
     const e = FAC.etat(f);
-    res.json({ ...f, etat: { dueCents: e.dueCents, regleCents: e.regleCents, resteCents: e.resteCents, ttcCents: e.ttcCents, tropPercuCents: e.tropPercuCents }, reglements: FAC.libelles(f), statutF: FAC.statut(f, T), echeance: FAC.echeance(f, T), propose: FAC.montantPropose(f, d, T), moyens: FAC.MOYENS, devis: d ? { id: d.id, numero: d.numero, token: d.token } : null });
+    res.json({ ...f, etat: { dueCents: e.dueCents, regleCents: e.regleCents, resteCents: e.resteCents, ttcCents: e.ttcCents, tropPercuCents: e.tropPercuCents, rembourseCents: e.rembourseCents }, reglements: FAC.libelles(f), statutF: FAC.statut(f, T), echeance: FAC.echeance(f, T), propose: FAC.montantPropose(f, d, T), moyens: FAC.MOYENS, devis: d ? { id: d.id, numero: d.numero, token: d.token } : null });
   }));
   A.post('/actions/facture-depuis-devis/:id', sameSite, json, wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);
@@ -5672,6 +5677,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });
     if (f.type === 'avoir' || f.annuleeParAvoir) return res.status(400).json({ error: 'Cette facture est annulée par un avoir.' });
+    if (f.annulation) return res.status(400).json({ error: 'L’opportunité de cette facture est annulée : rouvrez-la d’abord dans Opportunités en cours.' });
     let r; try { r = FAC.nouveauReglement(req.body, req.ctx.name, rid); } catch (e) { return res.status(400).json({ error: e.message }); }
     const base = !(f.reglements || []).length && f.payee ? { ...f, payee: false } : f; /* ancienne facture « payée » sans détail : on repart de zéro */
     const next = FAC.resume({ ...base, reglements: [...(f.reglements || []), r] });
@@ -5695,6 +5701,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   A.post('/actions/facture-payee/:id', sameSite, json, wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });
+    if (f.annulation) return res.status(400).json({ error: 'L’opportunité de cette facture est annulée : rouvrez-la d’abord dans Opportunités en cours.' });
     const e = FAC.etat(f);
     let next;
     if (req.body?.payee) next = FAC.resume({ ...f, reglements: [...(f.reglements || []), FAC.nouveauReglement({ montantCents: e.resteCents || e.dueCents, moyen: req.body?.moyen }, req.ctx.name, rid)] });
@@ -5789,16 +5796,21 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });
     if (f.type === 'avoir' || f.annuleeParAvoir) return res.status(400).json({ error: 'Cette facture est déjà annulée.' });
+    const a = await creerAvoir(f, s(req.body?.motif, 300), req.ctx);
+    res.json({ ok: true, id: a.id, numero: a.numero });
+  }));
+  async function creerAvoir(f, motif, ctx) {
     const id = 'f_' + rid(8), token = rid(18), numero = await prochainNumero(store, 'avoir');
-    const motif = s(req.body?.motif, 300);
-    const a = { id, numero, token, type: 'avoir', factureId: f.id, factureNumero: f.numero, devisId: f.devisId, devisNumero: f.devisNumero, clientId: f.clientId, client: f.client, objet: `Avoir sur la facture ${f.numero}${motif ? ' · ' + motif : ''}`, motif, date: new Date().toISOString().slice(0, 10), lignes: f.lignes, remiseCents: f.remiseCents || 0, dejaRegleCents: f.dejaRegleCents || 0, reglements: [], createdAt: new Date().toISOString(), creePar: req.ctx.name };
+    const a = { id, numero, token, type: 'avoir', factureId: f.id, factureNumero: f.numero, devisId: f.devisId, devisNumero: f.devisNumero, clientId: f.clientId, client: f.client, objet: `Avoir sur la facture ${f.numero}${motif ? ' · ' + motif : ''}`, motif, date: new Date().toISOString().slice(0, 10), lignes: f.lignes, remiseCents: f.remiseCents || 0, dejaRegleCents: f.dejaRegleCents || 0, reglements: [], createdAt: new Date().toISOString(), creePar: ctx.name };
     a.totalCents = FAC.etat(a).dueCents; a.payee = true;
     await store.set('factures/' + id, a);
     await store.set('_facturetoken/' + sha(token), { id });
-    await store.set('factures/' + f.id, { ...f, annuleeParAvoir: { id, numero, le: a.createdAt, par: req.ctx.name } });
-    audit(req.ctx, 'avoir créé', 'factures/' + id, `${numero} annule ${f.numero}`);
-    res.json({ ok: true, id, numero });
-  }));
+    await store.set('factures/' + f.id, { ...f, annuleeParAvoir: { id, numero, le: a.createdAt, par: ctx.name } });
+    audit(ctx, 'avoir créé', 'factures/' + id, `${numero} annule ${f.numero}`);
+    return a;
+  }
+  /* « Clôturer » / « Annuler » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) */
+  const FIN_OPP = require('./cloture').routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creerAvoir, rid });
 
   /* ---------- appels et visios programmés avec un client (fiche client) : agenda des commerciaux, invitation au client, rappel avant l'heure ---------- */
   const parisMs = (date, heure = '09:00') => {
@@ -5965,6 +5977,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       for (const x of f.relances || []) { add(x.at, 'relance', `Relance du solde : facture ${f.numero}`, { detail: `par ${can(x)} · solde ${euros(x.resteCents)}`, par: x.par }); lies.push([x.at, f.numero]); }
       if (f.reglements?.length) for (const r of FAC.libelles(f)) add(r.at || r.date, 'paiement', `${r.libelle} reçu le ${dateFr(r.date)} : facture ${f.numero}`, { montantCents: r.montantCents, detail: r.moyen + (r.note ? ' · ' + r.note : ''), par: r.par });
       else if (f.payee && f.payeeLe) add(f.payeeLe, 'paiement', `Règlement reçu : facture ${f.numero}`, { montantCents: f.totalCents, detail: f.moyen || '' });
+      for (const r of f.remboursements || []) add(r.at || r.date, 'paiement', `Remboursement au client le ${dateFr(r.date)} : facture ${f.numero}`, { montantCents: -r.montantCents, detail: r.moyen + (r.note ? ' · ' + r.note : ''), par: r.par });
       if (f.annuleeParAvoir) add(f.annuleeParAvoir.le, 'note', `Facture ${f.numero} annulée par l’avoir ${f.annuleeParAvoir.numero}`, { par: f.annuleeParAvoir.par });
       if (f.archiveeLe && f.archivee) add(f.archiveeLe, 'note', `Facture ${f.numero} archivée (réglée)`);
     }
@@ -6003,9 +6016,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       facturesTl: factTlC.length ? { ...HIST.resumeFactures(factTlC), liste: factTlC.map(f => ({ numero: f.numero, entite: f.entite, date: f.date, netHtCents: f.netHtCents, netTtcCents: f.netTtcCents, duCents: f.duCents, payeLe: f.payeLe, oppTitre: f.oppTitre, creditHtCents: f.creditHtCents })) } : null,
       historique: affaires.length ? { ...HIST.resumeClient(affaires), affaires: affaires.map(a => ({ id: a.id, statut: a.statut, evenement: a.evenement, age: a.age, dateEvt: a.dateEvt, accepteLe: a.accepteLe, refuseLe: a.refuseLe, invites: a.invites, lieu: a.lieu, montantHtCents: a.montantHtCents, margeHtCents: a.margeHtCents, facture: a.facture, source: a.source, commercial: a.commercial, motif: a.motif })) } : null,
       rdv: rdv.filter(r => r.clientId === c.id && r.type).sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)),
-      demandes: demandes.map(d => ({ id: d.id, ref: d.ref, statut: d.statut, type: d.type, evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial || '', canal: SRC.canalDemande(d, c), provenance: d.provenance || SRC.provenance(d.visite) })),
+      demandes: demandes.map(d => ({ id: d.id, ref: d.ref, statut: d.statut, annulee: !!d.annulee, cloture: !!d.cloture, type: d.type, evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial || '', canal: SRC.canalDemande(d, c), provenance: d.provenance || SRC.provenance(d.visite) })),
       devis: devisL.map(d => ({ id: d.id, numero: d.numero, statut: d.statut, rappel: (d.rappels || []).find(r => !r.traiteLe) || null, ttcCents: totaux(d).ttcCents, token: d.statut !== 'brouillon' ? d.token : '', evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial?.nom || '', facture: fac.some(f => f.devisId === d.id) })),
-      factures: facts.map(f => { const e = FAC.etat(f); return { id: f.id, numero: f.numero, type: f.type, totalCents: f.totalCents, regleCents: e.regleCents, resteCents: e.resteCents, nbReglements: e.reglements.length, payee: e.payee, annulee: !!f.annuleeParAvoir, archivee: !!f.archivee, payeeLe: f.payeeLe, moyen: f.moyen }; }),
+      factures: facts.map(f => { const e = FAC.etat(f); return { id: f.id, numero: f.numero, type: f.type, totalCents: f.totalCents, regleCents: e.regleCents, resteCents: e.resteCents, nbReglements: e.reglements.length, payee: e.payee, annulee: !!(f.annuleeParAvoir || f.annulation), archivee: !!f.archivee, payeeLe: f.payeeLe, moyen: f.moyen }; }),
       resume: { signeCents: signes.reduce((s2, d) => s2 + totaux(d).ttcCents, 0), regleCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).regleCents, 0), aEncaisserCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).resteCents, 0), nbDevis: devisL.length, nbSignes: signes.length, nbDemandes: demandes.filter(d => d.type !== 'contact').length },
     });
   }));
@@ -6103,6 +6116,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!texte && deja) return res.status(400).json({ error: etape === 'accord' ? 'Écrivez ou dictez comment le client va régler.' : 'Écrivez ou dictez où vous en êtes avec le client.' });
     if (d.statut === 'termine' && etape === 'discussion') return res.status(400).json({ error: 'Cet événement est terminé.' });
     let x = { ...d, observations: [...(d.observations || []), ...(texte ? [{ id: rid(6), at: now, par, texte, etape }] : [])] };
+    if (!deja) { delete x.annulee; delete x.cloture; }
     if (!deja) x = { ...x, statut: etape, ...(d.statut === 'refuse' ? { reactiveeLe: now, motifRefus: '' } : {}), historique: [...(d.historique || []), { at: now, statut: etape, par }] };
     x = priseDe(x, par, etape === 'accord' ? 'accord client' : 'en discussion');
     await store.set('demandes/' + d.id, x);
@@ -6656,7 +6670,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     } else if (q === 'reglements') {
       const docs = (await store.list('factures')).map(d => d.data).filter(d => voit('factures', d));
       rows = [['Date', 'Montant (€)', 'Moyen de paiement', 'N° facture', 'Client', 'N° devis', 'Note', 'Saisi par'],
-        ...docs.flatMap(f => FAC.libelles(f).map(r => [r.date, eurCsv(r.montantCents), r.moyen, f.numero, f.client?.nom, f.devisNumero, [r.libelle, r.note].filter(Boolean).join(' · '), r.par])).sort((a, b) => String(a[0]).localeCompare(String(b[0])))];
+        ...[...docs.flatMap(f => FAC.libelles(f).map(r => [r.date, eurCsv(r.montantCents), r.moyen, f.numero, f.client?.nom, f.devisNumero, [r.libelle, r.note].filter(Boolean).join(' · '), r.par])), ...docs.flatMap(f => (f.remboursements || []).map(r => [r.date, eurCsv(-r.montantCents), r.moyen, f.numero, f.client?.nom, f.devisNumero, ['Remboursement', r.note].filter(Boolean).join(' · '), r.par]))].sort((a, b) => String(a[0]).localeCompare(String(b[0])))];
     } else if (q === 'devis') {
       const docs = (await store.list(q)).map(d => d.data).filter(d => voit('devis', d));
       rows = [[q === 'devis' ? 'N° devis' : 'N° facture', 'Client', 'Date', 'Total TTC (€)', 'Total HT (€)', 'Marge HT (€, lignes avec prix d’achat)', 'Statut'],

@@ -780,7 +780,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     }
     for (const { id, data: rec } of await store.list(COL)) {
       if (!rec?.token || rec.coupe) continue;
-      const { bon } = await contexte(id);
+      const { bon, devis } = await contexte(id);
+      if (devis?.statut === 'refuse') continue; /* prestation annulée (2026-12-23) : pas de rappel */
       const r = rappelDu({ ...rec, lien: lienDe(rec.token) }, bon, now);
       if (!r) continue;
       const x = await brevo.sendSms({ to: rec.personne.tel, content: r.texte, tag: 'photo-prestation' }).catch(e => ({ error: e.message }));
