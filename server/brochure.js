@@ -133,7 +133,7 @@ function carteMonde(ss, ancre) {
    Un PDF ne peut pas avoir de bouton « Partager » : ce lien mène ici (Jean-Luc, 2026-11-28). */
 function pageEnvoyer(opts = {}) {
   const lienPdf = (opts.base || '') + '/brochure.pdf', lienWeb = (opts.base || '') + '/brochure';
-  const titre = 'La brochure Magnolia Traiteur', texte = 'Voici la brochure de Magnolia Traiteur, traiteur et événementiel : ' + lienPdf;
+  const titre = 'La brochure Magnolia Traiteur', texte = 'Voici la brochure de Magnolia Traiteur, traiteur et événementiel, à feuilleter en ligne : ' + lienWeb; /* le lien envoyé ouvre le catalogue à feuilleter (Jean-Luc, 2026-12-23) */
   const u = encodeURIComponent;
   const bt = (href, txt, cls = '') => `<a class="e-b ${cls}" href="${esc(href)}">${txt}</a>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Envoyer la brochure · Magnolia Traiteur</title>
@@ -141,12 +141,12 @@ function pageEnvoyer(opts = {}) {
 main{width:100%;max-width:440px;padding:28px 20px}h1{font-family:Georgia,serif;font-weight:500;font-size:1.7rem;margin:.2em 0 .3em;color:#fff}p{margin:0 0 22px;opacity:.88;line-height:1.5}
 .e-b{display:block;text-align:center;text-decoration:none;font-size:1.08rem;font-weight:500;padding:15px 18px;border-radius:999px;margin:0 0 12px;border:1.5px solid #c9a46a;color:#f6f1e8;background:transparent;cursor:pointer;width:100%;box-sizing:border-box;font-family:inherit}
 .e-b.or{background:#b08a4f;border-color:#b08a4f;color:#fff}.eyebrow{font-size:.75rem;letter-spacing:.22em;text-transform:uppercase;color:#c9a46a;margin:0}.pt{font-size:.85rem;opacity:.7;margin-top:18px}.pt a{color:#e9d3a6}</style></head>
-<body><main><p class="eyebrow">Magnolia Traiteur</p><h1>Envoyer la brochure</h1><p>Choisissez comment l’envoyer : votre correspondant recevra le lien de la brochure PDF.</p>
+<body><main><p class="eyebrow">Magnolia Traiteur</p><h1>Envoyer la brochure</h1><p>Choisissez comment l’envoyer : votre correspondant recevra le lien de la brochure, à feuilleter page par page.</p>
 <button class="e-b or" type="button" id="e-part" hidden>Partager (SMS, WhatsApp, e-mail…)</button>
 ${bt('mailto:?subject=' + u(titre) + '&body=' + u(texte), 'Par e-mail')}${bt('sms:?&body=' + u(texte), 'Par SMS')}${bt('https://wa.me/?text=' + u(texte), 'Par WhatsApp')}
 <button class="e-b" type="button" id="e-copie">Copier le lien</button>
 <p class="pt"><a href="${esc(lienPdf)}">Ouvrir la brochure PDF</a> · <a href="${esc(lienWeb)}">La brochure en ligne</a></p></main>
-<script>(function(){var l=${JSON.stringify(lienPdf)},t=${JSON.stringify(titre)},x=${JSON.stringify('Voici la brochure de Magnolia Traiteur, traiteur et événementiel : ')};
+<script>(function(){var l=${JSON.stringify(lienWeb)},t=${JSON.stringify(titre)},x=${JSON.stringify('Voici la brochure de Magnolia Traiteur, traiteur et événementiel, à feuilleter en ligne : ')};
 var p=document.getElementById('e-part');if(navigator.share){p.hidden=false;p.addEventListener('click',function(){navigator.share({title:t,text:x,url:l}).catch(function(){});});}
 var c=document.getElementById('e-copie');c.addEventListener('click',function(){try{navigator.clipboard.writeText(l);c.textContent='Lien copié ✓';}catch(e){prompt('Copiez ce lien :',l);}});})();</script></body></html>`;
 }
@@ -690,40 +690,37 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 <div class="som-plus"><p class="eyebrow">Et aussi, en ligne</p><ul>${[['avis', 'Tous nos avis', 'Ce que disent nos clients'], ['instagram', 'Notre Instagram', '@magnoliatraiteur'], ['blog-entreprises', 'Nos reportages entreprises', 'Séminaires, soirées, inaugurations'], ['blog-maison', 'La maison Magnolia', 'Nos coulisses et nos nouveautés']].map(([k, t, st]) => `<li>${qr(k, 'xs', '')}<a href="${esc(lien(k))}"><b>${esc(t)}</b><span>${esc(st)}</span></a></li>`).join('')}</ul></div>${pied(n)}</section>`;
 
   const corps = pages.map((fn, i) => fn(i + 1)).join('\n');
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  const enLigne = opts.barre !== false; /* sinon : la version « impression » que l'on photographie pour le PDF */
+  /* en ligne (mode catalogue) : les photos se chargent au fil des pages, les grandes photos Pexels en 1 200 px de large suffisent à l'écran */
+  const corpsEcran = () => corps.replace(/<img /g, '<img loading="lazy" ').replace(/(images\.pexels\.com[^"]*?[?&;]w=)(\d+)/g, (m, d, w) => d + Math.min(+w, 1200));
+  const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const description = 'Plus de 200 idées pour vos événements privés et professionnels, à feuilleter page par page.';
+  const haut = () => `<div class="cat" id="cat" data-sommaire="${nSommaire}" hidden>
+<header class="cat-h"><a class="cat-b cat-ret" href="/">← Le site</a><div class="cat-marque">MAGNOLIA<small>Traiteur · Événementiel</small></div>
+<button type="button" class="cat-b" id="cat-som">${ic('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>')}<span>Sommaire</span></button>
+<button type="button" class="cat-b" id="cat-loupe" aria-pressed="false">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/>')}<span>Agrandir</span></button>
+${opts.pdf ? `<a class="cat-b" href="${esc(opts.pdf)}" download="Brochure-Magnolia-Traiteur.pdf">${ic('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>')}<span>Télécharger le PDF</span></a><a class="cat-b cat-imp" href="${esc(opts.pdf)}" target="_blank" rel="noopener"><span>Imprimer</span></a>` : ''}
+<button type="button" class="cat-b or" id="cat-envoyer">Envoyer</button></header>
+<main class="cat-m"><div class="cat-zone" id="cat-zone"><div class="cat-cale" id="cat-cale"><div class="cat-livre" id="cat-livre"></div></div></div>
+<button type="button" class="cat-fl" id="cat-prec" aria-label="Page précédente">${ic('<path d="m15 5-7 7 7 7"/>')}</button><button type="button" class="cat-fl" id="cat-suiv" aria-label="Page suivante">${ic('<path d="m9 5 7 7-7 7"/>')}</button></main>
+<div class="cat-p"><label>Page <input id="cat-n" type="number" inputmode="numeric" min="1" max="${pages.length}" value="1"> <span id="cat-reste">sur ${pages.length}</span></label><p class="cat-aide">Tournez les pages avec les flèches ou en faisant glisser la page.</p></div>
+</div>
+<dialog class="cat-env" id="cat-env" aria-labelledby="cat-env-t"><button type="button" id="cat-ferme" aria-label="Fermer">×</button><h2 id="cat-env-t">Envoyer la brochure</h2><p>Votre correspondant reçoit un lien et feuillette la brochure sur son téléphone ou son ordinateur.</p>
+<label class="cat-choix"><input type="radio" name="cat-quoi" id="cat-tout" checked> Depuis la couverture</label><label class="cat-choix"><input type="radio" name="cat-quoi" id="cat-cette"> <span id="cat-cette-t">Ouverte à cette page</span></label>
+<button type="button" class="cat-b or" id="cat-part" hidden>Partager avec un contact</button>
+<div class="cat-moyens"><a class="cat-b" id="cat-mail" href="mailto:">E-mail</a><a class="cat-b" id="cat-sms" href="sms:">SMS</a><a class="cat-b" id="cat-wa" href="https://wa.me/" target="_blank" rel="noopener">WhatsApp</a></div>
+<div class="cat-copie"><input id="cat-lien" readonly aria-label="Lien de la brochure"><button type="button" class="cat-b" id="cat-copie">Copier le lien</button></div></dialog>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1${enLigne ? ', viewport-fit=cover' : ''}">
 <title>Brochure Magnolia Traiteur</title><meta name="robots" content="noindex">
+${enLigne ? `<meta name="description" content="${description}"><meta name="theme-color" content="#14291f">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Magnolia Traiteur"><meta property="og:title" content="La brochure Magnolia Traiteur"><meta property="og:description" content="${description}"><meta property="og:image" content="${esc(base)}/site/c/brochure/partage-brochure.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.className='cat-js'</script>` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/brochure.css?v=${opts.v || ''}"></head>
-<body class="brochure">${opts.barre === false ? '' : `<div class="b-barre"><a class="b-ret" href="/">← Le site</a><span>La brochure Magnolia Traiteur · ${pages.length} pages</span>${opts.pdf ? `<a class="b-btn" href="${esc(opts.pdf)}" download>Télécharger le PDF</a>` : ''}<button type="button" class="b-btn" onclick="window.print()">Imprimer</button><button type="button" class="b-btn" id="b-envoyer">Envoyer</button></div>`}
-${corps}
-${opts.barre === false ? '' : `<script>
-/* Retour à la même page de la brochure après avoir ouvert une fiche (Jean-Luc, 2026-11-28) :
-   la position est retenue en continu, et rétablie quand on revient en arrière (iPhone et ordinateur). */
-(function () {
-  var K = 'mg_brochure_y';
-  function lire() { try { return +sessionStorage.getItem(K) || 0; } catch (e) { return 0; } }
-  function noter() { try { sessionStorage.setItem(K, String(window.scrollY || window.pageYOffset || 0)); } catch (e) {} }
-  var t; window.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(noter, 120); }, { passive: true });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) noter(); }, true);
-  window.addEventListener('pagehide', noter);
-  function remettre() { var y = lire(); if (y > 0 && Math.abs((window.scrollY || 0) - y) > 40 && !location.hash) window.scrollTo(0, y); }
-  window.addEventListener('pageshow', function () { remettre(); setTimeout(remettre, 300); });
-  window.addEventListener('load', function () { setTimeout(remettre, 50); });
-})();
-/* bouton « Envoyer » (Jean-Luc, 2026-11-28) : partage du téléphone (SMS, WhatsApp, e-mail…), sinon e-mail prérempli + lien copié */
-(function () {
-  var b = document.getElementById('b-envoyer'); if (!b) return;
-  var lien = location.origin + '/brochure.pdf';
-  var titre = 'La brochure Magnolia Traiteur', texte = 'Voici la brochure de Magnolia Traiteur, traiteur et événementiel : ';
-  b.addEventListener('click', function () {
-    if (navigator.share) { navigator.share({ title: titre, text: texte, url: lien }).catch(function () {}); return; }
-    try { navigator.clipboard && navigator.clipboard.writeText(lien); } catch (e) {}
-    b.textContent = 'Lien copié ✓'; setTimeout(function () { b.textContent = 'Envoyer'; }, 3000);
-    location.href = 'mailto:?subject=' + encodeURIComponent(titre) + '&body=' + encodeURIComponent(texte + lien);
-  });
-})();
-</script>`}
+<body class="brochure">${enLigne ? haut() : ''}
+${enLigne ? corpsEcran() : corps}
+${enLigne ? `<script src="/js/brochure.js?v=${opts.v || ''}"></script>` : ''}
 </body></html>`;
 }
 
