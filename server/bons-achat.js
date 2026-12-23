@@ -300,7 +300,17 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   /* demande du site : bon valable pour ce code, ou null */
   async function valable(code) { const x = await parCode(code); return x && etat(x) === 'valable' ? x : null; }
   async function marquerUtilise(id, u) { const x = await store.get('bons/' + id); if (x && !x.utilise) await store.set('bons/' + id, { ...x, utilise: { at: new Date().toISOString(), ...u } }); }
-  return { valable, marquerUtilise, parCode };
+  /* bon créé par le site lui-même (demande d'avis après une prestation : server/envoi-avis.js) */
+  async function creer(b, par) {
+    const pris = new Set((await lire()).map(x => x.code)); let code; do code = nouveauCode(); while (pris.has(code));
+    const id = 'bon_' + crypto.randomBytes(5).toString('hex'), at = new Date().toISOString();
+    const x = { ...normaliser(b), id, code, statut: 'actif', creeLe: at, creePar: par, majLe: at, majPar: par };
+    x.deLaPart = x.deLaPart || 'Magnolia Traiteur';
+    const e = erreurs(x); if (e.length) throw new Error(e.join(' '));
+    await store.set('bons/' + id, x);
+    return { ...x, lien: lienBon(x) };
+  }
+  return { valable, marquerUtilise, parCode, creer };
 }
 
 module.exports = { LETTRES_TYPES, messageRendu, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };

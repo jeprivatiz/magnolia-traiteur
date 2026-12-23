@@ -2621,9 +2621,25 @@ function temoignages(c, { retour = '' } = {}) {
      sources data/credits-videos-avis.md. Ne reprend pas la vidéo du bandeau du haut (temoignages-table.mp4). */
   const FA = '/site/v/avis/fond-avis';
   const fond = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FA}.jpg"><source src="${FA}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FA}.mp4?v=1" type="video/mp4"></video></div>`;
-  const body = `${barreRetour}${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><div class="avis-tete"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${plier()}</div>${html}${form}</section>`;
+  const body = `${barreRetour}${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><div class="avis-tete"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${plier()}</div><p class="avis-regle small">Avis demandés à nos clients après leur prestation, les plus récents d’abord. ${REGLE_AVIS}</p>${html}${form}</section>`;
   return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo, bodyClass: 'p-avis page-mer' + (ret ? ' avis-depuis-devis' : '') });
 }
+
+/* page « Votre avis » ouverte depuis l'e-mail envoyé après la prestation (Jean-Luc, 2026-12-23, server/envoi-avis.js) */
+function votreAvis(c, { d, note = 0, question = '', quand = '', auteur = '', notes = [], repondu = false }) {
+  const R = c.reglages, merci = '<h1>Merci pour votre réponse</h1><p class="lead">Nous l’avons bien reçue.</p><p><a class="btn btn-line" href="/">Retour au site</a></p>';
+  const form = `<h1>Votre avis</h1><p class="lead">Votre prestation du ${esc(quand)}. ${esc(question)}</p>
+  <form class="card-form va-form" data-votre-avis novalidate><fieldset class="va-notes"><legend>Votre note</legend><div class="va-et">${[...notes].map(([n, t]) => `<input type="radio" name="note" value="${n}" id="va-${n}" data-mot="${esc(t)}"${n === note ? ' checked' : ''}><label for="va-${n}" title="${esc(t)}"><span aria-hidden="true">★</span><span class="va-sr">${n} sur 5, ${esc(t)}</span></label>`).join('')}</div><p class="va-mot" data-va-mot aria-live="polite">${esc((notes.find(x => x[0] === note) || [, 'Touchez une étoile'])[1])}</p></fieldset>
+  <label>Quelques mots<textarea name="texte" rows="5" maxlength="1500" placeholder="Ce qui vous a plu, ou ce qui n’allait pas"></textarea></label>
+  <label>Nom affiché avec votre avis<input name="auteur" maxlength="60" value="${esc(auteur)}"></label>
+  <label class="check"><input type="checkbox" name="rappel" value="1"><span>Je souhaite être rappelé(e)</span></label>
+  <label class="check"><input type="checkbox" name="sansPublier" value="1"><span>Ne pas publier mon avis sur le site</span></label>
+  <p class="va-err" data-va-err role="alert" hidden></p><button class="btn btn-vert">Envoyer mon avis</button>
+  <p class="small">${REGLE_AVIS} Une question ? <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a></p></form>`;
+  return layout(c, { title: 'Votre avis', body: `<section class="wrap va-page">${repondu ? merci : form}</section>`, path: '/votre-avis', bodyClass: 'p-votre-avis', conseil: false }).replace('<head>', '<head><meta name="robots" content="noindex">');
+}
+/* information due aux lecteurs : comment les avis sont recueillis et triés (code de la consommation) */
+const REGLE_AVIS = 'Les avis de 4 et 5 étoiles sont publiés automatiquement. Quand un client signale un problème, nous l’appelons d’abord et son avis n’est pas publié tout de suite. Le bon de réduction envoyé après chaque prestation est offert à tous, avec ou sans avis.';
 
 function contact(c) {
   const R = c.reglages;
@@ -2984,4 +3000,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml, devisLignesHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, votreAvis, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };

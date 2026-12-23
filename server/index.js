@@ -2326,6 +2326,17 @@ async function createApp(opts = {}) {
       } else await alerterEquipe(sujet, html, sms);
     } catch (e) { log.error?.(e); }
   }
+  /* avis négatif ou problème après une prestation : équipe prévenue, et le commercial du devis s'il n'est pas déjà dans les alertes */
+  async function alerterAvis(x) {
+    const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, d = await store.get('devis/' + x.devisIds[0]);
+    const nom = nomPropre(cl?.nom || x.nom) || 'Un client', tel = cl?.tel || '', lien = SITE + '/admin#/avis';
+    const sujet = `📞 Client à rappeler : ${nom}, avis ${x.note}/5`;
+    const html = `<p><b style="color:#c0392b">${esc(nom)}${cl?.societe ? ' (' + esc(cl.societe) + ')' : ''} est à rappeler</b> après sa prestation du ${esc(dateFr(x.date))}${x.evenement ? ' (' + esc(x.evenement) + ')' : ''}.</p><p>${esc(x.raison)}</p><blockquote style="border-left:3px solid #c9a45c;margin:12px 0;padding:8px 14px;background:#f7f3ea">${'★'.repeat(x.note)}${'☆'.repeat(5 - x.note)}<br>${esc(x.texte).replace(/\n/g, '<br>')}</blockquote><p>${tel ? `Téléphone : <a href="tel:${esc(tel.replace(/\s/g, ''))}"><b>${esc(tel)}</b></a><br>` : ''}<a href="${lien}">Ouvrir « Envoi des avis clients »</a></p>`;
+    const sms = `Magnolia : client à rappeler, ${nom}, avis ${x.note}/5 (prestation du ${dateFr(x.date)}).${tel ? ' Tél. ' + tel : ''}`;
+    await alerterEquipe(sujet, html, sms);
+    const com = d ? await commercialDuDevis(d) : null, R = (await cat.get()).reglages;
+    if (com?.email && !String(R.alertes?.emails || env.ALERT_EMAILS || '').toLowerCase().includes(com.email.toLowerCase())) await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
+  }
   /* commentaire laissé par le client sur son devis : gardé sur le devis et envoyé au commercial du devis (e-mail + SMS) */
   app.post('/api/devis/:token/commentaire', sameSite, json, wrap(async (req, res) => {
     if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
@@ -3190,6 +3201,10 @@ ${texteAppel}`;
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Envoi des avis clients (Jean-Luc, 2026-12-23) : e-mail automatique après chaque prestation, avis positif publié, sinon client à rappeler (server/envoi-avis.js) */
+  const AVIS = require('./envoi-avis').creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries: DIF.feries, log, audit, lienDesinscription: id => lienDesinscription(id), alerter: x => alerterAvis(x), creerBon: (b, par) => BONS.creer(b, par) });
+  app.locals.envoiAvis = AVIS;
+  AVIS.routes(app, A, { sameSite, json, wrap, peut, visibles });
   /* Relance « Un an après » (Jean-Luc, 2026-12-14) : e-mail aux personnes qui nous ont demandé un anniversaire le même mois d'une année passée, champagne offert dès 300 € (server/relance-un-an.js) ; envoi à la main seulement */
   const UNAN = require('./relance-un-an').creerRelanceUnAn({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
@@ -6482,7 +6497,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const nomLieu = slug => ((c.lieux || []).find(l => l.slug === slug) || {}).nom || slug;
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
-      relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
+      envoiAvis: (await AVIS.reglages()).actif, relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
       devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
@@ -9870,6 +9885,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
+    setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
     setInterval(() => tourRelancesDevis().catch(e => log.error?.('[relance auto devis]', e)), 15 * 6e4).unref(); /* relances de devis automatiques (Jean-Luc, 2026-12-18) */
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */

@@ -3362,6 +3362,22 @@ html.cons-ouvert { overflow: hidden; }
 .p4-fen-x{position:absolute;top:8px;right:12px;border:0;background:none;font-size:1.8rem;line-height:1;color:#1d3b2f;cursor:pointer}
 body.p4-ouvert{overflow:hidden}
 
+/* « Votre avis » : page ouverte depuis l'e-mail envoyé après la prestation (Jean-Luc, 2026-12-23) */
+.va-page { max-width: 660px; padding-top: 48px; padding-bottom: 72px; }
+.va-page h1 { font-family: var(--serif); font-size: clamp(2rem, 6vw, 2.8rem); margin: 0 0 8px; }
+.va-form { margin-top: 22px; }
+.va-notes { border: 0; padding: 0; margin: 0; }
+.va-notes legend { font-size: .88rem; font-weight: 500; padding: 0; }
+.va-et { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
+.va-et input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.va-form .va-et label { margin: 0; padding: 0 6px 0 0; font-size: 46px; line-height: 1.1; color: #d8cfbc; cursor: pointer; }
+.va-et input:checked ~ label, .va-et label:hover, .va-et label:hover ~ label { color: var(--or); }
+.va-et input:focus-visible + label { outline: 2px solid var(--vert); outline-offset: 2px; border-radius: 8px; }
+.va-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.va-mot { margin: 0; font-weight: 500; color: var(--vert); }
+.va-err { color: #a8261b; font-weight: 500; margin: 14px 0 0; }
+.va-form .small { margin: 18px 0 0; }
+.avis-regle { max-width: 72ch; margin: 0 auto 22px; text-align: center; color: var(--gris); }
 /* Avis clients : bouton « Replier / Déplier les avis » (Jean-Luc 2026-12-23) */
 .avis-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin: 0 0 20px; }
 .avis-tete .avis-compte { margin: 0; }
