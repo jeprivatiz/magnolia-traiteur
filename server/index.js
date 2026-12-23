@@ -9713,7 +9713,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
        excuse seulement. */
   /* devis lieu + traiteur restés en brouillon à tort (« location du lieu introuvable »), envoi demandé par Jean-Luc le 2026-12-22 */
   const REFS_LIEU_INTROUVABLE = ['R-2026-0142', 'R-2026-0144', 'R-2026-0145'];
-  const REFS_PENICHE_CHAMPS = []; /* références choisies par Jean-Luc */
+  const REFS_PENICHE_CHAMPS = ['R-2026-0166', 'R-2026-0148']; /* « Aux deux clients » (Jean-Luc, 2026-12-23) */
   const EXCUSE_RETARD = 'Toutes nos excuses pour le délai de notre réponse.';
   let repriseAnnivEnCours = false;
   async function renvoyerAnniv1221() {
@@ -9789,7 +9789,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
         /* noté AVANT l'envoi : un redémarrage au mauvais moment ne peut pas envoyer deux fois */
         const note = async x => { fait.refs[d.ref] = { at: new Date().toISOString(), ...x }; await store.set('_migr/penicheChampsEnvoi1', fait); };
         const t = d.ticketId ? await store.get('tickets/' + d.ticketId) : null, an = t?.ia?.analyse, c = await cat.get();
-        const pourquoi = !d.lieuIntrouvable || d.statut !== 'demande' || d.priseEnCharge || d.classee || d.archive || devis.some(v => v?.demandeId === d.id) ? 'déjà traitée'
+        /* un commercial a pu ouvrir la demande et créer un brouillon encore VIDE : rien n'est parti, le devis part et la demande reste à lui */
+        const pourquoi = !d.lieuIntrouvable || d.statut !== 'demande' || d.classee || d.archive || devis.some(v => v?.demandeId === d.id && (v.statut !== 'brouillon' || lignesVendues(v.lignes).length)) ? 'déjà traitée'
           : !an || t.supprime || (t.messages || []).some(m => m.sens === 'sortant') ? 'e-mail déjà traité'
             : lieuDuMail(c, an.lieu)?.slug !== LREMP.SLUG_CHAMPS ? 'autre lieu' : '';
         if (pourquoi) { await note({ saute: pourquoi }); continue; }
@@ -9798,6 +9799,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
         /* le lieu seul : c'est ce que Jean-Luc a demandé d'envoyer */
         const r = await devisDepuisMail({ ticket: t, an: { ...an, portail: t.portail || an.portail, prestations: '' }, texte: BM.texteMail(m), email: t.clientEmail || '', auto: cf.auto !== false, essai: cf.essai !== false, petitBudget: null, reprendre: { ...d, id: d.id || id } })
           .catch(err => ({ envoye: false, raisons: [err.message] }));
+        if (d.priseEnCharge) { const d2 = await store.get('demandes/' + d.id); if (d2) await store.set('demandes/' + d.id, { ...d2, priseEnCharge: d.priseEnCharge, commercial: d.commercial || '' }); }
         await note({ envoye: !!r.envoye, numero: r.numero || '', raisons: r.raisons || [] });
         const t2 = await store.get('tickets/' + t.id);
         const txt = r.envoye ? `✨ La Petite Péniche en Bas des Champs a été déplacée : devis ${r.numero} de la péniche de Nicolas envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ''}. ${BM.CLOTURE_AUTO}` : `⚠ Devis de la péniche de Nicolas pas envoyé : ${(r.raisons || []).join(' ; ')}.`;

@@ -52,12 +52,16 @@ test('péniche en bas des Champs : devis de Nicolas partout', async () => {
     assert.equal(t0.ia.devis.lieuIntrouvable, true); assert.equal((await mails()).length, 0);
     await S.set('lieux/' + LR.SLUG_CHAMPS, fiche); app.locals.catalogue.invalidate();
     const d0 = await S.get('demandes/' + t0.demandeId), nb = (await S.list('demandes')).length;
+    /* prise par un commercial, avec un brouillon vide : le devis part quand même et la demande reste à lui */
+    await S.set('demandes/' + d0.id, { ...d0, commercial: 'Romain GOUJON', priseEnCharge: { par: 'Romain GOUJON', quoi: 'devis créé' } });
+    await S.set('devis/v_vide', { id: 'v_vide', demandeId: d0.id, statut: 'brouillon', lignes: [] });
     assert.equal(await app.locals.renvoyerPenicheChamps([]), null, 'aucune référence choisie : rien');
     const r = await app.locals.renvoyerPenicheChamps([d0.ref]);
     assert.equal(r[d0.ref].envoye, true, JSON.stringify(r));
     assert.equal(await app.locals.renvoyerPenicheChamps([d0.ref]), null, 'jamais deux fois');
     assert.equal((await S.list('demandes')).length, nb, 'même demande, pas de doublon');
     const d1 = await S.get('demandes/' + d0.id), dv = await S.get('devis/' + d1.devisAuto.devisId);
+    assert.equal(d1.priseEnCharge.par, 'Romain GOUJON'); assert.equal(d1.commercial, 'Romain GOUJON'); assert.equal((await S.get('devis/v_vide')).statut, 'brouillon');
     assert.ok(!d1.lieuIntrouvable); assert.equal(d1.ref, d0.ref); assert.equal(d1.lieuRemplace.parSlug, 'la-peniche-de-nicolas');
     assert.deepEqual(dv.lignes.filter(l => l.type !== 'titre').map(l => [l.produit, l.puCents]), [['lieu-la-peniche-de-nicolas', 149000]]);
     let M = await mails(); assert.equal(M.length, 1);
