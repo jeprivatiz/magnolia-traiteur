@@ -2708,7 +2708,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
   const R = c.reglages, today = new Date().toISOString().slice(0, 10);
   const expire = d => d.statut === 'envoye' && d.validiteJusquau && d.validiteJusquau < today;
   const etatDevis = d => expire(d) ? ['refuse', 'Expiré'] : ({ envoye: ['envoye', 'À signer'], accepte: ['accepte', 'Signé'], refuse: ['refuse', 'Refusé'] }[d.statut] || ['', '']);
-  const etatFac = f => { const e = FAC.etat(f); return f.type === 'avoir' ? ['accepte', 'Avoir', e] : f.annuleeParAvoir ? ['refuse', 'Annulée', e] : e.payee ? ['accepte', 'Réglée', e] : e.regleCents ? ['envoye', 'Acompte reçu', e] : ['envoye', 'À régler', e]; };
+  const etatFac = f => { const e = FAC.etat(f); return f.type === 'avoir' ? ['accepte', 'Avoir', e] : f.annuleeParAvoir || f.annulation ? ['refuse', 'Annulée', e] : e.payee ? ['accepte', 'Réglée', e] : e.regleCents ? ['envoye', 'Acompte reçu', e] : ['envoye', 'À régler', e]; };
   const aSigner = devis.filter(d => d.statut === 'envoye' && !expire(d));
   const aRegler = factures.filter(f => { const [, l] = etatFac(f); return l === 'À régler' || l === 'Acompte reçu'; });
   const actif = onglet || (aSigner.length ? 'devis' : demandes.length ? 'demandes' : devis.length ? 'devis' : factures.length ? 'factures' : 'demandes');
@@ -2722,7 +2722,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
 
   const cDemandes = demandes.length ? demandes.map(d => {
     const dv = devis.filter(x => x.demandeId === d.id), ev = d.evenement || {};
-    return `<article class="esp-carte"><header><div><p class="eyebrow">${esc(titreEv(ev) || 'Demande')}</p><h3>${ev.invites ? `${esc(ev.invites)} invité${+ev.invites > 1 ? 's' : ''}` : 'Votre demande'}${ev.ville ? ' · ' + esc(ev.ville) : ''}</h3></div><span class="pill p-${esc(d.statut)}">${esc(STATUTS[d.statut] || d.statut || '')}</span></header>
+    return `<article class="esp-carte"><header><div><p class="eyebrow">${esc(titreEv(ev) || 'Demande')}</p><h3>${ev.invites ? `${esc(ev.invites)} invité${+ev.invites > 1 ? 's' : ''}` : 'Votre demande'}${ev.ville ? ' · ' + esc(ev.ville) : ''}</h3></div><span class="pill p-${esc(d.statut)}">${esc(d.annulee ? 'Annulé' : d.cloture ? 'Clôturé' : STATUTS[d.statut] || d.statut || '')}</span></header>
     <p class="small">Référence ${esc(d.ref || '')} · envoyée le ${esc(dateFr(d.createdAt))}</p>
     ${(d.lignes || []).length ? `<details class="esp-det"><summary>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''} demandée${d.lignes.length > 1 ? 's' : ''}${d.totalEstimeCents ? ` · estimation ${esc(euros(d.totalEstimeCents))} TTC` : ''}</summary><ul class="lignes">${d.lignes.map(l => `<li><span>${titreHtml(l.titre)}${l.resume ? `<small>${esc(l.resume)}</small>` : ''}</span><b>${esc(qteUnite(l.qte, l.unite))}</b></li>`).join('')}</ul></details>` : ''}
     ${dv.length ? `<div class="esp-liens">${dv.map(x => { const [k, l] = etatDevis(x); return `<a class="esp-lien" href="/devis/${esc(x.token)}"><span>Devis ${esc(x.numero)} · <b>${esc(euros(x._ttc))}</b></span><span class="pill p-${k}">${l}</span></a>`; }).join('')}</div>` : `<p class="small esp-attente">Votre conseiller prépare votre devis : vous le recevrez par e-mail et il apparaîtra ici.</p>`}
@@ -2958,12 +2958,13 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
   const e = FAC.etat(f), regs = FAC.libelles(f), avoir = f.type === 'avoir';
   const ech = FAC.echeance(f, R.tarifs || {});
   const P = R.paiement || {};
-  const etiquette = avoir ? ['accepte', 'Avoir'] : f.annuleeParAvoir ? ['refuse', 'Annulée par avoir'] : e.payee ? ['accepte', 'Acquittée'] : e.regleCents ? ['envoye', 'Acompte reçu'] : ['envoye', 'À régler'];
+  const etiquette = avoir ? ['accepte', 'Avoir'] : f.annuleeParAvoir ? ['refuse', 'Annulée par avoir'] : f.annulation ? ['refuse', 'Annulée'] : e.payee ? ['accepte', 'Acquittée'] : e.regleCents ? ['envoye', 'Acompte reçu'] : ['envoye', 'À régler'];
   const reglementsHtml = avoir ? '' : (regs.length || (f.dejaRegleCents || 0)) ? `<dl class="totaux regl">
     ${(f.dejaRegleCents || 0) ? `<div><dt>Déjà réglé (facture d’acompte)</dt><dd>− ${euros(f.dejaRegleCents)}</dd></div>` : ''}
     ${regs.map(r => `<div><dt>${esc(r.libelle)} versé le ${esc(dateFr(r.date))} <small>(${esc(r.moyen)})</small></dt><dd>− ${euros(r.montantCents)}</dd></div>`).join('')}
+    ${(f.remboursements || []).map(r => `<div><dt>Remboursé le ${esc(dateFr(r.date))} <small>(${esc(r.moyen)})</small></dt><dd>+ ${euros(r.montantCents)}</dd></div>`).join('')}
     <div class="tot"><dt>${e.resteCents ? 'Solde restant dû' : 'Solde'}</dt><dd>${e.resteCents ? euros(e.resteCents) : '0,00 €'}</dd></div></dl>
-    ${e.resteCents ? '' : `<p class="ok">✓ Facture entièrement réglée${regs.length ? ' le ' + esc(dateFr(regs[regs.length - 1].date)) : ''}. Merci !</p>`}` : '';
+    ${e.resteCents || !e.payee || f.annuleeParAvoir || f.annulation ? '' : `<p class="ok">✓ Facture entièrement réglée${regs.length ? ' le ' + esc(dateFr(regs[regs.length - 1].date)) : ''}. Merci !</p>`}` : '';
   const payer = !avoir && !f.annuleeParAvoir && e.resteCents ? `<div class="virement"><p class="eyebrow">Règlement du solde${ech ? ' · au plus tard le ' + esc(dateFr(ech)) : ''}</p>${/^https:\/\//.test(P.lien || '') ? `${PC.rappelMontant(e.resteCents)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${euros(e.resteCents)} par carte</a></p>` : ''}${P.iban ? `<p>Par virement · Titulaire : <b>${esc(P.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(P.iban)}</b>${P.bic ? `<br>BIC : <b class="mono">${esc(P.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(f.numero)}</b></p>` : ''}${!/^https:\/\//.test(P.lien || '') && !P.iban ? `<p>Pour régler le solde de <b>${euros(e.resteCents)}</b>, appelez-nous au ${esc(R.telephone || '')} : nous vous envoyons le lien de paiement.</p>` : ''}</div>` : '';
   const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${I.logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>

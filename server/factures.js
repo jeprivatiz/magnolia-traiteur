@@ -17,8 +17,11 @@ function etat(f) {
   const reglements = (f.reglements || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at).localeCompare(String(b.at)));
   let regleCents = reglements.reduce((s, r) => s + (r.montantCents || 0), 0);
   if (!reglements.length && f.payee) regleCents = dueCents;
-  const resteCents = Math.max(0, dueCents - regleCents);
-  return { ttcCents: t.ttcCents, dueCents, regleCents, resteCents, tropPercuCents: Math.max(0, regleCents - dueCents), reglements, payee: f.type === 'avoir' || (dueCents > 0 && resteCents === 0) || (dueCents === 0 && regleCents > 0) };
+  /* remboursements notés à l'annulation (Jean-Luc, 2026-12-23) : déduits de ce qui a été réglé ; une facture annulée ne réclame plus rien */
+  const rembourseCents = (f.remboursements || []).reduce((s, r) => s + (r.montantCents || 0), 0), morte = !!(f.annulation || f.annuleeParAvoir);
+  regleCents = Math.max(0, regleCents - rembourseCents);
+  const resteCents = morte ? 0 : Math.max(0, dueCents - regleCents);
+  return { rembourseCents, ttcCents: t.ttcCents, dueCents, regleCents, resteCents, tropPercuCents: morte ? 0 : Math.max(0, regleCents - dueCents), reglements, payee: f.type === 'avoir' || (dueCents > 0 && regleCents >= dueCents) || (dueCents === 0 && regleCents > 0) };
 }
 
 /* échéance du solde : 10 jours avant l'événement (règle CGV), sinon à réception */
@@ -34,7 +37,7 @@ function echeance(f, T = {}) {
 
 function statut(f, T = {}, today = new Date().toISOString().slice(0, 10)) {
   if (f.type === 'avoir') return 'avoir';
-  if (f.annuleeParAvoir) return 'annulee';
+  if (f.annuleeParAvoir || f.annulation) return 'annulee';
   const e = etat(f);
   if (f.archivee) return 'archivee';
   if (e.payee) return 'reglee';
@@ -42,7 +45,7 @@ function statut(f, T = {}, today = new Date().toISOString().slice(0, 10)) {
   const ech = echeance(f, T);
   return ech && ech < today ? 'retard' : 'non_reglee';
 }
-const STATUTS = { a_envoyer: 'À envoyer', non_reglee: 'Non réglée', retard: 'En retard', reglee: 'Réglée', archivee: 'Archivée', annulee: 'Annulée (avoir)', avoir: 'Avoir' };
+const STATUTS = { a_envoyer: 'À envoyer', non_reglee: 'Non réglée', retard: 'En retard', reglee: 'Réglée', archivee: 'Archivée', annulee: 'Annulée', avoir: 'Avoir' };
 
 /* « 1 250,50 », « 1250 », « 1 250 € » → centimes (null si ce n'est pas un montant) */
 function centimesTexte(q) {
@@ -101,9 +104,11 @@ function montantPropose(f, devis, T) {
 const JOURS_ALERTE = 20;
 function alertesPaiement(devisL = [], factures = [], demandes = [], today = new Date().toISOString().slice(0, 10), jours = JOURS_ALERTE) {
   const reserve = new Set(demandes.filter(d => d && d.statut === 'reserve').map(d => d.id));
+  const close = new Set(demandes.filter(d => d && d.cloture).map(d => d.id)); /* clôturée sans règlement (2026-12-23) : plus d'alerte rouge, la facture reste dans « Non réglées » */
   const t0 = Date.parse(today + 'T12:00:00Z'), out = [];
   for (const d of devisL) {
     if (!d || !(d.statut === 'accepte' || (d.demandeId && reserve.has(d.demandeId) && d.statut !== 'refuse' && d.statut !== 'brouillon'))) continue;
+    if (d.demandeId && close.has(d.demandeId)) continue;
     const ev = String(d.evenement?.date || '');
     if (!/^\d{4}-\d\d-\d\d$/.test(ev)) continue;
     const n = Math.round((Date.parse(ev + 'T12:00:00Z') - t0) / 864e5);
