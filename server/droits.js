@@ -45,6 +45,8 @@ function droitsDe(u) {
   if (u.droits && typeof u.droits === 'object') return nettoyer(u.droits);
   return u.role === 'manager' ? tout() : nettoyer(COLLAB_AVANT);
 }
+/* comptes dont la personne voit aussi les dossiers (Jean-Luc, 2026-12-23) : identifiants de comptes, sans effet si elle voit déjà tout */
+const partageDe = u => (Array.isArray(u?.partage) ? u.partage.filter(x => typeof x === 'string' && x) : []);
 const roleDe = d => (d.admin ? 'manager' : 'collab');
 
-module.exports = { DROITS, CLES, MODELES, droitsDe, nettoyer, roleDe, COLLAB_AVANT };
+module.exports = { DROITS, CLES, MODELES, droitsDe, nettoyer, roleDe, partageDe, COLLAB_AVANT };

@@ -325,6 +325,18 @@ async function createApp(opts = {}) {
     await store.set('_migr/romainPrixProduits1', { at: new Date().toISOString(), n });
     if (n) log.log?.(`[migr] droits produits + prix donnés à Romain (${n} compte)`);
   }
+  /* une seule fois (Jean-Luc, 2026-12-23) : Romain et Taylor voient les dossiers l'un de l'autre, sans aucun autre droit ;
+     se change ensuite dans Comptes & droits › « Voit aussi les dossiers de… » */
+  if (!(await store.get('_migr/partageRomainTaylor'))) {
+    const L = (await store.list('_users')).filter(x => x.data && !x.data.disabled);
+    const trouve = re => L.filter(x => re.test(String(x.data.name || '').trim()));
+    const r = trouve(/^romain\s+goujon$/i), t = trouve(/^taylor\b/i);
+    if (r.length === 1 && t.length === 1) {
+      for (const [x, autre] of [[r[0], t[0]], [t[0], r[0]]]) await store.set('_users/' + x.id, { ...x.data, partage: [...new Set([...DR.partageDe(x.data), autre.id])] });
+      await store.set('_migr/partageRomainTaylor', { at: new Date().toISOString(), n: 2 });
+      log.log?.('[migr] dossiers partagés entre Romain et Taylor');
+    }
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -1573,7 +1585,7 @@ async function createApp(opts = {}) {
         const s = await store.get('_sessions/' + sha(tok));
         if (s && s.expires > Date.now()) {
           const u = await store.get('_users/' + s.userId);
-          if (u && !u.disabled) req.ctx = { uid: s.userId, role: u.role, email: u.email, name: u.name, session: sha(tok), droits: DR.droitsDe(u) };
+          if (u && !u.disabled) req.ctx = { uid: s.userId, role: u.role, email: u.email, name: u.name, session: sha(tok), droits: DR.droitsDe(u), partage: DR.partageDe(u) };
         }
       }
       /* lien « application » de la gestion des stocks (server/stock-lien.js) : seulement le stock, au nom de la personne */
@@ -2682,7 +2694,9 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste, items, fournisseurs));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
+  /* « Voit aussi les dossiers de… » (Jean-Luc, 2026-12-23) : noms des collègues dont la personne voit les opportunités */
+  const nomsPartage = async ctx => (await Promise.all((ctx.partage || []).map(id => store.get('_users/' + id)))).map(u => u?.name).filter(Boolean);
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2696,7 +2710,8 @@ async function createApp(opts = {}) {
   const A = express.Router();
   A.use(team);
   /* ---------- « voir seulement ses opportunités » : demandes, devis et factures dont on est le commercial,
-     plus celles sans commercial (nouvelles demandes du site pas encore prises en charge) ---------- */
+     plus celles sans commercial (nouvelles demandes du site pas encore prises en charge),
+     plus celles des collègues cochés dans « Voit aussi les dossiers de… » (champ `partage` du compte) ---------- */
   const nomCle = x => String((typeof x === 'string' ? x : x?.nom) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   async function visibles(req) {
     /* Barbara (Jean-Luc, 2026-12-11) : un commercial ne voit avec elle que SES opportunités + celles sans commercial,
@@ -2706,8 +2721,10 @@ async function createApp(opts = {}) {
     if (req._vis) return req._vis;
     const [dem, dv, fa, R] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.get('site/reglages')]);
     const D = dem.map(x => ({ ...x.data, id: x.data?.id || x.id })), V = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })), F = fa.map(x => ({ ...x.data, id: x.data?.id || x.id }));
-    const moi = new Set([nomCle(req.ctx.name)]);
-    for (const p of (R || {}).alertes?.personnes || []) if (p?.nom && p.email && String(p.email).trim().toLowerCase() === String(req.ctx.email || '').toLowerCase()) moi.add(nomCle(p.nom));
+    const comptes = [req.ctx, ...(await Promise.all((req.ctx.partage || []).map(id => store.get('_users/' + id)))).filter(Boolean)];
+    const moi = new Set(comptes.map(u => nomCle(u.name)));
+    const mails = new Set(comptes.map(u => String(u.email || '').trim().toLowerCase()).filter(Boolean));
+    for (const p of (R || {}).alertes?.personnes || []) if (p?.nom && p.email && mails.has(String(p.email).trim().toLowerCase())) moi.add(nomCle(p.nom));
     moi.delete('');
     const demById = new Map(D.map(d => [d.id, d])), devById = new Map(V.map(v => [v.id, v]));
     const devisDe = id => V.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
@@ -2760,7 +2777,8 @@ async function createApp(opts = {}) {
     const devById = new Map(devisTous.map(v => [v.id, v]));
     const comFac = f => nomDe(f.commercial) || (f.devisId && devById.has(f.devisId) ? comDevis(devById.get(f.devisId)) : '');
     const vis = await visibles(req); /* « seulement ses opportunités » : le tableau de bord ne montre que les siennes */
-    const com = vis ? '' : String(req.query.com || '').trim();
+    const partage = vis ? await nomsPartage(req.ctx) : [];
+    const com = vis && !partage.length ? '' : String(req.query.com || '').trim();
     const ok = n => !com || (com === '—' ? !n : n === com);
     const demandes = demandesTous.filter(d => ok(comDem(d)) && (!vis || vis.demandes.has(d.id))), devis = devisTous.filter(v => ok(comDevis(v)) && (!vis || vis.devis.has(v.id))), factures = req.ctx.droits.factures ? facturesTous.filter(f => ok(comFac(f)) && (!vis || vis.factures.has(f.id))) : [];
     const ici = d => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -2774,7 +2792,7 @@ async function createApp(opts = {}) {
     const tranches = devis.filter(d => d.statut === 'accepte' || (d.statut === 'refuse' && !d.complementaire));
     const enAttente = devis.filter(d => d.statut === 'envoye' && !d.complementaire); /* péniches en complément : une seule sera signée */
     const persos = ((reg || {}).alertes?.personnes || []).map(x => nomDe(x));
-    const commerciaux = vis ? [req.ctx.name].filter(Boolean) : [...new Set([...us.map(u => u.data).filter(u => u && !u.disabled).map(u => nomDe(u.name)), ...persos, ...demandesTous.map(comDem), ...devisTous.map(comDevis)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
+    const commerciaux = vis ? [req.ctx.name, ...partage].filter(Boolean) : [...new Set([...us.map(u => u.data).filter(u => u && !u.disabled).map(u => nomDe(u.name)), ...persos, ...demandesTous.map(comDem), ...devisTous.map(comDevis)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
     const rdvDuJour = rdv0.map(d => d.data).filter(r => r && r.clientId && r.type && !r.fait && r.date === aujourdHui && (!vis || !(r.commerciaux || []).length || r.commerciaux.some(n => vis.moi.has(nomCle(n)))) && (!com || !(r.commerciaux || []).length || (com !== '—' && r.commerciaux.includes(com))));
     res.set('Cache-Control', 'no-store').json({
       com, commerciaux, siennes: !!vis,
@@ -2832,7 +2850,7 @@ async function createApp(opts = {}) {
   app.locals.gmail = GMAIL;
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
-  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
@@ -6428,7 +6446,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   A.get('/actions/equipe', wrap(async (req, res) => {
     const acc = req.ctx.droits?.equipe ? await derniersAcces().catch(() => new Map()) : new Map();
-    res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: DR.droitsDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt, dernierAcces: acc.get(String(d.data.email || '').toLowerCase()) || null })));
+    res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: DR.droitsDe(d.data), partage: DR.partageDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt, dernierAcces: acc.get(String(d.data.email || '').toLowerCase()) || null })));
   }));
   A.get('/actions/droits', (req, res) => res.json({ droits: DR.DROITS, modeles: DR.MODELES }));
   /* on ne donne jamais un droit qu'on n'a pas soi-même (sinon : se créer un compte Administrateur) */
@@ -6492,6 +6510,12 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const next = { ...u };
     if (typeof b.desactive === 'boolean') next.disabled = b.desactive;
     if (droits) { next.droits = droits; next.role = DR.roleDe(droits); }
+    let partageChange = null;
+    if (Array.isArray(b.partage)) {
+      const comptes = new Map((await store.list('_users')).map(d => [d.id, d.data]));
+      const p = [...new Set(b.partage.map(String))].filter(id => id !== req.params.id && comptes.has(id));
+      if (p.slice().sort().join() !== DR.partageDe(u).sort().join()) { next.partage = p; partageChange = p.map(id => comptes.get(id).name || comptes.get(id).email); }
+    }
     if (typeof b.nom === 'string') { const n = b.nom.trim().slice(0, 80); if (n.length < 2) return res.status(400).json({ error: 'Écrivez le prénom et le nom.' }); next.name = n; const pn = decouperNom(n); next.prenom = pn.prenom; next.nomFamille = pn.nomFamille; }
     if (typeof b.prenom === 'string' || typeof b.nomFamille === 'string') {
       const cur = partiesNom(u);
@@ -6502,7 +6526,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (typeof b.portable === 'string') { const t = portableNet(b.portable); if (!t.ok) return res.status(400).json({ error: 'Portable illisible : écrivez-le comme 06 12 34 56 78.' }); next.portable = t.tel; }
     if (b.password) { if (String(b.password).length < 10) return res.status(400).json({ error: 'Mot de passe : 10 caractères minimum.' }); next.passHash = await bcrypt.hash(String(b.password), 11); }
     await store.set('_users/' + req.params.id, next);
-    audit(req.ctx, droits ? 'droits modifiés' : 'compte modifié', '_users/' + req.params.id, u.email + (droits ? ' : ' + (droits.admin ? 'Administrateur' : DR.DROITS.filter(d => droits[d.k]).map(d => d.nom).join(', ') || 'aucun droit') : ''));
+    if (partageChange) audit(req.ctx, 'dossiers partagés modifiés', '_users/' + req.params.id, u.email + ' : voit aussi les dossiers de ' + (partageChange.join(', ') || 'personne'));
+    if (droits || !partageChange) audit(req.ctx, droits ? 'droits modifiés' : 'compte modifié', '_users/' + req.params.id, u.email + (droits ? ' : ' + (droits.admin ? 'Administrateur' : DR.DROITS.filter(d => droits[d.k]).map(d => d.nom).join(', ') || 'aucun droit') : ''));
     if (b.desactive) for (const d of await store.list('_sessions')) if (d.data?.userId === req.params.id) await store.delete('_sessions/' + d.id); /* compte désactivé : déconnecté tout de suite */
     res.json({ ok: true });
   }));
