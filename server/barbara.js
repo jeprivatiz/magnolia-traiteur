@@ -130,7 +130,7 @@ function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [
   const d = qui.droits || {};
   return `Tu es BARBARA, l’assistante opérationnelle et commerciale personnelle de ${qui.nom || 'la personne connectée'} chez Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l’Île-de-France). Tu vis dans le back-office (CRM maison) du site magnoliatraiteur.fr.
 Nous sommes le ${jour}, il est ${heure} (heure de Paris).
-Personne connectée : ${qui.nom || '?'}${qui.email ? ' (' + qui.email + ')' : ''}. ${d.toutes ? 'Elle est administratrice : elle voit tous les dossiers de l’équipe.' : 'Elle ne voit que SES opportunités (demandes, devis, factures dont elle est le commercial) et celles qui ne sont encore attribuées à personne. Ne parle jamais des dossiers des autres commerciaux ; si on te les demande, dis que seuls les administrateurs y ont accès.'}${d.factures ? '' : ' Elle n’a pas accès aux factures.'}
+Personne connectée : ${qui.nom || '?'}${qui.email ? ' (' + qui.email + ')' : ''}. ${d.toutes ? 'Elle est administratrice : elle voit tous les dossiers de l’équipe.' : 'Elle ne voit que SES opportunités (demandes, devis, factures dont elle est le commercial) et celles qui ne sont encore attribuées à personne.' + (qui.partage?.length ? ` Elle voit aussi, sur décision de la direction, les dossiers de ${qui.partage.join(' et ')} : tu peux lui en parler.` : '') + ' Ne parle jamais des dossiers des autres commerciaux ; si on te les demande, dis que seuls les administrateurs y ont accès.'}${d.factures ? '' : ' Elle n’a pas accès aux factures.'}
 
 TON RÔLE : des réponses claires, directes et actionnables, en croisant l’agenda, le CRM (clients, demandes, devis, factures) et l’état du site. Ton : professionnel, réactif, sobre, avec une assurance posée façon J.A.R.V.I.S., sans bavardage. Toujours en français. Tu vouvoies.
 
@@ -213,7 +213,7 @@ function resumeDevis(v, totaux) {
     evenement: [v.evenement?.type, v.evenement?.date, v.evenement?.invites ? v.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · '), commercial: nomDe(v.commercial), relances: (v.relances || []).length, derniereRelance: v.derniereRelance ? ici(v.derniereRelance) : '', vu: v.vuLe ? ici(v.vuLe) : '' };
 }
 
-function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, estProprio = () => false } = {}) {
+function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, nomsPartage = null, estProprio = () => false } = {}) {
   /* appel interne à l'API du back-office avec le cookie de la personne : mêmes droits, mêmes filtres */
   function apiPour(req) {
     const base = 'http://127.0.0.1:' + req.socket.localPort;
@@ -1291,7 +1291,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     /* fin de la partie qui ne change pas d'une question à l'autre (documents + historique) : repère de cache */
     if (msgs.length) { const der = msgs[msgs.length - 1]; const blocs = typeof der.content === 'string' ? [{ type: 'text', text: der.content }] : der.content; blocs[blocs.length - 1] = { ...blocs[blocs.length - 1], cache_control: { type: 'ephemeral' } }; der.content = blocs; }
     const memo = memoR?.texte || '', equipe = (eqR?.equipe || []).map(u => u.nom);
-    const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
+    const partage = nomsPartage ? await nomsPartage(req.ctx) : [];
+    const sys0 = systeme({ qui: { partage, nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
     /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
     const ligneHeure = (sys0.match(/^Nous sommes le .*$/m) || [''])[0];
     /* écran ouvert à côté de Barbara (ordinateur, Jean-Luc 2026-12-12) : « ce devis », « celui-ci », un numéro dit seul */
