@@ -471,7 +471,10 @@ h2 { font-size: 27pt; }
   .cat-h .cat-b:not(.or):not(.cat-ret) { width: 44px; min-height: 44px; padding: 0; }
   .cat-h .cat-b:not(.or):not(.cat-ret) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cat-aide { display: none; }
+  /* l'iPhone floute le contenu juste sous l'heure et la batterie : les boutons descendent d'autant (Jean-Luc, 2026-12-23) */
+  .cat-h { padding-top: calc(12px + env(safe-area-inset-top)); }
   .cat-fl { position: fixed; top: auto; margin: 0; bottom: calc(7px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
   .cat-p { height: 62px; box-sizing: content-box; padding-top: 0; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media print { .cat-h, .cat-p, .cat-fl, .cat-env { display: none !important; } }
+@media screen and (max-width: 699px) and (min-height: 620px) { .cat-h { padding-top: calc(30px + env(safe-area-inset-top)); } }
