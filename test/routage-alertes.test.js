@@ -77,7 +77,7 @@ test('enregistrement, simulation et vraie alerte', async () => {
     /* vraie demande incomplète (sans distance) : SMS à Romain seulement, avec le lien de la demande */
     const c = await app.locals.catalogue.get();
     const p = c.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length);
-    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'Alice Test', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: p.slug, qte: Math.max(40, p.min || 1) }] } });
+    const r = await call('/api/demandes', { method: 'POST', body: { nom: 'Alice Test', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: p.slug, qte: Math.max(40, p.min || 1, Math.ceil(40000 / p.prixCents)) }] } });
     assert.equal(r.status, 200);
     await new Promise(ok => setTimeout(ok, 300));
     const envois = (await call('/api/admin/actions/envois')).j.envois;

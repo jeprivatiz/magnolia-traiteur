@@ -72,7 +72,7 @@ test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans
     let k = L.commandes.find(x => x.devisId === id);
     assert.ok(k); assert.equal(k.statut, 'envoye'); assert.equal(k.nbPlateaux, 10); assert.ok(!k.alerteLe);
     envois.length = 0;
-    assert.equal((await call('/api/devis/' + dv.token + '/accepter', { method: 'POST', anonyme: true, body: { nom: 'Claire Martin' } })).status, 200);
+    assert.equal((await call('/api/devis/' + dv.token + '/accepter', { method: 'POST', anonyme: true, body: { nom: 'Claire Martin', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     for (let i = 0; i < 50 && !envois.some(e => e.to === '0644444444'); i++) await new Promise(r => setTimeout(r, 20));
     const sms = to => envois.find(e => e.k === 'sms' && e.to === to);
     const s1 = sms('0611111111'), s2 = sms('0622222222'), s3 = sms('0633333333'), s4 = sms('0644444444');

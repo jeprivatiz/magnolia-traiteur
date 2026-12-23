@@ -99,14 +99,14 @@ test('partout : site, devis des particuliers, paiement Klarna de la totalité', 
     let page = (await call('/devis/tok4x')).j;
     assert.match(page, /Payez en 3 ou 4 fois sans frais/); assert.doesNotMatch(page, /mode=klarna/);
     assert.doesNotMatch((await call('/devis/tok4y')).j, /class="p4x"/, 'entreprise : rien');
-    assert.equal((await call('/api/devis/tok4x/accepter', { method: 'POST', body: { nom: 'Marie Dupont' } })).status, 200);
+    assert.equal((await call('/api/devis/tok4x/accepter', { method: 'POST', body: { nom: 'Marie Dupont', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     page = (await call('/devis/tok4x')).j;
     assert.match(page, /href="\/payer\/devis\/tok4x\?mode=klarna"/);
     const go = await call('/payer/devis/tok4x?mode=klarna', { redirect: 'manual' });
     assert.equal(go.status, 303);
     const s = Object.values(sessions)[0];
     assert.equal(s.pmt, 'klarna'); assert.equal(s.amount_total, 120000, 'la totalité'); assert.equal(s.metadata.mode, 'klarna');
-    await call('/api/devis/tok4y/accepter', { method: 'POST', body: { nom: 'Paul Martin' } });
+    await call('/api/devis/tok4y/accepter', { method: 'POST', body: { nom: 'Paul Martin', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } });
     await call('/payer/devis/tok4y?mode=klarna', { redirect: 'manual' });
     const s2 = Object.values(sessions)[1];
     assert.equal(s2.pmt, null, 'entreprise : carte'); assert.equal(s2.amount_total, 60000, 'acompte 50 %');
