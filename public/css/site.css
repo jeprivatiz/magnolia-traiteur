@@ -1534,6 +1534,7 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .tab .dv-cb li { margin: 0 0 2px; line-height: 1.38; }
 .tab .dv-cb li::marker { color: #b08a4f; }
 @media print { .tab .dv-compo { background: none; font-size: 8.5pt; padding: 4px 8px; } .tab .dv-compo summary { list-style: none; } }
+.tab small.dv-adapt { display: block; margin-top: 4px; padding-left: 8px; border-left: 3px solid #1e6b3c; color: #1d3b2f; } /* menu adapté à une allergie ou un régime (2026-12-23) */
 /* Choix des formules cochés par le client sur son devis (2026-12-18, server/choix-client.js) */
 .tab tr:has(+ tr.fc-tr) td { border-bottom: 0; }
 .tab tr.fc-tr td { padding-top: 2px; }

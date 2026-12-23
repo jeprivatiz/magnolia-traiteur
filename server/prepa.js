@@ -65,6 +65,7 @@ const HORAIRES = [
   ['fin', 'Fin du service'],
   ['reprise', 'Reprise du matériel'],
 ];
+const RG = require('./regimes'), NOTE_MAX = 4000; /* une consigne d'allergie n'est jamais coupée */
 const s = (v, n = 200) => String(v ?? '').replace(/[ \t]+/g, ' ').trim().slice(0, n);
 const txt = (v, n = 3000) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const rid6 = () => Math.random().toString(36).slice(2, 8);
@@ -224,8 +225,11 @@ function lignesDepuisDevis(devis, bySlug = new Map()) {
     const p = bySlug.get(l.produit), designation = s(String(l.designation || p?.titre || '').replace(/\*\*/g, ''), 300);
     const liste0 = listeDe(l.produit, designation), items0 = fParI.has(iL) ? itemsDesChoix(fParI.get(iL), l, p) : liste0 === 'compo' || !liste0 ? compoDe(l, p) : liste0 === 'nappes' ? itemsNappe(designation, l.qte) : [];
     const lu = !items0.length && (liste0 === 'compo' || !liste0) ? itemsDepuisDetail({ detail: txt(l.detail, 600), qteDevis: Number(l.qte) || '' }, p) : null;
-    const liste = lu ? 'compo' : liste0, items = lu ? lu.items : items0;
-    out.push({ id: 'l' + rid6(), type: 'produit', produit: s(l.produit, 160), designation, detail: lu ? lu.detail : items.length ? '' : txt(l.detail, 600), qteDevis: Number(l.qte) || '', unite: s(l.unite, 40), qtePrepa: qteAuto({ liste, items }), qteAuto: true, note: txt(l.note, 400), allergenes: [...(p?.allergenes || [])], liste: liste || (items.length || choixProduit(p).length ? 'compo' : ''), items, recup: recupDefaut({ produit: l.produit, designation, liste }, p) });
+    /* menu adapté à une allergie ou un régime (2026-12-23) : l'élément retiré ne va jamais en cuisine, son remplaçant prend sa place, et la consigne est écrite dans la note */
+    const adapt = RG.adaptationsDe(l), sansRetires = L => L.flatMap(x => { const r = RG.retraitDe(l, x.nom); return !r ? [x] : r.par ? [{ ...x, nom: s(r.par, 120) }] : []; });
+    const liste = lu ? 'compo' : liste0, items = sansRetires(lu ? lu.items : items0);
+    const noteAdapt = adapt.map(a => '⚠ MENU ADAPTÉ · ' + RG.phrase(a) + (a.incompatibles?.length ? ' ; ⛔ NE CONVIENT PAS : ' + a.incompatibles.join(', ') : '') + (a.aVerifier?.length ? ' ; à vérifier : ' + a.aVerifier.join(', ') : '')).join('\n');
+    out.push({ id: 'l' + rid6(), type: 'produit', produit: s(l.produit, 160), designation, detail: lu ? lu.detail : items.length ? '' : txt(l.detail, 600), qteDevis: Number(l.qte) || '', unite: s(l.unite, 40), qtePrepa: qteAuto({ liste, items }), qteAuto: true, note: txt([noteAdapt, l.note].filter(Boolean).join('\n'), noteAdapt ? NOTE_MAX : 400), allergenes: [...(p?.allergenes || [])], liste: liste || (items.length || choixProduit(p).length ? 'compo' : ''), items, recup: recupDefaut({ produit: l.produit, designation, liste }, p) });
   }
   /* un intertitre sans produit en dessous ne sert à rien */
   return grouperLignes(out.filter((x, i) => x.type !== 'titre' || (out[i + 1] && out[i + 1].type !== 'titre')), bySlug);
@@ -278,7 +282,7 @@ function bonDepuis({ devis, client = null, demande = null, facture = null, bySlu
     },
     acces: txt(e.livreurs || LC.infosLivreurs(liv), 800),
     contactSurPlace: s([liv.contact, liv.contactTel].filter(Boolean).join(' · '), 160),
-    allergies: '',
+    allergies: txt([...new Set((devis.lignes || []).flatMap(l => RG.adaptationsDe(l)).filter(a => a.texte).map(a => `${RG.partielle(a) ? a.pour + ' personne' + (a.pour > 1 ? 's' : '') : 'Tous les invités'} : ${a.texte}`))].join('\n'), 800), /* besoins notés par Barbara sur le devis */
     horaires: { depart: '', livraison: s(e.horaire || a.horaire || '', 60), debut: '', fin: '', reprise: '' },
     regisseurs: [], livreurs: [], personnel: [],
     recuperation: { date: /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : '', heure: '', lieu: '' }, recuperateurs: [],
@@ -296,7 +300,7 @@ function nettoyer(b = {}, avant = {}, bySlug = new Map()) {
   const c = b.client || {}, e = b.evenement || {}, h = b.horaires || {};
   const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 400).map(l => l?.type === 'titre'
     ? { id: s(l.id, 20) || 'l' + rid6(), type: 'titre', designation: s(l.designation, 300) }
-    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, note: txt(l?.note, 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
+    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, note: txt(l?.note, /MENU ADAPTÉ/.test(l?.note || '') ? NOTE_MAX : 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
     .filter(l => l.designation || l.type === 'produit' && (l.qtePrepa || l.note));
   return {
     id: avant.id || s(b.devisId, 60), devisId: avant.devisId || s(b.devisId, 60), devisNumero: s(b.devisNumero ?? avant.devisNumero, 40), factureNumero: s(b.factureNumero ?? avant.factureNumero, 40),
