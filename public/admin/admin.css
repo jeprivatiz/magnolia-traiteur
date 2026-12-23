@@ -7116,7 +7116,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ea-att { color: var(--gris); font-weight: 600; } .ea-att.ko { color: var(--rouge); }
 .ea-ret { display: block; font: inherit; font-size: 13px; font-weight: 600; background: none; border: 0; padding: 6px 0 2px; color: var(--rouge); text-decoration: underline; cursor: pointer; }
 .ea-stop .ea-ret { color: var(--vert, #1d3b2f); }
-.ea-stop .ea-d, .ea-stop .ea-cl, .ea-stop .ea-ty { opacity: .55; }
+.ea-stop .ea-d, .ea-stop .ea-cl a, .ea-stop .ea-te a, .ea-stop .ea-ty { color: #9aa198; }
 .ea-t .ea-sep td, .ea-t .ea-sep td:first-child, .ea-t .ea-sep td:last-child { background: none; border: 0; width: auto; padding: 8px 4px 0; font-weight: 700; }
 .ea-q { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--or); background: var(--doux); }
 .ea-vide { background: var(--doux); border-radius: 14px; padding: 18px; margin: 0; color: var(--gris); }
