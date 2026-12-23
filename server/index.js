@@ -5194,7 +5194,8 @@ ${texteAppel}`;
       `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
     return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
-  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, devisApercuPetitBudget, signer,
+  let RECUES = null; /* factures fournisseurs repérées dans la boîte mail (server/factures-recues.js), branché plus bas */
+  const BOITE = BM.routes(app, A, { apresLecture: id => RECUES?.ticketRecu(id).catch(() => {}), store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, devisApercuPetitBudget, signer,
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
@@ -5842,8 +5843,12 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* « Clôturer » / « Annuler » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) */
   const FIN_OPP = require('./cloture').routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creerAvoir, rid });
   /* factures fournisseurs rattachées à une opportunité, acomptes et soldes payés, marge réelle (Jean-Luc, 2026-12-23, server/depenses.js) */
-  require('./depenses').routes(A, { store, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
+  const DEPENSES = require('./depenses').routes(A, { store, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
     disque: octets => { const pl = DISQUE.place(uploadDir); if (pl && pl.libre < octets + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); throw Object.assign(new Error(DISQUE.MSG_PLEIN), { saisie: true, status: 507 }); } } });
+  /* factures reçues par e-mail : ajoutées toutes seules à l'opportunité quand c'est certain, sinon « à rattacher » (Jean-Luc, 2026-12-23) */
+  RECUES = require('./factures-recues').creer(A, { store, cat, ia, iaJson: IA.json, brevo, SITE, sameSite, json, wrap, audit, peut, visibles, rid, log, env, boiteConfig: () => BOITE.config(), depenses: DEPENSES,
+    droitsDe: DR.droitsDe, trouverLieu: BM.trouverLieu, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
+  app.locals.facturesRecues = RECUES;
 
   /* ---------- appels et visios programmés avec un client (fiche client) : agenda des commerciaux, invitation au client, rappel avant l'heure ---------- */
   const parisMs = (date, heure = '09:00') => {
@@ -9972,6 +9977,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
     setInterval(() => tourRelancesDevis().catch(e => log.error?.('[relance auto devis]', e)), 15 * 6e4).unref(); /* relances de devis automatiques (Jean-Luc, 2026-12-18) */
+    setTimeout(() => RECUES.tour().catch(() => {}), 90e3).unref(); setInterval(() => RECUES.tour().catch(() => {}), 10 * 6e4).unref(); /* factures fournisseurs reçues par e-mail (Jean-Luc, 2026-12-23) */
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */
     setInterval(() => DEROULES.tour().catch(e => log.error?.('[déroulés]', e)), 30 * 6e4).unref();
