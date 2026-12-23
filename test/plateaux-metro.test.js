@@ -44,7 +44,7 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
   try {
     const c = await app.locals.catalogue.get();
     const p = c.produits.find(x => x.prixCents >= 1000 && x.statut !== 'masque' && !(x.groupes || []).some(g => !g.facultatif));
-    assert.equal((await call('/api/demandes', { method: 'POST', body: { nom: 'Marcel Durand', email: 'marcel@example.test', tel: '06 12 34 56 78', evenement: 'Anniversaire', date: '2027-06-12', invites: 45, cp: '91140', ville: 'Villebon-sur-Yvette', lignes: [{ slug: p.slug, qte: Math.max(p.min || 1, 10) }] } })).status, 200);
+    assert.equal((await call('/api/demandes', { method: 'POST', body: { nom: 'Marcel Durand', email: 'marcel@example.test', tel: '06 12 34 56 78', evenement: 'Anniversaire', date: '2027-06-12', invites: 45, cp: '91140', ville: 'Villebon-sur-Yvette', lignes: [{ slug: p.slug, qte: Math.max(p.min || 1, 10, Math.ceil(40000 / p.prixCents)) }] } })).status, 200);
     assert.equal((await call('/api/admin/metro')).status, 401);
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
     const M = (await call('/api/admin/metro')).j;

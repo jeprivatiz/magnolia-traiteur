@@ -58,7 +58,7 @@ test('parcours demande → devis → signature → facture', async () => {
     /* formule à choix : le client coche d'abord ses choix sur le devis (2026-12-18, server/choix-client.js), sinon la signature est refusée */
     const CFt = require('../server/choix-client'), dvC = (await call('/api/admin/devis/' + devis.id)).j;
     for (const f of CFt.formules(dvC, c.bySlug)) assert.equal((await call(`/api/devis/${token}/choix`, { method: 'POST', body: { cle: f.cle, choix: Object.fromEntries(f.groupes.map(g => [g.id, g.options.filter(o => !o.supCents).slice(0, g.min).map(o => o.id)])) } })).status, 200);
-    assert.equal((await call(`/api/devis/${token}/accepter`, { method: 'POST', body: { nom: 'Claire Martin' } })).status, 200);
+    assert.equal((await call(`/api/devis/${token}/accepter`, { method: 'POST', body: { nom: 'Claire Martin', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' } })).status, 200);
     assert.equal((await call('/api/admin/demandes/' + dem[0].id)).j.statut, 'accord');
     const del = await call('/api/admin/devis/' + devis.id, { method: 'DELETE' });
     assert.equal(del.status, 400, 'un devis signé ne s’efface pas'); assert.match(del.j.error, /signé/);

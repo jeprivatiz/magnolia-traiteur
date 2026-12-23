@@ -26,6 +26,7 @@ const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lie
 const LOPP = require('./lieux-opportunite'); /* lieux en haut des cartes d'opportunités */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
+const DELAI = require('./regles-traiteur');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
 const ARCH_DATES = require('./archive-dates');
@@ -1682,7 +1683,7 @@ async function createApp(opts = {}) {
 
   async function upsertClient({ nom, email, tel, societe }, ev = null) {
     /* demande de devis du site : fiche « Client » ; code postal, ville et horaire repris dans l'adresse de livraison si elle est vide */
-    const livDe = cl => { const l = cl?.livraison; if (!ev || !(ev.cp || ev.ville || ev.horaire) || (l && (l.identique || l.adresse || l.cp || l.ville || l.horaire))) return {}; return { livraison: LC.nette({ ...(l || {}), cp: ev.cp, ville: ev.ville, horaire: ev.horaire }) }; };
+    const livDe = cl => { const l = cl?.livraison; if (!ev || !(ev.cp || ev.ville || ev.horaire) || (l && (l.identique || l.adresse || l.cp || l.ville || l.horaire))) return {}; return { livraison: LC.nette({ ...(l || {}), adresse: ev.adresse || '', cp: ev.cp, ville: ev.ville, horaire: ev.horaire }) }; };
     email = String(email).trim().toLowerCase();
     const idx = await store.get('_clientemail/' + sha(email));
     const now = new Date().toISOString();
@@ -1919,6 +1920,9 @@ async function createApp(opts = {}) {
       const dispo = await pcDisponibilite(b.date, nbCmd, lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).map(l => ({ slug: s(l.slug, 120), qte: Math.max(0, +l.qte || 0) })));
       if (!dispo.ok) return res.status(409).json({ error: dispo.message, complet: true, restants: dispo.restants });
     }
+    /* délai du traiteur (Jean-Luc, 2026-12-23) : 4 jours au moins, plateaux repas à part (règle ci-dessus). « Demander un devis », Entreprises
+       et Anniversaire restent ouverts : ce sont des demandes, pas des commandes (la signature du devis, elle, est contrôlée) */
+    if (!plat && !ent && !anniv && !conseil && b.type !== 'contact' && DELAI.tropTard(b.date, T) && DELAI.aDuTraiteur(lignesIn.map(l => s(l.slug, 120)), c.bySlug)) return res.status(400).json({ error: DELAI.message(T, c.reglages.telephone), delai: true, dateMin: DELAI.dateMin(T) });
     const lignes = lignesIn.map(l => {
       const p = c.bySlug.get(s(l.slug, 120));
       const est = estimerLigne(l, p, T);
@@ -1933,6 +1937,8 @@ async function createApp(opts = {}) {
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
     });
+    /* minimum de commande du traiteur, hors livraison et avant remises (Jean-Luc, 2026-12-23) */
+    if (!plat && !ent && !anniv && !conseil && b.type !== 'contact') { const m = DELAI.manqueCents(lignes, c.bySlug, T); if (m) return res.status(400).json({ error: DELAI.messageMin(T, m), minimum: true, manqueCents: m }); }
     /* lieu fermé ajouté à la sélection (Appartement des Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : la ligne devient celle du lieu
        de remplacement, la demande garde la trace (étiquette de Nouvelles opportunités) et le devis part avec le texte de la fiche du lieu */
     let lieuRemp = null;
@@ -2025,7 +2031,7 @@ async function createApp(opts = {}) {
       if (cp.bloque) return res.status(400).json({ error: `Votre compte est momentanément bloqué (${cp.raison.replace(/\(.*\)/, '').trim()}). Choisissez un autre moyen de paiement, ou appelez-nous.`, codeCompte: true });
       if (cp.encoursCents + tot > cp.plafondCents) return res.status(400).json({ error: `Cette commande dépasse le montant autorisé de votre compte (${euros(cp.plafondCents)}, dont ${euros(Math.max(0, cp.plafondCents - cp.encoursCents))} disponibles). Réglez une facture en cours, ou choisissez un autre moyen de paiement.`, codeCompte: true });
     }
-    let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
+    let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (compteCl) { clientId = compteCl.id; nouveau = false; } /* la commande va sur le compte de l'entreprise */
     /* prénom pour « Merci Jean-Luc ! » : celui de la fiche client (un client connu garde son nom), sinon celui tapé (Jean-Luc, 2026-12-08) */
     const prenomCl = compteCl ? prenomDe(contact.nom) : await store.get('clients/' + clientId).then(x => String(x?.prenom || prenomDe(x?.nom || contact.nom) || '')).catch(() => prenomDe(contact.nom));
@@ -2039,7 +2045,7 @@ async function createApp(opts = {}) {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
       evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0),
           adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.creneau(b.creneau) }
-        : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
+        : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), ...(s(b.adresse, 200) ? { adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · ') } : {}), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal - (bonCalc?.produitsCents || 0), totalEstimeCents: sousTotal + livC - bonCents, ...(promo.totalCents || remiseR || bonCents ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR + bonCents } : {}),
       ...(bonA ? { bonAchat: { id: bonA.id, code: bonA.code, mode: bonA.mode, pct: bonA.pct, montantCents: bonA.montantCents, offre: BONSM.offreTxt(bonA), cents: bonCents, deLaPart: bonA.deLaPart || '' } } : {}),
@@ -2287,11 +2293,27 @@ async function createApp(opts = {}) {
     if (accepte && nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre nom.' });
     const cDv = accepte ? await cat.get() : null, CFa = require('./choix-client');
     if (accepte && CFa.aCocher(d, cDv.bySlug).length) return res.status(400).json({ error: 'Cochez d’abord tous vos choix dans le devis (entrées, plats, desserts…) : la signature sera alors possible.', choix: true });
+    /* signer = commander (Jean-Luc, 2026-12-23) : 4 jours au moins et 400 € minimum pour le traiteur, et l'adresse complète de livraison si on ne l'a pas encore */
+    let adrSig = null;
+    if (accepte) {
+      const e0 = d.evenement || {}, bloc = DELAI.blocageSignature(d, cDv.bySlug, cDv.reglages);
+      if (bloc) return res.status(400).json({ error: bloc, bloque: true });
+      if (views.adresseADemander(cDv, d)) {
+        const a = [s(req.body?.adresse, 200), s(req.body?.complement, 200)], cp = e0.cp || s(req.body?.cp, 5).replace(/\D/g, ''), ville = e0.ville || s(req.body?.ville, 80);
+        if (a[0].length < 4 || !/^\d{5}$/.test(cp) || !ville) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).', adresse: true });
+        adrSig = { adresse: a.filter(Boolean).join(' · '), cp, ville };
+      }
+    }
     /* raison du refus choisie par le client dans la fenêtre « Je ne donne pas suite » (Jean-Luc, 2026-12-08) */
     const mt = accepte ? '' : s(req.body?.motif, 160).replace(/\s+/g, ' ').trim();
     const motif = mt ? mt.charAt(0).toUpperCase() + mt.slice(1) : '';
-    const next = { ...d, statut: accepte ? 'accepte' : 'refuse', ...(accepte && CFa.formules(d, cDv.bySlug).length ? { choixFormules: CFa.figer(d, cDv.bySlug, 'client') } : {}), ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now, ...(motif ? { motifRefus: motif } : {}) }) };
+    const next = { ...d, ...(adrSig ? { evenement: { ...(d.evenement || {}), ...adrSig } } : {}), statut: accepte ? 'accepte' : 'refuse', ...(accepte && CFa.formules(d, cDv.bySlug).length ? { choixFormules: CFa.figer(d, cDv.bySlug, 'client') } : {}), ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now, ...(motif ? { motifRefus: motif } : {}) }) };
     await store.set('devis/' + d.id, next);
+    if (adrSig) { /* l'adresse suit sur la demande et sur la fiche client (si elle n'en a pas) */
+      const dm = d.demandeId ? await store.get('demandes/' + d.demandeId) : null, cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
+      if (dm) await store.set('demandes/' + d.demandeId, { ...dm, evenement: { ...(dm.evenement || {}), ...adrSig } });
+      if (cl && !cl.livraison?.identique && !cl.livraison?.adresse && (!cl.livraison?.cp || cl.livraison.cp === adrSig.cp)) await store.set('clients/' + d.clientId, { ...cl, livraison: LC.nette({ ...(cl.livraison || {}), ...adrSig }) });
+    }
     /* refuser une petite péniche proposée en complément ne ferme pas l'opportunité tant qu'un autre devis est ouvert ou signé (Jean-Luc 2026-12-22) */
     const autreVivant = !accepte && d.complementaire && (await store.list('devis')).some(x => x.data?.demandeId === d.demandeId && x.data.id !== d.id && ['envoye', 'accepte'].includes(x.data.statut));
     if (d.demandeId && !autreVivant) await changerStatut(d.demandeId, accepte ? 'accord' : 'refuse', 'client (en ligne)', motif ? { motifRefus: motif, motifRefusClient: true } : null);
@@ -2447,7 +2469,9 @@ async function createApp(opts = {}) {
     const { type, token } = req.params, doc = await docPaiement(type, token);
     if (!doc) return next();
     const page = `/${type}/${encodeURIComponent(token)}`;
-    const R = (await cat.get()).reglages;
+    const cP = await cat.get(), R = cP.reglages;
+    /* payer un devis pas encore signé le valide : mêmes règles que la signature */
+    if (type === 'devis' && doc.statut === 'envoye' && DELAI.blocageSignature(doc, cP.bySlug, R)) return res.redirect(303, page + '#bon');
     const base = type === 'devis' ? (/^https:\/\//.test(doc.lienPaiement || '') ? doc.lienPaiement : R.paiement?.lien) : R.paiement?.lien;
     const client = type === 'devis' ? await store.get('clients/' + doc.clientId) : doc.client;
     const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
@@ -4950,7 +4974,7 @@ ${texteAppel}`;
     const r = [];
     if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
     if (!isEmail(cl?.email)) r.push('pas d’e-mail du client dans le message');
-    const e = demande.evenement || {}, jours = +(T.devisAutoDelaiJours ?? 2);
+    const e = demande.evenement || {}, jours = Math.max(+(T.devisAutoDelaiJours ?? 2), DELAI.aDuTraiteur(articles.map(a => a.slug), c.bySlug) ? DELAI.delaiJours(T) : 0); /* du traiteur : 4 jours au moins */
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) r.push('date de l’événement manquante');
     else if ((Date.parse(e.date + 'T12:00:00') - Date.parse(now.slice(0, 10) + 'T12:00:00')) / 86400e3 < jours) r.push(`événement dans moins de ${jours} jours : disponibilité à vérifier`);
     if (!(+e.invites > 0)) r.push('nombre d’invités manquant');
@@ -6512,7 +6536,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       envoiAvis: (await AVIS.reglages()).actif, relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
-      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
+      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2), delaiTraiteur: DELAI.delaiJours(T), minTraiteurCents: DELAI.minCents(T),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
@@ -8981,6 +9005,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
   /* Cocktail 14 pièces : photo de Jean-Luc (canapés au bord d'un lac) en principale et Pexels 36933442 (« fait trop IA », 2026-12-14) retirée de tout le site, une fois */
+  /* délai du traiteur (Jean-Luc, 2026-12-23) : les fiches annonçaient 48 h ou 72 h, 4 jours partout */
+  try { const n = await DELAI.textesDelai(store); if (n) { cat.invalidate?.(); log.log?.(`[demarrage] délai traiteur : ${n} fiches passées à ${DELAI.JOURS} jours`); } } catch (e) { console.error('[demarrage] délai traiteur', e); }
   try { if (await require('./photo-canapes-lac').photoCanapesLac(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photo canapés lac', e); }
   /* Stand de sorbet coco sans hôtesse : photo de la sorbetière en bois à manivelle envoyée par Jean-Luc (2026-12-13 ; même photo que la fiche Sorbetière, en 720 px)
      en tête de la fiche, l'ancienne photo principale gardée en 2e, une fois */

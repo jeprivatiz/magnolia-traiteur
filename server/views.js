@@ -14,6 +14,7 @@ function vSrc(src) { const t = telDe(src); return t ? { a: '', i: `<source src="
 function logoExiste(src) { if (!src) return false; if (!src.startsWith('/site/')) return true; if (!_logos.has(src)) _logos.set(src, _fs.existsSync(_path.join(__dirname, '..', 'public', src))); return _logos.get(src); }
 /* Pages publiques, rendues par le serveur (rapides et bien référencées par Google). */
 const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe, accordUnite, qteUnite } = require('./util');
+const DT_V = require('./regles-traiteur');
 const LIVR = require('../public/js/livraison-paliers');
 const _euros = euros;
 const { prixCourt } = require('./catalogue');
@@ -559,6 +560,8 @@ const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="bt
 /* « Vous ne trouvez pas ? » + Demander un devis : accueil, fenêtre Rechercher, page de résultats (Jean-Luc 2026-12-10) ;
    sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
 const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
+/* rappel des règles de commande (Jean-Luc, 2026-12-23), sur les formulaires de demande de devis */
+const reglesTraiteurHtml = R => `<p class="small regles-tr">ℹ️ Traiteur : commande minimum <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC hors frais de livraison</b>, au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b> (plateaux repas à part).</p>`;
 /* prefill : formulaire déjà rempli (lien « Demander mon devis traiteur −10 % » de l'e-mail d'un lieu 1001/ABC Salles, Jean-Luc 2026-12-17) ;
    offre : { token, pct, jusqu, lieu } → bandeau doré + champ caché, la fenêtre s'ouvre toute seule */
 function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, offre = null } = {}) {
@@ -581,6 +584,7 @@ function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, 
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
+    ${reglesTraiteurHtml(R)}
     <button class="btn btn-vert wide" data-send>${offre ? `Recevoir mon devis traiteur −${esc(offre.pct)} %` : 'Recevoir mon devis estimatif'}</button>
     <p class="cons-tel">Ou appelez-nous : <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
   </form></div></dialog>`;
@@ -2170,19 +2174,21 @@ function selection(c) {
 <section class="wrap sel" data-selection>
   <div class="sel-l" data-sel-list></div>
   <aside class="sel-r">
-    <form class="card-form" data-demande novalidate>
+    <form class="card-form" data-demande data-min-traiteur="${DT_V.minCents(R.tarifs)}" data-delai-jours="${DT_V.delaiJours(R.tarifs)}" data-hors-delai="${esc(DT_V.slugsHors(c.produits).join(' '))}" novalidate>
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
       <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais, italien, grec…) et notre plateau de fruits de mer.</p>
       <div class="f2"><label data-ev>Type d’événement${ET}<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span>${ET}<input type="date" name="date" required></label></div>
+      <p class="small sel-delai" data-delai-info hidden>⏰ Traiteur : commande au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b>.</p>
+      <p class="pl-dispo" data-delai role="alert" hidden></p>
       <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>
       <div class="pl-menujour" data-pl-menu hidden></div>
       <div class="f2" data-ev><label>Nombre d’invités${ET}<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
       <label>Horaire de livraison<select name="horaire">${['Matin (8 h – 12 h)', 'Midi (11 h – 13 h)', 'Après-midi (13 h – 17 h)', 'Soir (17 h – 20 h)', 'À préciser avec l’équipe'].map(h => `<option>${h}</option>`).join('')}</select></label></div>
-      <label data-pl hidden>Adresse de livraison${ET} <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
-      <label data-pl hidden>Complément d’adresse <small>(société, bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>
+      <label data-adr>Adresse de livraison${ET} <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
+      <label data-adr>Complément d’adresse <small>(société, bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>
       <div class="f2"><label>Code postal<span data-ev> du lieu</span>${ET}<input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
       <label>Ville${ET}<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
       <label data-pl hidden>Créneau de livraison${ET}<select name="creneau" required><option value="">Choisissez votre créneau</option>${CMDP_V.CRENEAUX.map(h => `<option>${esc(h)}</option>`).join('')}</select></label>
@@ -2207,6 +2213,7 @@ function selection(c) {
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
       <div class="sel-bon" data-sel-bon></div>
       ${P4.site('selection')}<div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="sel-promo" data-sel-bonl hidden><span>🎁 Bon d’achat</span><b data-sel-bon-v></b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
+      <p class="small sel-min-info" data-min-info hidden>ℹ️ Commande minimum : <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC hors frais de livraison</b>.</p>
       <p class="small req-leg"><b class="req" aria-hidden="true">*</b> Champ obligatoire</p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center" data-ev>Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
@@ -2390,7 +2397,7 @@ const ATOUTS_ENT = [
   [pic('M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z'), 'Tous les régimes', 'Menus végétariens et vegan, allergènes indiqués sur chaque fiche : chacun de vos invités est servi.'],
 ];
 const FAQ_ENT = [
-  ['Quel est le délai pour commander ?', 'Idéalement une à deux semaines avant pour un cocktail ou un séminaire, la veille avant midi pour des plateaux repas, et la veille avant 14 h pour un petit-déjeuner, selon nos disponibilités. Appelez-nous pour une demande urgente.'],
+  ['Quel est le délai pour commander ?', 'Idéalement une à deux semaines avant pour un cocktail ou un séminaire, au moins 4 jours avant pour tout le traiteur (petits-déjeuners compris), et la veille avant midi pour des plateaux repas. Appelez-nous pour une demande urgente.'],
   ['Pouvez-vous facturer au nom de notre société ?', 'Oui. Le devis et la facture portent la raison sociale, l’adresse de facturation et, si vous le souhaitez, votre numéro de bon de commande.'],
   ['Comment payer ?', 'Par virement bancaire. Pour une commande de moins de 800 € TTC, la totalité est réglée à la validation ; au-delà, un acompte de 50 % réserve la date et le solde est réglé au plus tard 10 jours avant l’événement. Les administrations et établissements publics peuvent régler via Chorus Pro.'],
   ['Livrez-vous en dehors de l’Île-de-France ?', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France. Pour un événement en province, contactez-nous : nous étudions chaque demande.'],
@@ -2461,6 +2468,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
+    ${reglesTraiteurHtml(R)}
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Questions fréquentes des entreprises</h2>${FAQ_ENT.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
@@ -2576,6 +2584,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
+    ${reglesTraiteurHtml(R)}
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Vos questions sur votre anniversaire</h2>${FAQ_ANNIV.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
@@ -2816,6 +2825,13 @@ function lieuxDuDevis(c, d) {
   if (ev) ajoute(tous.find(l => normLieu(l.nom).length >= 6 && (' ' + ev + ' ').includes(' ' + normLieu(l.nom) + ' ')));
   return [...vus.values()];
 }
+/* adresse complète de livraison à demander à la signature (Jean-Luc, 2026-12-23) : on ne l'a pas, et ce n'est pas dans un de nos lieux
+   (devis traiteur séparé d'un lieu compris) */
+function adresseADemander(c, d) {
+  const e = d?.evenement || {};
+  if (d?.commandeDirecte || (e.adresse && /^\d{5}$/.test(e.cp || '') && e.ville)) return false;
+  return !lieuxDuDevis(c, { ...d, separe: '' }).length;
+}
 function devisLieuxHtml(c, d) {
   const L = lieuxDuDevis(c, d);
   if (!L.length) return '';
@@ -2892,6 +2908,9 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents, { email: client?.email }) /* commande directe de plateaux repas (2026-12-01) */
     : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R, { email: client?.email }) : '';
   /* lien « Envoyer à une autre personne » (Jean-Luc 2026-12-18) : même page que le client, signature désactivée, rien n'est noté « vu » */
+  /* moins de 4 jours avant l'événement ou moins de 400 € de traiteur : pas de signature en ligne, le client appelle (server/regles-traiteur.js) */
+  const tard = d.statut === 'envoye' ? DT_V.blocageSignature(d, c.bySlug, R) : '';
+  const evA = d.evenement || {}, champsAdr = !tard && adresseADemander(c, d) ? `<p class="sign-adr"><b>Votre adresse de livraison</b></p><label>Numéro et rue<input name="adresse" required minlength="4" maxlength="200" autocomplete="street-address" placeholder="Ex. : 12 avenue de la Baltique" value="${esc(evA.adresse || '')}"></label><label>Complément <small>(bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>${/^\d{5}$/.test(evA.cp || '') && evA.ville ? `<p class="small">${esc(evA.cp)} ${esc(evA.ville)}. Une autre ville ? Appelez-nous, les frais de livraison peuvent changer.</p>` : `<div class="f2"><label>Code postal<input name="cp" required inputmode="numeric" pattern="\\d{5}" maxlength="5" autocomplete="postal-code" value="${esc(evA.cp || '')}"${/^\d{5}$/.test(evA.cp || '') ? ' readonly' : ''}></label><label>Ville<input name="ville" required maxlength="80" autocomplete="address-level2" value="${esc(evA.ville || '')}"${evA.ville ? ' readonly' : ''}></label></div>`}` : '';
   /* paiement en plusieurs fois sans frais (Klarna), seulement pendant l'offre envoyée avec une relance (server/paiement-4fois.js) */
   const p4 = !!P4.pourDevis(d, { cl: client, ttcCents: t.ttcCents }).ok;
   const body = `${equipe ? `<div class="apercu-bar noprint"><p><b>👥 Devis transmis par ${esc(equipe.par || 'Magnolia Traiteur')}</b> · lien interne : vous voyez exactement ce que le client voit${d0.statut === 'brouillon' ? ' (devis pas encore envoyé au client)' : ''}. La signature est désactivée ici.</p></div>` : apercu ? `<div class="apercu-bar noprint"><p>${envoi ? `<b>📨 ${esc(envoi.titre)}</b> · copie figée de la version envoyée au client le ${esc(dateFr(envoi.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.` : `<b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}`}</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/devis/${esc(String(d0.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
@@ -2921,7 +2940,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
     : d.statut === 'refuse' ? '<p>Merci pour votre réponse : ce devis est clôturé. Si vous changez d’avis, appelez-nous pour en établir un nouveau.</p>'
     : expire ? `<p>Ce devis a expiré. Appelez-nous au ${esc(R.telephone)} : nous le mettons à jour.</p>`
     : `${p4 ? P4.blocHtml(d) : ''}${PD ? `<h2>Votre règlement</h2>${PD}` : ''}<h2>Bon pour accord</h2><p>${PD ? 'Signez ci-dessous pour confirmer votre commande' : offertBon ? `${quoi} : signez simplement pour la confirmer` : `${quoi} à la signature${ac.total ? (ac.raison === 'seuil' ? ' (commande inférieure à ' + euros(ac.seuil) + ' TTC)' : '') : `, solde au plus tard ${ac.delai} jours avant l’événement`}`}. En signant, vous acceptez les conditions générales de vente ci-dessous.</p>${ac.raison === 'proche' && !PD && !offertBon ? `<p class="note-paiement">Votre événement ayant lieu dans moins de ${ac.delai} jours, le paiement en deux fois n’est pas possible : la totalité est réglée à la signature.</p>` : ''}
-     <form class="card-form"${apercu ? ' onsubmit="return false"' : ' data-accept'} novalidate><div class="f2"><label>Votre prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Votre nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label class="check"><input type="checkbox" name="ok" required><span>Je déclare accepter ce devis « bon pour accord ».</span></label><div class="row"><button class="btn btn-vert"${apercu ? ' disabled' : ''}>Signer le devis</button><button class="btn btn-line" type="button"${apercu ? ' disabled' : ' data-refuse'}>Je ne donne pas suite</button>${(d.rappels || []).some(r => !r.traiteLe) ? '' : `<button class="btn btn-rappel" type="button"${apercu ? ' disabled' : ' data-rappel'}>📞 Rappelez-moi pour en parler</button>`}</div>${(d.rappels || []).some(r => !r.traiteLe) ? '<p class="ok rappel-ok" data-rappel-ok>✓ C’est noté : votre conseiller vous rappelle très vite pour parler de votre devis.</p>' : '<p class="ok rappel-ok" data-rappel-ok hidden></p>'}<p class="small" data-accept-msg>${apercu ? 'Aperçu : la signature est désactivée ici.' : ''}</p></form>`}
+     <form class="card-form"${apercu ? ' onsubmit="return false"' : ' data-accept'} novalidate>${tard ? `<p class="note-paiement" data-bloque>⚠ ${esc(tard)}</p>${R.telephone ? `<p><a class="btn btn-vert" href="tel:${esc(R.telephone.replace(/\s/g, ''))}">📞 Appeler le ${esc(R.telephone)}</a></p>` : ''}` : `<div class="f2"><label>Votre prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Votre nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">${champsAdr}<label class="check"><input type="checkbox" name="ok" required><span>Je déclare accepter ce devis « bon pour accord ».</span></label>`}<div class="row">${tard ? '' : `<button class="btn btn-vert"${apercu ? ' disabled' : ''}>Signer le devis</button>`}<button class="btn btn-line" type="button"${apercu ? ' disabled' : ' data-refuse'}>Je ne donne pas suite</button>${(d.rappels || []).some(r => !r.traiteLe) ? '' : `<button class="btn btn-rappel" type="button"${apercu ? ' disabled' : ' data-rappel'}>📞 Rappelez-moi pour en parler</button>`}</div>${(d.rappels || []).some(r => !r.traiteLe) ? '<p class="ok rappel-ok" data-rappel-ok>✓ C’est noté : votre conseiller vous rappelle très vite pour parler de votre devis.</p>' : '<p class="ok rappel-ok" data-rappel-ok hidden></p>'}<p class="small" data-accept-msg>${apercu ? 'Aperçu : la signature est désactivée ici.' : ''}</p></form>`}
   </div>
   <section class="doc-com noprint" id="commentaire"${apercu ? ' data-apercu' : ` data-com="${esc(d.token)}"`}><h2>Laisser un commentaire</h2>
   <p class="small">Une question, une modification, une précision sur votre événement ? Écrivez-nous ici : ${com?.nom ? `<b>${esc(com.nom)}</b>, votre conseiller, le reçoit` : 'votre conseiller le reçoit'} tout de suite et vous répond rapidement.</p>
@@ -3001,4 +3020,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml, devisLignesHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, votreAvis, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };
+  adresseADemander, sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, votreAvis, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };

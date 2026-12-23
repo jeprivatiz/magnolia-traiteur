@@ -347,7 +347,7 @@ function zoneLivraison() {
 }
 
 const GRILLES = {
-  entrees: { eyebrow: 'La carte Magnolia', titre: 'Nos entrées', intro: 'Ouvrez votre repas avec nos entrées fraîches et gourmandes. Entre terre et mer, des saveurs délicates pour régaler vos invités dès la première bouchée. 5 portions minimum du même choix, commande 72 h à l’avance.',
+  entrees: { eyebrow: 'La carte Magnolia', titre: 'Nos entrées', intro: 'Ouvrez votre repas avec nos entrées fraîches et gourmandes. Entre terre et mer, des saveurs délicates pour régaler vos invités dès la première bouchée. 5 portions minimum du même choix, commande 4 jours à l’avance.',
     cle: 'carte-magnolia', classe: 'g-remplit g-entrees',
     /* bandeau = photo de Jean-Luc (Adobe Stock, achetée) : le chef dépose les pousses, cadrée pour montrer les doigts ET l'assiette entière (2026-12-11) */
     bandeauPhoto: '/site/c/brochure/entrees-chef-dressage.webp',
@@ -618,7 +618,7 @@ ${bullesCouverture()}
       .map(([s, q]) => [P(s), q]).filter(x => x[0]);
     ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(gl.bandeauPhoto || gl.photo, 'Plateaux de fruits de mer')}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">Au grand large</p><h2>Plateaux de fruits de mer</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">Le savoir-faire du poissonnier Marc Auguet, l’attention du traiteur.</p><ul class="tags"><li>Poissonnier depuis 1975</li><li>Marchés de Saxe et Monge</li></ul></div>
-<p class="chapo">La passion des beaux produits de la mer rencontre l’art de recevoir : huîtres, langoustines, crevettes, homard ou tourteau, présentés sur un lit de glace pilée avec citron et rince-doigts, prêts à prendre place sur votre table ou votre buffet. Composez votre plateau selon vos envies et le nombre de vos invités. Délai de livraison : 48 heures minimum.</p>
+<p class="chapo">La passion des beaux produits de la mer rencontre l’art de recevoir : huîtres, langoustines, crevettes, homard ou tourteau, présentés sur un lit de glace pilée avec citron et rince-doigts, prêts à prendre place sur votre table ou votre buffet. Composez votre plateau selon vos envies et le nombre de vos invités. Commande au moins 4 jours à l’avance.</p>
 <div class="fdm-zone"><a class="fdm-ph" href="${esc(lien('grand-large'))}">${photo('/site/plateau-fruits-de-mer.webp', 'Plateau de fruits de mer sur son présentoir')}</a><div class="fdm">${fdm.map(([p, q]) => `<a href="${esc(lien(p.slug))}"><b>${esc(p.titre)}</b><i>${esc(q)}</i></a>`).join('')}</div></div></div>
 <div class="form-bas">${qr('grand-large', 'l', '')}<div class="form-bas-t"><b>Composez votre plateau en ligne</b><span>Scannez ou cliquez : choisissez vos produits, voyez les prix à jour et ajoutez-les à votre sélection.</span><a href="${esc(lien('grand-large'))}">Voir sur le site →</a></div></div>${pied(n)}</section>`, 'Plateaux de fruits de mer');
   }

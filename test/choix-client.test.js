@@ -62,7 +62,7 @@ test('page du devis : cases à cocher, signature bloquée, choix gardés et repr
     assert.match(page, /Avant de signer : cochez vos choix/);
     assert.match(page, /value="houmous" checked/, 'houmous coché d’après la note');
     /* signature refusée tant que tout n'est pas choisi */
-    const refus = await call(`/api/devis/${d.token}/accepter`, { method: 'POST', body: { nom: 'Nadia KARAM' }, sans: true });
+    const refus = await call(`/api/devis/${d.token}/accepter`, { method: 'POST', body: { nom: 'Nadia KARAM', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' }, sans: true });
     assert.equal(refus.status, 400); assert.match(refus.j.error, /Cochez d’abord/);
     const G = Object.fromEntries(p.groupes.map(g => [g.id, g.options.map(o => o.id)]));
     const choix = { mezzes: G.mezzes.slice(0, 6), plats: G.plats.slice(0, 1), accompagnements: G.accompagnements.slice(0, 2), desserts: G.desserts.slice(0, 1) };
@@ -71,7 +71,7 @@ test('page du devis : cases à cocher, signature bloquée, choix gardés et repr
     /* un enregistrement du back-office (onglet ouvert avant) ne les efface pas */
     await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...d, intro: 'Bonjour' } });
     assert.deepEqual((await call('/api/admin/devis/' + id)).j.choixFormules[slug + '#0'].groupes.mezzes, choix.mezzes);
-    const ok = await call(`/api/devis/${d.token}/accepter`, { method: 'POST', body: { nom: 'Nadia KARAM' }, sans: true });
+    const ok = await call(`/api/devis/${d.token}/accepter`, { method: 'POST', body: { nom: 'Nadia KARAM', adresse: '12 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette' }, sans: true });
     assert.equal(ok.status, 200, JSON.stringify(ok.j));
     page = (await call('/devis/' + d.token, { sans: true })).j;
     assert.match(page, /✅ Vos choix/); assert.doesNotMatch(page, /type="checkbox" name="fc-/);
