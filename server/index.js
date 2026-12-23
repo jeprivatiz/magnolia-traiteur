@@ -387,6 +387,12 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/relances48h', { at: new Date().toISOString() });
   }
+  /* Relance 1 à 24 h (Jean-Luc, 2026-12-23) : nom du modèle mis à jour une fois, s'il n'a pas été changé */
+  if (!(await store.get('_migr/relance1a24h'))) {
+    const cur = await store.get('modeles/relance-j3');
+    if (cur && cur.nom === 'Relance 1 (48 h après le devis)') await store.set('modeles/relance-j3', { ...cur, nom: 'Relance 1 (24 h après le devis)' });
+    await store.set('_migr/relance1a24h', { at: new Date().toISOString() });
+  }
   /* 3e modèle de relance « Dernière relance » ajouté une fois aux bases existantes (Jean-Luc, 2026-11-27) */
   if (!(await store.get('_migr/relanceDerniere'))) {
     const m = require('./seed').MODELES_DEFAUT.find(x => x.id === 'relance-derniere');
@@ -3819,6 +3825,9 @@ ${texteAppel}`;
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
     data.updatedAt = new Date().toISOString();
+    /* « vraie » modification (Jean-Luc, 2026-12-23) : `modifieLe` ne bouge que si le contenu a changé ; ouvrir une fiche et
+       l'enregistrer sans rien toucher ne compte pas (relances automatiques des devis : server/relances-devis-auto.js) */
+    if (['clients', 'demandes', 'devis'].includes(coll)) { if (before && require('./relances-devis-auto').memeContenu(before, data)) { if (before.modifieLe) data.modifieLe = before.modifieLe; else delete data.modifieLe; } else data.modifieLe = data.updatedAt; }
     await store.set(coll + '/' + id, data);
     /* source choisie sur une demande ou un devis : la fiche client qui n'en a pas encore la reçoit aussi */
     if ((coll === 'demandes' || coll === 'devis') && data.canal && data.clientId && data.canal !== (before?.canal || '')) {

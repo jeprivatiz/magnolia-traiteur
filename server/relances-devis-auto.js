@@ -1,17 +1,20 @@
 'use strict';
 /*
  * Relances de devis AUTOMATIQUES au client (Jean-Luc, 2026-12-18 : « oui je le veux ! ») :
- * un devis envoyé sans réponse ni action de l'équipe depuis 48 h reçoit tout seul la relance suivante,
+ * un devis envoyé sans réponse ni action de l'équipe reçoit tout seul la relance suivante,
  * avec les modèles d'Outils › Modèles d'e-mails et de relance :
- *   Relance 1 (relance-j3) → 48 h après le devis, Relance 2 (relance-j7) → 48 h après, Relance 3 · dernière (relance-derniere).
- * Les relances faites à la main comptent : après une relance manuelle, l'automatique envoie la suivante 48 h plus tard.
+ *   Relance 1 (relance-j3) → 24 h après le devis (Jean-Luc, 2026-12-23 ; 48 h avant), Relance 2 (relance-j7) → 48 h après la Relance 1,
+ *   Relance 3 · dernière (relance-derniere) → 48 h après la Relance 2. Délais comptés depuis la dernière action sur le devis.
+ * RÈGLE (Jean-Luc, 2026-12-23) : dès que l'équipe a fait quelque chose sur le dossier après l'envoi du devis, les relances
+ * automatiques s'arrêtent pour ce devis (voir actionApresEnvoi) : c'est le commercial qui suit le client.
  *
  * Jamais de relance automatique quand :
  *  - l'interrupteur est coupé (Outils › Modèles, `_relancesDevis/reglages`) ;
  *  - le devis n'est plus « envoyé » (signé, refusé, brouillon…) ou n'a jamais vraiment été envoyé au client
  *    (envoi de la boîte mail en mode essai, devis repris de l'ancien CRM) ;
  *  - l'opportunité est archivée ou n'est plus à « Devis envoyé » / « Relancé » (en discussion, accord, réservé, refusé, terminé) ;
- *  - un membre de l'équipe a agi sur le devis depuis moins de 48 h (modification, envoi, relance, note) ;
+ *  - l'équipe a agi après l'envoi du devis : devis modifié ou renvoyé, relance à la main, note / appel / rendez-vous / information
+ *    sur la fiche client ou l'opportunité, étape changée ; ou le client a laissé un commentaire sur son devis ;
  *  - plateaux repas (server/sans-relance.js), date de l'événement passée ou dans moins de 2 jours ;
  *  - client sans e-mail, « ne pas contacter » ou désinscrit des e-mails ;
  *  - 3 relances déjà faites, ou plus de 30 jours sans nouvelle (dossier abandonné).
@@ -21,6 +24,7 @@ const { derniereAction } = require('./relances');
 const SR = require('./sans-relance');
 
 const H48 = 48 * 36e5, J30 = 30 * 864e5;
+const DELAIS_H = [24, 48, 48]; /* délai avant chaque relance, depuis la dernière action (Jean-Luc, 2026-12-23) */
 const NB = 3;
 const ETAPES = ['relance-j3', 'relance-j7', 'relance-derniere'];
 const OUVERTES = new Set(['devis_envoye', 'relance']);
@@ -45,6 +49,46 @@ function nbRelances(d, dem) {
   return (d.relances || []).filter(apres).length + (dem?.relancesNotees || []).filter(r => r && r.modele && apres(r)).length;
 }
 
+/* première action humaine sur le dossier APRÈS le premier vrai envoi du devis (texte) ou '' (Jean-Luc, 2026-12-23 :
+   « s'il y a une action sur la fiche du client, une information mise…, le mail de relance ne part pas »).
+   Les écritures de l'IA (relances automatiques, « IA … ») ne comptent pas ; 2 min de marge après l'envoi. */
+/* même contenu, à l'ordre des clés et aux cases vides près (dates de modification ignorées). Le formulaire du back-office
+   complète une fiche ancienne à son premier enregistrement (cases vides, 0, « genre », prénom / NOM tirés du nom) :
+   ce n'est pas une modification faite par l'équipe. */
+const IGNORE = new Set(['updatedAt', 'modifieLe']);
+const DEDUITS = new Set(['genre', 'prenom', 'nomFamille']); /* remplis tout seuls par le formulaire quand ils manquaient */
+function net(v) {
+  if (Array.isArray(v)) { const a = v.map(net).filter(x => x !== undefined); return a.length ? a : undefined; }
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).sort()) { if (IGNORE.has(k)) continue; const x = net(v[k]); if (x !== undefined) o[k] = x; } return Object.keys(o).length ? o : undefined; }
+  if (v === null || v === undefined || v === '' || v === false || v === 0) return undefined;
+  return typeof v === 'number' ? v : String(v);
+}
+function memeContenu(a, b) {
+  const A = net(a) || {}, B = net(b) || {};
+  for (const k of DEDUITS) if (!(k in A)) delete B[k];
+  return JSON.stringify(A) === JSON.stringify(B);
+}
+const estIa = par => /^ia\b/i.test(String(par || '').trim());
+function actionApresEnvoi(d, dem, client) {
+  const e = (d.envois || []).filter(x => x && x.at && !x.essai).map(x => Date.parse(x.at)).filter(x => !isNaN(x)).sort((a, b) => a - b)[0];
+  if (!e) return '';
+  const apres = at => { const t = Date.parse(at || ''); return !isNaN(t) && t > e + 2 * 6e4; };
+  if ((d.relances || []).some(r => r && !r.auto && apres(r.at))) return 'relance faite à la main';
+  if ((d.envois || []).some(x => x && !x.essai && !x.ia && !estIa(x.par) && apres(x.at))) return 'devis renvoyé';
+  if (apres(d.modifieLe)) return 'devis modifié';
+  if ((d.commentaires || []).some(c => apres(c?.at))) return 'commentaire du client';
+  if (dem) {
+    if ((dem.relancesNotees || []).some(r => r && apres(r.at))) return 'relance notée sur l’opportunité';
+    if ((dem.historique || []).some(h => h && !estIa(h.par) && apres(h.at))) return 'étape de l’opportunité changée';
+    if (apres(dem.modifieLe)) return 'opportunité modifiée';
+  }
+  if (client) {
+    if ((client.journal || []).some(j => j && !estIa(j.par) && apres(j.at))) return 'note, appel ou rendez-vous sur la fiche client';
+    if (apres(client.modifieLe)) return 'fiche client modifiée';
+  }
+  return '';
+}
+
 /* raison de ne pas relancer (texte) ou null si la relance peut partir ; `etape` = index du modèle à envoyer */
 function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
   if (!d || d.statut !== 'envoye') return { raison: 'devis pas à l’état « envoyé »' };
@@ -58,8 +102,13 @@ function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {})
   if (client.nePasContacter || client.desinscrit?.email) return { raison: 'client désinscrit' };
   const n = nbRelances(d, dem);
   if (n >= NB) return { raison: 'relances terminées' };
-  const t = Date.parse(derniereAction(d) || '');
-  if (isNaN(t) || now - t < H48) return { raison: 'action de moins de 48 h' };
+  const act = actionApresEnvoi(d, dem, client);
+  if (act) return { raison: 'action de l’équipe après l’envoi (' + act + ') : relances automatiques arrêtées' };
+  /* délai compté depuis le premier envoi du devis, puis depuis la relance automatique précédente */
+  const t = [...(d.envois || []).filter(x => x && !x.essai).map(x => x.at), ...(d.relances || []).filter(r => r && r.auto).map(r => r.at), d.envoyeLe]
+    .filter(Boolean).map(x => Date.parse(x)).filter(x => !isNaN(x)).sort((a, b) => b - a)[0];
+  const delai = (DELAIS_H[n] ?? 48) * 36e5;
+  if (!t || now - t < delai) return { raison: `action de moins de ${DELAIS_H[n] ?? 48} h` };
   if (now - t > J30) return { raison: 'plus de 30 jours sans nouvelle' };
   return { etape: n, modele: ETAPES[n] };
 }
@@ -117,4 +166,4 @@ function lignesOffre(o, jusquaTexte) {
 }
 const sansOffre = d => ({ ...d, lignes: (d.lignes || []).filter(l => l?.promo?.id !== ID_OFFRE) });
 
-module.exports = { examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };
+module.exports = { memeContenu, actionApresEnvoi, examiner, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, DELAIS_H, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };

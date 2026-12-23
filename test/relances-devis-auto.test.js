@@ -18,9 +18,24 @@ const cl = { email: 'client@exemple.fr', nom: 'Marie DUPONT' };
 
 test('examiner : quand la relance part, et quand elle ne part pas', () => {
   assert.deepEqual(RDA.examiner(base(), { dem: dem(), client: cl, now: NOW }), { etape: 0, modele: 'relance-j3' });
-  const r1 = { at: iso(NOW - 50 * H), modele: 'Relance 1' };
-  assert.equal(RDA.examiner(base({ relances: [r1], updatedAt: r1.at }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).modele, 'relance-j7');
-  assert.match(RDA.examiner(base({ updatedAt: iso(NOW - 10 * H) }), { dem: dem(), client: cl, now: NOW }).raison, /48 h/, 'action récente d’un commercial');
+  const r1 = { at: iso(NOW - 50 * H), modele: 'Relance 1', auto: true, par: 'IA' };
+  assert.equal(RDA.examiner(base({ relances: [r1] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).modele, 'relance-j7');
+  assert.match(RDA.examiner(base({ relances: [{ ...r1, at: iso(NOW - 30 * H) }] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).raison, /48 h/, 'Relance 2 : 48 h après la Relance 1');
+  /* Relance 1 : 24 h après l'envoi (Jean-Luc, 2026-12-23) */
+  const e25 = iso(NOW - 25 * H), e20 = iso(NOW - 20 * H);
+  assert.equal(RDA.examiner(base({ createdAt: e25, updatedAt: e25, envoyeLe: e25, envois: [{ at: e25 }] }), { dem: dem(), client: cl, now: NOW }).modele, 'relance-j3');
+  assert.match(RDA.examiner(base({ createdAt: e20, updatedAt: e20, envoyeLe: e20, envois: [{ at: e20 }] }), { dem: dem(), client: cl, now: NOW }).raison, /24 h/);
+  /* une vraie action de l'équipe après l'envoi arrête les relances (pas un simple report) */
+  const apres = iso(NOW - 2 * J);
+  assert.match(RDA.examiner(base({ modifieLe: apres }), { dem: dem(), client: cl, now: NOW }).raison, /devis modifié/);
+  assert.match(RDA.examiner(base({ relances: [{ at: apres, modele: 'Relance 1', par: 'Liam BERNARD' }] }), { dem: dem(), client: cl, now: NOW }).raison, /à la main/);
+  assert.match(RDA.examiner(base(), { dem: dem(), client: { ...cl, journal: [{ at: apres, type: 'note', texte: 'Rappelée', par: 'Romain GOUJON' }] }, now: NOW }).raison, /fiche client/);
+  assert.match(RDA.examiner(base(), { dem: dem(), client: { ...cl, modifieLe: apres }, now: NOW }).raison, /fiche client modifiée/);
+  assert.match(RDA.examiner(base(), { dem: dem({ modifieLe: apres }), client: cl, now: NOW }).raison, /opportunité modifiée/);
+  assert.match(RDA.examiner(base(), { dem: dem({ historique: [{ at: apres, statut: 'relance', par: 'Stéphanie' }] }), client: cl, now: NOW }).raison, /étape/);
+  assert.match(RDA.examiner(base({ commentaires: [{ at: apres, texte: 'ok' }] }), { dem: dem(), client: cl, now: NOW }).raison, /commentaire/);
+  /* ce qui ne compte pas : fiche seulement ouverte / enregistrée sans changement (updatedAt), écritures de l'IA */
+  assert.equal(RDA.examiner(base({ updatedAt: apres }), { dem: dem({ updatedAt: apres, historique: [{ at: apres, statut: 'relance', par: 'IA (relance automatique)' }] }), client: { ...cl, updatedAt: apres }, now: NOW }).modele, 'relance-j3');
   assert.match(RDA.examiner(base({ statut: 'accepte' }), { dem: dem(), client: cl, now: NOW }).raison, /envoyé/, 'signé');
   assert.match(RDA.examiner(base(), { dem: dem({ statut: 'discussion' }), client: cl, now: NOW }).raison, /discussion/);
   assert.match(RDA.examiner(base(), { dem: dem({ statut: 'refuse' }), client: cl, now: NOW }).raison, /fermée/);
@@ -29,7 +44,7 @@ test('examiner : quand la relance part, et quand elle ne part pas', () => {
   assert.match(RDA.examiner(base({ evenement: { date: jour(NOW + J) } }), { dem: dem(), client: cl, now: NOW }).raison, /2 jours/);
   assert.match(RDA.examiner(base(), { dem: dem(), client: { ...cl, desinscrit: { email: 'x' } }, now: NOW }).raison, /désinscrit/);
   assert.match(RDA.examiner(base(), { dem: dem(), client: { nom: 'x' }, now: NOW }).raison, /e-mail/);
-  const trois = [1, 2, 3].map(i => ({ at: iso(NOW - (10 - i) * J), modele: 'R' + i }));
+  const trois = [1, 2, 3].map(i => ({ at: iso(NOW - (10 - i) * J), modele: 'R' + i, auto: true }));
   assert.match(RDA.examiner(base({ relances: trois, updatedAt: trois[2].at }), { dem: dem(), client: cl, now: NOW }).raison, /terminées/);
   const vieux = iso(NOW - 40 * J);
   assert.match(RDA.examiner(base({ createdAt: vieux, updatedAt: vieux, envoyeLe: vieux, envois: [{ at: vieux }] }), { dem: dem(), client: cl, now: NOW }).raison, /30 jours/);
@@ -155,10 +170,34 @@ test('tour : Relance 3 avec dernière offre, « Refusé » seulement à la fin d
   const dm = await store.get('demandes/m1');
   assert.equal(dm.statut, 'refuse');
   assert.match(dm.motifRefus, /3 relances/);
-  /* relance faite à la main avant : pas d'offre */
+  /* relance faite à la main (Jean-Luc, 2026-12-23) : plus aucune relance automatique, l'opportunité reste ouverte */
   await store.set('devis/d1', { ...d, relances: [rel[0], { ...rel[1], auto: false, par: 'Liam BERNARD' }] });
   await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
   const r2 = await app.locals.tourRelancesDevis(now, { forcer: true });
-  assert.equal(r2.liste[0].offre, 0);
-  assert.equal((await store.get('demandes/m1')).statut, 'refuse', 'sans offre : « Refusé » tout de suite');
+  assert.equal(r2.envoyees, 0);
+  assert.equal((await store.get('demandes/m1')).statut, 'relance');
+});
+
+test('fiche ouverte puis enregistrée sans changement : pas une action ; vraie modification : action', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rdm-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base0 = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base0 + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j };
+  };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const store = app.locals.store;
+    await store.set('clients/c9', { id: 'c9', nom: 'Marie DUPONT', email: 'm@exemple.fr', tel: '', modifieLe: '2026-01-01T00:00:00.000Z' });
+    const c = (await call('/api/admin/clients/c9')).j;
+    const r1 = await call('/api/admin/clients/c9', { method: 'PUT', body: { ...c, tel: '' } });
+    assert.equal(r1.status, 200, JSON.stringify(r1.j));
+    assert.equal((await store.get('clients/c9')).modifieLe, '2026-01-01T00:00:00.000Z', 'enregistré sans changement');
+    await call('/api/admin/clients/c9', { method: 'PUT', body: { ...c, tel: '0612345678' } });
+    assert.notEqual((await store.get('clients/c9')).modifieLe, '2026-01-01T00:00:00.000Z', 'vraie modification');
+  } finally { srv.close(); }
 });
