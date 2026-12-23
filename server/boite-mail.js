@@ -382,7 +382,7 @@ const ligneListe = t => ({
 });
 
 function routes(app, A, deps) {
-  const { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log = console, express, multer, priveDir, env = {}, sources, clientParEmail, devisDepuisMail, creerClient, nomPropre, prenomDe, mailPetitBudget, signer } = deps;
+  const { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log = console, express, multer, priveDir, env = {}, sources, clientParEmail, devisDepuisMail, creerClient, nomPropre, prenomDe, mailPetitBudget, signer, apresLecture } = deps;
   const pjDir = path.join(priveDir, 'boite');
   fs.mkdirSync(pjDir, { recursive: true });
   const key = env.BREVO_API_KEY || '';
@@ -471,6 +471,7 @@ function routes(app, A, deps) {
     const suite = async () => {
       if ((item.Attachments || []).length) { const pj = await telechargerPj(t.id, item.Attachments); const x = await lireT(t.id); const m = x.messages.find(y => y.id === msg.id); if (m) { m.pj = pj; await ecrireT(x); } }
       await traiter(t.id, msg.id);
+      if (msg.sens === 'entrant' && (item.Attachments || []).length) apresLecture?.(t.id); /* facture d'un fournisseur ? (server/factures-recues.js), sans faire attendre les e-mails suivants */
     };
     if (manuel) await suite(); else plusTard(suite);
     return { ok: true, ticketId: t.id, numero: t.numero };

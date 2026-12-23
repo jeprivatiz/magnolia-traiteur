@@ -124,7 +124,7 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
       return lus.map(({ f, t }) => {
         const id = 'f_' + rid(9), fichier = `${id}.${t[0]}`; ecrits.push(fichier);
         fs.writeFileSync(path.join(dir, fichier), f.buffer);
-        return { id, nom: nomOrigine(f.originalname), fichier, type: t[1], octets: f.size, par, at: new Date().toISOString() };
+        return { id, nom: f.nom || nomOrigine(f.originalname), fichier, type: t[1], octets: f.size, par, at: new Date().toISOString() };
       });
     } catch (e) { for (const x of ecrits) { try { fs.unlinkSync(path.join(dir, x)); } catch { /* */ } } throw e; }
   }
@@ -212,13 +212,20 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
     res.json({ ok: true, depense: v });
   }));
   /* corbeille (Équipe & activité › Supprimés) : la dépense et ses documents peuvent revenir */
-  A.delete('/actions/depenses/:id', sameSite, peut('factures'), route(async (req, res) => {
-    const d = await lire(req);
+  async function corbeille(d, req) {
     await store.set('_corbeille/depenses-' + d.id + '-' + Date.now(), { path: 'depenses/' + d.id, data: d, par: qui(req), at: new Date().toISOString() });
     await store.delete('depenses/' + d.id);
     audit(req.ctx, 'suppression (corbeille)', 'depenses/' + d.id, libelle(d));
-    res.json({ ok: true });
-  }));
+  }
+  A.delete('/actions/depenses/:id', sameSite, peut('factures'), route(async (req, res) => { await corbeille(await lire(req), req); res.json({ ok: true }); }));
+  /* facture reçue par e-mail (server/factures-recues.js) ; `auto` = ajoutée toute seule, et pourquoi */
+  async function ajouter({ demandeId, ref = '', champs, fichier, par, auto }) {
+    const d = { id: 'dep_' + rid(9), demandeId, ref, ...propre(champs), reglements: [], fichiers: [], par, createdAt: new Date().toISOString(), ...(auto ? { auto } : {}) };
+    if (fichier) d.fichiers = ranger([{ f: { nom: s(fichier.nom, 140) || 'facture', buffer: fichier.buf, size: fichier.buf.length }, t: formatDe(fichier.buf) }], par);
+    await store.set('depenses/' + d.id, { ...d, updatedAt: d.createdAt });
+    return vue(d);
+  }
+  return { ajouter, corbeille };
 }
 
 module.exports = { routes, etat, vente, bilan, propre, formatDe, nomOrigine, TYPES, ETATS, MOYENS };
