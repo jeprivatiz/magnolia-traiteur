@@ -7193,3 +7193,5 @@ details.dm-pli[open]>summary{margin-bottom:10px}
   .qs-tl .qs-g .qs-st.opt.refuse:before{display:none!important}
   .qs-tl .qs-st.opt.refuse:after{left:16px;top:-9px;background:var(--bo-card);padding:0 2px}
 }
+/* relances sur les cartes de Nouvelles opportunités (2026-12-23) */
+.pill.da-rel{background:#eef4f0;color:#1f4d3a;border:1px solid #b9d3c4;white-space:normal}
