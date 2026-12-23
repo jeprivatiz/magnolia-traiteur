@@ -25,6 +25,13 @@ test('l’e-mail suit ce que le client a eu', () => {
   for (const n of [1, 2, 3, 4, 5]) assert.ok(pl.html.includes(`https://x/votre-avis/t?note=${n}`));
 });
 
+test('bon de 10 % : valable 3 mois, jamais plus', () => {
+  const f = j => EA.finBon(Date.parse(j + 'T10:00:00Z'));
+  assert.equal(f('2026-12-26'), '2027-03-26');
+  assert.equal(f('2026-11-30'), '2027-02-28');
+  assert.equal(f('2027-01-31'), '2027-04-30');
+});
+
 test('prestations : signées seulement, une ligne par client et par date', () => {
   const dv = (id, o = {}) => ({ id, clientId: 'c1', statut: 'accepte', evenement: { date: '2026-12-24', type: 'Mariage' }, lignes: [], ...o });
   const p = o => EA.prestations({ bySlug, ...o });
@@ -90,6 +97,7 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     const code = m1.html.match(/MAG-[A-Z0-9]{4}-[A-Z0-9]{4}/)[0];
     assert.match(m1.html, /10 % offerts/); assert.match(m1.html, /que vous laissiez un avis ou non/); assert.ok(m1.text.includes(code));
     const bon = (await call('/api/bons/' + code)).j.bon;
+    assert.ok(JSON.stringify(await store.list('bons')).includes(`"fin":"${EA.finBon(now)}"`), 'valable 3 mois'); assert.match(m1.html, /valable 3 mois/); assert.match(m1.text, /valable 3 mois/);
     assert.equal(bon.pct, 10); assert.equal(bon.mode, 'pct'); assert.equal(bon.tout, true);
     assert.equal((await store.list('bons')).length, 2, 'un bon par client');
     const lien = m => m.html.match(/https:\/\/site\.test(\/votre-avis\/[\w-]+)\?note=5/)[1];
