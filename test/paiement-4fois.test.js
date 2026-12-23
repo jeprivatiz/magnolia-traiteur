@@ -123,7 +123,7 @@ test('dernière relance : magnum André Diligent offert avec sa photo, retiré �
   const { app, srv, mails, store } = await demarrer();
   try {
     const now = Date.now(), iso2 = t => new Date(t).toISOString();
-    const rel = [1, 2].map(i => ({ at: iso2(now - (6 - 2 * i) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
+    const rel = [1, 2].map(i => ({ at: iso2(now - (i === 1 ? 6 : 3.5) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
     const d = { id: 'd1', numero: 'D-1', token: 't1', statut: 'envoye', clientId: 'c1', demandeId: 'm1', createdAt: iso2(now - 8 * J), updatedAt: iso2(now - 3 * J), envoyeLe: iso2(now - 8 * J), envois: [{ at: iso2(now - 8 * J) }], relances: rel, evenement: { date: iso2(now + 20 * J).slice(0, 10) }, lignes: [{ designation: 'x', qte: 10, puCents: 2000, tva: 10 }] };
     await store.set('clients/c1', { id: 'c1', nom: 'Marie DUPONT', email: 'marie@example.test' });
     await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
@@ -131,7 +131,7 @@ test('dernière relance : magnum André Diligent offert avec sa photo, retiré �
     const r = await app.locals.tourRelancesDevis(now, { forcer: true });
     assert.equal(r.envoyees, 1); assert.equal(r.liste[0].magnum, true);
     const m = mails.at(-1);
-    assert.match(m.subject, /magnum de champagne offert pendant 72 h/);
+    assert.match(m.subject, /magnum de champagne offert (pendant|si vous signez sous) 72 h/);
     assert.match(m.text, /magnum de champagne André Diligent/);
     assert.match(m.html, /<img src="[^"]*(andre-diligent|magnum)[^"]*"/i, 'photo dans l’e-mail');
     assert.doesNotMatch(m.text, /Klarna/, 'plus de 4 fois dans les relances');

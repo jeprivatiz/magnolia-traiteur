@@ -5422,11 +5422,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       /* dernière offre « magnum de champagne André Diligent offert » avec sa photo (Jean-Luc, 2026-12-18) */
       let apresTexte = '';
       if (of.magnum) {
-        const para = `🍾 Notre dernière offre, rien que pour vous : si vous acceptez votre devis d’ici le ${jusquaFr(jusqua)}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne. Cette offre est valable ${of.dureeH} heures.`;
+        /* texte de la Relance 3 « nous classons votre dossier » + magnum (Jean-Luc, 2026-12-23) : « avant de classer votre dossier,
+           une dernière attention… », et le classement annoncé pour la fin de l'offre, pas tout de suite */
+        const fin = jusquaFr(jusqua);
+        const para = `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez votre devis d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne.`;
+        /* ordre : « Sans nouvelles… » → offre « Avant de classer votre dossier… » → « Sans réponse d'ici le …, nous classerons votre dossier » */
+        let classe = '';
+        texte = texte.split('\n').filter(l => { const m = /^\s*Nous classons donc votre dossier\.\s*(.*)$/.exec(l); if (!m) return true; classe = `Sans réponse de votre part d’ici le ${fin}, nous classerons votre dossier.${m[1] ? ' ' + m[1] : ''}`; return false; }).join('\n');
         const parts = texte.split(/\n{2,}/);
-        parts.splice(Math.max(1, parts.length - 1), 0, para);
+        const iSans = parts.findIndex(x => /^Sans nouvelles/i.test(x.trim()));
+        parts.splice(iSans >= 1 ? iSans + 1 : Math.max(1, parts.length - 1), 0, para, ...(classe ? [classe] : []));
         texte = parts.join('\n\n');
-        sujet = `Dernière offre : un magnum de champagne offert pendant ${of.dureeH} h · ` + sujet;
+        sujet = /nous classons votre dossier/i.test(sujet) ? sujet.replace(/nous classons votre dossier/i, `un magnum de champagne offert si vous signez sous ${of.dureeH} h`) : `Dernière offre : un magnum de champagne offert pendant ${of.dureeH} h · ` + sujet;
         const ph = photoMagnum(c);
         if (ph) apresTexte = `<p style="margin:6px 0 16px;text-align:center"><img src="${esc(/^https?:/.test(ph.src) ? ph.src : SITE + ph.src)}" alt="${esc(ph.alt)}" width="420" style="max-width:100%;height:auto;border-radius:8px"></p>`;
       }
