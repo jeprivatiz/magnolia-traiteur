@@ -3378,3 +3378,10 @@ body.p4-ouvert{overflow:hidden}
 .va-err { color: #a8261b; font-weight: 500; margin: 14px 0 0; }
 .va-form .small { margin: 18px 0 0; }
 .avis-regle { max-width: 72ch; margin: 0 auto 22px; text-align: center; color: var(--gris); }
+/* Avis clients : bouton « Replier / Déplier les avis » (Jean-Luc 2026-12-23) */
+.avis-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin: 0 0 20px; }
+.avis-tete .avis-compte { margin: 0; }
+.avis-plier i { font-style: normal; }
+.p-avis.page-mer .avis-plier { background: #fff; color: var(--vert); }
+#avis-pli[hidden] { display: none; }
+.p-avis #avis { scroll-margin-top: 110px; }

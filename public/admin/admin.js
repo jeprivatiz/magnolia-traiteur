@@ -1547,7 +1547,7 @@ function nomPropre(v) {
       const h2 = box.firstElementChild;
       if (!h2 || h2.tagName !== 'H2' || h2.querySelector('.bp-chev')) return;
       if (box.parentElement.closest('.box') || box.matches('.pc-box, .pliable, [data-pli], details') || h2.matches('.pc-plih, .plx-tete') || box.querySelector('[data-plibtn], .pc-chev, .plx-btn')) return;
-      const cle = bpCle(h2); if (!cle) return;
+      const cle = box.dataset.bpCle || bpCle(h2); if (!cle) return; /* data-bp-cle : titres qui peuvent être identiques (avis clients) */
       box.classList.add('bp-box'); box.dataset.bp = cle;
       h2.classList.add('bp-h'); h2.setAttribute('role', 'button'); h2.tabIndex = 0; h2.title = 'Ouvrir ou fermer ce cadre';
       h2.insertAdjacentHTML('beforeend', '<span class="bp-chev" aria-hidden="true">▾</span>');
@@ -12219,12 +12219,13 @@ function nomPropre(v) {
     }));
   };
 
-  /* ---------- avis ---------- */
+  /* ---------- avis ----------
+     chaque avis se plie et se déplie (Jean-Luc, 2026-12-23) avec le système des cadres repliables ; fermés au départ, sauf « À relire » et nouveaux */
   async function avis() {
     const envoi = await envoiAvis().catch(e => `<section class="box"><p class="muted">Envoi des avis clients : ${esc(e.message)}</p></section>`);
     const list = (await api(A + '/avis')).sort((a, b) => (b.statut === 'attente') - (a.statut === 'attente') || (a.ordre ?? 0) - (b.ordre ?? 0));
     cache.avis = list;
-    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(a => `<div class="box av${a.statut === 'attente' ? ' hl' : ''}" data-id="${a.id}">${a.statut === 'attente' ? `<p class="sm"><span class="pill d-envoye">À relire</span> ${'★'.repeat(a.note || 5)} · ${esc(a.evenement || '')} · <a href="mailto:${esc(a.email || '')}">${esc(a.email || '')}</a></p>` : ''}<textarea rows="3" data-t>${esc(a.texte)}</textarea><div class="row"><input data-a value="${esc(a.auteur || '')}" placeholder="Auteur, ville · date"><select data-s>${a.statut === 'attente' ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select><button class="btn ghost sm" data-save>Enregistrer</button></div></div>`).join('')}</div>`);
+    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(a => `<div class="box av${a.statut === 'attente' ? ' hl' : ''}" data-id="${a.id}" data-bp-cle="${esc(a.id)}"${a.statut === 'attente' || a.texte === 'Nouvel avis…' ? '' : ' data-bp-ferme="1"'}><h2><span class="av-h">${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2') || a.titre || 'Avis sans nom')}</span>${a.statut === 'vedette' ? '<span class="pill">En vedette</span>' : a.statut === 'masque' ? '<span class="pill">Masqué</span>' : ''}<small class="av-x">${esc(String(a.texte || '').slice(0, 110))}</small></h2>${a.statut === 'attente' ? `<p class="sm"><span class="pill d-envoye">À relire</span> ${'★'.repeat(a.note || 5)} · ${esc(a.evenement || '')} · <a href="mailto:${esc(a.email || '')}">${esc(a.email || '')}</a></p>` : ''}<textarea rows="3" data-t>${esc(a.texte)}</textarea><div class="row"><input data-a value="${esc(a.auteur || '')}" placeholder="Auteur, ville · date"><select data-s>${a.statut === 'attente' ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select><button class="btn ghost sm" data-save>Enregistrer</button></div></div>`).join('')}</div>`);
   }
   avis.after = () => {
     envoiAvis.after();

@@ -1921,11 +1921,22 @@ function bandeauCookies(perso = false) {
   const reste = () => document.querySelectorAll('[data-avis-item][hidden]').length;
   const maj = () => { if (!plus) return; const n = reste(); if (!n) plus.closest('p').remove(); else plus.querySelector('small').textContent = `(${n})`; };
   if (plus) plus.addEventListener('click', () => { [...document.querySelectorAll('[data-avis-item][hidden]')].slice(0, +plus.dataset.avisPlus || 24).forEach(montrer); maj(); });
+  /* « Replier / Déplier les avis » (Jean-Luc 2026-12-23) ; replié depuis le bas de la liste, on revient en haut des avis */
+  const pli = document.getElementById('avis-pli'), plieurs = document.querySelectorAll('[data-avis-plier]');
+  const plier = ferme => {
+    if (!pli) return;
+    pli.hidden = ferme;
+    plieurs.forEach(b => { b.setAttribute('aria-expanded', String(!ferme)); b.querySelector('span').textContent = ferme ? 'Déplier les avis' : 'Replier les avis'; b.querySelector('i').textContent = ferme ? '▾' : '▴'; });
+  };
+  plieurs.forEach(b => b.addEventListener('click', () => {
+    plier(!pli.hidden);
+    if (b.dataset.avisPlier === 'bas') { document.getElementById('avis').scrollIntoView({ block: 'start' }); plieurs[0].focus({ preventScroll: true }); }
+  }));
   const cible = () => {
     const id = decodeURIComponent(location.hash.slice(1));
-    if (!id.startsWith('avis-')) return;
+    if (!id.startsWith('avis-') || id === 'avis-pli') return;
     const el = document.getElementById(id); if (!el) return;
-    montrer(el); maj(); requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    plier(false); montrer(el); maj(); requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
   window.addEventListener('hashchange', cible); cible();
 })();
