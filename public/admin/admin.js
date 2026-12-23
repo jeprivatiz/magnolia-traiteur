@@ -7083,7 +7083,7 @@ function nomPropre(v) {
   /* ---------- 💸 Dépenses d'une opportunité (Jean-Luc, 2026-12-23, demande de Stéphanie ; server/depenses.js) ----------
      factures des lieux, traiteurs, staff, gâteaux… avec leurs PDF, acomptes et soldes payés, et la marge réelle. Interne à l'équipe. */
   const DEP_ETAT = { retard: 'En retard', a_regler: 'À régler', acompte: 'Acompte versé', regle: 'Réglé' };
-  const DEP_ICO = { lieu: '🏛', traiteur: '🍽', staff: '🤵', gateau: '🎂', boissons: '🍾', materiel: '🪑', animation: '🎵', transport: '🚚', autre: '📦' };
+  const DEP_ICO = { lieu: '🏛', traiteur: '🍽', staff: '🤵', gateau: '🎂', boissons: '🍾', materiel: '🪑', animation: '🎵', transport: '🚚', alimentaire: '🥕', emballage: '🛍', autre: '📦' };
   const depPct = p => p == null ? '' : ' · ' + String(p).replace('.', ',') + ' %';
   const depEtat = d => `<span class="dep-et ${d.etat}">${DEP_ETAT[d.etat]}</span>`;
   const depBarre = d => `<div class="dep-barre" role="img" aria-label="${euros(d.regleCents)} payés sur ${euros(d.ttcCents)}"><i style="width:${Math.min(100, Math.round(100 * d.regleCents / d.ttcCents))}%"></i></div>`;
@@ -7094,14 +7094,14 @@ function nomPropre(v) {
     return `<article class="dep-c ${d.etat}" data-depid="${esc(d.id)}">
       <div class="dep-h"><span class="dep-ty">${DEP_ICO[d.type] || '📦'} ${esc(d.typeNom)}</span>${depEtat(d)}</div>
       <div class="dep-n"><b>${esc(d.fournisseur)}</b><strong>${euros(d.ttcCents)} <small>TTC</small></strong></div>
-      ${opp ? `<p class="dep-opp"><a href="#/demandes/${esc(d.demandeId)}?depenses=1">📂 ${opp}</a></p>` : ''}
+      ${d.generale ? '<p class="dep-opp dep-gen">🛒 Facture générale, pour toutes les opportunités</p>' : opp ? `<p class="dep-opp"><a href="#/demandes/${esc(d.demandeId)}?depenses=1">📂 ${opp}</a></p>` : ''}
       <p class="muted sm">${infos ? infos + ' · ' : ''}${euros(d.htCents)} HT</p>
       ${depBarre(d)}<p class="sm dep-reste">Payé <b>${euros(d.regleCents)}</b>${d.resteCents ? ` · reste <b>${euros(d.resteCents)}</b>${d.echeance ? ` à payer avant le <b>${dateFr(d.echeance)}</b>` : ''}` : ''}</p>
       ${d.reglements.length ? `<ul class="dep-r">${d.reglements.map(r => `<li><span><b>${r.libelle}</b> ${euros(r.montantCents)} le ${dateFr(r.date)} <small>${esc(r.moyen)}${r.note ? ' · ' + esc(r.note) : ''}${r.par ? ' · noté par ' + esc(r.par) : ''}</small></span>${f ? `<button type="button" class="lnk sm" data-depx="${esc(r.id)}" title="Retirer ce paiement (erreur de saisie)" aria-label="Retirer ce paiement">✕</button>` : ''}</li>`).join('')}</ul>` : ''}
-      ${d.auto ? `<p class="dep-auto sm">✨ Ajoutée toute seule${d.auto.pourquoi?.length ? ' : ' + esc(d.auto.pourquoi.join(', ')) : ''}. ${d.auto.ticketId ? `<a href="#/boite/${esc(d.auto.ticketId)}">Voir l’e-mail</a>` : ''}${f && !d.reglements.length ? ' <button type="button" class="lnk sm" data-depmauv>Pas la bonne opportunité</button>' : ''}</p>` : ''}
+      ${d.auto ? `<p class="dep-auto sm">✨ ${d.generale ? 'Rangée' : 'Ajoutée'} toute seule${d.auto.pourquoi?.length ? ' : ' + esc(d.auto.pourquoi.join(', ')) : ''}. ${d.auto.ticketId ? `<a href="#/boite/${esc(d.auto.ticketId)}">Voir l’e-mail</a>` : ''}${f && !d.generale && !d.reglements.length ? ' <button type="button" class="lnk sm" data-depmauv>Pas la bonne opportunité</button>' : ''}</p>` : ''}
       ${d.note ? `<p class="sm dep-note">📝 ${esc(d.note)}</p>` : ''}
       <div class="dep-docs">${depDocs(d) || '<span class="dep-sans">⚠ Pas encore de facture jointe</span>'}</div>
-      <div class="dep-act">${f && d.resteCents ? '<button type="button" class="btn sm" data-deppay>💶 Noter un paiement</button>' : ''}<button type="button" class="btn ghost sm" data-depmod>${d.fichiers.length ? '✏ Modifier' : '📎 Joindre / modifier'}</button>${f ? '<button type="button" class="btn ghost sm danger" data-depdel>🗑 Supprimer</button>' : ''}</div>
+      <div class="dep-act">${f && d.resteCents ? '<button type="button" class="btn sm" data-deppay>💶 Noter un paiement</button>' : ''}<button type="button" class="btn ghost sm" data-depmod>${d.fichiers.length ? '✏ Modifier' : '📎 Joindre / modifier'}</button>${f && d.generale ? '<button type="button" class="btn ghost sm" data-depvers>📂 Mettre sur une opportunité</button>' : ''}${f ? '<button type="button" class="btn ghost sm danger" data-depdel>🗑 Supprimer</button>' : ''}</div>
     </article>`;
   }
   function depBilan(b) {
@@ -7109,7 +7109,7 @@ function nomPropre(v) {
     const src = b.annulee ? 'argent gardé après l’annulation' : b.numeros.length ? `devis ${b.numeros.map(esc).join(' + ')}${b.signe ? ' signé' + (b.numeros.length > 1 ? 's' : '') : ', pas encore signé'}` : 'aucun devis';
     return `<div class="dep-b"><div><small>Vente HT</small><b>${euros(b.venteHtCents)}</b><i>${src}</i></div>
       <div><small>Dépenses HT</small><b>${euros(b.htCents)}</b><i>${euros(b.ttcCents)} TTC${prevu ? ` · prévu au devis : <span class="dep-nw">${euros(prevu)} HT</span>${b.sansAchat ? ' (partiel)' : ''}` : ''}</i></div>
-      <div class="${b.n && b.venteHtCents ? cl : ''}"><small>Marge réelle HT</small><b>${b.n && b.venteHtCents ? euros(b.margeHtCents) + depPct(b.margePct) : '—'}</b><i>d’après les dépenses saisies</i></div>
+      <div class="${b.n && b.venteHtCents ? cl : ''}"><small>Marge réelle HT</small><b>${b.n && b.venteHtCents ? euros(b.margeHtCents) + depPct(b.margePct) : '—'}</b><i>hors factures générales (Metro, Solia…)</i></div>
       <div class="${b.resteCents ? 'du' : ''}"><small>Reste à payer aux fournisseurs</small><b>${euros(b.resteCents)}</b><i>${euros(b.regleCents)} déjà payés</i></div></div>
       ${b.parType.length > 1 ? `<div class="dep-pt">${b.parType.map(t => `<span>${DEP_ICO[t.type]} ${esc(t.nom)} <b>${euros(t.ttcCents)}</b>${t.resteCents ? ` <em>reste ${euros(t.resteCents)}</em>` : ' <em class="ok">réglé</em>'}</span>`).join('')}</div>` : ''}`;
   }
@@ -7132,6 +7132,7 @@ function nomPropre(v) {
       const u = `${A}/actions/depenses/${encodeURIComponent(d.id)}`;
       if ('deppay' in t.dataset) return depPayer(d, D, apres);
       if ('depmod' in t.dataset) return depForm({ d, D, apres });
+      if ('depvers' in t.dataset) return depChoisirOpp(async (demande, nom) => { try { await api(u + '/deplacer', { method: 'POST', body: { demande } }); toast(`✓ Facture mise sur ${nom}.`); apres(); } catch (err) { toast(err.message, true); } });
       try {
         if (t.dataset.depx) {
           const r = d.reglements.find(x => x.id === t.dataset.depx);
@@ -7175,9 +7176,9 @@ function nomPropre(v) {
   }
   /* ajouter (demandeId) ou modifier (d) une dépense */
   /* recue = facture arrivée par e-mail (server/factures-recues.js) : champs lus par l'IA à vérifier, document déjà joint */
-  function depForm({ demandeId, d, D, apres, recue, nomOpp }) {
+  function depForm({ demandeId, d, D, apres, recue, nomOpp, generale }) { /* generale = achat pour toutes les opportunités (Metro, Solia…) */
     const x = d || recue?.lu || { type: '', tva: 20 }, tvas = [[20, '20 %'], [10, '10 %'], [5.5, '5,5 %'], [0, 'Pas de TVA'], ['mixte', 'Plusieurs taux']];
-    const md = depFenetre(d ? `✏ ${esc(d.fournisseur)}` : recue ? `💸 ${nomOpp}` : '💸 Ajouter une dépense', `
+    const md = depFenetre(d ? `✏ ${esc(d.fournisseur)}` : generale ? '🛒 Facture générale' : recue ? `💸 ${nomOpp}` : '💸 Ajouter une dépense', `
       ${recue ? `<p class="dep-verif">Vérifiez les montants avec la facture : <a href="${A}/actions/factures-recues/${esc(recue.id)}/fichier" target="_blank" rel="noopener">📄 ${esc(recue.nom)}</a>${recue.reserves.length ? `<br>⚠ ${esc(recue.reserves.join(' ; '))}` : ''}</p>` : ''}
       <label class="vt-zone dep-zone"${recue ? ' hidden' : ''}><input type="file" multiple hidden accept="application/pdf,image/*,.heic,.heif" data-depf><span class="vt-zi">⬆</span><b>${d ? 'Ajouter un document' : 'Déposer la facture'}</b><small>PDF ou photo · cliquez ou glissez les fichiers ici</small></label>
       <ul class="dep-fl" data-depfl></ul>
@@ -7186,6 +7187,7 @@ function nomPropre(v) {
       <div class="g3"><label>Montant TTC (€)<input name="ttc" inputmode="decimal" value="${x.ttcCents ? fromCents(x.ttcCents) : ''}" placeholder="ex. 1 200"></label><label>TVA<select name="tva">${tvas.map(([k, n]) => `<option value="${k}"${String(x.tva) === String(k) ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Montant HT (€)<input name="ht" inputmode="decimal"></label></div>
       <div class="g3"><label>N° de facture<input name="numero" maxlength="60" value="${esc(x.numero || '')}"></label><label>Date de la facture<input type="date" name="date" value="${esc(x.date || '')}"></label><label>À payer avant le<input type="date" name="echeance" value="${esc(x.echeance || '')}"></label></div>
       <label>Remarque <small class="muted">(facultatif)</small><input name="note" maxlength="500" value="${esc(x.note || '')}" placeholder="ex. acompte de 30 % à la réservation"></label>
+      ${generale && recue ? `<label class="chk"><input type="checkbox" name="toujours" checked> Toujours ranger ce fournisseur dans les factures générales</label>` : ''}
       ${d || recue || !peut('factures') ? '' : `<fieldset class="dep-pay"><legend>Où en est le paiement ?</legend><div class="dep-ch">${[['', 'Pas encore payé'], ['acompte', 'Acompte versé'], ['tout', 'Tout est payé']].map(([k, n], i) => `<label class="chk"><input type="radio" name="paie" value="${k}"${i ? '' : ' checked'}> ${n}</label>`).join('')}</div><div data-deppz hidden>${depChampsPaiement(D)}</div></fieldset>`}
       <div class="row"><button class="btn">${d ? 'Enregistrer' : '+ Ajouter la dépense'}</button><button type="button" class="btn ghost" data-close>Annuler</button></div>`);
     const f = md.querySelector('form'), zone = md.querySelector('.dep-zone'), fl = md.querySelector('[data-depfl]'), ajout = [], existants = [...(d?.fichiers || [])];
@@ -7224,8 +7226,8 @@ function nomPropre(v) {
       if (p) { const m = toCents(f.pmontant.value); if (!(m > 0)) return manque('Indiquez le montant payé.', f.pmontant); body.reglement = { montantCents: m, date: f.pdate.value, moyen: f.pmoyen.value }; }
       const form = new FormData(); form.append('donnees', JSON.stringify(body)); ajout.forEach(y => form.append('fichiers', y));
       const b = f.querySelector('.row .btn'), lib = b.textContent; b.disabled = true; b.textContent = ajout.length ? 'Envoi des documents…' : 'Enregistrement…';
-      if (recue) { try { await api(`${A}/actions/factures-recues/${encodeURIComponent(recue.id)}/rattacher`, { method: 'POST', body: { demande: demandeId, donnees: body } }); md.remove(); toast('✓ Facture rattachée.'); apres(); } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = lib; } return; }
-      try { await api(d ? `${A}/actions/depenses/${encodeURIComponent(d.id)}/modifier` : `${A}/actions/depenses/opportunite/${encodeURIComponent(demandeId)}`, { method: 'POST', form }); md.remove(); toast(d ? '✓ Dépense enregistrée.' : '✓ Dépense ajoutée.'); apres(); }
+      if (recue) { try { await api(`${A}/actions/factures-recues/${encodeURIComponent(recue.id)}/rattacher`, { method: 'POST', body: { ...(generale ? { generale: true } : { demande: demandeId }), donnees: body } }); if (generale && f.toujours.checked) await api(A + '/actions/depenses/generaux', { method: 'POST', body: { nom: body.fournisseur } }); md.remove(); toast(generale ? '✓ Rangée dans les factures générales.' : '✓ Facture rattachée.'); apres(); } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = lib; } return; }
+      try { await api(d ? `${A}/actions/depenses/${encodeURIComponent(d.id)}/modifier` : generale ? `${A}/actions/depenses/generale` : `${A}/actions/depenses/opportunite/${encodeURIComponent(demandeId)}`, { method: 'POST', form }); md.remove(); toast(d ? '✓ Dépense enregistrée.' : '✓ Dépense ajoutée.'); apres(); }
       catch (err) { toast(err.message, true); b.disabled = false; b.textContent = lib; }
     });
   }
@@ -7237,7 +7239,7 @@ function nomPropre(v) {
   async function depenses() {
     [cache.dep, cache.depRec] = await Promise.all([api(A + '/actions/depenses'), api(A + '/actions/factures-recues').catch(() => ({ recues: [], opps: {} }))]);
     depPastille();
-    return page('Dépenses', '<button type="button" class="btn" data-depnew>+ Ajouter une dépense</button>', '<p class="muted intro">Factures des lieux, traiteurs, staff, gâteaux… rattachées à leur opportunité : ce qui est payé, ce qui reste à payer, et la marge réelle. Visible seulement par l’équipe.</p><div id="depRec"></div><div id="depE"></div>');
+    return page('Dépenses', '<button type="button" class="btn" data-depnew>+ Ajouter une dépense</button>', '<p class="muted intro">Factures des lieux, traiteurs, staff, gâteaux… rattachées à leur opportunité, et factures générales (Metro, Transgourmet, Solia…) à part. Visible seulement par l’équipe.</p><div id="depRec"></div><div id="depE"></div>');
   }
   function depEcran() {
     const box = $('#depE'), D = cache.dep; if (!box) return;
@@ -7245,7 +7247,7 @@ function nomPropre(v) {
     const mots = rechNorm(DPS.q).split(/\s+/).filter(Boolean), auj = depJour(), mois = auj.slice(0, 7), prec = new Date(+auj.slice(0, 4), +auj.slice(5, 7) - 2, 15).toLocaleDateString('sv-SE').slice(0, 7);
     const debut = { mois, prec, an: auj.slice(0, 4) }[DPS.per] || '';
     const base = D.depenses.filter(d => { const o = opp.get(d.demandeId), t = rechNorm([d.fournisseur, d.objet, d.numero, d.note, d.typeNom, o?.client, o?.societe, o?.ref, fromCents(d.ttcCents)].join(' '));
-      return (!DPS.type || d.type === DPS.type) && String(d.date || d.createdAt).startsWith(debut) && mots.every(m => t.includes(m)); });
+      return (DPS.vue === 'generales' ? d.generale : DPS.vue !== 'opps' || !d.generale) && (!DPS.type || d.type === DPS.type) && String(d.date || d.createdAt).startsWith(debut) && mots.every(m => t.includes(m)); });
     const som = (l, k) => l.reduce((t, d) => t + d[k], 0), du = base.filter(d => d.resteCents), ret = base.filter(d => d.etat === 'retard');
     const dans = d => !DPS.etat || (DPS.etat === 'du' ? !!d.resteCents : d.etat === DPS.etat), L = base.filter(dans).sort((a, b) => DPS.etat === 'du' || DPS.etat === 'retard' ? String(a.echeance || '9999').localeCompare(String(b.echeance || '9999')) : 0);
     const pave = (k, n, c, l, cl = '') => `<button type="button" class="dep-pv ${cl}${DPS.etat === k ? ' on' : ''}" data-depe="${k}"><small>${n}</small><b>${euros(c)}</b><i>${l.length} facture${l.length > 1 ? 's' : ''}</i></button>`;
@@ -7255,8 +7257,10 @@ function nomPropre(v) {
       <div class="dep-fil"><input type="search" data-depq value="${esc(DPS.q)}" placeholder="🔍 Fournisseur, client, n° de facture, montant…" aria-label="Rechercher une dépense">
         <select data-dept aria-label="Type de dépense"><option value="">Tous les types</option>${D.types.map(([k, n]) => `<option value="${k}"${DPS.type === k ? ' selected' : ''}>${DEP_ICO[k]} ${esc(n)}</option>`).join('')}</select>
         <select data-depp aria-label="Période">${[['', 'Toutes les dates'], ['mois', 'Factures de ce mois'], ['prec', 'Factures du mois dernier'], ['an', 'Factures de cette année']].map(([k, n]) => `<option value="${k}"${DPS.per === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
-        <span class="dep-vue">${[['factures', 'Par facture'], ['opps', 'Par opportunité']].map(([k, n]) => `<button type="button" class="${DPS.vue === k ? 'on' : ''}" data-depv="${k}" aria-pressed="${DPS.vue === k}">${n}</button>`).join('')}</span></div>
-      ${!L.length ? `<p class="vide">${D.depenses.length ? 'Aucune dépense ne correspond à ces filtres.' : 'Aucune dépense pour l’instant.'}</p>` : `<div class="dep-l${DPS.vue === 'opps' ? ' large' : ''}">${DPS.vue === 'opps' ? O.map(carteO).join('') : L.map(d => depCarte(d, nomO(opp.get(d.demandeId)))).join('')}</div>`}`;
+        <span class="dep-vue">${[['factures', 'Par facture'], ['opps', 'Par opportunité'], ...(D.peutGenerales ? [['generales', 'Générales']] : [])].map(([k, n]) => `<button type="button" class="${DPS.vue === k ? 'on' : ''}" data-depv="${k}" aria-pressed="${DPS.vue === k}">${n}</button>`).join('')}</span></div>
+      ${DPS.vue === 'opps' && D.depenses.some(d => d.generale) ? '<p class="muted sm dep-hors">🛒 Les factures générales (Metro, Solia…) ne sont pas comptées dans ces marges.</p>' : ''}
+      ${DPS.vue === 'generales' ? `<div class="dep-gx"><p class="sm"><b>Fournisseurs rangés ici tout seuls</b> quand leur facture arrive par e-mail :</p><div>${D.generaux.map(n => `<span>${esc(n)} <button type="button" data-depgx="${esc(n)}" aria-label="Retirer ${esc(n)} de la liste" title="Retirer de la liste">✕</button></span>`).join('')}<button type="button" class="btn ghost sm" data-depgp>+ Fournisseur</button></div></div>` : ''}
+      ${!L.length ? `<p class="vide">${D.depenses.length ? 'Aucune dépense ne correspond à ces filtres.' : 'Aucune dépense pour l’instant.'}</p>` : `<div class="dep-l${DPS.vue === 'opps' ? ' large' : ''}">${DPS.vue === 'opps' ? O.map(carteO).join('') : L.map(d => depCarte(d, d.generale ? '' : nomO(opp.get(d.demandeId)))).join('')}</div>`}`;
     depBrancher(box, D, depRecharge);
   }
   /* 📥 factures arrivées par e-mail dont l'opportunité n'est pas certaine (Jean-Luc, 2026-12-23) : une bulle par facture */
@@ -7271,14 +7275,15 @@ function nomPropre(v) {
         ${x.reserves.length ? `<p class="sm dep-sans">⚠ ${esc(x.reserves.join(' ; '))}</p>` : ''}
         <p class="sm"><b>${x.candidates.length ? 'Pour quelle opportunité ?' : 'Aucune opportunité reconnue.'}</b></p>
         <div class="dep-cand">${x.candidates.map(c => `<button type="button" data-recopp="${esc(c.id)}"><b>${esc(O[c.id])}</b><small>${esc(c.raisons.join(', '))}</small></button>`).join('')}</div>
-        <div class="dep-act"><button type="button" class="btn ghost sm" data-recautre>${x.candidates.length ? 'Une autre opportunité' : 'Choisir l’opportunité'}</button><button type="button" class="btn ghost sm" data-recnon>Aucune opportunité</button></div></article>`).join('')}</div></section>`;
+        <div class="dep-act"><button type="button" class="btn ghost sm" data-recautre>${x.candidates.length ? 'Une autre opportunité' : 'Choisir l’opportunité'}</button><button type="button" class="btn ghost sm" data-recgen>🛒 Facture générale</button><button type="button" class="lnk sm" data-recnon>Écarter</button></div></article>`).join('')}</div></section>`;
   }
   async function depRecClic(e) {
     const t = e.target.closest('button'), x = t && cache.depRec.recues.find(y => y.id === t.closest('[data-recid]')?.dataset.recid); if (!x) return;
     const ouvrir = (id, nom) => depForm({ demandeId: id, recue: x, nomOpp: esc(nom), D: { ...cache.dep, fournisseurs: [...new Set(cache.dep.depenses.map(d => d.fournisseur))] }, apres: depRecharge });
     if (t.dataset.recopp) return ouvrir(t.dataset.recopp, cache.depRec.opps[t.dataset.recopp]);
+    if ('recgen' in t.dataset) return depForm({ generale: true, recue: x, D: cache.dep, apres: depRecharge });
     if ('recautre' in t.dataset) return depChoisirOpp(ouvrir);
-    if (!await confirmer(`<h2>Pas liée à une opportunité ?</h2><p>La facture <b>${esc(x.lu.fournisseur || x.nom)}</b> quitte cette liste (achat général, emballages, abonnement…). Elle reste dans la boîte mail partagée.</p>`, 'Retirer de la liste')) return;
+    if (!await confirmer(`<h2>Écarter cette facture ?</h2><p>La facture <b>${esc(x.lu.fournisseur || x.nom)}</b> quitte cette liste sans être comptée dans les dépenses. Elle reste dans la boîte mail partagée.</p>`, 'Retirer de la liste')) return;
     try { await api(`${A}/actions/factures-recues/${encodeURIComponent(x.id)}/ignorer`, { method: 'POST' }); toast('Facture retirée de la liste.'); depRecharge(); } catch (err) { toast(err.message, true); }
   }
   async function depRecharge() { try { [cache.dep] = await Promise.all([api(A + '/actions/depenses'), depCompteur()]); depRecues(); depEcran(); } catch (err) { toast(err.message, true); } }
@@ -7289,6 +7294,13 @@ function nomPropre(v) {
     box.addEventListener('input', e => { if (!e.target.matches('[data-depq]')) return; DPS.q = e.target.value; const p = e.target.selectionStart; depEcran(); const i = $('[data-depq]'); i.focus(); i.setSelectionRange(p, p); });
     box.addEventListener('change', e => { if (e.target.matches('[data-dept]')) DPS.type = e.target.value; else if (e.target.matches('[data-depp]')) DPS.per = e.target.value; else return; depEcran(); });
     box.addEventListener('click', e => { const b = e.target.closest('[data-depe],[data-depv]'); if (!b) return; if (b.dataset.depv) DPS.vue = b.dataset.depv; else DPS.etat = b.dataset.depe; depEcran(); });
+    box.addEventListener('click', async e => {
+      const x = e.target.closest('[data-depgx]'), plus = e.target.closest('[data-depgp]'); if (!x && !plus) return;
+      const envoyer = async body => { try { cache.dep.generaux = (await api(A + '/actions/depenses/generaux', { method: 'POST', body })).generaux; depEcran(); return true; } catch (err) { toast(err.message, true); return false; } };
+      if (x) return envoyer({ nom: x.dataset.depgx, retirer: true });
+      const md = depFenetre('🛒 Fournisseur d’achats généraux', '<label>Nom du fournisseur<input name="nom" maxlength="80" autocomplete="off" placeholder="ex. Promocash"></label><p class="muted sm">Ses prochaines factures reçues par e-mail iront directement dans les factures générales.</p><div class="row"><button class="btn">Ajouter</button><button type="button" class="btn ghost" data-close>Annuler</button></div>'), f = md.querySelector('form');
+      f.nom.focus(); f.addEventListener('submit', async ev => { ev.preventDefault(); if (await envoyer({ nom: f.nom.value })) md.remove(); });
+    });
     $('[data-depnew]').addEventListener('click', () => depChoisirOpp());
   };
   /* depuis l'écran Dépenses : d'abord choisir l'opportunité */
@@ -7296,11 +7308,12 @@ function nomPropre(v) {
     let L; try { L = (await api(A + '/demandes')).filter(d => d.type !== 'contact' && !d.supprime); } catch (err) { return toast(err.message, true); }
     const rang = d => d.statut === 'refuse' ? 2 : ['accord', 'reserve', 'termine'].includes(d.statut) ? 0 : 1; /* commandes d'abord */
     L.sort((a, b) => rang(a) - rang(b) || String(b.evenement?.date || '').localeCompare(String(a.evenement?.date || '')));
-    const md = depFenetre('💸 Pour quelle opportunité ?', '<input type="search" name="q" autocomplete="off" placeholder="🔍 Nom du client, société, référence…" aria-label="Rechercher une opportunité"><div class="dep-ops" data-depops></div>');
+    const md = depFenetre('💸 Pour quelle opportunité ?', (!choisi && cache.dep?.peutGenerales ? '<button type="button" class="btn ghost dep-gb" data-depgen>🛒 Facture générale (Metro, Transgourmet, emballages…)</button>' : '') + '<input type="search" name="q" autocomplete="off" placeholder="🔍 Nom du client, société, référence…" aria-label="Rechercher une opportunité"><div class="dep-ops" data-depops></div>');
     const f = md.querySelector('form'), z = md.querySelector('[data-depops]');
     const dessin = () => { const m = rechNorm(f.q.value).split(/\s+/).filter(Boolean), R = L.filter(d => { const t = rechNorm([d.contact?.nom, d.contact?.societe, d.ref, d.evenement?.type, d.evenement?.ville].join(' ')); return m.every(y => t.includes(y)); }).slice(0, 30);
       z.innerHTML = R.map(d => `<a href="#/demandes/${esc(d.id)}?depenses=1&ajouter=1" data-close data-opid="${esc(d.id)}"><b>${esc(d.contact?.nom || 'Client')}</b><span>${[esc(d.contact?.societe || ''), esc(d.evenement?.type || ''), d.evenement?.date ? dateFr(d.evenement.date) : '', esc(d.ref || '')].filter(Boolean).join(' · ')}</span><em>${esc(STATUTS[d.statut] || '')}</em></a>`).join('') || '<p class="muted">Aucune opportunité trouvée.</p>'; };
     dessin(); f.q.addEventListener('input', dessin); f.addEventListener('submit', e => e.preventDefault()); f.q.focus();
+    md.querySelector('[data-depgen]')?.addEventListener('click', () => { md.remove(); depForm({ generale: true, D: cache.dep, apres: depRecharge }); });
     if (choisi) z.addEventListener('click', e => { const a = e.target.closest('[data-opid]'); if (a) { e.preventDefault(); choisi(a.dataset.opid, a.querySelector('b').textContent); } });
   }
 
