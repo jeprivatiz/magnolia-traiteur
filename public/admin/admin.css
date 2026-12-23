@@ -7095,6 +7095,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ea-v .chip { font: inherit; font-size: 14px; font-weight: 600; background: var(--carte); color: var(--encre, #1d2b24); border: 1px solid var(--ligne); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
 .ea-v .chip.on { background: #1f3a30; border-color: #1f3a30; color: #fff; }
 .ea-n { color: var(--rouge); }
+.ea-imp { margin-left: auto; cursor: pointer; }
 .ea-lot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .ea-lot[hidden] { display: none; }
 .ea-t { background: var(--doux); border-radius: 14px; padding: 4px 12px 12px; }

@@ -145,7 +145,7 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     await cl('c7'); await dv('v7', 'c7', jour(now + 14 * J)); await cl('c8'); await dv('v8', 'c8', jour(now + 20 * J));
     const id7 = `c7_${jour(now + 14 * J)}`, ligne = async i => (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === i);
     assert.equal((await ligne(id7)).statut, 'prevu');
-    assert.ok(!(await ligne(`c8_${jour(now + 20 * J)}`)), 'au-delà de 15 jours');
+    assert.equal((await ligne(id7)).loin, false); assert.equal((await ligne(`c8_${jour(now + 20 * J)}`)).loin, true, 'au-delà de 15 jours : « Plus tard »');
     const devisAvant = JSON.stringify(await store.get('devis/v7'));
     assert.equal((await lot('retirer', [id7])).j.n, 1);
     assert.equal((await ligne(id7)).statut, 'stop'); assert.ok(!(await ligne(id7)).archive, 'reste visible');
@@ -154,6 +154,26 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     await lot('desarchiver', [id7]);
     assert.equal((await ligne(id7)).statut, 'prevu');
     assert.equal((await lot('retirer', [id('c2')])).j.n, 0, 'une demande déjà partie ne se retire pas');
+    /* prestations encore dans Teamleader : export déposé, même tableau, jamais en double (noms et adresses inventés) */
+    const T0 = ['Date acceptée', 'Client', 'Titre', 'Client: Rue', 'Client: Mobile', 'Client: E-mail', 'Phase', 'Contact', 'Adresse e-mail de contact', 'N°', 'Montant HT', '1  Lieu MAGNOLIA FOR EVENT', '3 Evènement', '5 Date', '99 OPTIONS'];
+    const dans = n => jour(now + n * J), LTL = (num, client, date, o = {}) => ['2026-01-01', client, o.titre || 'TRAITEUR', o.rue || '', '0611223344', o.mail ?? num + '@tl.test', o.phase || 'Accepté', o.contact || '', o.mailContact || '', num, 100, o.lieu || '(*) LIEU DU CLIENT', 'BAPTEME', date, o.options || 'Buffet chinois -'];
+    const fichier = [T0, LTL('1', 'Zoé MARTIN', dans(3)), LTL('2', 'ACME SAS', dans(30), { rue: 'rue X', contact: 'Léa PETIT', mailContact: 'lea@acme.test', lieu: 'Péniche Test -', options: 'REGISSEUR' }), LTL('3', 'Tom BRUN', dans(5), { mail: '' }), LTL('4', 'Ana ROUX', dans(-2)),
+      LTL('5', 'Max NOIR', dans(9), { lieu: '(...) REPORTÉ / EN ATTENTE' }), LTL('6', 'Eva BLANC', dans(9), { titre: 'DEGUSTATION 4 PERS' }), LTL('7', 'Luc GRIS', dans(9), { phase: 'Refusé' }), LTL('8', 'Claire DUPONT', dans(14), { mail: 'C7@client.test' })];
+    const csv = fichier.map(l => l.map(v => `"${v}"`).join(';')).join('\n');
+    const deposer = async txt => { const fd = new FormData(); fd.append('fichier', new Blob([txt]), 'export.csv'); const r = await fetch(base + '/api/admin/actions/envoi-avis/teamleader', { method: 'POST', headers: { 'x-mg': '1', cookie }, body: fd }); return { status: r.status, j: await r.json() }; };
+    const nbMails = mails.length, i1 = await deposer(csv);
+    assert.equal(i1.j.ajoutees, 3); assert.deepEqual(i1.j.ecartes.map(x => x.nom), ['Tom BRUN', 'Ana ROUX', 'Max NOIR', 'Eva BLANC', 'Luc GRIS']);
+    assert.equal((await deposer(csv)).j.majs, 3, 'même fichier : rien en double');
+    assert.equal(mails.length, nbMails, 'l’import n’envoie rien');
+    assert.equal((await ligne('tl-1')).statut, 'prevu'); assert.equal((await ligne('tl-2')).loin, true); assert.equal((await ligne('tl-2')).nom, 'Léa PETIT');
+    assert.ok(!(await ligne('tl-8')) && (await ligne(id7)), 'déjà signé ici, même client et même date : une seule ligne');
+    await lot('retirer', ['tl-1']); assert.ok(!(await AV.tour(now + 4 * J, { forcer: true })).liste.includes('tl-1'));
+    await lot('desarchiver', ['tl-1']); assert.ok((await AV.tour(now + 4 * J, { forcer: true })).liste.includes('tl-1'));
+    const mt = mails.find(m => m.to === '1@tl.test');
+    assert.match(mt.subject, /^Zoé, comment/); assert.match(mt.html, /MAG-[A-Z0-9]{4}/); assert.match(mt.html, /Ne plus recevoir nos e-mails/);
+    assert.ok((await AV.tour(now + 31 * J, { forcer: true })).liste.includes('tl-2'));
+    assert.match(mails.find(m => m.to === 'lea@acme.test').html, /Péniche Test/);
+    assert.equal((await deposer('a;b\n1;2')).status, 400);
     await lot('effacer', [id('c1')]);
     assert.ok(!(await call('/api/admin/actions/envoi-avis')).j.lignes.some(x => x.id === id('c1')));
     assert.equal((await AV.tour(now, { forcer: true })).envoyes, 0);

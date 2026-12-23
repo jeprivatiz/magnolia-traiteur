@@ -14,6 +14,9 @@
  *  - le même e-mail offre un bon de 10 % pour la prochaine commande (server/bons-achat.js), à TOUS les clients :
  *    il ne dépend jamais de l'avis, un avis récompensé serait trompeur.
  *
+ * Prestations encore gérées dans Teamleader : importées d'un export Excel (server/avis-teamleader.js), collection `avisTl/<numéro>`,
+ * même tableau, même e-mail ; un devis signé ici pour le même client et la même date ne donne qu'une seule demande.
+ *
  * Données : `demandesAvis/<client>_<date>` (une ligne du tableau ; gardée même « effacée » pour ne jamais redemander),
  * `_avistoken/<sha(token)>` (lien personnel du client), `demandesAvisReglages/reglages` { actif, depuis }.
  */
@@ -24,9 +27,14 @@ const { creneauOk } = require('./relances-devis-auto');
 const { plusJours, jourParis } = require('./archive-dates');
 const { dateLongue } = require('./bons-achat');
 
-const COLL = 'demandesAvis', REGL = 'demandesAvisReglages/reglages', TOK = '_avistoken/';
+const multer = require('multer');
+const { lireTableau } = require('./tableur');
+const TL = require('./avis-teamleader');
+
+const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', TOK = '_avistoken/';
 const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
 const BON = { pct: 10, dureeMois: 12 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 1 an, une fois */
+const mailNet = e => String(e || '').trim().toLowerCase();
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const jourLong = d => (estJour(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(' 1 ', ' 1er ') : '');
@@ -165,7 +173,52 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   async function calculer() {
     const c = await cat.get();
     const [devis, demandes, factures, bons] = await Promise.all(['devis', 'demandes', 'factures', 'prepas'].map(lister));
-    return prestations({ devis, demandes, factures, bons: bons.map(b => ({ ...b })), bySlug: c.bySlug });
+    const L = prestations({ devis, demandes, factures, bons: bons.map(b => ({ ...b })), bySlug: c.bySlug });
+    const tl = await lister(COLL_TL);
+    if (!tl.length) return L;
+    /* même client et même date dans Teamleader et ici : une seule ligne, celle du devis signé (sauf si celle de Teamleader a déjà servi) */
+    const parQui = new Map();
+    for (const x of L) {
+      const cl = x.clientId ? await store.get('clients/' + x.clientId) : null;
+      for (const q of [x.clientId, mailNet(cl?.email)]) if (q) parQui.set(q + '|' + x.date, x);
+    }
+    const retires = new Set(), out = [];
+    for (const t of tl) {
+      const id = 'tl-' + t.id, jumeau = parQui.get(t.clientId + '|' + t.date) || parQui.get(mailNet(t.email) + '|' + t.date);
+      if (jumeau) { if (await store.get(COLL + '/' + id)) retires.add(jumeau.id); else continue; }
+      out.push({ id, tl: t.id, date: t.date, clientId: t.clientId || '', nom: t.nom, societe: t.societe || '', evenement: t.evenement, genre: t.genre, lieu: t.lieu || '', devisIds: [], numeros: [] });
+    }
+    return [...L.filter(x => !retires.has(x.id)), ...out];
+  }
+  /* fiche du client d'une ligne ; pour Teamleader, le nom, l'e-mail et le téléphone du fichier passent avant ceux de la fiche */
+  async function clientDe(x) {
+    const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, t = x.tl ? await store.get(COLL_TL + '/' + x.tl) : null;
+    return t ? { ...cl, nom: t.nom, nomFamille: '', prenomAvis: t.prenom, societe: t.societe, email: t.email, tel: t.tel || cl?.tel || '' } : cl;
+  }
+  /* import de l'export Teamleader : ajoute ou met à jour, ne double jamais, n'envoie rien */
+  async function importerTl(lignes, { now = Date.now(), par = '' } = {}) {
+    const lu = TL.lire(lignes, { auj: jourParis(now) });
+    if (!lu) return null;
+    const at = new Date(now).toISOString(), parMail = new Map();
+    for (const { id, data: c } of await store.list('clients')) { const e = mailNet(c?.email); if (e && !parMail.has(e)) parMail.set(e, id); }
+    let ajoutees = 0, majs = 0, fiches = 0;
+    for (const p of lu.prestations) {
+      const avant = await store.get(COLL_TL + '/' + p.numero);
+      let clientId = (avant?.clientId && (await store.get('clients/' + avant.clientId)) ? avant.clientId : '') || parMail.get(p.email) || '';
+      if (!clientId) { /* client inconnu ici : une fiche, pour que le lien « Ne plus recevoir nos e-mails » marche */
+        clientId = 'c_' + rid(8);
+        await store.set('clients/' + clientId, { id: clientId, nom: p.nom, societe: p.societe, email: p.email, tel: p.tel, telE164: p.telE164, notes: '', creeLe: at, derniereActivite: at, source: 'import CRM', canal: 'Import', statutContact: 'client existant',
+          consentement: { email: true, sms: true, base: 'client existant (a commandé à Magnolia)', le: at, source: 'prestations Teamleader, envoi des avis', par } });
+        if (!(await store.get('_clientemail/' + sha(p.email)))) await store.set('_clientemail/' + sha(p.email), { id: clientId });
+        parMail.set(p.email, clientId); fiches++;
+      }
+      await store.set(COLL_TL + '/' + p.numero, { ...p, id: p.numero, clientId, creeLe: avant?.creeLe || at, majLe: at, par });
+      /* demande retirée à la main : elle le reste, à la nouvelle date */
+      const d = await store.get(COLL + '/tl-' + p.numero);
+      if (d && !d.envoyeLe && d.date !== p.date) await store.set(COLL + '/tl-' + p.numero, { ...d, date: p.date });
+      if (avant) majs++; else ajoutees++;
+    }
+    return { lues: lu.prestations.length + lu.ecartes.length, ajoutees, majs, fiches, ecartes: lu.ecartes };
   }
   const maj = async (id, f) => { const d = await store.get(COLL + '/' + id); if (!d) return null; const n = { ...d, ...f(d) }; await store.set(COLL + '/' + id, n); return n; };
 
@@ -174,7 +227,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     const c = await cat.get(), R = c.reglages || {}, at = new Date(now).toISOString();
     const avant = await store.get(COLL + '/' + x.id);
     const token = avant?.token || rid(24);
-    const nom = nomPropre(cl.nom || x.nom || ''), prenom = prenomDe(nom);
+    const nom = x.tl ? cl.nom : nomPropre(cl.nom || x.nom || ''), prenom = x.tl ? cl.prenomAvis || '' : prenomDe(nom);
     let bon = avant?.bon || null; /* nouvel essai après un échec : même bon */
     if (!bon) {
       const b = await creerBon({ beneficiaire: { prenom, nomFamille: cl.nomFamille || nom.slice(prenom.length).trim(), email: cl.email, tel: cl.tel, societe: cl.societe }, mode: 'pct', pct: BON.pct, dureeMois: BON.dureeMois, fin: finBon(now),
@@ -187,7 +240,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     await store.set(TOK + sha(token), { id: x.id });
     const desinscription = x.clientId ? await lienDesinscription(x.clientId) : '';
     const m = email(x, { prenom, bon, lien: `${SITE}/votre-avis/${token}`, desinscription, R, siteUrl: SITE });
-    const dv = await store.get('devis/' + x.devisIds[0]);
+    const dv = x.devisIds[0] ? await store.get('devis/' + x.devisIds[0]) : null;
     const r = await brevo.sendEmail({ to: cl.email, name: base.nom, demandeId: dv?.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text, tags: ['demande-avis'],
       ...(desinscription ? { headers: { 'List-Unsubscribe': `<${desinscription}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }).catch(e => ({ error: e.message }));
     const erreur = r?.error || r?.skipped || '';
@@ -210,7 +263,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
         if (!aEnvoyer(x, { depuis: conf.depuis, auj })) continue;
         const d = await store.get(COLL + '/' + x.id);
         if (d && !(d.statut === 'echec' && !d.archive && !d.efface && (d.essais || 0) < ESSAIS_MAX)) continue;
-        const cl = x.clientId ? await store.get('clients/' + x.clientId) : null;
+        const cl = await clientDe(x);
         if (blocage(cl)) continue; /* visible dans le tableau avec la raison ; part dès que l'e-mail est ajouté */
         if (await envoyer(x, cl, now)) out.push(x.id);
       }
@@ -266,18 +319,18 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     const voit = x => !vis || (x.devisIds || []).some(i => vis.devis.has(i));
     for (const d of docs) {
       if (d.efface || !voit(d)) continue;
-      const cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
+      const cl = await clientDe(d);
       const { token, ...x } = d; // eslint-disable-line no-unused-vars
       if (x.statut === 'rappeler') x.coordonnees = COORD_RE.test(x.texte || ''); /* jamais publié tout seul : à corriger d'abord */
       /* retirée à l'avance : visible (et récupérable) jusqu'au jour de l'événement, puis rangée dans les archives */
       if (x.statut === 'stop' && !x.archive && x.date < auj) x.archive = x.retire || { at: x.createdAt, par: '' };
-      lignes.push({ ...x, avenir: x.date >= auj, nom: nomPropre(cl?.nom || d.nom || ''), tel: cl?.tel || '', prestation: (GENRES[d.genre] || {}).nom || '' });
+      lignes.push({ ...x, avenir: x.date >= auj, loin: x.date > plusJours(auj, AVENIR_J), nom: d.tl ? d.nom : nomPropre(cl?.nom || d.nom || ''), tel: cl?.tel || '', prestation: (GENRES[d.genre] || {}).nom || '' });
     }
-    /* prestations des prochains jours, et celles qui attendent leur créneau ou un e-mail */
+    /* prestations à venir (`loin` : au-delà de 15 jours), et celles qui attendent leur créneau ou un e-mail */
     for (const x of L) {
-      if (connus.has(x.id) || !voit(x) || x.date < conf.depuis || x.date > plusJours(auj, AVENIR_J) || x.date < plusJours(auj, -RETARD_MAX_J)) continue;
-      const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, prevu = jourEnvoi(x.date, feries);
-      lignes.push({ ...x, nom: nomPropre(cl?.nom || x.nom || ''), tel: cl?.tel || '', prestation: GENRES[x.genre].nom, avenir: x.date >= auj, statut: 'prevu', prevuLe: prevu < auj ? auj : prevu, raison: blocage(cl) });
+      if (connus.has(x.id) || !voit(x) || x.date < conf.depuis || x.date < plusJours(auj, -RETARD_MAX_J)) continue;
+      const cl = await clientDe(x), prevu = jourEnvoi(x.date, feries);
+      lignes.push({ ...x, loin: x.date > plusJours(auj, AVENIR_J), nom: x.tl ? x.nom : nomPropre(cl?.nom || x.nom || ''), tel: cl?.tel || '', prestation: GENRES[x.genre].nom, avenir: x.date >= auj, statut: 'prevu', prevuLe: prevu < auj ? auj : prevu, raison: blocage(cl) });
     }
     /* à venir d'abord, la plus proche en tête ; puis les terminées, la plus récente en tête */
     lignes.sort((a, b) => b.avenir - a.avenir || (a.avenir ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) || a.nom.localeCompare(b.nom, 'fr'));
@@ -308,6 +361,17 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     }));
 
     A.get('/actions/envoi-avis', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json(await tableau({ vis: await visibles(req) })); }));
+    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+    A.post('/actions/envoi-avis/teamleader', sameSite, peut('site'), upload.single('fichier'), wrap(async (req, res) => {
+      if (!req.file) return res.status(400).json({ error: 'Aucun fichier reçu.' });
+      if (await visibles(req)) return res.status(403).json({ error: 'Cet import est réservé aux comptes qui voient toutes les opportunités.' });
+      let lignes;
+      try { lignes = lireTableau(req.file.buffer, req.file.originalname); } catch (e) { return res.status(400).json({ error: e.message }); }
+      const r = await importerTl(lignes, { par: req.ctx.name || '' });
+      if (!r) return res.status(400).json({ error: 'Ce fichier n’est pas un export des opportunités Teamleader : il faut les colonnes « Client », « N° », « Date » (de l’événement) et « Client: E-mail ».' });
+      audit(req.ctx, 'prestations Teamleader ajoutées aux envois d’avis', COLL_TL, `${r.ajoutees} ajoutée(s), ${r.majs} mise(s) à jour, ${r.ecartes.length} écartée(s)`);
+      res.json({ ok: true, ...r });
+    }));
     A.get('/actions/envoi-avis/apercu/:genre', peut('site'), wrap(async (req, res) => {
       const genre = Object.hasOwn(GENRES, req.params.genre) ? req.params.genre : 'complet', R = (await cat.get()).reglages;
       const m = email({ genre, date: jourParis(Date.now() - 864e5), lieu: '' }, { prenom: 'Marie', lien: SITE + '/temoignages', bon: { pct: BON.pct, code: 'MAG-XXXX-XXXX', fin: finBon(Date.now()), lien: SITE + '/boutique' }, desinscription: SITE + '/desinscription', R, siteUrl: SITE });
@@ -334,7 +398,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
           if (d.statut === 'stop') await store.delete(COLL + '/' + id); /* jamais envoyée : elle reprend sa place dans les envois à venir */
           else await store.set(COLL + '/' + id, { ...d, archive: null });
         } else {
-          const { tel, prestation, prevuLe, raison, avenir, ...neuve } = x; // eslint-disable-line no-unused-vars
+          const { tel, prestation, prevuLe, raison, avenir, loin, ...neuve } = x; // eslint-disable-line no-unused-vars
           const base = d || { ...neuve, statut: 'stop', createdAt: at };
           /* effacée : seul le strict nécessaire reste, pour ne jamais redemander un avis pour cette prestation */
           await store.set(COLL + '/' + id, action === 'retirer' ? { ...base, retire: { at, par } } : action === 'archiver' ? { ...base, archive: { at, par } } : { id, date: base.date, devisIds: base.devisIds, statut: base.statut, efface: { at, par } });
@@ -360,7 +424,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       res.json({ ok: true, publie });
     }));
   }
-  return { tour, routes, tableau, classer, reglages };
+  return { tour, routes, tableau, classer, reglages, importerTl };
 }
 
 module.exports = { creerEnvoiAvis, prestations, genreDe, email, sembleSouci, nomPublic, jourEnvoi, blocage, GENRES, NOTES, COLL, REGL };
