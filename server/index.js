@@ -1713,6 +1713,31 @@ async function createApp(opts = {}) {
     for (const t of String(R.alertes?.sms || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean)) await brevo.sendSms({ to: t, content: sms || sujet, lien: false });
   }
 
+  /* SMS « Une commande a été validée » (Jean-Luc, 2026-12-23) : dès qu'un client accepte (devis signé en ligne, payé par carte sans
+     signature, commande de plateaux repas). Numéros : Équipe & activité › Alertes (réglage commandeSms ; vide = aucun SMS).
+     saufTels = numéros qui viennent déjà de recevoir un SMS pour cette commande. */
+  const COMMANDE_SMS = '06 58 22 69 69';
+  const cleTelSms = t => String(t || '').replace(/\D/g, '').slice(-9);
+  async function smsCommandeValidee(devisId, { quoi = 'a accepté le devis', saufTels = [] } = {}) {
+    const R = (await cat.get()).reglages, d = await store.get('devis/' + devisId);
+    if (!d) return;
+    const cl = (d.clientId && await store.get('clients/' + d.clientId)) || {}, e = d.evenement || {};
+    const qui = [cl.nom || d.signature?.nom || 'Un client', cl.societe && `(${cl.societe})`].filter(Boolean).join(' ');
+    const quand = [+e.invites > 0 && `${e.invites} pers.`, e.date && `le ${dateFr(e.date)}`].filter(Boolean).join(' ');
+    const content = `Magnolia : une commande a été validée ! ${qui} ${quoi} ${d.numero} : ${euros(totaux(d).ttcCents)} TTC${quand ? ', ' + quand : ''}.${cl.tel ? ` Tél. client : ${cl.tel}.` : ''} ${SITE}/admin#/devis/${d.id}`.replace(/\s+/g, ' ');
+    const vus = new Set(saufTels.map(cleTelSms));
+    for (const t of String(R.commandeSms ?? COMMANDE_SMS).split(/[,;]+/).map(x => x.trim()).filter(Boolean)) {
+      if (vus.has(cleTelSms(t))) continue;
+      vus.add(cleTelSms(t));
+      await brevo.sendSms({ to: t, lien: false, equipe: true, demandeId: d.demandeId, content }).catch(er => log.error?.('[sms commande validée]', er));
+    }
+  }
+  /* commande de plateaux repas : l'alerte détaillée d'abord ; ceux qui l'ont reçue par SMS n'en ont pas un second */
+  async function alerterCommande(devisId, o = {}) {
+    const envois = await alerterPlateaux(devisId).catch(e => { log.error?.('[plateaux repas]', e); return null; });
+    await smsCommandeValidee(devisId, { ...o, saufTels: [...(o.saufTels || []), ...(envois || []).filter(x => x.canal === 'sms' && x.ok).map(x => x.a)] }).catch(e => log.error?.('[sms commande validée]', e));
+  }
+
   /* nouvelle demande de devis : les règles « Qui prévenir selon la demande » (server/routage-alertes.js) choisissent qui reçoit l'alerte et par quel canal */
   /* ---------- Gestion des alertes (Jean-Luc, 2026-12-04) : server/gestion-alertes.js ---------- */
   const gaConf = async () => GA.confNette(await store.get('alertesauto/config'));
@@ -2264,9 +2289,10 @@ async function createApp(opts = {}) {
         html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p><p>Merci pour votre confiance ! Votre devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) est bien signé.</p><p>Pour réserver définitivement votre date, il reste à régler ${ac.total ? `la totalité (${euros(ac.cents)})` : `l’acompte de ${ac.pct} % (${euros(ac.cents)})`} : <a href=\"${SITE}/devis/${d.token}\">voir le devis et payer</a>.</p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
         text: `Votre devis ${d.numero} est signé. Paiement : ${SITE}/devis/${d.token}` }).catch(e => log.error?.(e));
     }
-    if (accepte) alerterPlateaux(d.id).catch(e => log.error?.('[plateaux repas]', e)); /* commande de plateaux repas : prévenir la cuisine (CRM › Plateaux repas) */
+    /* plateaux repas : prévenir la cuisine (CRM › Plateaux repas) ; puis SMS « une commande a été validée », sauf aux numéros de l'alerte « Devis signé » ci-dessous */
+    if (accepte) alerterCommande(d.id, { saufTels: String((await cat.get()).reglages.alertes?.sms || '').split(/[,;]+/) });
     const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${accepte ? CFa.formules(next, cDv.bySlug).map(f => `<p><b>Choix du client · ${esc(f.designation.replace(/\*\*/g, ''))}</b><br>${esc(CFa.texte(f))}</p>`).join('') : ''}${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${accepte ? CFa.formules(next, cDv.bySlug).map(f => `<p><b>Choix du client · ${esc(f.designation.replace(/\*\*/g, ''))}</b><br>${esc(CFa.texte(f))}</p>`).join('') : ''}${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : ${accepte ? 'une commande a été validée, ' : ''}devis ${d.numero} ${accepte ? `signé par ${nom} (${euros(t.ttcCents)} TTC)` : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* destinataire d'une alerte sur un devis : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon null (→ alertes de l'équipe) */
@@ -2435,7 +2461,7 @@ async function createApp(opts = {}) {
     let numero = '', page = '';
     if (type === 'devis') {
       let d = await store.get('devis/' + id); if (!d) return null;
-      if (d.statut !== 'accepte') { d = { ...d, statut: 'accepte', accordManuel: { at: now, par: STRIPE_CTX.name, comment: 'Payé par carte en ligne' } }; await store.set('devis/' + d.id, d); }
+      if (d.statut !== 'accepte') { d = { ...d, statut: 'accepte', accordManuel: { at: now, par: STRIPE_CTX.name, comment: 'Payé par carte en ligne' } }; await store.set('devis/' + d.id, d); alerterCommande(d.id, { quoi: 'a payé par carte le devis' }); }
       const r = await reglementSurDevis(d, { montantCents: cents, moyen: 'Carte bancaire', note }, STRIPE_CTX, { statut: !d.commandeDirecte });
       if (d.commandeDirecte && !r.resteCents) { const d2 = await store.get('devis/' + d.id); await store.set('devis/' + d.id, { ...d2, commandeDirecte: { ...d2.commandeDirecte, payeLe: now } }); }
       numero = d.numero; page = '/devis/' + d.token;
@@ -3085,7 +3111,7 @@ ${texteAppel}`;
   }));
   A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
-  const GARDE_SITE = { barbara: 'entreprise', vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
+  const GARDE_SITE = { barbara: 'entreprise', vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', commandeSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   A.put('/site', sameSite, json, wrap(async (req, res) => {
     const before = (await store.get('site/reglages')) || {};
@@ -4559,7 +4585,7 @@ ${texteAppel}`;
     await store.set('demandes/' + demande.id, { ...dd, statut: 'commande', devisAuto: { essaye: now, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [], commande: true } });
     audit(SITE_CTX, 'commande de plateaux repas en ligne', 'devis/' + id, d.numero);
     await SPL.decompter(store, id, cat).catch(e => log.error?.('[stock plateaux]', e)); /* stock des plateaux : retiré tout de suite */
-    alerterPlateaux(id).catch(e => log.error?.('[plateaux repas]', e)); /* la cuisine (CRM › Plateaux repas › Qui prévenir) */
+    alerterCommande(id, { quoi: 'a commandé des plateaux repas, commande' }); /* la cuisine (CRM › Plateaux repas › Qui prévenir) + SMS « commande validée » */
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${esc(qteUnite(l.qte, l.unite))} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
@@ -6433,7 +6459,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
-      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
+      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
