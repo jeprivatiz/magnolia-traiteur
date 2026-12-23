@@ -2608,7 +2608,9 @@ function temoignages(c, { retour = '' } = {}) {
   const bande = bandeLogos(c);
   const PAR = 24;
   const carte = (a, i) => `<figure class="quote" id="avis-${esc(a.id)}"${i >= PAR ? ' hidden' : ''} data-avis-item><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(a.titre)}</h3>` : ''}<blockquote>« ${esc(a.texte)} »</blockquote>${a.photo ? `<img class="quote-ph" src="${esc(a.photo)}" alt="" loading="lazy" decoding="async">` : ''}<figcaption>${[String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'), a.lieu, a.evenement, a.date].filter(Boolean).map(esc).join(' · ')}</figcaption></figure>`;
-  const html = `<div class="masonry" data-avis-liste>${avis.map(carte).join('')}</div>${avis.length > PAR ? `<p class="center"><button class="btn btn-line" type="button" data-avis-plus="${PAR}">Voir plus d’avis <small>(${avis.length - PAR})</small></button></p>` : ''}`;
+  /* un seul geste pour plier ou déplier la liste (Jean-Luc 2026-12-23) : bouton en haut, et le même sous les avis pour ne pas remonter */
+  const plier = (bas = false) => avis.length ? `<button class="btn btn-line avis-plier" type="button" data-avis-plier${bas ? '="bas"' : ''} aria-expanded="true" aria-controls="avis-pli"><span>Replier les avis</span> <i aria-hidden="true">▴</i></button>` : '';
+  const html = `<div id="avis-pli"><div class="masonry" data-avis-liste>${avis.map(carte).join('')}</div>${avis.length > PAR ? `<p class="center"><button class="btn btn-line" type="button" data-avis-plus="${PAR}">Voir plus d’avis <small>(${avis.length - PAR})</small></button></p>` : ''}<p class="center">${plier(true)}</p></div>`;
   const form = `<section class="avis-form" id="laisser-un-avis"><h2>Vous avez fêté un moment avec nous ?</h2><p>Racontez-le en quelques mots : votre avis sera publié après relecture par l’équipe.</p>
   <form class="card-form" data-avis novalidate><div class="f2"><label>Prénom et ville<input name="auteur" required maxlength="80" placeholder="Claire, Massy"></label><label>Votre événement<select name="evenement">${(c.reglages.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label></div>
   <div class="f2"><label>Votre note<select name="note"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Très bien</option><option value="3">★★★ Bien</option><option value="2">★★ Moyen</option><option value="1">★ Décevant</option></select></label><label>E-mail (jamais publié)<input type="email" name="email" required autocomplete="email"></label></div>
@@ -2619,7 +2621,7 @@ function temoignages(c, { retour = '' } = {}) {
      sources data/credits-videos-avis.md. Ne reprend pas la vidéo du bandeau du haut (temoignages-table.mp4). */
   const FA = '/site/v/avis/fond-avis';
   const fond = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FA}.jpg"><source src="${FA}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FA}.mp4?v=1" type="video/mp4"></video></div>`;
-  const body = `${barreRetour}${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${html}${form}</section>`;
+  const body = `${barreRetour}${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><div class="avis-tete"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${plier()}</div>${html}${form}</section>`;
   return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo, bodyClass: 'p-avis page-mer' + (ret ? ' avis-depuis-devis' : '') });
 }
 
