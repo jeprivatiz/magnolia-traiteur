@@ -21,6 +21,10 @@ test('examiner : quand la relance part, et quand elle ne part pas', () => {
   const r1 = { at: iso(NOW - 50 * H), modele: 'Relance 1', auto: true, par: 'IA' };
   assert.equal(RDA.examiner(base({ relances: [r1] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).modele, 'relance-j7');
   assert.match(RDA.examiner(base({ relances: [{ ...r1, at: iso(NOW - 30 * H) }] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).raison, /48 h/, 'Relance 2 : 48 h après la Relance 1');
+  /* Relance 3 : 72 h après la Relance 2 (Jean-Luc, 2026-12-23) */
+  const r2a = { at: iso(NOW - 4 * J), modele: 'Relance 1', auto: true, par: 'IA' };
+  assert.match(RDA.examiner(base({ relances: [r2a, { ...r2a, at: iso(NOW - 60 * H) }] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).raison, /72 h/);
+  assert.equal(RDA.examiner(base({ relances: [r2a, { ...r2a, at: iso(NOW - 73 * H) }] }), { dem: dem({ statut: 'relance' }), client: cl, now: NOW }).modele, 'relance-derniere');
   /* Relance 1 : 24 h après l'envoi (Jean-Luc, 2026-12-23) */
   const e25 = iso(NOW - 25 * H), e20 = iso(NOW - 20 * H);
   assert.equal(RDA.examiner(base({ createdAt: e25, updatedAt: e25, envoyeLe: e25, envois: [{ at: e25 }] }), { dem: dem(), client: cl, now: NOW }).modele, 'relance-j3');
@@ -144,7 +148,7 @@ test('tour : Relance 3 avec dernière offre, « Refusé » seulement à la fin d
   const now = Date.now();
   const p = (await store.list('produits')).map(x => x.data).find(x => x && x.rubrique === 'cocktails-buffets' && x.slug);
   assert.ok(p, 'un produit traiteur du catalogue');
-  const rel = [1, 2].map(i => ({ at: iso(now - (6 - 2 * i) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
+  const rel = [1, 2].map(i => ({ at: iso(now - (i === 1 ? 6 : 3.5) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
   const d = { ...base(), token: 'tok9', createdAt: iso(now - 8 * J), updatedAt: iso(now - 3 * J), envoyeLe: iso(now - 8 * J), envois: [{ at: iso(now - 8 * J) }], relances: rel, evenement: { date: jour(now + 20 * J), type: 'Mariage' }, clientNom: 'Marie DUPONT',
     lignes: [{ designation: p.titre, produit: p.slug, puCents: 2000, coutCents: 600, qte: 50, tva: 10 }] };
   await store.set('clients/c1', { id: 'c1', ...cl });

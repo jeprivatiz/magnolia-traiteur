@@ -387,6 +387,14 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/relances48h', { at: new Date().toISOString() });
   }
+  /* Relance 3 à 72 h, texte « nous classons votre dossier » (Jean-Luc, 2026-12-23) : remplacé une fois ; l'ancien texte est
+     gardé dans le modèle (`avant2026_12_23`) au cas où il avait été retouché à la main */
+  if (!(await store.get('_migr/relance3classement'))) {
+    const neuf = require('./seed').MODELES_DEFAUT.find(x => x.id === 'relance-derniere');
+    const cur = await store.get('modeles/relance-derniere');
+    if (cur && neuf) await store.set('modeles/relance-derniere', { ...cur, nom: /^Relance 3 · dernière \(48 h/.test(cur.nom || '') ? neuf.nom : cur.nom, sujet: neuf.sujet, texte: neuf.texte, avant2026_12_23: { nom: cur.nom, sujet: cur.sujet, texte: cur.texte } });
+    await store.set('_migr/relance3classement', { at: new Date().toISOString(), avant: cur ? { sujet: cur.sujet, texte: cur.texte } : null });
+  }
   /* Relance 1 à 24 h (Jean-Luc, 2026-12-23) : nom du modèle mis à jour une fois, s'il n'a pas été changé */
   if (!(await store.get('_migr/relance1a24h'))) {
     const cur = await store.get('modeles/relance-j3');
