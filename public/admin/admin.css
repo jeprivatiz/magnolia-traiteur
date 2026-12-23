@@ -7095,6 +7095,9 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ea-v .chip { font: inherit; font-size: 14px; font-weight: 600; background: var(--carte); color: var(--encre, #1d2b24); border: 1px solid var(--ligne); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
 .ea-v .chip.on { background: #1f3a30; border-color: #1f3a30; color: #fff; }
 .ea-n { color: var(--rouge); }
+.ea-p { display: inline-block; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 14px; background: #e6e3da; color: #4d544e; }
+.ea-p.ok { background: #dcefe2; color: #1f6a3f; } .ea-p.ko { background: #f8dfda; color: #a33424; }
+.ea-o { white-space: nowrap; }
 .ea-imp { margin-left: auto; cursor: pointer; }
 .ea-lot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .ea-lot[hidden] { display: none; }
@@ -7121,7 +7124,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ea-t .ea-sep td, .ea-t .ea-sep td:first-child, .ea-t .ea-sep td:last-child { background: none; border: 0; width: auto; padding: 8px 4px 0; font-weight: 700; }
 .ea-q { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--or); background: var(--doux); }
 .ea-vide { background: var(--doux); border-radius: 14px; padding: 18px; margin: 0; color: var(--gris); }
-@container (max-width: 860px) {
+@container (max-width: 960px) {
   .ea-t { padding: 10px; }
   .ea-t table, .ea-t tbody { display: block; } .ea-t thead { display: none; }
   .ea-t tr { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 6px; background: var(--carte); border: 1px solid var(--ligne); border-left: 5px solid #9aa198; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
@@ -7131,6 +7134,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
   .ea-t td, .ea-t td:first-child, .ea-t td:last-child { display: block; border: 0; padding: 0; width: auto; background: none; }
   .ea-t .ea-c { grid-row: 1; } .ea-t .ea-cl { grid-column: 2; grid-row: 1; } .ea-t .ea-d { grid-column: 3; grid-row: 1; }
   .ea-t .ea-te, .ea-t .ea-ty, .ea-t .ea-r { grid-column: 2 / -1; }
+  .ea-t .ea-o { grid-column: 2 / -1; } .ea-t .ea-o::before { content: attr(data-l) ' : '; color: var(--gris); } .ea-t .ea-o small { display: inline; margin-left: 6px; }
   .ea-t .ea-r { margin-top: 6px; }
   .ea-lot { margin-left: 0; }
 }
