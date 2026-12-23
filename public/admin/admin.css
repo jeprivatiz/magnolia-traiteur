@@ -7138,3 +7138,20 @@ details.dm-pli[open]>summary{margin-bottom:10px}
   .ea-t .ea-r { margin-top: 6px; }
   .ea-lot { margin-left: 0; }
 }
+/* « Annuler » / « Clôturer » une opportunité (Jean-Luc, 2026-12-23) : petites cases en tête de la carte + fenêtre */
+.fo-cases{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.fo-case{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--bo-line);background:var(--bo-card);color:var(--bo-ink);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fo-case i{width:16px;height:16px;border:2px solid currentColor;border-radius:4px;flex:none}
+.fo-case.annuler{color:light-dark(#a3352b,#f0a59b)}
+.fo-case.cloturer{color:light-dark(#146c3a,#8fd3a8)}
+.fo-case:hover{border-color:currentColor}
+.fo-info{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;border-radius:10px;padding:9px 13px;margin:0 0 10px;font-size:13.5px}
+.fo-info.ko{background:light-dark(#fbefed,#2a1a18)}.fo-info.ko>b{color:light-dark(#a3352b,#f0a59b)}
+.fo-info.ok{background:light-dark(#e6f4ea,#16291d)}.fo-info.ok>b{color:light-dark(#146c3a,#8fd3a8)}
+.fo-compte{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+.fo-compte>div{flex:1 1 120px;border:1px solid var(--bo-line);border-radius:10px;padding:8px 12px}
+.fo-compte small{display:block;color:var(--bo-soft)}
+.fo-m label.fo-chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.fo-chk input{flex:none;margin-top:3px}
+.fo-m [hidden]{display:none!important}
+@media (max-width:760px){.fo-case{min-height:44px;padding:9px 14px;font-size:14px}}

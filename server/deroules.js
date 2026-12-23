@@ -846,6 +846,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     let n = 0;
     for (const e of await listeE()) {
       if (!rappelDu(e, auj)) continue;
+      if (e.devisId && (await store.get('devis/' + e.devisId))?.statut === 'refuse') continue; /* prestation annulée (2026-12-23) : aucun rappel au client */
       const envoi = await envoyer(e, null, { rappel: true });
       await store.set('deroulesEnvois/' + e.id, { ...e, rappelLe: new Date().toISOString(), envois: [...(e.envois || []), envoi].slice(-20) });
       await noterClient(e.clientId, '🔔 Rappel automatique : déroulé pas encore accepté', 'rappel automatique');

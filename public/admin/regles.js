@@ -139,7 +139,7 @@
   const filtrer = (fiches, etat, auj) => fiches.filter(f => tester(f, etat, auj));
 
   /* ---------- fiches à plat ---------- */
-  const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', discussion: 'En discussion', accord: 'Accord (attente d’acompte)', reserve: 'Réservé', refuse: 'Refusé', termine: 'Terminé' };
+  const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', discussion: 'En discussion', accord: 'Accord (attente d’acompte)', reserve: 'Réservé', refuse: 'Refusé', annule: 'Annulé', termine: 'Terminé' };
   const DSTAT = { brouillon: 'Brouillon', envoye: 'Envoyé', accepte: 'Signé', refuse: 'Refusé' };
   const depDe = cp => { const c = String(cp || '').replace(/\s/g, ''); return /^\d{5}$/.test(c) ? (/^9[78]/.test(c) ? c.slice(0, 3) : c.slice(0, 2)) : /^2[AB]\d{3}$/i.test(c) ? c.slice(0, 2).toUpperCase() : ''; };
   const sansGras = t => String(t || '').replace(/\*\*/g, '').trim();
@@ -165,7 +165,7 @@
       produits: prods, specialite: [...specs], personnel: L.some(l => l.personnel) || (d.lignes || []).some(l => l.personnel), nbLignes: prods.length,
       client: c.nom || m?.client?.nom || '', societe: c.societe || m?.client?.societe || '', typeClient: (c.societe || m?.client?.societe || d.entreprise) ? 'Entreprise' : 'Particulier',
       email: c.email || '', tel: c.tel || '', source: (x.canalDe ? x.canalDe(d) : d.canal) || '',
-      com: o.com || '', phase: STATUTS[d.statut] || d.statut || '', etatDevis: m ? DSTAT[m.statut] || m.statut : 'Pas de devis', motif: d.motifRefus || '',
+      com: o.com || '', phase: STATUTS[d.annulee ? 'annule' : d.statut] || d.statut || '', etatDevis: m ? DSTAT[m.statut] || m.statut : 'Pas de devis', motif: d.motifRefus || '',
       ref: [d.ref, ...(o.dv || []).map(v => v.numero)].filter(Boolean), nbDevis: (o.dv || []).length, nbRel: o.nRel || 0,
       ia: !!(d.devisAuto?.envoye || (m?.envois || []).some(z => z.ia)), rappel: (o.dv || []).some(v => (v.rappels || []).some(r => !r.traiteLe)), archive: !!d.archive, notes: d.notes || '', crm: 'Nouveau CRM',
       ttc, ht: t ? t.ht : ttc != null ? Math.round(ttc / 1.1) : null, marge: t?.mg?.connu ? t.mg.marge : null, margePct: t?.mg?.connu ? t.mg.pct : null, remise: t ? t.remise : null,
