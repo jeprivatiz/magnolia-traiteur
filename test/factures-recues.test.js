@@ -36,6 +36,12 @@ test('quelle opportunité : certaine seulement avec des faits', () => {
   assert.ok(FR.reserves(FR.nettoyer(facture({ ht: null, tva: null }))).length);
 });
 
+test('fournisseurs d’achats généraux', () => {
+  const { estGeneral, GENERAUX } = require('../server/depenses');
+  for (const n of ['SOLIA', 'Metro', 'METRO Cash & Carry France', 'Transgourmet Île-de-France']) assert.ok(estGeneral(n, GENERAUX), n);
+  for (const n of ['Loft Métro Bastille', 'Metropole Location', '', 'Paella Exemple']) assert.ok(!estGeneral(n, GENERAUX), n);
+});
+
 test('quelles pièces jointes sont lues', () => {
   const m = (nom, plus) => ({ sens: 'entrant', de: { email: 'x@y.fr' }, sujet: 'Bonjour', texte: '', pj: [{ nom, fichier: 'a', type: '', taille: 9e4 }], ...plus }), nous = new Set(['infos@magnoliatraiteur.fr']);
   const n = (t, x) => FR.piecesALire(t, x, nous).length;
@@ -112,6 +118,22 @@ test('de l’e-mail à la dépense : ajout, alerte, doublon, à rattacher, retra
     assert.equal((await dep()).some(d => d.demandeId === 'c'), false);
     await store.set('demandes/c', { ...(await store.get('demandes/c')), statut: 'reserve' }); await app.locals.facturesRecues.tour();
     assert.equal((await dep()).filter(d => d.demandeId === 'c').length, 1); assert.equal(alertes().length, 2);
+    /* achats généraux (Solia, Metro… Jean-Luc, 2026-12-23) : rangés à part tout seuls, jamais sur une opportunité, même si une date est citée */
+    const D = '/api/admin/actions/depenses', nGen = async () => (await dep()).filter(d => d.generale).length, nA = alertes().length;
+    await envoyer('9', 'metro.pdf', 'neuf', { fournisseur: 'METRO France', numero: 'M-9', references: ['R-2026-0003'] });
+    await envoyer('10', 'grossiste.pdf', 'dix', { fournisseur: 'Grossiste Exemple', numero: 'G-10', achatGeneral: true });
+    assert.equal(await nGen(), 2); assert.ok((await dep()).filter(d => d.generale).every(d => d.demandeId === '')); assert.equal(alertes().length, nA, 'pas d’alerte pour un achat général');
+    await envoyer('11', 'paella.pdf', 'onze', { fournisseur: 'Paella Exemple', type: 'traiteur', numero: 'P-11' });
+    q = (await chef(X)).j; assert.equal(q.recues.length, 1, 'une paella n’est jamais générale toute seule'); assert.equal(await nGen(), 2);
+    assert.equal((await chef(`${X}/${q.recues[0].id}/rattacher`, 'POST', { generale: true, donnees: q.recues[0].lu })).status, 200); assert.equal(await nGen(), 3);
+    let E = (await chef(D)).j; assert.ok(!E.opportunites.some(o => !o.id), 'hors des opportunités'); assert.equal(E.depenses.filter(d => d.generale).length, 3); assert.deepEqual(E.generaux, ['Solia', 'Metro', 'Transgourmet']);
+    assert.equal((await chef(D + '/resume')).j[''], undefined);
+    assert.deepEqual((await chef(D + '/generaux', 'POST', { nom: 'Promocash' })).j.generaux.at(-1), 'Promocash'); assert.equal((await chef(D + '/generaux', 'POST', { nom: 'a' })).status, 400);
+    /* une facture générale peut aller sur une opportunité, et revenir */
+    const g = E.depenses.find(d => d.fournisseur === 'Paella Exemple');
+    assert.equal((await chef(`${D}/${g.id}/deplacer`, 'POST', { demande: 'zz' })).status, 404);
+    assert.equal((await chef(`${D}/${g.id}/deplacer`, 'POST', { demande: 'a' })).j.depense.demandeId, 'a'); assert.equal(await nGen(), 2);
+    assert.equal((await chef(`${D}/${g.id}/deplacer`, 'POST', { generale: true })).j.depense.generale, true); assert.equal(await nGen(), 3);
     /* IA en panne : rien de perdu, relu une heure plus tard */
     panne = true; await envoyer('8', 'panne.pdf', 'huit', { numero: 'F-8', references: ['R-2026-0003'], ttc: 60, ht: 50 }); panne = false;
     const er = (await store.list('facturesRecues')).map(x => x.data).find(x => x.etat === 'erreur'); assert.ok(er);

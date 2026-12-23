@@ -7235,6 +7235,8 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 /* factures reçues par e-mail (Jean-Luc, 2026-12-23) */
 .dep-rec{border:2px solid light-dark(#e0b455,#8a6a24);border-radius:18px;padding:14px;margin:0 0 18px;background:light-dark(#fffaf0,#241f14)}.dep-rec h2{margin:0 0 4px;font-size:1.15rem}.dep-rec .dep-l{margin-top:10px}
 .dep-cand{display:grid;gap:7px}.dep-cand button{display:grid;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--doux);border:1px solid var(--ligne);border-radius:11px;padding:9px 12px;min-height:44px;cursor:pointer}.dep-cand button:hover,.dep-cand button:focus-visible{border-color:light-dark(#2f7d55,#6fbf90)}.dep-cand small{color:var(--gris)}
+.dep-gen{font-weight:600}.dep-gb{width:100%;margin-bottom:10px}.dep-hors{margin:0 0 10px}
+.dep-gx{margin:0 0 12px}.dep-gx p{margin:0 0 8px}.dep-gx>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dep-gx span{display:inline-flex;align-items:center;gap:4px;background:var(--carte);border:1px solid var(--ligne);border-radius:999px;padding:2px 4px 2px 14px;font-weight:600}.dep-gx span button{border:0;background:none;color:var(--gris);font:inherit;min-width:32px;min-height:32px;cursor:pointer}
 .dep-auto,.dep-verif{border-radius:10px;padding:8px 11px;background:light-dark(#eaf4ee,#16291d)}.dep-auto .lnk{min-height:32px}
 .qs-back.dep-q.retard{color:light-dark(#a3352b,#f0a59b)}
 @media (max-width:600px){.dep-l,.dep-l.large{grid-template-columns:1fr;padding:10px;gap:10px}.dep-b,.dep-pvs{grid-template-columns:1fr 1fr}.dep-b b,.dep-pv b{font-size:1.02rem}.dep-fil select,.dep-vue{flex:1 1 100%}.dep-vue button{flex:1}.dep-act .btn{flex:1 1 auto}.dep-r .lnk{min-width:44px;min-height:44px}}

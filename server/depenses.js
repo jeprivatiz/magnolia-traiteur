@@ -6,19 +6,26 @@
  *  - ce que Magnolia a payé est noté dépense par dépense (`reglements`) : acomptes puis solde ; rien n'est payé ici ;
  *  - bilan de l'opportunité : vente HT des devis signés − dépenses HT saisies = marge réelle, à côté de la marge prévue au devis ;
  *  - écran CRM › Dépenses : toutes les factures fournisseurs, ce qui reste à régler, ce qui est en retard.
+ *  - facture GÉNÉRALE (`generale`, sans opportunité : Solia, Metro, Transgourmet… Jean-Luc, 2026-12-23 : « des produits qu'on achète
+ *    en quantité pour toutes les opportunités ») : à part, jamais comptée dans la marge d'une opportunité.
  * INTERNE : jamais montré au client. Les documents sont dans le dossier privé (var/prive/depenses), jamais dans /media.
  */
 const fs = require('fs'), path = require('path');
 const { totaux } = require('./devis');
 const { norm } = require('./util');
 
-const TYPES = [['lieu', 'Lieu'], ['traiteur', 'Traiteur'], ['staff', 'Staff / personnel'], ['gateau', 'Gâteaux & desserts'], ['boissons', 'Boissons'], ['materiel', 'Matériel & location'], ['animation', 'Musique & animations'], ['transport', 'Livraison & transport'], ['autre', 'Autre']];
+const TYPES = [['lieu', 'Lieu'], ['traiteur', 'Traiteur'], ['staff', 'Staff / personnel'], ['gateau', 'Gâteaux & desserts'], ['boissons', 'Boissons'], ['materiel', 'Matériel & location'], ['animation', 'Musique & animations'], ['transport', 'Livraison & transport'], ['alimentaire', 'Produits alimentaires'], ['emballage', 'Emballages & sacs'], ['autre', 'Autre']];
 const TYPE = Object.fromEntries(TYPES);
 const TAUX = [20, 10, 5.5, 0];
 const MOYENS = ['Virement', 'Carte bancaire', 'Prélèvement', 'Chèque', 'Espèces', 'Autre'];
 const ETATS = { retard: 'En retard', a_regler: 'À régler', acompte: 'Acompte versé', regle: 'Réglé' };
 const MAX_FICHIERS = 10, MAX_OCTETS = 20 * 1024 * 1024;
 
+/* fournisseurs d'achats généraux : liste modifiable dans CRM › Dépenses › Factures générales */
+const GENERAUX = ['Solia', 'Metro', 'Transgourmet'];
+const generaux = async store => (await store.get('_depenses/generaux'))?.noms || GENERAUX;
+/* « METRO France » = Metro, mais « Loft Métro Bastille » non : le nom doit commencer pareil */
+const estGeneral = (fournisseur, noms) => { const f = norm(fournisseur || '').replace(/[^a-z0-9]+/g, ' ').trim(); return noms.some(n => { const k = norm(n).replace(/[^a-z0-9]+/g, ' ').trim(); return k.length >= 3 && (f === k || f.startsWith(k + ' ')); }); };
 const s = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const jour = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) && !isNaN(Date.parse(v)) ? String(v) : '');
 const jourParis = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -155,6 +162,7 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
     const vis = await visibles(req), out = {};
     for (const d of await tous('depenses')) {
       if (vis && !vis.demandes.has(d.demandeId)) continue;
+      if (d.generale) continue;
       const e = etat(d), x = (out[d.demandeId] ||= { n: 0, ttcCents: 0, resteCents: 0, retard: 0 });
       x.n++; x.ttcCents += d.ttcCents; x.resteCents += e.resteCents; if (e.etat === 'retard') x.retard++;
     }
@@ -164,10 +172,10 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   A.get('/actions/depenses', peut('factures'), route(async (req, res) => {
     const vis = await visibles(req), [dep, dem, dv] = await Promise.all([tous('depenses'), tous('demandes'), tous('devis')]);
     const L = dep.filter(d => !vis || vis.demandes.has(d.demandeId)).sort(parDate), byId = new Map(dem.map(d => [d.id, d])), par = new Map(), dvPar = new Map();
-    for (const d of L) par.set(d.demandeId, [...(par.get(d.demandeId) || []), d]);
+    for (const d of L) if (!d.generale) par.set(d.demandeId, [...(par.get(d.demandeId) || []), d]);
     for (const v of dv) if (par.has(v.demandeId)) dvPar.set(v.demandeId, [...(dvPar.get(v.demandeId) || []), v]);
     const opps = [...par].map(([id, l]) => { const o = byId.get(id); return { id, ref: o?.ref || '', client: o?.contact?.nom || 'Opportunité effacée', societe: o?.contact?.societe || '', evenement: o?.evenement?.type || '', date: o?.evenement?.date || '', existe: !!o, ...bilan(o, dvPar.get(id) || [], l) }; });
-    res.set('Cache-Control', 'no-store').json({ depenses: L.map(vue), opportunites: opps, types: TYPES, etats: ETATS, moyens: MOYENS });
+    res.set('Cache-Control', 'no-store').json({ depenses: L.map(vue), opportunites: opps, generaux: await generaux(store), peutGenerales: !vis, types: TYPES, etats: ETATS, moyens: MOYENS });
   }));
 
   A.post('/actions/depenses/opportunite/:demande', sameSite, recevoir, route(async (req, res) => {
@@ -179,6 +187,29 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
     }
     d.fichiers = ranger(controler(req.files), par);
     res.json({ ok: true, depense: await ecrire(d, req, 'dépense ajoutée') });
+  }));
+  /* factures générales : réservées à ceux qui voient toutes les opportunités */
+  const voitTout = async req => { if (await visibles(req)) throw Object.assign(refuse('Réservé aux personnes qui voient toutes les opportunités.'), { status: 403 }); };
+  A.post('/actions/depenses/generale', sameSite, recevoir, peut('factures'), route(async (req, res) => {
+    await voitTout(req);
+    const b = donnees(req), par = qui(req), d = { id: 'dep_' + rid(9), demandeId: '', generale: true, ref: '', ...propre(b), reglements: [], fichiers: [], par, createdAt: new Date().toISOString() };
+    if (b.reglement) d.reglements = [reglement(b.reglement, d, par, rid)];
+    d.fichiers = ranger(controler(req.files), par);
+    res.json({ ok: true, depense: await ecrire(d, req, 'facture générale ajoutée') });
+  }));
+  A.post('/actions/depenses/generaux', sameSite, json, peut('factures'), route(async (req, res) => {
+    await voitTout(req);
+    const nom = s(req.body?.nom, 80), L = await generaux(store);
+    if (norm(nom).replace(/[^a-z0-9]/g, '').length < 3) throw refuse('Indiquez le nom du fournisseur (3 lettres au moins).');
+    const noms = req.body?.retirer ? L.filter(n => n !== nom) : estGeneral(nom, L) ? L : [...L, nom].slice(0, 200);
+    await store.set('_depenses/generaux', { noms }); audit(req.ctx, req.body?.retirer ? 'fournisseur général retiré' : 'fournisseur général ajouté', '_depenses/generaux', nom);
+    res.json({ ok: true, generaux: noms });
+  }));
+  /* facture générale → une opportunité, ou l'inverse ; paiements et documents suivent */
+  A.post('/actions/depenses/:id/deplacer', sameSite, json, peut('factures'), route(async (req, res) => {
+    await voitTout(req);
+    const { auto, generale, ...d } = await lire(req), vers = req.body?.generale === true ? null : await opportunite(req, String(req.body?.demande || ''));
+    res.json({ ok: true, depense: await ecrire({ ...d, demandeId: vers ? vers.id : '', ref: vers?.ref || '', ...(vers ? {} : { generale: true }) }, req, vers ? 'dépense rattachée à une opportunité' : 'dépense passée en facture générale') });
   }));
   A.post('/actions/depenses/:id/modifier', sameSite, recevoir, route(async (req, res) => {
     const d = await lire(req), n = { ...d, ...propre(donnees(req), d) }, { regleCents } = etat(d);
@@ -220,7 +251,7 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   A.delete('/actions/depenses/:id', sameSite, peut('factures'), route(async (req, res) => { await corbeille(await lire(req), req); res.json({ ok: true }); }));
   /* facture reçue par e-mail (server/factures-recues.js) ; `auto` = ajoutée toute seule, et pourquoi */
   async function ajouter({ demandeId, ref = '', champs, fichier, par, auto }) {
-    const d = { id: 'dep_' + rid(9), demandeId, ref, ...propre(champs), reglements: [], fichiers: [], par, createdAt: new Date().toISOString(), ...(auto ? { auto } : {}) };
+    const d = { id: 'dep_' + rid(9), demandeId: demandeId || '', ...(demandeId ? {} : { generale: true }), ref, ...propre(champs), reglements: [], fichiers: [], par, createdAt: new Date().toISOString(), ...(auto ? { auto } : {}) };
     if (fichier) d.fichiers = ranger([{ f: { nom: s(fichier.nom, 140) || 'facture', buffer: fichier.buf, size: fichier.buf.length }, t: formatDe(fichier.buf) }], par);
     await store.set('depenses/' + d.id, { ...d, updatedAt: d.createdAt });
     return vue(d);
@@ -228,4 +259,4 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   return { ajouter, corbeille };
 }
 
-module.exports = { routes, etat, vente, bilan, propre, formatDe, nomOrigine, TYPES, ETATS, MOYENS };
+module.exports = { routes, generaux, estGeneral, GENERAUX, etat, vente, bilan, propre, formatDe, nomOrigine, TYPES, ETATS, MOYENS };
