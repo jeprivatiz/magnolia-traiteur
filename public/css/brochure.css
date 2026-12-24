@@ -115,6 +115,9 @@ h2 { font-size: 27pt; }
 .ouv-pied ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 8mm; flex: 1; }
 .ouv-pied li { font-size: 9pt; padding: 1.2mm 0; border-bottom: .3mm solid rgba(201, 164, 106, .35); break-inside: avoid; }
 .ouv-pied li::before { content: '›'; color: var(--or-2); margin-right: 2mm; }
+/* photo presque carrée montrée en entier : le texte commence plus bas */
+.ouv-haute .ouv-img { height: 198mm; }
+.ouv-haute .ouv-b { top: 184mm; }
 .ouv .qr span { color: var(--or-2); }
 .ouv .pg-f, .dos .pg-f { border-color: rgba(201, 164, 106, .35); color: rgba(246, 241, 232, .7); }
 
