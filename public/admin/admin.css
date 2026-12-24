@@ -7273,14 +7273,17 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ov-lg { display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 5px; color: #fff; font-size: 13px; vertical-align: -3px; }
 .ov-c a, .ov-c .lnk { display: block; margin: 3px auto 0; font-size: 12.5px; }
 .ov-pret { border: 0; border-radius: 99px; padding: 5px 11px; background: #1f7a45; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-.ov-suivi .ov-cl { min-width: 190px; }
+.ov-suivi .ov-cl { min-width: 170px; }
+.ov-suivi th, .ov-suivi td { padding-left: 9px; padding-right: 9px; } .ov-suivi th { letter-spacing: .06em; } .ov-t.ov-suivi th.ov-c, .ov-t.ov-suivi td.ov-c { width: 84px; }
 /* colonne étroite (iPhone, ou Barbara ouverte à côté) : une carte par dossier, montants sur une ligne */
+.ov-v { min-width: 118px; } .ov-v b { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; } .ov-v small { margin-top: 2px; }
+.ov-v .pill { white-space: nowrap; } .ov-v-site { background: #1f7a45; color: #fff; } .ov-v-com { background: #e7ebe8; color: #24352c; }
 .ov-t { container-type: inline-size; }
 @container (max-width: 980px) {
   .ov-t table, .ov-t tbody { display: block; } .ov-t thead { display: none; }
   .ov-t tr { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; padding: 12px; border-bottom: 1px solid var(--bo-line); }
   .ov-t td { display: block !important; width: auto !important; padding: 0 !important; border: 0 !important; text-align: left !important; }
-  .ov-pay { margin-left: 0; } .ov-t .ov-dt, .ov-t .ov-cl { grid-column: 1 / -1; min-width: 0; }
+  .ov-pay { margin-left: 0; } .ov-t .ov-dt, .ov-t .ov-cl, .ov-t .ov-v { grid-column: 1 / -1; min-width: 0; } .ov-v b, .ov-t .ov-v small { display: inline; margin: 0 0 0 7px; }
   .ov-t .ov-dt { padding-left: 8px !important; } .ov-dt small { display: inline !important; margin-left: 6px; }
   .ov-t .ov-s { position: absolute; right: 8px; top: 10px; } .ov-t tr { position: relative; } .ov-t td.ov-c { text-align: center !important; padding-top: 6px !important; }
   .ov-c .ov-ck { width: 36px; height: 36px; margin-top: 3px; } .ov-t .ov-c a, .ov-t .ov-c .lnk { padding: 5px 0; }
