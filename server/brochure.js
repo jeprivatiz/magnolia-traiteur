@@ -492,7 +492,7 @@ ${bullesCouverture()}
   const nSommaire = ajoute(null);
 
   /* ouverture de chapitre */
-  const ouverture = (num, titre, texte, ph, cle, contenu) => ajoute(n => `<section class="pg ouv" id="p${n}">${photo(ph, titre, 'ouv-img')}
+  const ouverture = (num, titre, texte, ph, cle, contenu, classe = '') => ajoute(n => `<section class="pg ouv${classe && ' ' + classe}" id="p${n}">${photo(ph, titre, 'ouv-img')}
 <div class="ouv-b"><p class="ouv-num">${num}</p><h2>${esc(titre)}</h2><p>${esc(texte)}</p>
 <div class="ouv-pied"><ul>${contenu.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${cle ? qr(cle, 'm', 'Voir sur le site') : ''}</div></div>${pied(n)}</section>`, titre, 1);
 
@@ -626,7 +626,7 @@ ${bullesCouverture()}
   }
 
   /* ---------- chapitre 3 : coffrets, plateaux, boissons ---------- */
-  ouverture('03', 'Coffrets, plateaux & boissons', 'Des coffrets à partager, des plateaux généreux, notre cave et nos open bars.', vignette('le-coffret-antillais-saveurs-pays') || '/site/c/coffret-bois-9-cases.webp', 'coffrets-plateaux', ['Nos coffrets gourmands', 'Nos plateaux à partager', 'La cave de Magnolia']);
+  ouverture('03', 'Coffrets, plateaux & boissons', 'Des coffrets à partager, des plateaux généreux, notre cave et nos open bars.', '/site/c/brochure/coffret-bois-9-cases-entier.webp' /* photo choisie par Jean-Luc (2026-12-24) */, 'coffrets-plateaux', ['Nos coffrets gourmands', 'Nos plateaux à partager', 'La cave de Magnolia'], 'ouv-haute');
   grille(GRILLES.coffrets); grille(GRILLES.plateaux); grille(GRILLES.plateauxRepas); grille(GRILLES.boissons);
 
   /* ---------- chapitre 4 : animations & douceurs ---------- */
