@@ -9421,6 +9421,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       console.log(`[demarrage] rappels « en attente d'être statuée » archivés : ${archives.join(', ') || 'aucun'}`);
     } catch (e) { console.error('[demarrage] rappels à statuer', e); }
   }
+  /* « <br /> » et restes de mise en page dans les demandes ABC Salles déjà reçues (Jean-Luc, 2026-12-24) : texte nettoyé UNE fois
+     (server/demandes-sans-br.js ; 2 : aussi les demandes regroupées). Rien n'est envoyé, aucune date de mise à jour ne change ; l'e-mail d'origine (HTML) reste intact. */
+  if (!(await store.get('_migr/sansBr2'))) {
+    try {
+      const r = await require('./demandes-sans-br').reprendre({ store });
+      await store.set('_migr/sansBr2', { at: new Date().toISOString(), ...r });
+      console.log(`[demarrage] « <br /> » retirés : ${r.tickets} e-mail(s), ${r.demandes} demande(s), ${r.jointes} regroupée(s)`);
+    } catch (e) { console.error('[demarrage] sans <br />', e); }
+  }
   /* Clôture des e-mails déjà traités (Jean-Luc, 2026-12-17 : « ouiiiii ») : e-mails de la boîte dont le devis est VRAIMENT parti au client
      (envoi de l'IA hors essai, ou « 📨 Envoyer au client ») et restés « En attente du client » → clôturés UNE fois. Jamais supprimés,
      toujours reliés à l'opportunité ; rien n'est envoyé ; un e-mail avec « ! », en mode essai ou où le client a réécrit reste ouvert. */
