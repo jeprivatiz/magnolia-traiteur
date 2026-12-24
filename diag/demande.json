@@ -1,0 +1,11 @@
+{
+ "nonce": "my1o75pr01ec7bda",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv7KxepC/8UlXiblXw7iY\nxzabPmlnl9ghqu1I55gzNrWeqla7Bebp+nHs/sh7EWjBBQ97Rb+5wzdX1M2iuswP\nAmGp26zpR/U1Um/W4BFeBCw/LB0qOLN6ivl9K7EYNtvdeVcMgIBmqLT48RocTjkM\nQHtmEb8b8ik/a1HBUzXy2s3DAJYf1AB+b9Q1KCGLf6ydLqdRU5z2pUAaqPjRxDc8\npO2rvUTT1FpOMT4VpdhsPEjH2tRedx2UgpQyTwivG4/RezdMPfbatqteg7DXKOmn\nIBBNmE9m/qQVS+egvDi7qjMDaeL5ZLbZgsCHFxOl9XJ4YB4YSgaaAX77LN8evnDd\ns1YB7nHUqYs+fzWP5LiWAEQwHGeBMgYJ/TJ3wMb1X1i0FUcch9Poa50hNiPVZgc6\n9o3/PWv7cijQhu810F2NNrLRHrRYBw2YqezPln+2GJ8TkEotgd6ZYZ+D5zZ6mADn\nLKl4Qxmjez7Voazzpmbk7RRMTqJrhs1Qv+bAywpa/TX+MoAIytv7MFSYmy3c7QW6\nXOBlx6vQ/fphfTyoGUj1BcGrnrjvd7A7rbWkNVSkvHFg+mXFVU66YpcdMOKidGQT\n/FfHJjF21aNjvY6t1CqsF7QyGSylQ32LzvzJqgWyPSZHPeB56qWfAVUgsCUudD85\nZkYoN9LRdwnji3UZ78iu+2MCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:_migr/sansBr2",
+  "cherche:demandes:<br",
+  "cherche:demandes:display=swap",
+  "cherche:demandesJointes:<br",
+  "liste:tickets?n=3&champs=numero"
+ ]
+}
