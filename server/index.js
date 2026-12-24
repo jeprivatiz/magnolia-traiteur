@@ -5398,7 +5398,9 @@ ${texteAppel}`;
     const ok = n => { const k = cleNom(n); return k.length > 1 && !/\d/.test(n) && !(loc && !/\s/.test(n) && k === loc); };
     return noms.map(n => String(n || '').trim()).find(ok) || '';
   }
-  const varsRelance = (d, cl, autres = []) => { const nom = nomRelance(cl?.email, ...autres, cl?.nom, d.clientNom); return { prenom: nom.split(' ')[0], nom, numero: d.numero, evenement: String(d.evenement?.type || 'événement').toLowerCase(), date: dateFr(d.evenement?.date), lien: `${SITE}/devis/${d.token}`, montant: euros(totaux(d).ttcCents) }; };
+  /* « Autre » choisi dans la liste : « votre événement du… », jamais « votre autre du… » */
+  const typeRelance = d => { const t = String(d.evenement?.type || '').trim().toLowerCase(); return !t || /^autre/.test(t) ? 'événement' : t; };
+  const varsRelance = (d, cl, autres = []) => { const nom = nomRelance(cl?.email, ...autres, cl?.nom, d.clientNom); return { prenom: nom.split(' ')[0], nom, numero: d.numero, evenement: typeRelance(d), date: dateFr(d.evenement?.date), lien: `${SITE}/devis/${d.token}`, montant: euros(totaux(d).ttcCents) }; };
   /* 👁 Aperçu d'un modèle d'e-mail / de relance (Jean-Luc, 2026-12-18) : Outils › Modèles, bouton à droite de Supprimer.
      Le texte tapé (même pas encore enregistré) est rempli avec un client d'exemple et habillé avec le MÊME html que l'envoi. */
   const VARS_EXEMPLE = () => { const j = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); return { prenom: 'Marie', nom: 'Marie DUPONT', numero: 'D-2026-0123', evenement: 'anniversaire', date: dateFr(j), invites: '50', lien: SITE + '/devis/exemple', montant: '1 250,00 €' }; };
