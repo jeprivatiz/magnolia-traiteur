@@ -68,7 +68,7 @@ function corps(payload) {
     (p.parts || []).forEach(parcours);
   };
   parcours(payload);
-  return (txt || BM.htmlVersTexte(html)).replace(/\r\n/g, '\n');
+  return BM.sansBr((txt || BM.htmlVersTexte(html)).replace(/\r\n/g, '\n'));
 }
 /* coupe la citation des messages précédents (« Le … a écrit : », « > ») pour l'IA et l'affichage */
 function sansCitation(t) {
