@@ -7257,17 +7257,31 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .ov-ok { color: #1f7a45; font-weight: 600; white-space: nowrap; }
 .ov-rouge { color: #b3261e; }
 .ov-urg .ov-dt { box-shadow: inset 4px 0 0 #b3261e; }
-.ov-act .btn:empty { display: none; }
+.ov-pay { display: block; margin: 6px 0 0 auto; white-space: nowrap; }
 .ov-h2 { margin: 26px 0 4px; }
 .ov-tl { border-left: 4px solid var(--or); }
 .ov-tl p { margin: 0 0 4px; }
+/* cases Facture / Bon / Déroulé et archivage */
+.ov-s { width: 34px; } .ov-s label { display: grid; place-items: center; width: 30px; height: 30px; margin: -5px 0 0; cursor: pointer; }
+.ov-s input, .qs-selbar [data-ovselall] { width: 18px; height: 18px; margin: 0; }
+.ov-t th.ov-c, .ov-t td.ov-c { text-align: center; width: 104px; white-space: normal; }
+.ov-ck { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 2px solid #8a948d; background: #fff; color: #fff; font-size: 17px; font-weight: 700; line-height: 1; cursor: pointer; }
+.ov-ck:hover, .ov-ck:focus-visible { border-color: var(--or); }
+.ov-ck.ov-cours, .ov-lg.ov-cours { background: #c96a12; border-color: #c96a12; }
+.ov-ck.ov-fait, .ov-lg.ov-fait { background: #1f7a45; border-color: #1f7a45; }
+.ov-lg { display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 5px; color: #fff; font-size: 13px; vertical-align: -3px; }
+.ov-c a, .ov-c .lnk { display: block; margin: 3px auto 0; font-size: 12.5px; }
+.ov-pret { border: 0; border-radius: 99px; padding: 5px 11px; background: #1f7a45; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ov-suivi .ov-cl { min-width: 190px; }
 /* colonne étroite (iPhone, ou Barbara ouverte à côté) : une carte par dossier, montants sur une ligne */
 .ov-t { container-type: inline-size; }
-@container (max-width: 760px) {
+@container (max-width: 980px) {
   .ov-t table, .ov-t tbody { display: block; } .ov-t thead { display: none; }
   .ov-t tr { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; padding: 12px; border-bottom: 1px solid var(--bo-line); }
   .ov-t td { display: block !important; width: auto !important; padding: 0 !important; border: 0 !important; text-align: left !important; }
-  .ov-t .ov-dt, .ov-t .ov-cl, .ov-t .ov-act { grid-column: 1 / -1; min-width: 0; }
+  .ov-pay { margin-left: 0; } .ov-t .ov-dt, .ov-t .ov-cl { grid-column: 1 / -1; min-width: 0; }
   .ov-t .ov-dt { padding-left: 8px !important; } .ov-dt small { display: inline !important; margin-left: 6px; }
+  .ov-t .ov-s { position: absolute; right: 8px; top: 10px; } .ov-t tr { position: relative; } .ov-t td.ov-c { text-align: center !important; padding-top: 6px !important; }
+  .ov-c .ov-ck { width: 36px; height: 36px; margin-top: 3px; } .ov-t .ov-c a, .ov-t .ov-c .lnk { padding: 5px 0; }
   .ov-t td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--bo-soft); }
 }

@@ -19,6 +19,8 @@ const IC = require('./import-clients');
 const estJour = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
 const s = (v, n = 160) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const { estRepris, payeRepris } = FAC;
+/* cases cochables de la liste → champ de prepasEtat/<devisId> */
+const CASES = { facture: { nom: 'facture', fait: 'factureOk' }, bon: { nom: 'bon de commande', afaire: 'demande', fait: 'commande' }, deroule: { nom: 'déroulé client', afaire: 'deroule', fait: 'derouleFait' } };
 const SOCIETES = { magnolia: 'Magnolia Traiteur', jlb: 'JLB Event' };
 
 /* même magasin, sans les devis repris : donné à tout ce qui envoie tout seul ou compte le chiffre d'affaires du site */
@@ -30,9 +32,30 @@ function sansRepris(store) {
   } });
 }
 
+/* ---------- où en est le dossier : facture, bon de commande, déroulé client (Jean-Luc, 2026-12-24) ----------
+   Cases dans prepasEtat/<devisId> : factureOk, demande (bon à faire), commande (bon préparé), deroule (déroulé à envoyer), derouleFait.
+   « Fait » se coche tout seul quand la facture ou le déroulé est parti du site, ou quand le bon est rempli sans rien qui manque. */
+function avancement(signes, { facDe, etatDe, bonDe, drDe, manques }) {
+  const L = signes.map(d => ({ d, e: etatDe.get(d.id) || {}, b: bonDe.get(d.id), fs: facDe.get(d.id) || [], dr: drDe.get(d.id) }));
+  if (!L.length) return { facture: { etat: '' }, bon: { etat: '' }, deroule: { etat: '' } };
+  const partie = f => !!f.envoyeeLe || (f.envois || []).length > 0;
+  const auto = x => { const p = x.fs.filter(partie); return p.some(f => ['totale', 'solde'].includes(f.type)) || (p.length > 0 && p.reduce((n, f) => n + FAC.etat(f).ttcCents, 0) >= totaux(x.d).ttcCents); };
+  const facture = L.every(x => x.e.factureOk || auto(x)) ? { etat: 'fait', manuel: !L.every(auto) } : L.some(x => x.fs.some(partie)) ? { etat: 'partie' } : L.some(x => x.fs.length) ? { etat: 'afaire' } : { etat: '' };
+  const manque = L.flatMap(x => x.b && !x.e.commande ? manques(x.b, x.d) : []);
+  const bon = L.every(x => x.e.commande || (x.b && !manques(x.b, x.d).length)) ? { etat: 'fait', manuel: L.some(x => x.e.commande) }
+    : manque.length ? { etat: 'incomplet', manque: manque.slice(0, 6).map(m => s(m?.texte || m, 120)) } : L.some(x => x.b || x.e.demande || x.e.commande) ? { etat: 'afaire', manuel: !L.some(x => x.b) } : { etat: '' };
+  const parti = L.find(x => x.dr && x.dr.statut !== 'annule'); /* un seul déroulé par événement */
+  const deroule = parti ? { etat: 'fait', envoye: true, accepte: parti.dr.statut === 'accepte' } : L.some(x => x.e.derouleFait) ? { etat: 'fait', manuel: true } : L.some(x => x.e.deroule) ? { etat: 'afaire', manuel: true } : { etat: '' };
+  return { facture, bon, deroule };
+}
+
+const REGLE_REGLEMENT = '2026-12-24T07:38:00.000Z';
+const signeLe = (d, dem) => String(d.signature?.at || d.accordManuel?.at || (dem.historique || []).filter(h => h.statut === 'accord').pop()?.at || d.updatedAt || d.createdAt || '');
 /* ---------- la liste (fonction pure, testée) ---------- */
 /* signé = même règle que le planning et le bon de commande : devis accepté, facturé, ou demande en accord / réservée ; jamais refusé, annulé ni archivé */
-function lister({ devis = [], demandes = [], factures = [], bons = [], auj }) {
+function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [], deroules = [], archives = [], manques = () => [], auj }) {
+  const etatDe = new Map(etats.map(e => [e.id, e])), archDe = new Map(archives.map(a => [a.id, a])), drDe = new Map();
+  for (const e of deroules.filter(e => e?.devisId).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) if (e.statut !== 'annule' || !drDe.has(e.devisId)) drDe.set(e.devisId, e);
   const demDe = new Map(demandes.map(d => [d.id, d])), bonDe = new Map(bons.map(b => [b.id, b])), facDe = new Map();
   for (const f of factures) if (f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir) facDe.set(f.devisId, [...(facDe.get(f.devisId) || []), f]);
   const nomDe = c => s(typeof c === 'string' ? c : c?.nom, 80);
@@ -55,14 +78,19 @@ function lister({ devis = [], demandes = [], factures = [], bons = [], auj }) {
     else if (!signes.length) { signes = l.filter(d => estRepris(d) && d.teamleader.attente && d.statut === 'envoye'); attente = true; if (!signes.length) continue; }
     const p = signes[0] || {}, b = bonDe.get(p.id) || {}, be = b.evenement || {}, e = p.evenement || {}, de = dem?.evenement || {}, tl = estRepris(p) ? p.teamleader : null;
     const date = [be.date, e.date, de.date].find(estJour) || '';
-    if (!date || date < auj) continue;
+    const cle = dem?.id || p.id, archive = archDe.get(cle) || null;
+    if (!date || (date < auj && !archive)) continue; /* une opportunité archivée reste retrouvable après l'événement */
     let total = 0, paye = 0, reste = 0;
     for (const d of signes) {
       const t = totaux(d).ttcCents, fs = facDe.get(d.id) || [];
       const regle = d.regle || d.commandeDirecte?.payeLe ? t : Math.min(t, payeRepris(d) + fs.reduce((x, f) => x + FAC.etat(f).regleCents, 0));
       total += t; paye += regle; reste += Math.max(0, t - regle);
     }
-    out.push({ id: dem?.id || p.id, devisId: p.id || '', demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
+    /* règle de Jean-Luc (2026-12-24) : une opportunité passe ici dès le premier règlement reçu ; signée sans règlement, elle reste dans « Opps en cours ».
+       Exceptions pour ne perdre aucun dossier : déjà réservée à la main, devis sans opportunité, reprise de Teamleader, signée avant la règle. */
+    if (dem && !paye && !tl && !archive && !['reserve', 'termine'].includes(dem.statut) && signeLe(p, dem) >= REGLE_REGLEMENT) continue;
+    const suivi = avancement(signes, { facDe, etatDe, bonDe, drDe, manques });
+    out.push({ id: cle, suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && suivi.bon.etat === 'fait' && suivi.deroule.etat === 'fait', devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
       client: s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), societe: s(tl?.societe || dem?.contact?.societe, 80), type: s(e.type || de.type, 80), invites: be.invites || e.invites || de.invites || '',
       lieu: s([be.lieu || e.lieu, be.ville || e.ville || de.ville].filter((x, i, a) => x && a.indexOf(x) === i).join(', ')), commercial: nomDe(p.commercial) || nomDe(dem?.commercial),
       totalCents: total, payeCents: paye, resteCents: reste, attente, bon: !!b.id,
@@ -120,16 +148,47 @@ function dejaAuPlanning(client, date, rdvs) {
   return rdvs.some(r => r?.date === date && r.calendrier && mots.some(m => motsNom(`${r.motif || ''} ${r.titre || ''}`).includes(m)));
 }
 
-function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer }) {
+function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer, manquesDe = async () => () => [] }) {
   const datas = async c => (await store.list(c)).filter(x => x.data).map(x => ({ ...x.data, id: x.data.id || x.id }));
   const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const qui = req => req.ctx?.name || req.ctx?.email || 'équipe';
+  const voit = (vis, x) => !vis || (x.demandeId ? vis.demandes.has(x.demandeId) : vis.devis.has(x.devisId));
+  async function listeComplete() {
+    const [devis, demandes, factures, bons, deroules, archives, etats, manques] = await Promise.all([datas('devis'), datas('demandes'), datas('factures'), datas('prepas'), datas('deroulesEnvois'), datas('oppsArchivees'), store.list('prepasEtat').then(l => l.map(x => ({ ...x.data, id: x.id }))), manquesDe()]);
+    return lister({ devis, demandes, factures, bons, deroules, archives, etats, manques, auj: auj() });
+  }
 
   A.get('/actions/opps-validees', wrap(async (req, res) => {
-    const [devis, demandes, factures, bons, vis] = await Promise.all([datas('devis'), datas('demandes'), datas('factures'), datas('prepas'), visibles(req)]);
-    const l = lister({ devis, demandes, factures, bons, auj: auj() }).filter(x => !vis || (x.demandeId ? vis.demandes.has(x.demandeId) : vis.devis.has(x.devisId)));
+    const vis = await visibles(req), l = (await listeComplete()).filter(x => voit(vis, x));
     const lots = req.ctx.droits?.admin ? (await datas('_repriseTl')).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
     res.set('Cache-Control', 'no-store').json({ aujourdhui: auj(), liste: l, lots });
+  }));
+
+  /* ---------- cases de la liste : facture, bon de commande, déroulé (rien n'est jamais envoyé) ---------- */
+  A.post('/actions/opps-validees/:id/case', sameSite, json, wrap(async (req, res) => {
+    const { quoi, etat } = req.body || {}, vis = await visibles(req);
+    const x = CASES[quoi] && ['', 'afaire', 'fait'].includes(etat) && !(quoi === 'facture' && etat === 'afaire') ? (await listeComplete()).find(y => y.id === req.params.id && voit(vis, y)) : null;
+    if (!x) return res.status(404).json({ error: 'Opportunité introuvable.' });
+    if (!x.devisIds.length) return res.status(400).json({ error: 'Aucun devis dans ce dossier : créez d’abord le devis.' });
+    const c = CASES[quoi], marque = { at: new Date().toISOString(), par: qui(req) };
+    for (const id of x.devisIds) {
+      const e = { ...(await store.get('prepasEtat/' + id)) };
+      if (c.afaire) { if (etat === 'afaire') e[c.afaire] = marque; else if (!etat) delete e[c.afaire]; }
+      if (etat === 'fait') e[c.fait] = marque; else delete e[c.fait];
+      await store.set('prepasEtat/' + id, e);
+      if (quoi === 'bon' && etat) await store.delete('prepasRetires/' + id); /* retiré de l'écran Bon de commande : il y revient */
+    }
+    audit(req.ctx, `${c.nom} : ${etat === 'fait' ? 'fait' : etat === 'afaire' ? 'à faire' : 'décoché'} (Opps validées)`, x.demandeId ? 'demandes/' + x.demandeId : 'devis/' + x.devisId, x.client);
+    res.json({ ok: true, x: (await listeComplete()).find(y => y.id === x.id) });
+  }));
+  /* 📦 archiver : la ligne quitte seulement « Opps validées ». Bon de commande, planning, chiffre d'affaires et demande d'avis ne changent pas
+     (à la différence de « Archiver » d'Opps en cours, qui retire la fiche des compteurs). */
+  A.post('/actions/opps-validees-archiver', sameSite, json, wrap(async (req, res) => {
+    const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String)), oui = req.body?.archive !== false, vis = await visibles(req), at = new Date().toISOString();
+    const L = (await listeComplete()).filter(x => ids.has(x.id) && voit(vis, x) && !!x.archive !== oui && (!oui || !x.attente));
+    for (const x of L) if (oui) await store.set('oppsArchivees/' + x.id, { id: x.id, at, par: qui(req) }); else await store.delete('oppsArchivees/' + x.id);
+    if (L.length) audit(req.ctx, oui ? 'opps validées archivées' : 'opps validées désarchivées', 'oppsArchivees', L.map(x => x.client).join(', ').slice(0, 300));
+    res.json({ ok: true, n: L.length });
   }));
 
   /* ---------- règlement noté sur un devis repris : aucun numéro de facture n'est pris ; un devis en attente d'acompte devient signé ---------- */
@@ -249,4 +308,4 @@ function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer 
   return { noterReglement };
 }
 
-module.exports = { SOCIETES, estRepris, payeRepris, sansRepris, lister, lireFichier, lignesTtc, dejaAuPlanning, routes };
+module.exports = { SOCIETES, avancement, estRepris, payeRepris, sansRepris, lister, lireFichier, lignesTtc, dejaAuPlanning, routes };

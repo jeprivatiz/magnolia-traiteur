@@ -14,7 +14,7 @@ function moinsJours(date, n) {
 }
 /* nombre de jours entre deux dates AAAA-MM-JJ (b − a) */
 const ecart = (a, b) => estDate(a) && estDate(b) ? Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5) : 0;
-const enJeu = (d, auj) => d && d.confirme && !d.retire && !d.plateaux && estDate(d.date) && d.date >= auj;
+const enJeu = (d, auj) => d && d.confirme && !d.retire && (!d.plateaux || d.etat?.demande || d.etat?.deroule) && estDate(d.date) && d.date >= auj;
 const parDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.client || '').localeCompare(String(b.client || ''), 'fr');
 /* liste = lignes de GET /api/admin/prepa (devisId, date, confirme, retire, plateaux, bon, deroule) ; auj = AAAA-MM-JJ (heure de Paris) */
 function echeances(liste = [], auj) {
@@ -22,10 +22,13 @@ function echeances(liste = [], auj) {
   for (const d of liste) {
     if (!enJeu(d, auj)) continue;
     const eb = moinsJours(d.date, JOURS_BON), ed = moinsJours(d.date, JOURS_DEROULE);
-    if (!d.bon) {
-      if (eb <= auj) aRealiser.push(d);
-      if (ed <= auj) attenteBon.push(d);
-    } else if (!d.deroule || d.deroule.statut === 'annule') aEnvoyer.push(d);
+    /* cases d'« Opps validées » (Jean-Luc, 2026-12-24) : demande = bon mis à faire sans attendre J-7 ; deroule = déroulé mis à envoyer sans attendre le bon ;
+       derouleFait = déjà fait hors du site ; commande = « Bon de commande préparé » coché à la main */
+    const e = d.etat || {}, bonFait = !!d.bon || !!e.commande, drFait = !!e.derouleFait || (!!d.deroule && d.deroule.statut !== 'annule');
+    if (!bonFait && (e.demande || (!d.plateaux && eb <= auj))) aRealiser.push(d);
+    if (drFait) continue;
+    if (e.deroule || (bonFait && !d.plateaux)) aEnvoyer.push(d);
+    else if (!bonFait && !d.plateaux && ed <= auj) attenteBon.push(d);
   }
   const urgent = d => ecart(auj, d.date) <= JOURS_URGENT;
   return { aRealiser: aRealiser.sort(parDate), aEnvoyer: aEnvoyer.sort(parDate), attenteBon: attenteBon.sort(parDate), urgentBon: aRealiser.filter(urgent), urgentDeroule: aEnvoyer.filter(urgent) };

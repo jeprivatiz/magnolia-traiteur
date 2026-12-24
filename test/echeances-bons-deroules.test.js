@@ -27,6 +27,9 @@ test('échéances : J-7 pour le bon, J-6 pour le déroulé', () => {
   assert.deepEqual(E.attenteBon.map(d => d.devisId), ['c']);
   assert.equal(ECH.echeances(L, '2027-01-11').aRealiser.map(d => d.devisId).join(), 'c,a,b');
   assert.equal(ECH.etatEcheance('2027-01-08', '2027-01-10').retard, 2);
+  // cases d'« Opps validées » : à faire avant J-7, déroulé sans attendre le bon, déjà fait hors du site
+  const C = ECH.echeances([{ ...base, devisId: 'm', date: '2027-05-01', etat: { demande: {} } }, { ...base, devisId: 'n', date: '2027-05-02', etat: { deroule: {} } }, { ...base, devisId: 'o', date: '2027-01-12', etat: { commande: {}, derouleFait: {} } }, { ...base, devisId: 'q', date: '2027-01-12', etat: { commande: {} } }], '2027-01-10');
+  assert.deepEqual([C.aRealiser, C.aEnvoyer, C.attenteBon].map(l => l.map(d => d.devisId).join()), ['m', 'q,n', '']);
   // urgent à J-3 : bon pas fait de c (le 12, J-2) ; a (le 17) pas encore
   assert.deepEqual(E.urgentBon.map(d => d.devisId), ['c']);
   assert.deepEqual(ECH.echeances(L, '2027-02-17').urgentDeroule.map(d => d.devisId), ['f']);

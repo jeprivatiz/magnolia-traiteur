@@ -5266,7 +5266,9 @@ ${texteAppel}`;
     return { texte, a: cl.email };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
-  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
+  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer,
+    /* « Bon incomplet » : même contrôle que l'écran Bon de commande */
+    manquesDe: async () => { const bySlug = (await cat.get()).bySlug; return (bon, devis) => { let p = false; try { p = !!PCMD.estCommandePlateaux(devis, bySlug); } catch { /* */ } return PREP.manquesBon(bon, { plateaux: p, bySlug }) || []; }; } }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
@@ -5740,9 +5742,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!r) return res.status(404).json({ error: 'Règlement introuvable.' });
     const next = FAC.resume({ ...f, archivee: false, reglements: f.reglements.filter(x => x.id !== r.id), reglementsRetires: [...(f.reglementsRetires || []), { ...r, retireLe: new Date().toISOString(), retirePar: req.ctx.name }] });
     await store.set('factures/' + f.id, next);
+    await plusRienPaye(next, req.ctx);
     audit(req.ctx, 'règlement retiré', 'factures/' + f.id, `${f.numero} · ${euros(r.montantCents)}`);
     res.json({ ok: true });
   }));
+  /* plus aucun règlement sur l'opportunité : elle quitte « Opps validées » et revient dans « Opps en cours » (Jean-Luc, 2026-12-24) */
+  async function plusRienPaye(f, ctx) {
+    const d = f.devisId && await store.get('devis/' + f.devisId), dem = d?.demandeId && await store.get('demandes/' + d.demandeId);
+    if (!dem || dem.statut !== 'reserve') return;
+    const V = (await store.list('devis')).map(x => x.data).filter(v => v?.demandeId === dem.id), ids = new Set(V.map(v => v.id));
+    if (V.some(v => v.regle || v.commandeDirecte?.payeLe || FAC.payeRepris(v) > 0) || (await store.list('factures')).some(x => ids.has(x.data?.devisId) && x.data.type !== 'avoir' && !x.data.annuleeParAvoir && FAC.etat(x.data).regleCents > 0)) return;
+    await changerStatut(dem.id, 'accord', ctx.name);
+  }
   /* ancien bouton « Marquer payée » : ajoute un règlement du reste dû */
   A.post('/actions/facture-payee/:id', sameSite, json, wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
@@ -5755,6 +5766,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     await store.set('factures/' + f.id, next);
     const d = await store.get('devis/' + f.devisId);
     if (req.body?.payee && d?.demandeId) await changerStatut(d.demandeId, 'reserve', req.ctx.name);
+    if (!req.body?.payee) await plusRienPaye(next, req.ctx);
     audit(req.ctx, req.body?.payee ? 'facture payée' : 'facture non payée', 'factures/' + f.id, f.numero);
     res.json({ ok: true });
   }));
