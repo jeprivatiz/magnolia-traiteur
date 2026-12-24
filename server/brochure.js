@@ -404,6 +404,8 @@ const GRILLES = {
 };
 
 /* ---------------- rendu ---------------- */
+/* année de la couverture (Jean-Luc, 2026-12-24 : « 2027 ») : dès le 1er décembre, celle de l'année qui vient */
+function anneeBrochure(d = new Date()) { return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); }
 function html(c, opts = {}) {
   const R = c.reglages || {};
   const base = String(opts.base || '').replace(/\/+$/, '');
@@ -463,7 +465,7 @@ ${bullesCouverture()}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
 <div class="couv-h"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p></div>
-<div class="couv-b"><p class="eyebrow or">La brochure ${new Date().getFullYear()}</p>
+<div class="couv-b"><p class="eyebrow or">La brochure ${anneeBrochure()}</p>
 <h1>Vos événements privés<br>et professionnels</h1>
 <p class="couv-sous">Plus de 200 idées pour recevoir : traiteur français, saveurs du monde, animations salées et sucrées, boissons, personnel, location, musique et lieux de réception.</p>
 <ul class="couv-chiffres"><li><b>${esc(note)}/5</b><span>note Google</span></li><li><b>800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>livraison sur Paris et toute l’Île-de-France</span></li></ul>
@@ -724,4 +726,4 @@ ${enLigne ? `<script src="/js/brochure.js?v=${opts.v || ''}"></script>` : ''}
 </body></html>`;
 }
 
-module.exports = { PHOTO_GRAND_COCKTAIL, html, pageEnvoyer, cible, qrSvg, sansPrix, court, FRANCAIS, MONDE, GRILLES, REPAS };
+module.exports = { anneeBrochure, PHOTO_GRAND_COCKTAIL, html, pageEnvoyer, cible, qrSvg, sansPrix, court, FRANCAIS, MONDE, GRILLES, REPAS };
