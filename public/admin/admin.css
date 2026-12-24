@@ -7245,6 +7245,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .dep-nw{white-space:nowrap}
 
 /* « Opps validées » (Jean-Luc, 2026-12-24) */
+.ov-sans { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #fff3d6; color: #5c4210; font-weight: 600; }
 .ov-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
 .ov-t td { vertical-align: top; }
 .ov-t tr[data-ovl] { cursor: pointer; }

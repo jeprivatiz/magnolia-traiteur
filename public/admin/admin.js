@@ -297,8 +297,8 @@ function nomPropre(v) {
   }
   /* bulle rouge « Opps validées » (Jean-Luc, 2026-12-24) : même chiffre que « signées à venir » en haut de l'écran */
   /* `ovIds` = opportunités montrées dans « Opps validées » (premier règlement reçu) : elles ne sont plus dans « Opps en cours » (Jean-Luc, 2026-12-24) */
-  const chargerValidees = () => api(A + '/actions/opps-validees').then(d => badgeValidees(d.liste)).catch(() => {});
-  function badgeValidees(l) { cache.ovIds = new Set(l.filter(x => !x.attente).map(x => x.id)); cache.ovNb = l.filter(x => !x.attente && !x.archive).length; $$('#side .chip[data-tab=validees] .bx-badge').forEach(x => { x.textContent = cache.ovNb || ''; }); }
+  const chargerValidees = () => api(A + '/actions/opps-validees').then(badgeValidees).catch(() => {});
+  function badgeValidees(d) { cache.ovIds = new Set(d.validees); cache.ovNb = d.liste.filter(x => !x.attente && !x.archive).length; $$('#side .chip[data-tab=validees] .bx-badge').forEach(x => { x.textContent = cache.ovNb || ''; }); }
   function badgeNouvelles(n) { cache.nouvelles = n; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = n || ''; }); }
   async function render() {
     if (versionPerimee) { location.reload(); return; }
@@ -8036,7 +8036,17 @@ function nomPropre(v) {
   const OV = { q: '', f: 'tout', d: null, sel: new Set() };
   const OV_F = [['tout', 'Toutes'], ['reste', 'Reste à payer'], ['pret', '📦 Prêtes à archiver'], ['site', 'Du nouveau site'], ['tl', 'De Teamleader'], ['arch', 'Voir les archivées']];
   const ovJours = (d, auj) => Math.round((Date.parse(d + 'T12:00Z') - Date.parse(auj + 'T12:00Z')) / 864e5);
-  const ovFiltre = x => (OV.f === 'arch') === !!x.archive && (['tout', 'arch'].includes(OV.f) || (OV.f === 'reste' ? x.resteCents > 0 : OV.f === 'pret' ? x.pret : OV.f === 'tl' ? !!x.teamleader : !x.teamleader))
+  /* commercial choisi en haut (même mémoire que « Opps en cours ») ; le serveur n'envoie déjà à un commercial que ses clients (Jean-Luc, 2026-12-24) */
+  const ovNoms = () => [...new Set(OV.d.liste.map(x => x.commercial).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const ovQui = () => (SV.o === '—' && OV.d.tous) || (SV.o && (OV.d.tous || ovNoms().includes(SV.o))) ? SV.o : '';
+  const ovCom = x => { const q = ovQui(); return !q || (q === '—' ? !x.commercial : x.commercial === q); };
+  function ovChoix() {
+    const noms = OV.d.tous ? [...new Set([...commerciaux(), ...ovNoms()])].sort((a, b) => a.localeCompare(b, 'fr')) : ovNoms(), qui = ovQui(), nb = f => OV.d.liste.filter(x => !x.attente && !x.archive && f(x)).length, sans = nb(x => !x.commercial);
+    if (!OV.d.tous && noms.length < 2) return '';
+    return `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-ovcom aria-label="Choisir le commercial"><option value="">Tous (${nb(() => true)})</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)} (${nb(x => x.commercial === n)})</option>`).join('')}${OV.d.tous ? `<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial (${sans})</option>` : ''}</select></label></div>
+      ${OV.d.tous && sans && qui !== '—' ? `<p class="ov-sans">⚠ ${sans} client${sans > 1 ? 's' : ''} sans commercial : aucun commercial ne ${sans > 1 ? 'les' : 'le'} voit ici. <button type="button" class="lnk" data-ovsans>Voir</button></p>` : ''}`;
+  }
+  const ovFiltre = x => ovCom(x) && (OV.f === 'arch') === !!x.archive && (['tout', 'arch'].includes(OV.f) || (OV.f === 'reste' ? x.resteCents > 0 : OV.f === 'pret' ? x.pret : OV.f === 'tl' ? !!x.teamleader : !x.teamleader))
     && rechNorm(OV.q).split(/\s+/).filter(Boolean).every(m => rechNorm([x.client, x.societe, x.type, x.lieu, x.commercial, x.numeros.join(' ')].join(' ')).includes(m));
   /* cases Facture OK / Bon de commande / Déroulé client (Jean-Luc, 2026-12-24) : vide = pas commencé, orange = à faire (dans l'écran), vert coché = fait.
      Cochées toutes seules quand la facture ou le déroulé est parti du site, ou quand le bon est rempli. Un clic n'envoie jamais rien au client. */
@@ -8071,7 +8081,7 @@ function nomPropre(v) {
     if (oui && pas.length && !confirm(`${pas.length > 1 ? 'Ces dossiers ne sont pas finis' : 'Ce dossier n’est pas fini'} :\n${pas.slice(0, 8).map(x => `• ${x.client} : ${[x.resteCents ? 'reste ' + euros(x.resteCents) + ' à payer' : '', x.suivi.bon.etat !== 'fait' ? 'bon de commande pas fait' : '', x.suivi.deroule.etat !== 'fait' ? 'déroulé pas fait' : ''].filter(Boolean).join(', ')}`).join('\n')}${pas.length > 8 ? '\n…' : ''}\n\nArchiver quand même ?`)) return;
     try {
       const r = await api(A + '/actions/opps-validees-archiver', { method: 'POST', body: { ids, archive: oui } });
-      OV.sel.clear(); OV.d = await api(A + '/actions/opps-validees'); badgeValidees(OV.d.liste); $('#ovL').innerHTML = ovListe();
+      OV.sel.clear(); OV.d = await api(A + '/actions/opps-validees'); badgeValidees(OV.d); $('#ovL').innerHTML = ovListe();
       toast(oui ? `📦 ${r.n} archivée${r.n > 1 ? 's' : ''}. Toujours dans Bon de commande et au planning ; « Voir les archivées » pour la retrouver.` : `↩ ${r.n} remise${r.n > 1 ? 's' : ''} dans la liste.`);
     } catch (err) { toast(err.message, true); }
   }
@@ -8082,7 +8092,7 @@ function nomPropre(v) {
     const t = x.teamleader;
     return `<tr class="${urgent ? 'ov-urg' : ''}" data-ovl="${esc(lien)}" data-ovid="${esc(x.id)}">${x.attente ? '' : `<td class="ov-s"><label><input type="checkbox" data-ovsel${OV.sel.has(x.id) ? ' checked' : ''} aria-label="Cocher ${esc(x.client)}"></label></td>`}<td class="ov-dt"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${quand}</small></td>
       <td class="ov-cl"><a href="${esc(lien)}"><b>${esc(x.client)}</b></a>${x.societe && x.societe !== x.client ? `<small>${esc(x.societe)}</small>` : ''}<small>${[x.type, x.invites ? x.invites + ' pers.' : '', x.lieu].filter(Boolean).map(esc).join(' · ')}</small>
-        <span class="ov-tags">${x.pret && !x.archive ? '<button type="button" class="ov-pret" data-ovarch1 title="Tout est payé, le bon de commande et le déroulé sont faits">📦 Prêt à archiver</button>' : ''}${x.archive ? `<span class="pill">📦 Archivée le ${esc(dateFr(x.archive.at, { day: 'numeric', month: 'short' }))}</span>` : ''}${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${x.commercial ? `<span class="muted sm">👤 ${esc(x.commercial)}</span>` : ''}</span>${t?.note ? `<small class="ov-note">📝 ${esc(t.note)}</small>` : ''}</td>
+        <span class="ov-tags">${x.pret && !x.archive ? '<button type="button" class="ov-pret" data-ovarch1 title="Tout est payé, le bon de commande et le déroulé sont faits">📦 Prêt à archiver</button>' : ''}${x.archive ? `<span class="pill">📦 Archivée le ${esc(dateFr(x.archive.at, { day: 'numeric', month: 'short' }))}</span>` : ''}${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${x.commercial ? `<span class="muted sm">👤 ${esc(x.commercial)}</span>` : '<span class="pill ov-jlb">Sans commercial</span>'}</span>${t?.note ? `<small class="ov-note">📝 ${esc(t.note)}</small>` : ''}</td>
       <td class="n" data-l="Montant">${euros(x.totalCents)}</td><td class="n" data-l="${x.attente ? 'Reçu' : 'Payé'}">${x.payeCents ? euros(x.payeCents) : '<span class="muted">rien</span>'}</td>
       <td class="n" data-l="Reste dû">${x.resteCents ? `<b${urgent ? ' class="ov-rouge"' : ''}>${euros(x.resteCents)}</b>` : '<span class="ov-ok">✓ Tout payé</span>'}${t && (x.attente || x.resteCents) ? `<button type="button" class="btn ghost sm ov-pay" data-ovpay="${esc(x.devisId)}">${x.attente ? 'Acompte reçu' : '+ Règlement'}</button>` : ''}</td>
       ${x.attente ? '' : ovCase(x, 'facture') + ovCase(x, 'bon') + ovCase(x, 'deroule')}</tr>`;
@@ -8100,15 +8110,22 @@ function nomPropre(v) {
   }
   async function validees(id) {
     if (id === 'reprise') return peut('admin') ? ovReprise() : sansAcces();
-    OV.d = await api(A + '/actions/opps-validees'); OV.sel.clear(); badgeValidees(OV.d.liste);
+    const [d, eq, R0] = await Promise.all([api(A + '/actions/opps-validees'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site').catch(() => null)]);
+    OV.d = d; if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
+    if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
+    OV.sel.clear(); badgeValidees(OV.d);
     return page('Opps validées', peut('admin') ? '<a class="btn ghost" href="#/validees/reprise">⬇ Reprendre les dossiers de Teamleader</a>' : '', `
       <p class="muted intro">Les opportunités signées avec un premier règlement reçu, dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.<br>Cases : <b class="ov-lg ov-cours">✓</b> à faire, <b class="ov-lg ov-fait">✓</b> fait. Cocher une case n’envoie rien au client.</p>
+      <div id="ovWho">${ovChoix()}</div>
       <div class="ov-bar"><input type="search" class="qs-search" data-ovq value="${esc(OV.q)}" placeholder="🔍 Client, lieu, événement…" aria-label="Chercher">${OV_F.map(([k, l]) => `<button type="button" class="qs-own-b${OV.f === k ? ' on' : ''}" data-ovf="${k}">${l}</button>`).join('')}</div>
       <div id="ovL">${ovListe()}</div>`);
   }
   validees.after = id => {
     if (id === 'reprise') return ovReprise.after();
     const maj = () => { $('#ovL').innerHTML = ovListe(); };
+    const choisir = v => { SV.o = v; mem.set('mg_commercial', v); OV.sel.clear(); $('#ovWho').innerHTML = ovChoix(); maj(); };
+    $('#ovWho').addEventListener('change', e => { if (e.target.matches('[data-ovcom]')) choisir(e.target.value); });
+    $('#ovWho').addEventListener('click', e => { if (e.target.closest('[data-ovsans]')) choisir('—'); });
     $('[data-ovq]').addEventListener('input', e => { OV.q = e.target.value; maj(); });
     $$('[data-ovf]').forEach(b => b.addEventListener('click', () => { OV.f = b.dataset.ovf; OV.sel.clear(); $$('[data-ovf]').forEach(x => x.classList.toggle('on', x === b)); maj(); }));
     $('#ovL').addEventListener('change', ovSel);

@@ -2714,6 +2714,15 @@ async function createApp(opts = {}) {
      plus celles sans commercial (nouvelles demandes du site pas encore prises en charge),
      plus celles des collègues cochés dans « Voit aussi les dossiers de… » (champ `partage` du compte) ---------- */
   const nomCle = x => String((typeof x === 'string' ? x : x?.nom) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  /* noms sous lesquels la personne est commerciale, plus ceux des collègues cochés dans « Voit aussi les dossiers de… » */
+  async function nomsDe(req, R) {
+    const comptes = [req.ctx, ...(await Promise.all((req.ctx.partage || []).map(id => store.get('_users/' + id)))).filter(Boolean)];
+    const moi = new Set(comptes.map(u => nomCle(u.name)));
+    const mails = new Set(comptes.map(u => String(u.email || '').trim().toLowerCase()).filter(Boolean));
+    for (const p of (R || {}).alertes?.personnes || []) if (p?.nom && p.email && mails.has(String(p.email).trim().toLowerCase())) moi.add(nomCle(p.nom));
+    moi.delete('');
+    return moi;
+  }
   async function visibles(req) {
     /* Barbara (Jean-Luc, 2026-12-11) : un commercial ne voit avec elle que SES opportunités + celles sans commercial,
        même s'il a la case « Voir toutes les opportunités » ; seuls les administrateurs (Liam Bernard…) voient tout */
@@ -2722,11 +2731,7 @@ async function createApp(opts = {}) {
     if (req._vis) return req._vis;
     const [dem, dv, fa, R] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.get('site/reglages')]);
     const D = dem.map(x => ({ ...x.data, id: x.data?.id || x.id })), V = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })), F = fa.map(x => ({ ...x.data, id: x.data?.id || x.id }));
-    const comptes = [req.ctx, ...(await Promise.all((req.ctx.partage || []).map(id => store.get('_users/' + id)))).filter(Boolean)];
-    const moi = new Set(comptes.map(u => nomCle(u.name)));
-    const mails = new Set(comptes.map(u => String(u.email || '').trim().toLowerCase()).filter(Boolean));
-    for (const p of (R || {}).alertes?.personnes || []) if (p?.nom && p.email && mails.has(String(p.email).trim().toLowerCase())) moi.add(nomCle(p.nom));
-    moi.delete('');
+    const moi = await nomsDe(req, R);
     const demById = new Map(D.map(d => [d.id, d])), devById = new Map(V.map(v => [v.id, v]));
     const devisDe = id => V.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomCle(d.commercial) || nomCle(m?.commercial); };
@@ -5266,7 +5271,10 @@ ${texteAppel}`;
     return { texte, a: cl.email };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
-  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer,
+  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, multer,
+    /* Jean-Luc, 2026-12-24 : « je ne veux pas que le commercial voie les Opps validées des autres personnes » : seul l'administrateur voit tout,
+       même si la case « Voir toutes les opportunités » est cochée pour un commercial */
+    aMoi: async req => { if (req.ctx.droits?.admin) return () => true; const moi = await nomsDe(req, await store.get('site/reglages')); return x => moi.has(nomCle(x.commercial)); },
     /* « Bon incomplet » : même contrôle que l'écran Bon de commande */
     manquesDe: async () => { const bySlug = (await cat.get()).bySlug; return (bon, devis) => { let p = false; try { p = !!PCMD.estCommandePlateaux(devis, bySlug); } catch { /* */ } return PREP.manquesBon(bon, { plateaux: p, bySlug }) || []; }; } }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });

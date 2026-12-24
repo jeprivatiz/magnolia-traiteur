@@ -149,3 +149,38 @@ test('reprise dans le back-office : aucun envoi, aucun numéro de facture, règl
     assert.equal((await post(`/reprise-teamleader/${imp.lot}/annuler`)).status, 400);
   } finally { srv.close(); }
 });
+
+test('Opps validées : un commercial ne voit et ne touche que ses clients, l’administrateur voit tout', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-opc-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port, store = app.locals.store, A = '/api/admin/actions';
+  const session = () => { let cookie = ''; return async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; }; };
+  const chef = session(), romain = session(), taylor = session(), steph = session();
+  const ids = async q => (await q(A + '/opps-validees')).j.liste.map(x => x.devisId).sort();
+  try {
+    await chef('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    /* même avec « Voir toutes les opportunités » cochée, une commerciale ne voit ici que ses clients */
+    for (const [prenom, nomFamille, droits] of [['Romain', 'Goujon', {}], ['Taylor', 'Mokekola', {}], ['Stéphanie', 'De Campos', { toutes: true }]])
+      assert.equal((await chef(A + '/equipe', { method: 'POST', body: { prenom, nomFamille, email: prenom[0].toLowerCase() + '@magnolia.test', password: 'provisoire-123', droits } })).status, 200);
+    for (const [q, e] of [[romain, 'r'], [taylor, 't'], [steph, 's']]) await q('/api/auth/login', { method: 'POST', body: { email: e + '@magnolia.test', password: 'provisoire-123' } });
+    for (const [id, commercial] of [['a', { nom: 'Romain GOUJON' }], ['b', 'Taylor MOKEKOLA'], ['c', { nom: 'Stéphanie DE CAMPOS' }], ['d', null]])
+      await store.set('devis/v_' + id, { id: 'v_' + id, numero: 'TL-' + id, statut: 'accepte', clientNom: 'Client ' + id, commercial, evenement: { date: jour(20) }, lignes: [{ designation: 'Buffet', qte: 1, puCents: 100000, tva: 10 }], createdAt: '2026-12-01T10:00:00Z', teamleader: { repris: true, numero: id, payeCents: 50000, reglements: [] } });
+    assert.deepEqual(await ids(chef), ['v_a', 'v_b', 'v_c', 'v_d']);
+    assert.deepEqual(await ids(romain), ['v_a'], 'ni ceux des autres, ni ceux sans commercial');
+    assert.deepEqual(await ids(steph), ['v_c']);
+    const r = (await romain(A + '/opps-validees')).j;
+    assert.equal(r.tous, false); assert.equal(r.validees.length, 4, 'identifiants seuls, pour les retirer d’Opps en cours');
+    assert.ok(!JSON.stringify(r).includes('Client b'));
+    /* aucune action sur le client d'un autre */
+    assert.equal((await romain(A + '/opps-validees/v_c/case', { method: 'POST', body: { quoi: 'bon', etat: 'afaire' } })).status, 404);
+    assert.equal((await steph(A + '/opps-validees/v_a/reglement', { method: 'POST', body: { montantCents: 100, moyen: 'Virement' } })).status, 404);
+    assert.equal((await romain(A + '/opps-validees-archiver', { method: 'POST', body: { ids: ['v_b', 'v_d'] } })).j.n, 0);
+    assert.equal((await romain(A + '/opps-validees/v_a/case', { method: 'POST', body: { quoi: 'bon', etat: 'afaire' } })).status, 200);
+    /* partage Romain / Taylor réglé dans Comptes & droits : il vaut aussi ici */
+    const eq = (await chef(A + '/equipe')).j, u = m => eq.find(x => x.email === m + '@magnolia.test');
+    await chef(A + '/equipe/' + u('r').id, { method: 'PATCH', body: { partage: [u('t').id] } });
+    assert.deepEqual(await ids(romain), ['v_a', 'v_b']);
+    assert.deepEqual(await ids(taylor), ['v_b']);
+  } finally { srv.close(); srv.closeAllConnections(); }
+});
