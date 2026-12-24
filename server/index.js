@@ -4549,8 +4549,8 @@ ${texteAppel}`;
     liste.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
     const R = (await cat.get()).reglages, msg = s(req.body?.message, 2000), canaux = (req.body?.canaux || ['email']).filter(x => ['email', 'sms'].includes(x));
     if (req.body?.apercu) { const m = messageDevis(cl, liste, msg, R, await cat.get()); return res.json({ apercu: true, a: cl.email, tel: cl.tel || '', ...m, html: await signer(m.html, { signature: req.ctx }) }); }
-    await envoyerDevisGroupe(liste, { canaux, message: msg, par: req.ctx.name, signature: req.ctx, ctx: req.ctx });
-    res.json({ ok: true, nb: liste.length, test: !brevo.live });
+    const envoi = await envoyerDevisGroupe(liste, { canaux, message: msg, par: req.ctx.name, signature: req.ctx, ctx: req.ctx });
+    res.json({ ok: true, nb: liste.length, test: !brevo.live, copie: await copieDevis(req, liste, envoi) });
   }));
   /* plusieurs devis du même client dans UN seul e-mail (+ un SMS) : bouton « Envoyer les N devis », ou l'IA (devis lieu + devis traiteur
      des portails de lieux, Jean-Luc 2026-12-15). Mode essai de la Boîte mail : vers l'adresse d'essai, sans SMS. */
@@ -4565,7 +4565,8 @@ ${texteAppel}`;
     if (essaiA) canaux = canaux.filter(x => x === 'email');
     const c = await cat.get(), R = c.reglages, m = messageDevis(cl, liste, s(message, 4000), R, c);
     const signe = signature || par || (typeof liste[0].commercial === 'string' ? liste[0].commercial : liste[0].commercial?.nom) || undefined;
-    if (canaux.includes('email')) await brevo.sendEmail({ signature: signe, to: cl.email, name: cl.nom, demandeId: liste[0].demandeId, replyTo: R.email, subject: (essaiA ? '[ESSAI – non envoyé au client] ' : '') + m.sujet, html: m.html, text: m.text });
+    const courrier = canaux.includes('email') ? { signature: signe, to: cl.email, name: cl.nom, demandeId: liste[0].demandeId, replyTo: R.email, subject: (essaiA ? '[ESSAI – non envoyé au client] ' : '') + m.sujet, html: m.html, text: m.text } : null;
+    const parti = courrier && await brevo.sendEmail(courrier);
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: liste[0].demandeId, content: m.sms });
     const now = new Date().toISOString(), qui = ia ? 'IA' : par;
     for (const d of liste) {
@@ -4574,7 +4575,7 @@ ${texteAppel}`;
       if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
       if (ctx) audit(ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
     }
-    return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0) };
+    return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0), courrier, parti };
   }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
   async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
@@ -4589,15 +4590,45 @@ ${texteAppel}`;
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
+    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
-      text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) });
+      text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) } : null;
+    const parti = courrier && await brevo.sendEmail(courrier);
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
     const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
     if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
-    return { lien, ttcCents: t.ttcCents };
+    return { lien, ttcCents: t.ttcCents, courrier, parti };
+  }
+  /* clé du lien interne « /devis-equipe/… » (lecture seule, ne compte pas comme une visite du client) */
+  async function cleEquipeDe(d) {
+    const cle = d.cleEquipe;
+    if (cle && (await store.get('_devisequipe/' + sha(cle)))?.id === d.id) return cle; /* devis dupliqué : sa propre clé */
+    const n = require('crypto').randomBytes(18).toString('base64url');
+    await store.set('_devisequipe/' + sha(n), { id: d.id });
+    return n;
+  }
+  /* case « M'envoyer une copie » (Jean-Luc 2026-12-24) : après l'envoi au client, le même e-mail part à la personne connectée, à part
+     (le client ne le voit pas). Les liens du client y sont remplacés par le lien interne : ouvrir la copie ne marque pas le devis
+     « vu » et ne permet ni de le signer ni de le payer. Renvoie l'adresse servie, '' si pas de copie. */
+  async function copieDevis(req, liste, { courrier, parti } = {}) {
+    const a = String(req.ctx.email || '').trim();
+    if (req.body?.copie !== true || !courrier || parti?.error || parti?.skipped || !isEmail(a)) return '';
+    try {
+      let html = await signer(courrier.html, courrier), text = String(courrier.text || '');
+      for (const { id } of liste) {
+        const d = await store.get('devis/' + id), cle = await cleEquipeDe(d);
+        await store.set('devis/' + id, { ...d, cleEquipe: cle, envois: (d.envois || []).map((e, i, l) => i === l.length - 1 ? { ...e, copie: a } : e) });
+        const re = new RegExp(`https?://[^\\s"'<>]*${d.token}[^\\s"'<>]*`, 'g'), lien = `${SITE}/devis-equipe/${cle}`;
+        html = html.replace(re, lien); text = text.replace(re, lien);
+      }
+      const note = `Copie de l’e-mail envoyé à ${courrier.name ? courrier.name + ' ' : ''}(${courrier.to}). Les liens vous montrent le devis en lecture seule : le client n’est pas marqué comme l’ayant ouvert.`;
+      const bandeau = `<p style="margin:0 0 16px;padding:10px 14px;background:#f6f1e8;border:1px solid #d9c6a2;border-radius:6px;font-family:Arial,sans-serif;font-size:13px;color:#5d6661">${esc(note)}</p>`;
+      html = /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, x => x + bandeau) : bandeau + html;
+      const r = await brevo.sendEmail({ equipe: true, to: a, name: req.ctx.name || undefined, replyTo: courrier.replyTo, subject: '[Copie] ' + courrier.subject, html, text: note + '\n\n' + text });
+      return r?.error || r?.skipped ? '' : a;
+    } catch (e) { log.warn?.('[copie devis]', e.message); return ''; } /* le devis est déjà parti au client : la copie ne doit jamais faire échouer l'envoi */
   }
   A.post('/actions/envoyer-devis/:id', sameSite, json, wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);
@@ -4607,9 +4638,9 @@ ${texteAppel}`;
     if (!(d.lignes || []).length) return res.status(400).json({ error: 'Le devis est vide.' });
     const cl = await store.get('clients/' + d.clientId);
     if (!cl?.email) return res.status(400).json({ error: 'Ce devis n’a pas de client avec un e-mail.' });
-    const { lien } = await envoyerDevis(d, { canaux: req.body?.canaux || ['email'], message: req.body?.message, par: req.ctx.name });
+    const envoi = await envoyerDevis(d, { canaux: req.body?.canaux || ['email'], message: req.body?.message, par: req.ctx.name });
     audit(req.ctx, 'devis envoyé', 'devis/' + d.id, d.numero);
-    res.json({ ok: true, lien, test: !brevo.live });
+    res.json({ ok: true, lien: envoi.lien, test: !brevo.live, copie: await copieDevis(req, [d], envoi) });
   }));
 
   /* « 👥 Envoyer à une autre personne » (Jean-Luc 2026-12-18) : le lien du devis par SMS et/ou e-mail à un commercial, un collègue,
@@ -4622,9 +4653,7 @@ ${texteAppel}`;
     if (!tel && !email) return res.status(400).json({ error: 'Indiquez un numéro de portable et/ou une adresse e-mail.' });
     if (email && !isEmail(email)) return res.status(400).json({ error: 'Adresse e-mail invalide.' });
     if (tel && String(tel).replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'Numéro de portable invalide.' });
-    let cle = d.cleEquipe;
-    if (cle && (await store.get('_devisequipe/' + sha(cle)))?.id !== d.id) cle = ''; /* devis dupliqué : sa propre clé */
-    if (!cle) { cle = require('crypto').randomBytes(18).toString('base64url'); await store.set('_devisequipe/' + sha(cle), { id: d.id }); }
+    const cle = await cleEquipeDe(d);
     const lien = `${SITE}/devis-equipe/${cle}`;
     const cl = d.clientId ? await store.get('clients/' + d.clientId) : null, t = totaux(d), R = (await cat.get()).reglages;
     const quoi = `devis ${d.numero}${cl?.nom ? ' de ' + cl.nom : ''} (${euros(t.ttcCents)} TTC)`, par = req.ctx.name || 'l’équipe';
@@ -4668,7 +4697,8 @@ ${texteAppel}`;
     if (!canaux.length) return res.status(400).json({ error: 'Choisissez e-mail et/ou SMS.' });
     if (canaux.includes('email') && !isEmail(cl.email)) return res.status(400).json({ error: 'Ce client n’a pas d’adresse e-mail : complétez sa fiche.' });
     if (canaux.includes('sms') && !cl.tel) return res.status(400).json({ error: 'Ce client n’a pas de téléphone : complétez sa fiche.' });
-    if (canaux.includes('email')) await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
+    const courrier = canaux.includes('email') ? { signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text } : null;
+    const parti = courrier && await brevo.sendEmail(courrier);
     if (canaux.includes('sms')) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     const paiementDemande = { ...p, at: now, par: req.ctx.name || '' };
@@ -4676,7 +4706,7 @@ ${texteAppel}`;
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, paiementDemande, envois: [...(d.envois || []), ev] });
     if (d.demandeId && d.statut !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
     audit(req.ctx, 'devis renvoyé avec paiement', 'devis/' + d.id, `${d.numero} · ${PAY.resume(p)}`);
-    res.json({ ok: true, lien, test: !brevo.live });
+    res.json({ ok: true, lien, test: !brevo.live, copie: await copieDevis(req, [d], { courrier, parti }) });
   }));
 
   /* ---------- envoi automatique (Jean-Luc, 2026-11-24) : demande du site complète (produits du catalogue avec prix, quantités
@@ -5263,29 +5293,30 @@ ${texteAppel}`;
     const e = await etatNonRecu(t);
     if (!e) return res.status(409).json({ error: 'Rien à envoyer : le client a déjà reçu son devis, ou l’e-mail a été traité.' });
     if (!e.envoyable) return res.status(409).json({ error: e.manque ? 'Pas d’e-mail du client : ouvrez la demande pour le compléter.' : 'Ce devis doit d’abord être complété : ' + (e.raisons || []).filter(x => !DNR.INTERRUPTEUR.test(x)).join(' ; ') });
-    const { texte } = await envoyerNonRecu(t, { par: req.ctx.name || '', ctx: req.ctx });
+    const { texte, devis, envoi } = await envoyerNonRecu(t, { par: req.ctx.name || '', ctx: req.ctx });
     audit(req.ctx, 'devis non reçu envoyé au client', 'tickets/' + t.id, `${e.client} · ${texte}`);
-    res.json({ ok: true, a: e.email, texte });
+    res.json({ ok: true, a: e.email, texte, copie: await copieDevis(req, devis, envoi) });
   }));
   /* envoi au client du devis (ou de l'e-mail « petit budget ») resté bloqué ; utilisé par le bouton « 📨 Envoyer au client »
      et par la reprise des adresses retrouvées (Jean-Luc 2026-12-17) */
   async function envoyerNonRecu(t, { par = '', ctx = null } = {}) {
     const r = t.ia.devis, devis = await devisDuTicket(r), cl = await store.get('clients/' + (r.clientId || t.clientId));
     const canaux = ['email', ...(cl.tel ? ['sms'] : [])], now = new Date().toISOString();
-    let texte;
+    let texte, envoi;
     if (r.petitBudget) {
       /* e-mail « petit budget » (2 devis indicatifs de nos premiers prix + « Demander un devis »), comme l'envoi automatique */
       const c = await cat.get(), R = c.reglages, cf = await BOITE.config();
       const { liens } = devis.length ? await envoyerDevisGroupe(devis, { canaux: [], par }) : { liens: [] };
       const m = mailPetitBudget({ annonce: r.petitBudget.annonce, portail: t.portail || r.petitBudget.portail, prenom: String(cl.prenom || prenomDe(cl.nom) || '').trim(), texte: PB.conf(cf.petitBudget).texte, R,
         devis: devis.map((v, k) => ({ titre: String(v.titre || '').replace(/ · à titre indicatif$/, ''), ttcCents: totaux(v).ttcCents, lien: liens[k] })) });
-      await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: r.demandeId, replyTo: R.email, subject: m.subject, html: m.html, text: m.text });
+      const courrier = { to: cl.email, name: cl.nom, demandeId: r.demandeId, replyTo: R.email, subject: m.subject, html: m.html, text: m.text };
+      envoi = { courrier, parti: await brevo.sendEmail(courrier) };
       texte = `📨 E-mail « petit budget »${devis.length ? ' avec les devis ' + devis.map(d => d.numero).join(' et ') : ''} envoyé au client ${cl.email} par ${par}.`;
     } else if (devis.length > 1) {
-      await envoyerDevisGroupe(devis, { canaux, par, ...(ctx ? { ctx } : {}) });
+      envoi = await envoyerDevisGroupe(devis, { canaux, par, ...(ctx ? { ctx } : {}) });
       texte = `📨 Devis ${devis.map(d => d.numero).join(' et ')} envoyés au client ${cl.email}${canaux.includes('sms') ? ' (+ SMS)' : ''} par ${par}.`;
     } else {
-      await envoyerDevis(devis[0], { canaux, par });
+      envoi = await envoyerDevis(devis[0], { canaux, par });
       texte = `📨 Devis ${devis[0].numero} envoyé au client ${cl.email}${canaux.includes('sms') ? ' (e-mail + SMS)' : ''} par ${par}.`;
     }
     const t2 = await store.get('tickets/' + t.id);
@@ -5293,7 +5324,7 @@ ${texteAppel}`;
     await store.set('tickets/' + t.id, { ...t2, suspens: false, raison: '', statut: 'cloture', updatedAt: now, ia: { ...t2.ia, devis: { ...t2.ia.devis, renvoye: { par, at: now, a: cl.email } } },
       messages: [...(t2.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte: texte + ' ' + BM.CLOTURE_AUTO }] });
     if (r.demandeId) { const dm = await store.get('demandes/' + r.demandeId); if (dm) await store.set('demandes/' + dm.id, { ...dm, devisAuto: { ...(dm.devisAuto || {}), renvoye: { par, at: now, a: cl.email } } }); }
-    return { texte, a: cl.email };
+    return { texte, a: cl.email, devis, envoi };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
   const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, multer,
