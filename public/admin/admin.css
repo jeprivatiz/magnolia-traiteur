@@ -3134,9 +3134,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .da-card .da-prov{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .da-card .da-prov small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--bo-soft);width:100%}
 .da-card .da-prov .src-pill{font-size:.9rem;font-weight:600;padding:3px 12px}
-.bx-prov{display:flex;margin-top:6px}
-.bx-prov .src-pill{font-size:.9rem;font-weight:600;padding:3px 12px}
-.bx-d .bx-chr{display:inline-flex;margin-top:6px;white-space:nowrap}
 .da-card .nw{white-space:nowrap}
 .presta-j{display:inline-block;margin-left:4px;padding:0 8px;border-radius:99px;background:var(--bo-tint);color:var(--bo-green);font-weight:700;font-size:12px;white-space:nowrap}
 /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) */
@@ -5036,31 +5033,10 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-bar .chk { margin: 0; }
 .bx-lot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, var(--or) 14%, var(--carte)); font-size: .9rem; }
 .bx-lot select { width: auto; min-height: 32px; padding: 4px 8px; font-size: .85rem; }
-.bx-t td { vertical-align: middle; }
-.bx-t tr[data-bx] { cursor: pointer; }
-.bx-t tr[data-bx]:hover td { background: var(--doux); }
-.bx-t tr.bx-nl td { font-weight: 600; }
-.bx-t tr.bx-nl td:nth-child(2) { box-shadow: inset 3px 0 var(--bleu); }
 /* Couleur des lignes (Jean-Luc 2026-12-09) : vert = devis envoyé par l'IA, rouge doux = sans réponse, blanc = le reste */
-.bx-t tr.bx-vert, .bx-t tr.bx-vert td { background: #e3f4e6; }
-.bx-t tr.bx-vert:hover td { background: #d3ecd8; }
-.bx-t tr.bx-sus, .bx-t tr.bx-sus td { background: #fbe4e4; }
-.bx-t tr.bx-sus:hover td { background: #f6d5d5; }
 .bx-tag-essai { background: #b7791f !important; }
 .bx-essai { display: block; margin-top: 6px; }
 .bx-tag-ia { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #2e7d4f; color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
-@media (prefers-color-scheme: dark) {
-  .bx-t tr.bx-vert td { background: rgba(70, 170, 100, .18); }
-  .bx-t tr.bx-vert:hover td { background: rgba(70, 170, 100, .26); }
-  .bx-t tr.bx-sus td { background: rgba(220, 90, 90, .16); }
-  .bx-t tr.bx-sus:hover td { background: rgba(220, 90, 90, .24); }
-}
-.bx-t .bx-c, .bx-t .bx-x { width: 34px; text-align: center; padding-left: 8px; padding-right: 4px; }
-.bx-t .bx-d { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bx-t .bx-s { min-width: 260px; max-width: 460px; }
-.bx-t .bx-s b { display: block; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 460px; }
-.bx-t .bx-b { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gris); font-size: .85rem; }
-.bx-t .bx-cat { font-size: .82rem; white-space: nowrap; }
 .bx-ok { color: var(--vert-ok) !important; }
 .bx-ko { color: var(--rouge) !important; }
 .bx-pg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 18px; font-size: .9rem; }
@@ -5124,8 +5100,6 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-tf input[name=titre] { flex: 1 1 240px; }
 .bx-tf select, .bx-tf input[type=date] { width: auto; }
 @media (max-width: 700px) {
-  .bx-t .bx-s, .bx-t .bx-s b { max-width: none; min-width: 0; white-space: normal; }
-  .bx-t td.bx-c, .bx-t td.bx-x { display: inline-block !important; width: auto; }
   .bx-par { margin-left: 0; }
   .bx-msg { grid-template-columns: 1fr; } .bx-av { display: none; }
   .bx-acts .btn { flex: 1 1 auto; }
@@ -5133,19 +5107,11 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 @media print { .side, .mtop, .bx-acts, .bx-comp, .bx-tf, .bp-tout, .bx-mact { display: none !important; } .bx-txt { max-height: none; } }
 .side .tabs .chip[data-tab="boite"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='19' height='14' rx='2'/%3E%3Cpath d='M3 6.5l9 6.5 9-6.5'/%3E%3C/svg%3E")}
 .side .tabs .chip .bx-badge { background: var(--rouge) !important; color: #fff !important; }
-.bx-t table { table-layout: auto; }
-.bx-t td.bx-client { min-width: 130px; }
-.bx-t .bx-s { min-width: 220px; max-width: 380px; }
-.bx-t td.bx-suivi { font-weight: 600; color: var(--vert, #1d3b2f); white-space: nowrap; } /* « Suivi par » juste après le statut (Jean-Luc 2026-12-16) */
-.bx-t .bx-s b { max-width: 380px; }
-.bx-t .bx-b { max-width: 130px; }
 @media (max-width: 700px) {
   .bx-top .bx-cpt { gap: 6px; }
   .bx-k { min-width: 0; flex: 1 1 28%; padding: 7px 9px; }
   .bx-k b { font-size: 1.15rem; }
   .bx-k span { font-size: .72rem; }
-  .bx-t tr[data-bx] { position: relative; }
-  .bx-t td.bx-d small { display: inline; margin-left: 6px; }
 }
 
 .bx-diag { margin: 10px 0; }
@@ -5153,34 +5119,6 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-diagl li { margin: 4px 0; }
 
 /* Boîte mail : chaque e-mail dans sa bulle, séparée des autres par un léger espace (Jean-Luc 2026-12-09) */
-.table.bx-t { background: transparent; border: 0; box-shadow: none; }
-.bx-t table { border-collapse: separate; border-spacing: 0 10px; margin-top: -10px; }
-.bx-t thead th { border-bottom: 0; padding-bottom: 2px; }
-.bx-t tr[data-bx] { filter: drop-shadow(0 2px 5px rgba(20, 40, 30, .08)); }
-.bx-t tr[data-bx]:not(.bx-vert):not(.bx-sus) td { background: var(--carte, #fff); }
-.bx-t tr[data-bx]:not(.bx-vert):not(.bx-sus):hover td { background: var(--doux); }
-.bx-t tr[data-bx] td { border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
-.bx-t tr[data-bx] td:first-child { border-left: 1px solid var(--ligne); border-radius: 14px 0 0 14px; }
-.bx-t tr[data-bx] td:last-child { border-right: 1px solid var(--ligne); border-radius: 0 14px 14px 0; }
-.bx-t tr.bx-vert td { border-color: #bfe3c8 !important; }
-.bx-t tr.bx-sus td { border-color: #f1c6c6 !important; }
-.bx-t tr.bx-nl td:nth-child(2) { box-shadow: none; }
-.bx-t tr.bx-nl td:first-child { box-shadow: inset 4px 0 var(--bleu); }
-@media (max-width: 700px) {
-  .bx-t table { border-spacing: 0; margin-top: 0; }
-  .bx-t tr[data-bx] { display: block; margin: 0 0 12px; border: 1px solid var(--ligne); border-radius: 14px; overflow: hidden; }
-  .bx-t tr.bx-vert { border-color: #bfe3c8; } .bx-t tr.bx-sus { border-color: #f1c6c6; }
-  .bx-t tr[data-bx] td, .bx-t tr[data-bx] td:first-child, .bx-t tr[data-bx] td:last-child { border: 0; border-radius: 0; }
-  .bx-t tr.bx-nl { box-shadow: inset 4px 0 var(--bleu); }
-  .bx-t tr.bx-nl td:first-child { box-shadow: none; }
-}
-@media (min-width: 701px) {
-  .bx-t table { width: 100%; }
-  .bx-t th, .bx-t td { padding-left: 10px; padding-right: 10px; }
-  .bx-t .bx-s { min-width: 200px; max-width: 340px; }
-  .bx-t .bx-s b { max-width: 340px; }
-  .bx-t td.bx-client { min-width: 110px; }
-}
 
 /* « 🗑 Supprimés » (Équipe & activité) */
 .sp-f { gap: 8px; margin: 8px 0 12px; } .sp-f select { width: auto; }
@@ -6560,7 +6498,6 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 
 /* boîte d'arrivée de chaque e-mail (Boîte mail partagée, Jean-Luc 2026-12-14) */
 .bx-boite { display: inline-block; margin: 0 0 3px; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; border: 1px solid; }
-.bx-s .bx-boite { display: table; }
 .bx-boite0 { background: #e3f0e8; color: #1d4d35; border-color: #9cc5ad; }
 .bx-boite1 { background: #e4ecf8; color: #1f3f73; border-color: #a2b8de; }
 .bx-boite2 { background: #fbeedd; color: #7a4a10; border-color: #e3c08e; }
@@ -6740,29 +6677,6 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .eav-bt { position: sticky; bottom: 0; background: var(--creme, #faf7f0); padding: 12px 0; gap: 10px; flex-wrap: wrap; }
 
 /* Fiche du client sur chaque ligne de la Boîte mail partagée (Jean-Luc 2026-12-17) */
-.bx-t td.bx-client { min-width: 170px; }
-.bx-t .bx-cn { display: block; font-size: 1rem; color: var(--vert, #1d3b2f); }
-.bx-t .bx-tel { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 3px 10px; border-radius: 999px; background: #e3f4e6; color: #1d5b33; font-weight: 600; font-size: .86rem; text-decoration: none; white-space: nowrap; }
-.bx-t .bx-tel:hover { background: #cdebd4; }
-.bx-t .bx-ml { display: block; color: var(--gris); font-size: .78rem; margin-top: 3px; overflow-wrap: anywhere; }
-.bx-t .bx-s { min-width: 300px; max-width: 560px; }
-.bx-t .bx-s b { max-width: 560px; }
-.bx-t .bx-dem { margin: 6px 0 0; font-size: .9rem; line-height: 1.4; white-space: normal; font-weight: 400; color: var(--texte, #222); }
-.bx-t .bx-inf { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 0; }
-.bx-t .bx-inf span { font-size: .8rem; font-weight: 400; background: #f4efe3; border-radius: 999px; padding: 2px 9px; }
-.bx-t .bx-dvs { margin-top: 6px; display: grid; gap: 4px; }
-.bx-t .bx-dv { display: flex; align-items: center; gap: 8px; font-size: .84rem; font-weight: 400; }
-.bx-t .bx-dv b { display: inline; white-space: nowrap; font-weight: 700; }
-.bx-t .bx-oeil { display: inline-grid; place-items: center; width: 34px; height: 30px; border-radius: 8px; background: #1d3b2f; color: #fff; text-decoration: none; font-size: 1rem; flex: 0 0 auto; }
-.bx-t .bx-oeil:hover { background: #2b5643; }
-.bx-t .bx-oeil.off { background: #f4efe3; color: #7a6a4f; border: 1px solid var(--ligne); }
-.bx-t .bx-ract { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.bx-t .bx-ract .btn { font-weight: 500; }
-@media (max-width: 700px) {
-  .bx-t .bx-s { min-width: 0; max-width: none; }
-  .bx-t .bx-tel { font-size: .95rem; padding: 6px 12px; }
-  .bx-t .bx-oeil { width: 40px; height: 36px; }
-}
 .lines td.rem .off-b{display:block;margin-top:3px;font-size:.78rem;white-space:nowrap}
 
 /* « 📊 Opportunités reçues par source » (Nouvelles opportunités, 2026-12-17) */
@@ -7431,3 +7345,39 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 @container (min-width: 600px) and (max-width: 899px) { .occ-m .k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (max-width: 760px) { .occ-bs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } .occ-bs > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @container (max-width: 560px) { .occ .ovc-h { padding-left: 14px; } .occ-i { padding: 14px 14px 0; } .occ-m, .occ-t { margin-left: 14px; margin-right: 14px; } .occ-f { padding: 14px 14px 8px; } .occ-l > div { grid-template-columns: 92px minmax(0, 1fr); } .occ-l .qs-own-pick { min-height: 40px; } }
+
+/* « Boîte mail partagée » : même présentation que « Opps validées » (Jean-Luc, 2026-12-24). Une carte par e-mail (classes .occ- des
+   Opps en cours), bande de couleur = quoi faire, repères à droite, 5 boutons alignés. */
+.bxc .ovc-h .qs-chrono { margin: 0; font-size: 13px; }
+.bxc-nl { padding: 3px 11px; border-radius: 99px; background: light-dark(#1f4a83, #c5daf7); color: light-dark(#fff, #14243a); font-size: 13.5px; font-weight: 600; }
+.bxc:has([data-bxsel]:checked) { outline: 3px solid var(--or); outline-offset: -1px; }
+.bxc .occ-i .bxc-s { margin-top: 4px; font-size: 16px; font-weight: 600; }
+.bxc .occ-i .bxc-dem { margin-top: 8px; font-size: 15px; line-height: 1.5; }
+.bxc .occ-l { margin: 0; }
+.bxc .occ-l > div { grid-template-columns: 82px minmax(0, 1fr); }
+.bxc .occ-l dd { overflow-wrap: anywhere; }
+.bxc .occ-l .qs-tel { color: inherit; font-weight: 600; white-space: nowrap; }
+.bxc .occ-l .bx-boite { margin: 0; white-space: normal; }
+.bxc-0 { color: light-dark(#5b665f, #a3ada5); font-weight: 400; }
+.bxc-dv { display: flex; align-items: center; gap: 11px; min-height: 54px; margin: 10px 0 0; padding: 8px 12px; border: 1.5px solid light-dark(#cfc8b8, #3b4a41); border-radius: 12px; color: var(--bo-ink); text-decoration: none; }
+.bxc-dv.ok { border-color: #1f7a45; background: light-dark(#e2f3e8, #1a3524); }
+.bxc-dv i { flex: none; font-style: normal; font-size: 18px; }
+.bxc-dv span { flex: 1; min-width: 0; }
+.bxc-dv span b, .bxc-dv span small { display: block; line-height: 1.3; }
+.bxc-dv small { font-size: 13px; font-weight: 400; }
+.bxc-ttc { white-space: nowrap; font-size: 16px; font-variant-numeric: tabular-nums; }
+.bxc-lg { padding: 1px 9px; border-radius: 99px; background: var(--t); color: var(--f); }
+.bxc-lg.occ-std { --t: light-dark(#dfeae3, #22332a); --f: light-dark(#1d3b2f, #cfe3d7); }
+.bx-sb { padding-left: 14px; } .bx-sb [data-bxall] { width: 20px; height: 20px; margin: 0; accent-color: var(--bo-green); }
+.bx-sb .bx-lot { margin: 0; padding: 0; background: none; } .bx-sb .bx-lot[hidden] { display: none; }
+.bx-top.box { padding: 0; border: 0; background: none; box-shadow: none; }
+.bx-top .bx-cpt { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.bx-top .bx-k { min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--bo-card); box-shadow: 0 2px 8px -3px #1f3d3633; }
+.bx-top .bx-k b { font-size: 26px; font-weight: 700; } .bx-top .bx-k span { font-size: 13.5px; }
+.bx-top .bx-k.on { outline: 2px solid var(--bo-green); outline-offset: -1px; }
+.bx-rg { margin: 0; } .bx-rg > summary { gap: 5px; flex-wrap: wrap; } .bx-rg .bx-pb summary { display: list-item; min-height: 0; padding: 0; border: 0; background: none; font-weight: 400; } .bx-rg > div { margin-top: 10px; padding: 14px 18px; border: 1px solid var(--bo-line); border-radius: 14px; background: var(--bo-card); }
+@media (max-width: 860px) { .bx-sb.on { flex-wrap: nowrap; } .bx-sb.on > span { flex: none; } .bx-sb .bx-lot { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; } .bx-sb .bx-lot > * { flex: none; } }
+@container (min-width: 600px) { .bxc .occ-bs { grid-auto-flow: column; grid-template-columns: none; } .bxc .occ-bs > :last-child:nth-child(odd) { grid-column: auto; } }
+@container (min-width: 600px) and (max-width: 899px) { .bxc .occ-l { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 18px; } }
+@container (max-width: 599px) { .bxc .occ-bs > :first-child { grid-column: 1 / -1; } .bxc .occ-bs > :last-child:nth-child(odd) { grid-column: auto; } }
+.bxc .occ-i h3 { font-size: 24px; }
