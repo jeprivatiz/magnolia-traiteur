@@ -10164,6 +10164,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
+    setTimeout(() => OPJ.reprise(OJ.ACCEPTES).then(r => { if (r) log.log?.('[doublons regroupés]', JSON.stringify(r)); }).catch(e => log.error?.('[doublons regroupés]', e)), 40e3).unref(); /* une seule fois, accord de Jean-Luc du 2026-12-24 */
     setInterval(() => OPJ.tour().catch(e => log.error?.('[même client, même date]', e)), 6e4).unref(); /* une nouvelle demande rejoint l'opportunité ouverte (Jean-Luc, 2026-12-24) */
     setInterval(() => tourRelancesDevis().catch(e => log.error?.('[relance auto devis]', e)), 15 * 6e4).unref(); /* relances de devis automatiques (Jean-Luc, 2026-12-18) */
     setTimeout(() => RECUES.tour().catch(() => {}), 90e3).unref(); setInterval(() => RECUES.tour().catch(() => {}), 10 * 6e4).unref(); /* factures fournisseurs reçues par e-mail (Jean-Luc, 2026-12-23) */
