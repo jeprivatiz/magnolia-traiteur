@@ -76,14 +76,16 @@ const cents = v => { const n = Math.round(Number(v)); return Number.isFinite(n) 
 /* prix HT de Teamleader → prix TTC du site ; l'écart d'arrondi (quelques centimes) va sur une ligne à l'unité, ou une ligne « Arrondi » */
 function lignesTtc(L, totalTtcCents) {
   const lignes = L.map(l => {
-    if (l.type === 'titre') return { type: 'titre', designation: String(l.designation || '').trim().slice(0, 200) };
-    const tva = [5.5, 10, 20, 0].includes(Number(l.tva)) ? Number(l.tva) : NaN, qte = Number(l.qte), ht = Number(l.htCents);
-    return { designation: String(l.designation || '').trim().slice(0, 2000), qte, unite: s(l.unite, 20), puCents: Math.round(ht * (1 + tva / 100)), tva };
+    if (l.type === 'titre') return { type: 'titre', ...(l.note ? { note: true } : {}), designation: String(l.designation || '').trim().slice(0, l.note ? 2000 : 200) };
+    const tva = [5.5, 10, 20, 0].includes(Number(l.tva)) ? Number(l.tva) : NaN, qte = Number(l.qte), ht = Number(l.htCents), pct = Math.min(100, Math.max(0, Number(l.remisePct) || 0));
+    /* remise de ligne et ligne offerte : mêmes champs que l'écran Devis (prix barré, 🎁) */
+    const prix = p => Math.round(ht * (1 - p / 100) * (1 + tva / 100));
+    return { designation: String(l.designation || '').trim().slice(0, 2000), qte, unite: s(l.unite, 20), puCents: prix(pct), ...(pct ? { puBaseCents: prix(0), remisePct: pct } : {}), ...(pct >= 100 ? { offert: true } : {}), tva };
   });
   const somme = () => totaux({ lignes }).ttcCents;
   let ecart = totalTtcCents - somme();
   if (ecart) {
-    const u = lignes.filter(l => l.type !== 'titre' && l.qte === 1 && l.puCents > Math.abs(ecart)).sort((a, b) => b.puCents - a.puCents)[0];
+    const u = lignes.filter(l => l.type !== 'titre' && !l.remisePct && l.qte === 1 && l.puCents > Math.abs(ecart)).sort((a, b) => b.puCents - a.puCents)[0];
     if (u) u.puCents += ecart; else lignes.push({ designation: 'Arrondi', qte: 1, unite: '', puCents: ecart, tva: lignes.find(l => l.type !== 'titre')?.tva ?? 10 });
   }
   return { lignes, ecart };
