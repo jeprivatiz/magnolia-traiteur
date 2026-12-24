@@ -124,7 +124,7 @@ async function executer(store, requetes, { version = '', brevo } = {}) {
         }));
       } else if (q === 'brevo') {
         if (!brevo?.compte) throw new Error('compte Brevo illisible');
-        r = nettoyer(await brevo.compte());
+        r = nettoyer({ ...await brevo.compte(), ...await brevo.expediteurs?.() });
       } else throw new Error('requête inconnue');
       const t = JSON.stringify(r ?? null).length;
       if (taille + t > 4e6) { out.push({ requete: q, erreur: 'réponse trop grosse : demander moins (n=…, champs=…)' }); continue; }

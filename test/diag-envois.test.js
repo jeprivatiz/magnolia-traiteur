@@ -134,11 +134,13 @@ test('lecture seule : réponse chiffrée, rien d’écrit, secrets retirés, e-m
 test('lecture seule : « brevo » dit à quel compte le site est relié, sans jamais montrer la clé', async () => {
   const { createBrevo } = require('../server/brevo');
   const vrai = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ email: 'titulaire@exemple.fr', firstName: 'Ada', lastName: 'ESSAI', companyName: 'SOCIÉTÉ ESSAI', plan: [{ type: 'subscription', credits: 20000, creditsType: 'sendLimit' }, { type: 'sms', credits: 0 }] }) });
+  globalThis.fetch = async () => ({ ok: true, text: async () => '{}', json: async () => ({ email: 'titulaire@exemple.fr', firstName: 'Ada', lastName: 'ESSAI', companyName: 'SOCIÉTÉ ESSAI', plan: [{ type: 'subscription', credits: 20000, creditsType: 'sendLimit' }, { type: 'sms', credits: 0 }] }) });
   try {
     const brevo = createBrevo({ env: { BREVO_API_KEY: 'xkeysib-essai' }, store: memStore(), log: {} });
     const [r] = await DIAG.executer(memStore(), ['brevo'], { brevo });
-    assert.deepEqual(r.resultat, { live: true, sms: 0, email: 20000, forfait: 'subscription', titulaire: { email: 'ti…@exemple.fr', nom: 'Ada ESSAI', societe: 'SOCIÉTÉ ESSAI' } });
+    const { expediteurs, domaines, ...compte } = r.resultat;
+    assert.deepEqual([expediteurs, domaines], [[], []]);
+    assert.deepEqual(compte, { live: true, sms: 0, email: 20000, forfait: 'subscription', titulaire: { email: 'ti…@exemple.fr', nom: 'Ada ESSAI', societe: 'SOCIÉTÉ ESSAI' } });
     assert.ok(!JSON.stringify(r).includes('xkeysib'));
     assert.match((await DIAG.executer(memStore(), ['brevo']))[0].erreur, /illisible/);
   } finally { globalThis.fetch = vrai; }

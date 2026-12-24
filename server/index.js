@@ -6258,7 +6258,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       ia: ia.actif, brevo: brevo.live, lienSms: await lienSms(), moi: { email: req.ctx.email || '', tel: String(R.alertes?.sms || '').split(/[,;]/)[0].trim() }, creneauSms: DIF.creneauSms(),
     });
   }));
-  A.get('/diffusion/credits', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); const { titulaire, ...c } = await brevo.compte?.() || { live: brevo.live, sms: null, email: null }; res.json(c); }));
+  A.get('/diffusion/credits', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); const { titulaire, raison, ...c } = await brevo.compte?.() || { live: brevo.live, sms: null, email: null }; res.json(c); }));
   A.post('/diffusion/selection', sameSite, json, wrap(async (req, res) => {
     const l = await lesProfils(), canal = canalDe(req.body?.canal), b = req.body || {};
     const choisis = await destinataires(l, canal, b), ids = new Set(choisis.map(p => p.id));
@@ -9986,6 +9986,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
+    setTimeout(() => require('./renvoi-perdu').renvoyer({ store, brevo }).then(r => { if (r.length) log.log?.('[renvoi devis perdu]', JSON.stringify(r)); }).catch(e => log.error?.('[renvoi devis perdu]', e)), 65e3).unref();
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */
