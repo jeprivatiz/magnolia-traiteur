@@ -630,12 +630,12 @@ ${bullesCouverture()}
   grille(GRILLES.coffrets); grille(GRILLES.plateaux); grille(GRILLES.plateauxRepas); grille(GRILLES.boissons);
 
   /* ---------- chapitre 4 : animations & douceurs ---------- */
-  ouverture('04', 'Animations & douceurs', 'Des stands qui font le spectacle, des douceurs pour petits et grands, des corbeilles de fruits et des gâteaux de fête.', vignette('animation-barbecue') || '/site/c/barbecue40-client-20261031.jpg.webp', 'animations-salees', ['Nos animations salées', 'Nos animations sucrées', 'Corbeilles de fruits & pâtisseries', 'Gâteaux & pièces montées']);
+  ouverture('04', 'Animations & douceurs', 'Des stands qui font le spectacle, des douceurs pour petits et grands, des corbeilles de fruits et des gâteaux de fête.', '/site/c/brochure/barbecue-convives.webp' /* photo choisie par Jean-Luc (2026-12-24) */, 'animations-salees', ['Nos animations salées', 'Nos animations sucrées', 'Corbeilles de fruits & pâtisseries', 'Gâteaux & pièces montées'], 'ouv-haute ouv-tres-haute');
   grille(GRILLES.salees1); grille(GRILLES.salees2); grille(GRILLES.sucrees); grille(GRILLES.corbeilles); grille(GRILLES.gateaux);
-  etAussi(['animations-salees', 'douceurs'], 'Animations & douceurs', 'Et aussi', 'D’autres idées gourmandes pour votre réception : chaque QR code ouvre la fiche, avec ses photos et son prix.', [px(30808951) /* barbe à papa rose, photo de la fiche Animation barbe à papa */, 'Une touche sucrée pour finir la fête']);
+  etAussi(['animations-salees', 'douceurs'], 'Animations & douceurs', 'Et aussi', 'D’autres idées gourmandes pour votre réception : chaque QR code ouvre la fiche, avec ses photos et son prix.', ['/site/c/brochure/churros-pleine-page.webp' /* churros, photo choisie par Jean-Luc (2026-12-24) */, 'Une touche sucrée pour finir la fête']);
 
   /* ---------- chapitre 5 : votre réception de A à Z ---------- */
-  ouverture('05', 'Votre réception, dans les moindres détails', 'Location, personnel, son, lumière, musique, artistes et lieux de réception : une seule demande pour tout organiser.', '/site/c/soiree-entreprise-reception.webp', 'indispensables', ['Les indispensables & la location', 'Le personnel de réception', 'Son, lumière, musique & artistes', 'Nos lieux de réception', 'Commander & livraison']);
+  ouverture('05', 'Votre réception, dans les moindres détails', 'Location, personnel, son, lumière, musique, artistes et lieux de réception : une seule demande pour tout organiser.', '/site/c/brochure/service-coupe-champagne.webp' /* photo choisie par Jean-Luc (2026-12-24) */, 'indispensables', ['Les indispensables & la location', 'Le personnel de réception', 'Son, lumière, musique & artistes', 'Nos lieux de réception', 'Commander & livraison']);
   grille(GRILLES.indisp1); grille(GRILLES.indisp2); grille(GRILLES.personnel); grille(GRILLES.son); grille(GRILLES.live); grille(GRILLES.surprendre); grille(GRILLES.jeux);
   etAussi(['indispensables', 'mobilier-a-la-location'], 'Notre service location', 'Et aussi, à la location', 'Vaisselle, matériel de cuisine et petits équipements : tout ce qu’il faut, livré et repris par nos équipes.');
   etAussi(['musique-animations'], 'Musique & animations', 'Et aussi, pour animer la soirée', 'Jeux, lumières, souvenirs et animations pour petits et grands.');
@@ -683,7 +683,7 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
   ajoute(n => `<section class="pg dos" id="p${n}"><div class="dos-in"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p>
 <p class="dos-slogan">${esc(R.slogan || 'Des saveurs, des idées, votre événement.')}</p>
 <div class="dos-qr">${qr('accueil', 'xl', '')}<p>Scannez pour découvrir tout le site<br><a href="${esc(lien('accueil'))}">${esc(siteTxt)}</a></p></div>
-<ul class="dos-c"><li><a href="${esc(telHref)}">${esc(tel)}</a></li><li><a href="mailto:${esc(R.email || 'infos@magnoliatraiteur.fr')}">${esc(R.email || 'infos@magnoliatraiteur.fr')}</a></li><li>${esc(R.adresse || '')}</li><li>${esc(R.horaires || '')}</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
+<ul class="dos-c"><li><a href="${esc(telHref)}">${esc(tel)}</a></li><li class="dos-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</li><li><a href="mailto:${esc(R.email || 'infos@magnoliatraiteur.fr')}">${esc(R.email || 'infos@magnoliatraiteur.fr')}</a></li><li>${esc(R.adresse || '')}</li><li>${esc(R.horaires || '')}</li></ul>
 <p class="dos-m">${esc(R.mentionPied || '')}</p></div></section>`);
 
   /* sommaire */
