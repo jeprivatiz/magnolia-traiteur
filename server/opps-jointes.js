@@ -153,10 +153,30 @@ function creer({ store, log = console, lieuxDe = async () => [], prevenir = asyn
       return faits;
     } finally { enCours = false; }
   }
-  return { joindre, separer, principalDe, tour };
+  /* doublons d'avant la règle, regroupés une seule fois : ceux que Jean-Luc a acceptés (carte du 2026-12-24, « Regrouper les 15 sans conflit »).
+     Un groupe qui a changé depuis (deux commerciaux, dossier signé, refusé…) est laissé tel quel. */
+  async function reprise(refs, cle = '_migr/doublonsAcceptes') {
+    if (await store.get(cle)) return null;
+    await store.set(cle, { at: new Date().toISOString(), statut: 'en cours' });
+    const faits = [], laisses = [], vus = new Set();
+    for (const g of doublons(await tous('demandes'))) {
+      const L = [g.principal, ...g.autres].map(d => d.ref);
+      if (!L.some(r => refs.includes(r))) continue;
+      L.forEach(r => vus.add(r));
+      if (g.commerciaux.length > 1 || !L.every(r => refs.includes(r))) { laisses.push(L.join(' + ')); continue; }
+      for (const n of g.autres) { const r = await joindre(g.principal.id, n.id, { par: 'Jean-Luc (accord du 24/12)' }).catch(e => ({ error: e.message })); (r.error ? laisses : faits).push(r.error ? `${n.ref} : ${r.error}` : `${n.ref} → ${g.principal.ref}`); }
+    }
+    laisses.push(...refs.filter(r => !vus.has(r)).map(r => r + ' : plus en double'));
+    await store.set(cle, { at: new Date().toISOString(), statut: 'terminé', faits, laisses });
+    return { faits, laisses };
+  }
+  return { joindre, separer, principalDe, tour, reprise };
 }
 
 /* demandes REÇUES (statistiques par source) : chaque demande jointe compte encore, à sa date et avec sa propre source */
 const recues = demandes => demandes.flatMap(d => d ? [d, ...(d.jointes || []).map(j => ({ ...j, type: 'devis', jointeA: d.id }))] : []);
 
-module.exports = { COL, creer, doublons, memeDate, memeDossier, memeClient, ouverte, choisir, recues, comDe };
+/* 15 clients, 31 opportunités (numéros seulement : le dépôt est public) */
+const ACCEPTES = [144, 145, 174, 177, 178, 91, 92, 89, 90, 204, 206, 175, 176, 193, 194, 160, 159, 126, 127, 117, 118, 114, 115, 110, 111, 108, 109, 73, 74, 69, 70].map(n => 'R-2026-' + String(n).padStart(4, '0'));
+
+module.exports = { ACCEPTES, COL, creer, doublons, memeDate, memeDossier, memeClient, ouverte, choisir, recues, comDe };

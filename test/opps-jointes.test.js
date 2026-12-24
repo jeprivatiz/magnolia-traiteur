@@ -105,3 +105,16 @@ test('écran : doublons existants, regrouper, ancien lien, onglet resté ouvert,
     assert.equal((await store.get('demandes/b')).classee, true);
   } finally { srv.close(); }
 });
+
+test('reprise des doublons acceptés : une seule fois, jamais deux commerciaux ni un client hors liste', async () => {
+  const { app, store, mails, sms, dem, dv } = await appli(), cl = n => ({ contact: { nom: n, email: n + '@x.fr' } });
+  await dem('a', { ...cl('un'), createdAt: '2026-01-01T00:00:00.000Z' }); await dem('b', { ...cl('un'), classee: true, createdAt: '2026-01-02T00:00:00.000Z' }); await dv('2', 'b');
+  await dem('c', { ...cl('deux'), commercial: 'Taylor' }); await dem('d', { ...cl('deux'), commercial: 'Romain' });
+  await dem('e', cl('trois')); await dem('f', cl('trois'));
+  const r = await app.locals.oppsJointes.reprise(['R-a', 'R-b', 'R-c', 'R-d']);
+  assert.deepEqual(r.faits, ['R-b → R-a']); assert.equal(r.laisses.length, 1);
+  assert.equal((await store.get('devis/2')).demandeId, 'a'); assert.ok(await store.get('demandes/d')); assert.ok(await store.get('demandes/f'));
+  assert.equal(await app.locals.oppsJointes.reprise(['R-e', 'R-f']), null);
+  assert.equal(mails.length + sms.length, 0);
+  assert.equal((await app.locals.oppsJointes.separer('b')).ok, true); assert.equal((await store.get('demandes/b')).classee, true);
+});
