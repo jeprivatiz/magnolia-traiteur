@@ -280,8 +280,10 @@ test('un client = un seul e-mail, avec tous ses devis en attente, même sur plus
   await mettre(1); await mettre(2, { demande: 'm1' }); await mettre(3, { client: 'c2' });
   await mettre(4, { statut: 'accepte' }); await mettre(5, { statut: 'refuse' });
   await store.set('demandes/m6', { id: 'm6', statut: 'devis_envoye', archive: true }); await mettre(6);
-  await mettre(7, { client: 'c3' });
-  assert.equal((await tour(now)).envoyees, 2, 'un e-mail par client');
+  await mettre(7, { client: 'c3' }); await store.set('clients/c8', { id: 'c8', nom: 'Léa PETIT', email: 'lea@exemple.fr' });
+  await mettre(8, { client: 'c8', evenement: { date: jour(now + 30 * J), type: 'Autre' } });
+  assert.equal((await tour(now)).envoyees, 3, 'un e-mail par client');
+  assert.match(mails.find(x => x.to === 'lea@exemple.fr').text, /pour votre événement du/);
   const m = mails.find(x => /client@exemple\.fr/i.test(x.to));
   assert.equal(m.subject, 'Vos devis Magnolia D-1, D-2 et D-3');
   assert.match(m.text, /consulter vos devis D-1, D-2 et D-3 pour votre mariage du/);
@@ -293,7 +295,7 @@ test('un client = un seul e-mail, avec tous ses devis en attente, même sur plus
   for (const n of [1, 2, 3, 7]) assert.equal((await store.get('devis/d' + n)).relances.length, 1);
   for (const n of [4, 5, 6]) assert.equal((await store.get('devis/d' + n)).relances, undefined);
   assert.equal((await tour(now + 36e5)).envoyees, 0);
-  assert.equal((await tour(now + 49 * H)).envoyees, 2, 'Relance 2 : encore un seul e-mail par client');
+  assert.equal((await tour(now + 49 * H)).envoyees, 3, 'Relance 2 : encore un seul e-mail par client');
 });
 
 test('un second devis ne redéclenche pas une relance déjà reçue ; il rejoint l’étape suivante', async () => {
