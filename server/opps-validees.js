@@ -148,26 +148,27 @@ function dejaAuPlanning(client, date, rdvs) {
   return rdvs.some(r => r?.date === date && r.calendrier && mots.some(m => motsNom(`${r.motif || ''} ${r.titre || ''}`).includes(m)));
 }
 
-function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer, manquesDe = async () => () => [] }) {
+function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, multer, manquesDe = async () => () => [] }) {
   const datas = async c => (await store.list(c)).filter(x => x.data).map(x => ({ ...x.data, id: x.data.id || x.id }));
   const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const qui = req => req.ctx?.name || req.ctx?.email || 'équipe';
-  const voit = (vis, x) => !vis || (x.demandeId ? vis.demandes.has(x.demandeId) : vis.devis.has(x.devisId));
   async function listeComplete() {
     const [devis, demandes, factures, bons, deroules, archives, etats, manques] = await Promise.all([datas('devis'), datas('demandes'), datas('factures'), datas('prepas'), datas('deroulesEnvois'), datas('oppsArchivees'), store.list('prepasEtat').then(l => l.map(x => ({ ...x.data, id: x.id }))), manquesDe()]);
     return lister({ devis, demandes, factures, bons, deroules, archives, etats, manques, auj: auj() });
   }
 
   A.get('/actions/opps-validees', wrap(async (req, res) => {
-    const vis = await visibles(req), l = (await listeComplete()).filter(x => voit(vis, x));
+    const tout = await listeComplete(), l = tout.filter(await aMoi(req));
     const lots = req.ctx.droits?.admin ? (await datas('_repriseTl')).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: auj(), liste: l, lots });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: auj(), liste: l, lots, tous: !!req.ctx.droits?.admin,
+      /* identifiants seuls : « Opps en cours » retire toutes les opportunités validées, aussi celles que la personne ne voit pas ici */
+      validees: tout.filter(x => !x.attente).map(x => x.id) });
   }));
 
   /* ---------- cases de la liste : facture, bon de commande, déroulé (rien n'est jamais envoyé) ---------- */
   A.post('/actions/opps-validees/:id/case', sameSite, json, wrap(async (req, res) => {
-    const { quoi, etat } = req.body || {}, vis = await visibles(req);
-    const x = CASES[quoi] && ['', 'afaire', 'fait'].includes(etat) && !(quoi === 'facture' && etat === 'afaire') ? (await listeComplete()).find(y => y.id === req.params.id && voit(vis, y)) : null;
+    const { quoi, etat } = req.body || {}, mien = await aMoi(req);
+    const x = CASES[quoi] && ['', 'afaire', 'fait'].includes(etat) && !(quoi === 'facture' && etat === 'afaire') ? (await listeComplete()).find(y => y.id === req.params.id && mien(y)) : null;
     if (!x) return res.status(404).json({ error: 'Opportunité introuvable.' });
     if (!x.devisIds.length) return res.status(400).json({ error: 'Aucun devis dans ce dossier : créez d’abord le devis.' });
     const c = CASES[quoi], marque = { at: new Date().toISOString(), par: qui(req) };
@@ -184,8 +185,8 @@ function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer,
   /* 📦 archiver : la ligne quitte seulement « Opps validées ». Bon de commande, planning, chiffre d'affaires et demande d'avis ne changent pas
      (à la différence de « Archiver » d'Opps en cours, qui retire la fiche des compteurs). */
   A.post('/actions/opps-validees-archiver', sameSite, json, wrap(async (req, res) => {
-    const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String)), oui = req.body?.archive !== false, vis = await visibles(req), at = new Date().toISOString();
-    const L = (await listeComplete()).filter(x => ids.has(x.id) && voit(vis, x) && !!x.archive !== oui && (!oui || !x.attente));
+    const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String)), oui = req.body?.archive !== false, mien = await aMoi(req), at = new Date().toISOString();
+    const L = (await listeComplete()).filter(x => ids.has(x.id) && mien(x) && !!x.archive !== oui && (!oui || !x.attente));
     for (const x of L) if (oui) await store.set('oppsArchivees/' + x.id, { id: x.id, at, par: qui(req) }); else await store.delete('oppsArchivees/' + x.id);
     if (L.length) audit(req.ctx, oui ? 'opps validées archivées' : 'opps validées désarchivées', 'oppsArchivees', L.map(x => x.client).join(', ').slice(0, 300));
     res.json({ ok: true, n: L.length });
@@ -200,16 +201,16 @@ function routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer,
     return { ok: true, sansFacture: true, devisId: d.id, numero: d.numero, regleCents: paye, totalCents: total, resteCents: Math.max(0, total - paye), payee: paye >= total, montantCents: r.montantCents, moyen: r.moyen };
   }
   A.post('/actions/opps-validees/:id/reglement', sameSite, json, wrap(async (req, res) => {
-    const d = /^[\w-]{1,60}$/.test(req.params.id) ? await store.get('devis/' + req.params.id) : null, vis = await visibles(req);
-    if (!d || !estRepris(d) || (vis && !vis.devis.has(d.id))) return res.status(404).json({ error: 'Dossier repris de Teamleader introuvable.' });
+    const d = /^[\w-]{1,60}$/.test(req.params.id) ? await store.get('devis/' + req.params.id) : null;
+    if (!d || !estRepris(d) || !(await aMoi(req))(d)) return res.status(404).json({ error: 'Dossier repris de Teamleader introuvable.' });
     if ((await datas('factures')).some(f => f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir)) return res.status(400).json({ error: 'Une facture existe pour ce dossier : notez le règlement sur la facture.' });
     let r; try { r = await noterReglement(d, req.body, qui(req)); } catch (e) { return res.status(400).json({ error: e.message }); }
     audit(req.ctx, 'règlement noté (dossier Teamleader)', 'devis/' + d.id, `${d.numero} · ${(r.montantCents / 100).toFixed(2)} € · ${r.moyen}`);
     res.json(r);
   }));
   A.post('/actions/opps-validees/:id/reglement-retirer', sameSite, json, wrap(async (req, res) => {
-    const d = /^[\w-]{1,60}$/.test(req.params.id) ? await store.get('devis/' + req.params.id) : null, vis = await visibles(req);
-    const r = estRepris(d) && (!vis || vis.devis.has(d.id)) ? (d.teamleader.reglements || []).find(x => x.id === req.body?.rid) : null;
+    const d = /^[\w-]{1,60}$/.test(req.params.id) ? await store.get('devis/' + req.params.id) : null;
+    const r = estRepris(d) && (await aMoi(req))(d) ? (d.teamleader.reglements || []).find(x => x.id === req.body?.rid) : null;
     if (!r) return res.status(404).json({ error: 'Règlement introuvable.' });
     await store.set('devis/' + d.id, { ...d, teamleader: { ...d.teamleader, reglements: d.teamleader.reglements.filter(x => x.id !== r.id), reglementsRetires: [...(d.teamleader.reglementsRetires || []), { ...r, retireLe: new Date().toISOString(), retirePar: qui(req) }] } });
     audit(req.ctx, 'règlement retiré (dossier Teamleader)', 'devis/' + d.id, `${d.numero} · ${(r.montantCents / 100).toFixed(2)} €`);
