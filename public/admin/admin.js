@@ -8103,11 +8103,13 @@ function nomPropre(v) {
     facture: { nom: 'Facture OK', court: 'Facture', vers: 'fait', fait: 'Envoyée', afaire: 'Faite, à envoyer', partie: 'Acompte facturé', lien: x => x.suivi.facture.etat && !x.suivi.facture.manuel ? '#/factures' : '', aide: 'Cochez quand la facture est faite et envoyée au client' },
     bon: { nom: 'Bon de commande', court: 'Bon', vers: 'afaire', fait: 'Fait', afaire: 'À remplir', incomplet: 'Incomplet', lien: x => '#/prepa/' + x.devisId, va: 'Remplir ›', aide: 'Cochez pour mettre ce client dans Bon de commande, à réaliser' },
     deroule: { nom: 'Déroulé client', court: 'Déroulé', vers: 'afaire', fait: 'Fait', afaire: 'À envoyer', lien: x => '#/deroules/envoyer?devis=' + encodeURIComponent(x.devisId) + '&source=bon', va: 'Préparer ›', aide: 'Cochez pour mettre ce client dans Déroulé client, à envoyer' } };
+  /* un grand rectangle par case : tout le haut du rectangle se touche, l'état est toujours écrit dessous pour que rien ne se décale (Jean-Luc, 2026-12-24) */
+  const ovRect = ({ nom, etat, sous, attr, aria, titre, suite = '' }) => `<div class="ovc-r ovc-${etat}"><button type="button" role="checkbox" class="ovc-b" ${attr} aria-checked="${etat === 'fait' ? 'true' : etat === 'cours' ? 'mixed' : 'false'}" aria-label="${esc(aria + ' (' + sous + ')')}" title="${esc(titre)}"><span class="ov-ck ov-${etat}" aria-hidden="true">${etat === 'vide' ? '' : '✓'}</span><span class="ovc-n"><b>${nom}</b><small>${sous}</small></span></button>${suite ? `<div class="ovc-s">${suite}</div>` : ''}</div>`;
   function ovCase(x, k) {
     const c = OV_C[k], e = x.suivi[k], fait = e.etat === 'fait', cours = !fait && !!e.etat, titre = e.manque?.length ? 'Il manque : ' + e.manque.join(' · ') : fait && !e.manuel ? 'Coché tout seul par le site' : c.aide;
-    if (x.attente || !x.devisId) return `<td class="ov-c" data-l="${c.nom}"><span class="muted">—</span></td>`;
-    const lien = cours && c.va ? `<a href="${esc(c.lien(x))}">${c.va}</a>${e.etat === 'afaire' ? `<button type="button" class="lnk" data-ovfait="${k}">✓ Déjà fait</button>` : ''}` : '';
-    return `<td class="ov-c" data-l="${c.nom}"><button type="button" role="checkbox" class="ov-ck ov-${fait ? 'fait' : cours ? 'cours' : 'vide'}" data-ovc="${k}" aria-checked="${fait ? 'true' : cours ? 'mixed' : 'false'}" aria-label="${esc(c.nom + ' : ' + x.client)}" title="${esc(titre)}">${fait || cours ? '✓' : ''}</button>${e.etat ? `<small class="ov-ce">${c[e.etat]}</small>` : ''}${lien}</td>`;
+    if (!x.devisId) return '';
+    return ovRect({ nom: c.nom, etat: fait ? 'fait' : cours ? 'cours' : 'vide', sous: e.etat ? c[e.etat] : 'À cocher', attr: `data-ovc="${k}"`, aria: c.nom + ' : ' + x.client, titre,
+      suite: cours && c.va ? `<a href="${esc(c.lien(x))}">${c.va}</a>${e.etat === 'afaire' ? `<button type="button" data-ovfait="${k}">Déjà fait</button>` : ''}` : '' });
   }
   /* un clic sur la case : ce qui est coché tout seul par le site s'ouvre au lieu de se décocher */
   function ovClic(x, k) {
@@ -8159,30 +8161,34 @@ function nomPropre(v) {
   /* « Validé par » (Jean-Luc, 2026-12-24) : le client a payé seul en ligne, ou un commercial est intervenu avant */
   function ovValide(x) {
     const site = x.valide.qui === 'site';
-    return `<td class="ov-v" data-l="Validé par"><span class="pill ov-v-${site ? 'site' : 'com'}" title="${site ? 'Le client a commandé et validé seul, sans commercial avant' : 'Un commercial est intervenu avant la validation'}">${site ? '🌐 Site' : '👤 Commercial'}</span>${!site && x.commercial ? `<b>${esc(x.commercial)}</b>` : ''}${x.valide.moyen ? `<small>${esc(x.valide.moyen)}</small>` : ''}</td>`;
+    return `<p class="ovc-v"><span>Validé par</span> <span class="pill ov-v-${site ? 'site' : 'com'}" title="${site ? 'Le client a commandé et validé seul, sans commercial avant' : 'Un commercial est intervenu avant la validation'}">${site ? '🌐 Site' : '👤 Commercial'}</span>${!site && x.commercial ? ` <b>${esc(x.commercial)}</b>` : ''}${x.valide.moyen ? ` <small>${esc(x.valide.moyen)}</small>` : ''}</p>`;
   }
-  function ovLigne(x) {
+  /* un dossier = une grande carte : bande de couleur avec la date, client, montants, puis les cases (Jean-Luc, 2026-12-24 : « tout est mélangé » en tableau) */
+  function ovCarte(x) {
     const j = ovJours(x.date, OV.d.aujourdhui), urgent = x.resteCents > 0 && !x.attente && (x.chorus ? j < -CHORUS_J : j <= 20);
     const quand = j < 0 ? (ovChorus(x) ? `passé depuis ${-j} jour${j < -1 ? 's' : ''}` : 'passé') : j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`;
-    const lien = x.demandeId ? '#/demandes/' + x.demandeId : '#/devis/' + x.devisId;
-    const t = x.teamleader;
-    return `<tr class="${urgent ? 'ov-urg' : ''}" data-ovl="${esc(lien)}" data-ovid="${esc(x.id)}">${x.attente ? '' : `<td class="ov-s"><label><input type="checkbox" data-ovsel${OV.sel.has(x.id) ? ' checked' : ''} aria-label="Cocher ${esc(x.client)}"></label></td>`}<td class="ov-dt"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${quand}</small></td>
-      <td class="ov-cl"><a href="${esc(lien)}"><b>${esc(x.client)}</b></a>${x.societe && x.societe !== x.client ? `<small>${esc(x.societe)}</small>` : ''}<small>${[x.type, x.invites ? x.invites + ' pers.' : '', x.lieu].filter(Boolean).map(esc).join(' · ')}</small>
-        <span class="ov-tags">${x.pret && !x.archive ? '<button type="button" class="ov-pret" data-ovarch1 title="Tout est payé, le bon de commande et le déroulé sont faits">📦 Prêt à archiver</button>' : ''}${x.archive ? `<span class="pill">📦 Archivée le ${esc(dateFr(x.archive.at, { day: 'numeric', month: 'short' }))}</span>` : ''}${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${!x.commercial ? '<span class="pill ov-jlb">Sans commercial</span>' : x.attente || x.valide.qui === 'site' ? `<span class="muted sm">👤 ${x.attente ? '' : 'Suivi par '}${esc(x.commercial)}</span>` : ''}</span>${t?.note ? `<small class="ov-note">📝 ${esc(t.note)}</small>` : ''}</td>${x.attente ? '' : ovValide(x)}
-      <td class="n" data-l="Montant">${euros(x.totalCents)}</td><td class="n" data-l="${x.attente ? 'Reçu' : 'Payé'}">${x.payeCents ? euros(x.payeCents) : '<span class="muted">rien</span>'}</td>
-      <td class="n" data-l="Reste dû">${x.resteCents ? `<b${urgent ? ' class="ov-rouge"' : ''}>${euros(x.resteCents)}</b>` : '<span class="ov-ok">✓ Tout payé</span>'}${ovChorus(x) ? `<small class="ov-ch">${j < 0 ? 'À encaisser par Chorus' : 'Paiement après, par Chorus'}</small>` : ''}${t && (x.attente || x.resteCents) ? `<button type="button" class="btn ghost sm ov-pay" data-ovpay="${esc(x.devisId)}">${x.attente ? 'Acompte reçu' : '+ Règlement'}</button>` : ''}</td>
-      ${x.attente ? '' : `<td class="ov-c ov-cc" data-l="Chorus"><button type="button" role="checkbox" class="ov-ck ov-${x.chorus ? 'fait' : 'vide'}" data-ovchorus aria-checked="${x.chorus}" aria-label="${esc('Chorus : ' + x.client)}" title="Cochez si ce client paie par Chorus Pro, après la prestation">${x.chorus ? '✓' : ''}</button></td>` + ovCase(x, 'facture') + ovCase(x, 'bon') + ovCase(x, 'deroule')}</tr>`;
+    const lien = x.demandeId ? '#/demandes/' + x.demandeId : '#/devis/' + x.devisId, t = x.teamleader;
+    const tags = `${x.pret && !x.archive ? '<button type="button" class="ov-pret" data-ovarch1 title="Tout est payé, le bon de commande et le déroulé sont faits">📦 Prêt à archiver</button>' : ''}${x.archive ? `<span class="pill">📦 Archivée le ${esc(dateFr(x.archive.at, { day: 'numeric', month: 'short' }))}</span>` : ''}${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${!x.commercial ? '<span class="pill ov-jlb">Sans commercial</span>' : x.attente || x.valide.qui === 'site' ? `<span class="muted sm">👤 ${x.attente ? '' : 'Suivi par '}${esc(x.commercial)}</span>` : ''}`;
+    return `<article class="ovc ovc-e-${urgent ? 'urg' : x.attente ? 'att' : !x.resteCents ? 'paye' : ovChorus(x) ? 'cho' : 'std'}" data-ovl="${esc(lien)}" data-ovid="${esc(x.id)}">
+      <header class="ovc-h"><p><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> <span class="ovc-q">${quand}</span></p>${x.attente ? '' : `<label class="ovc-sel"><input type="checkbox" data-ovsel${OV.sel.has(x.id) ? ' checked' : ''} aria-label="Cocher ${esc(x.client)}"></label>`}</header>
+      <div class="ovc-i"><h3><a href="${esc(lien)}">${esc(x.client)}</a></h3>${x.societe && x.societe !== x.client ? `<p class="ovc-so">${esc(x.societe)}</p>` : ''}
+        <p class="ovc-d">${[x.type ? '🎉 ' + esc(x.type) : '', x.invites ? '👥 ' + esc(x.invites) + ' pers.' : '', x.lieu ? '📍 ' + esc(x.lieu) : ''].filter(Boolean).map(v => `<span>${v}</span>`).join('')}</p>
+        ${tags ? `<div class="ov-tags">${tags}</div>` : ''}${t?.note ? `<p class="ovc-note">📝 ${esc(t.note)}</p>` : ''}${x.attente ? '' : ovValide(x)}</div>
+      <div class="ovc-m"><div><span>Montant</span><b>${euros(x.totalCents)}</b></div><div><span>${x.attente ? 'Reçu' : 'Payé'}</span><b>${x.payeCents ? euros(x.payeCents) : 'rien'}</b></div><div class="ovc-du${x.resteCents ? urgent ? ' urg' : '' : ' ok'}"><span>Reste dû</span><b>${x.resteCents ? euros(x.resteCents) : '✓ Tout payé'}</b></div>
+        ${ovChorus(x) ? `<p class="ovc-ch">🏛 ${j < 0 ? 'À encaisser par Chorus' : 'Paiement après, par Chorus'}</p>` : ''}${t && (x.attente || x.resteCents) ? `<button type="button" class="btn ghost ovc-pay" data-ovpay="${esc(x.devisId)}">${x.attente ? '+ Noter l’acompte reçu' : '+ Noter un règlement'}</button>` : ''}</div>
+      ${x.attente ? '' : `<div class="ovc-f">${ovRect({ nom: 'Chorus', etat: x.chorus ? 'fait' : 'vide', sous: x.chorus ? 'Paie après' : 'À cocher', attr: 'data-ovchorus', aria: 'Chorus : ' + x.client, titre: 'Cochez si ce client paie par Chorus Pro, après la prestation' })}${['facture', 'bon', 'deroule'].map(k => ovCase(x, k)).join('')}</div>`}
+    </article>`;
   }
-  const ovTable = (l, att) => `<div class="table ov-t${att ? '' : ' ov-suivi'}"><table><thead><tr>${att ? '' : '<th></th>'}<th>Date</th><th>Client</th>${att ? '' : '<th>Validé par</th>'}<th class="n">Montant TTC</th><th class="n">Payé</th><th class="n">Reste dû</th>${att ? '' : '<th class="ov-c ov-cc">Chorus</th><th class="ov-c">Facture OK</th><th class="ov-c">Bon de commande</th><th class="ov-c">Déroulé client</th>'}</tr></thead><tbody>${l.map(ovLigne).join('')}</tbody></table></div>`;
+  const ovCartes = l => `<div class="ovc-l">${l.map(ovCarte).join('')}</div>`;
   function ovBarre(S) {
     const n = S.filter(x => OV.sel.has(x.id)).length, arch = OV.f === 'arch';
-    return `<div class="qs-selbar${n ? ' on' : ''}"><label class="qs-chk"><input type="checkbox" data-ovselall${n && n === S.length ? ' checked' : ''} aria-label="Tout cocher"></label><span>${n ? `<b>${n}</b> cochée${n > 1 ? 's' : ''}` : arch ? 'Cochez les opportunités à remettre dans la liste' : 'Cochez les opportunités à archiver (elles restent dans Bon de commande et au planning)'}</span>${n ? `<button type="button" class="btn sm" data-ovarch="${arch ? 0 : 1}">${arch ? '↩ Désarchiver' : '📦 Archiver'}${n > 1 ? ' les ' + n : ''}</button><button type="button" class="btn ghost sm" data-ovselnone>Tout décocher</button>` : ''}</div>`;
+    return `<div class="qs-selbar ov-sb${n ? ' on' : ''}"><label class="qs-chk"><input type="checkbox" data-ovselall${n && n === S.length ? ' checked' : ''} aria-label="Tout cocher"></label><span>${n ? `<b>${n}</b> cochée${n > 1 ? 's' : ''}` : arch ? 'Cochez les opportunités à remettre dans la liste' : 'Cochez les opportunités à archiver (elles restent dans Bon de commande et au planning)'}</span>${n ? `<button type="button" class="btn sm" data-ovarch="${arch ? 0 : 1}">${arch ? '↩ Désarchiver' : '📦 Archiver'}${n > 1 ? ' les ' + n : ''}</button><button type="button" class="btn ghost sm" data-ovselnone>Tout décocher</button>` : ''}</div>`;
   }
   function ovListe() {
     const L = OV.d.liste.filter(ovFiltre), S = L.filter(x => !x.attente), W = L.filter(x => x.attente), som = (l, k) => l.reduce((t, x) => t + x[k], 0);
     return `<div class="kpis qk ov-k"><div><b>${S.length}</b><span>${OV.f === 'arch' ? 'archivée' + (S.length > 1 ? 's' : '') : `signée${S.length > 1 ? 's' : ''}${S.some(x => x.passe) ? `, dont ${S.filter(x => x.passe).length} passée${S.filter(x => x.passe).length > 1 ? 's' : ''} à encaisser` : ' à venir'}`}</span></div><div><b>${eurosRond(som(S, 'totalCents'))}</b><span>montant TTC</span></div><div><b>${eurosRond(som(S, 'payeCents'))}</b><span>déjà payé</span></div><div><b>${eurosRond(som(S, 'resteCents'))}</b><span>reste dû</span></div>${S.some(ovChorus) ? `<div><b>${eurosRond(som(S.filter(ovChorus), 'resteCents'))}</b><span>🏛 dont Chorus à encaisser</span></div>` : ''}</div>
-      ${S.length ? ovBarre(S) + ovTable(S) : `<div class="vide"><p>${OV.f === 'arch' ? 'Aucune opportunité archivée.' : OV.f === 'chorus' ? 'Aucun paiement Chorus à encaisser. Cochez « Chorus » sur la ligne d’un client qui paie après la prestation.' : OV.f === 'pret' ? 'Aucune opportunité prête à archiver : il faut que tout soit payé, le bon de commande fait et le déroulé fait.' : OV.d.liste.some(x => !x.attente) ? 'Aucune opportunité ne correspond à ces filtres.' : 'Aucune opportunité signée à venir pour l’instant.'}</p></div>`}
-      ${W.length ? `<h2 class="ov-h2">⏳ Presque signées : l’acompte est attendu <small class="muted">(${W.length} · ${eurosRond(som(W, 'totalCents'))})</small></h2><p class="muted sm">Dès que vous notez l’acompte, le dossier passe dans les opportunités signées.</p>${ovTable(W, true)}` : ''}`;
+      ${S.length ? ovBarre(S) + ovCartes(S) : `<div class="vide"><p>${OV.f === 'arch' ? 'Aucune opportunité archivée.' : OV.f === 'chorus' ? 'Aucun paiement Chorus à encaisser. Cochez « Chorus » sur la ligne d’un client qui paie après la prestation.' : OV.f === 'pret' ? 'Aucune opportunité prête à archiver : il faut que tout soit payé, le bon de commande fait et le déroulé fait.' : OV.d.liste.some(x => !x.attente) ? 'Aucune opportunité ne correspond à ces filtres.' : 'Aucune opportunité signée à venir pour l’instant.'}</p></div>`}
+      ${W.length ? `<h2 class="ov-h2">⏳ Presque signées : l’acompte est attendu <small class="muted">(${W.length} · ${eurosRond(som(W, 'totalCents'))})</small></h2><p class="muted sm">Dès que vous notez l’acompte, le dossier passe dans les opportunités signées.</p>${ovCartes(W)}` : ''}`;
   }
   async function validees(id) {
     if (id === 'reprise') return peut('admin') ? ovReprise() : sansAcces();
@@ -8191,7 +8197,7 @@ function nomPropre(v) {
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     OV.sel.clear(); badgeValidees(OV.d);
     return page('Opps validées', peut('admin') ? '<a class="btn ghost" href="#/validees/reprise">⬇ Reprendre les dossiers de Teamleader</a>' : '', `
-      <p class="muted intro">Les opportunités signées avec un premier règlement reçu, dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.<br><b>Chorus</b> : à cocher si le client paie après la prestation par Chorus Pro. Il passe ici dès sa signature, reste visible jusqu’à son paiement, et devient rouge 30 jours après l’événement.<br>Cases : <b class="ov-lg ov-cours">✓</b> à faire, <b class="ov-lg ov-fait">✓</b> fait. Cocher une case n’envoie rien au client.</p>
+      <details class="ov-aide"><summary>💡 Comment ça marche ?</summary><p class="muted">Les opportunités signées avec un premier règlement reçu, dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.<br><b>Chorus</b> : à cocher si le client paie après la prestation par Chorus Pro. Il passe ici dès sa signature, reste visible jusqu’à son paiement, et devient rouge 30 jours après l’événement.<br>Cases : <b class="ov-lg ov-cours">✓</b> à faire, <b class="ov-lg ov-fait">✓</b> fait. Cocher une case n’envoie rien au client.</p></details>
       <div id="ovWho">${ovChoix()}</div>
       <div class="ov-bar"><input type="search" class="qs-search" data-ovq value="${esc(OV.q)}" placeholder="🔍 Client, lieu, événement…" aria-label="Chercher">${OV_F.map(([k, l]) => `<button type="button" class="qs-own-b${OV.f === k ? ' on' : ''}" data-ovf="${k}">${l}</button>`).join('')}</div>
       <div id="ovL">${ovListe()}</div>`);
@@ -8207,15 +8213,15 @@ function nomPropre(v) {
     $('#ovL').addEventListener('change', ovSel);
     $('#ovL').addEventListener('click', e => {
       const b = e.target.closest('[data-ovpay]'); if (b) return ovPayer(OV.d.liste.find(x => x.devisId === b.dataset.ovpay));
-      const tr = e.target.closest('[data-ovl]'), x = tr && OV.d.liste.find(y => y.id === tr.dataset.ovid);
+      const carte = e.target.closest('[data-ovl]'), x = carte && OV.d.liste.find(y => y.id === carte.dataset.ovid);
       if (e.target.closest('[data-ovselnone]')) { OV.sel.clear(); return maj(); }
       const ar = e.target.closest('[data-ovarch]'); if (ar) return ovArchiver([...OV.sel], ar.dataset.ovarch === '1');
       if (x && e.target.closest('[data-ovarch1]')) return ovArchiver([x.id], true);
       if (x && e.target.closest('[data-ovchorus]')) return ovChorusPoser(x);
       const c = e.target.closest('[data-ovc]'); if (x && c) return ovClic(x, c.dataset.ovc);
       const df = e.target.closest('[data-ovfait]'); if (x && df) return ovPoser(x, df.dataset.ovfait, 'fait');
-      if (e.target.closest('a, .ov-s, .ov-c, label, input')) return;
-      if (tr) location.hash = tr.dataset.ovl;
+      if (e.target.closest('a, button, .ovc-f, label, input')) return;
+      if (carte) location.hash = carte.dataset.ovl;
     });
   };
   function ovSel(e) {
