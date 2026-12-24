@@ -472,7 +472,7 @@ ${bullesCouverture()}
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
   /* Photos détourées sur fond blanc pour la brochure (Jean-Luc, 2026-12-10) */
-  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-2-blanc.webp' /* vraie photo envoyée par Jean-Luc le 2026-12-11 */ };
+  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-2027.webp' /* photo choisie par Jean-Luc le 2026-12-24, brochure seulement */ };
   /* 2. édito + équipe + mode d'emploi */
   const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 4); /* toute l'équipe de La maison, Stéphanie et Liam compris (Jean-Luc, 2026-12-10) */
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
