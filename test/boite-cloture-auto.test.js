@@ -83,7 +83,7 @@ test('boîte mail : devis parti au client → clôturé, réponse du client → 
     await new Promise(r => setTimeout(r, 5100)); /* index des opportunités gardé 5 s */
     L = (await call('/api/admin/boite')).j;
     assert.ok(!L.liste.some(x => x.id === 't_alerte'), 'alerte reliée à l’opportunité : sortie de la boîte');
-    assert.ok(L.liste.some(x => x.id === 't_alerte2'), 'alerte sans opportunité : reste');
+    assert.ok(!L.liste.some(x => x.id === 't_alerte2') && (await app.locals.store.get('tickets/t_alerte2')).archive, 'alerte sans opportunité : rien à répondre, archivée aussi (Jean-Luc 2026-12-24)');
     assert.ok(!L.liste.some(x => x.id === 't_alerte3'), 'alerte qui cite la référence R- de l’opportunité : sortie aussi');
     let al = await app.locals.store.get('tickets/t_alerte');
     assert.equal(al.archive, true); assert.ok(al.archiveAuto); assert.ok(al.messages.some(m => m.texte === BM.ARCHIVE_INTERNE));

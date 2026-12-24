@@ -55,6 +55,11 @@ const STATUTS = { nouveau: 'Nouveau', en_cours: 'En cours', attente: 'En attente
 const CLOTURE_AUTO = 'E-mail clôturé tout seul : la suite se fait dans « Nouvelles opportunités ». Il revient dans la boîte si le client répond.';
 const ARCHIVE_OPP = '🗄 La demande est dans « Nouvelles opportunités » : e-mail archivé tout seul (rien de supprimé). Il revient dans la boîte si le client répond.';
 const ARCHIVE_INTERNE = '🗄 Copie de notre alerte : la demande est déjà dans « Nouvelles opportunités », e-mail archivé tout seul (rien de supprimé).';
+/* La boîte ne montre que les e-mails à traiter (Jean-Luc, 2026-12-24 : « il faudrait voir que les 8 qui sont à traiter, les autres en archivé
+   automatiquement ») : ce qui n'attend pas de réponse (alerte de sécurité, newsletter, avis d'un service, copie d'un e-mail envoyé par l'équipe,
+   « merci, bien reçu »…) est archivé tout seul, jamais supprimé. Un doute = l'e-mail reste à traiter. */
+const ARCHIVE_RIEN = '🗄 Rien à répondre : e-mail archivé tout seul (rien de supprimé). Il revient dans « À traiter » si la personne réécrit.';
+const ARCHIVE_COPIE = '🗄 Copie d’un e-mail envoyé par l’équipe : rien à répondre, archivée toute seule. Elle revient dans « À traiter » si le client répond.';
 const statutApresEnvoi = r => r && r.envoye && !r.essai ? 'cloture' : 'attente';
 const A_REPONDRE = ['devis', 'reponse', 'question', 'commande'];
 
@@ -62,6 +67,21 @@ const str = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
 const lower = v => str(v, 200).toLowerCase();
 const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(s || '').trim());
 const noReply = e => /(?:^|[._-])(?:no-?reply|ne-?pas-?repondre|mailer-daemon|notifications?|postmaster|bounce)/i.test(String(e || '').split('@')[0]);
+
+/* ce que la personne vient d'écrire, sans l'e-mail cité en dessous */
+const sansCitation = t => String(t || '').split(/\n\s*(?:>|-{3,}\s*(?:Forwarded|Message d|Original)|_{10,}|(?:De|From)\s*:\s|(?:Le|On)\s[^\n]{5,120}(?:\n[^\n]{0,120})?\s*(?:a\s+écrit|wrote)\s*:)/i)[0];
+/* une personne qui attend quelque chose, même si l'IA a répondu « rien à faire » : question, accord, rappel demandé, règlement… */
+const RE_SUITE = /\brappel(?:ez|er|le)\b|\bje (?:valide|confirme|signe|choisis|prends|souhait|voudrai|voulai)|\b(?:validons|confirmons|souhait(?:e|ons|erai[ts]?|erions)|aimerai[ts]?|aimerions|voudrai[ts]?|voudrions)\b|d['’ ]accord (?:pour|avec)|\bacompte\b|\bvirement\b|\brib\b|pouvez[- ]vous|pourriez|pourrait-on|merci de (?:me|nous|bien)|dans l['’]attente de/i;
+/* le client renonce : rien à répondre */
+const RE_ABANDON = /\bannul|\babandon|\bpas\s+(?:y\s+)?(?:de\s+)?(?:donner\s+)?suite|sans suite|(?:choisi|retenu|trouvé|opté pour|tourn\S+ vers|partis? sur) un[e ]?\s*autre|\brenonc|ne (?:pas )?(?:faire|ferons|ferai) (?:pas )?appel|n['’]avons pas retenu/i;
+/* avis automatique qui parle d'argent ou de coupure : on ne l'archive pas tout seul */
+const RE_ARGENT = /paiement\s+(?:\S+\s+){0,3}(?:refus|échou|rejet)|prélèvement\s+(?:\S+\s+){0,3}(?:refus|échou|rejet)|payment\s+(?:\S+\s+){0,3}(?:failed|declined|unsuccessful|overdue)|failed payment|past due|impayé|unable to charge|(?:sera|will be|has been|a été) (?:suspend|désactiv|coup[ée])|litige|chargeback|dispute/i;
+const attendSuite = m => { const x = sansCitation(texteMail(m)).replace(/https?:\/\/\S+|<[^>\n]*>/g, ' '); return /\?/.test(x) || RE_SUITE.test(x) && !RE_ABANDON.test(x); }; /* une question compte toujours */
+const cleQui = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
+/* copie d'un e-mail que quelqu'un de l'équipe a envoyé à un client depuis sa propre messagerie (la boîte n'est qu'en copie) */
+const copieEquipe = (m, equipe, nous) => !!m && m.sens === 'entrant' && !!m.de && (equipe.has(lower(m.de.email)) || equipe.has(cleQui(m.de.nom))) && (m.a || []).length > 0 && !(m.a || []).some(e => nous.has(lower(e)));
+/* newsletter ou avis d'un service (lien de désinscription, noreply), pas une personne */
+const avisAuto = m => !!m && (!!m.liste || !!m.auto || noReply(m.de?.email));
 
 /* HTML d'un e-mail → texte lisible (pour l'IA, la recherche et l'aperçu) */
 function htmlVersTexte(html) {
@@ -200,9 +220,10 @@ Catégories :
 - commande : confirmation, modification, annulation ou paiement d'une commande ;
 - fournisseur : fournisseur, facture d'achat, livraison de marchandise ;
 - prospection : démarchage NON sollicité envoyé à beaucoup de monde, publicité, newsletter ;
-- notification : message automatique (notification d'un site, accusé de réception, alerte, code de vérification) ;
+- notification : message automatique (notification d'un site, accusé de réception, alerte de sécurité, avis technique, limite de stockage, changement de conditions d'un service, code de vérification) : aRepondre false, sauf paiement refusé ou service sur le point d'être coupé ;
 - spam : indésirable, arnaque ;
 - autre.
+aRepondre : true dès qu'un client pose une question, demande un rappel ou un changement, donne son accord, parle de règlement, ou si tu hésites ; false s'il abandonne ou annule une simple demande de devis, s'il remercie sans rien demander, ou si l'e-mail est la copie d'un message envoyé par l'équipe de Magnolia à un client.
 RÈGLE ABSOLUE (une erreur ici fait perdre un e-mail important) : un e-mail écrit personnellement par une vraie personne qui s'adresse à Magnolia, ou une réponse à un échange en cours (« Re : », suite d'une conversation), n'est JAMAIS « prospection », « notification » ni « spam », même s'il parle de publicité, de Google Ads, de site internet, de marketing ou de partenariat : c'est un client, un prestataire ou un contact de travail → la catégorie métier qui convient, sinon « autre », avec aRepondre true. En cas de doute entre « prospection » et une autre catégorie : choisis l'autre catégorie.
 ${connu ? 'Cet expéditeur est déjà connu de Magnolia (' + connu + ') : ce n’est donc pas de la prospection.\n' : ''}Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message (souvent sous « Coordonnées du demandeur » : Nom, Prénom, Email, Téléphone), jamais celles du portail (contact@, noreply@…). Cherche-les dans TOUT le message, jusqu'à la fin. S'il n'y en a vraiment pas, laisse vide.
 ${L.length ? `Nos lieux à privatiser (nom | autres noms | ville | capacité) : si le lieu demandé est l'un d'eux, écris son nom exact comme dans cette liste.
@@ -381,15 +402,18 @@ function ficheTicket(t, d, devisL, nous) {
   if (!demande && d?.message) demande = String(d.message).split(/\n\s*\n|Demande reçue par e-mail/)[0].replace(/\s+/g, ' ').trim();
   if (demande.length > 420) demande = demande.slice(0, 417).replace(/\s+\S*$/, '') + '…';
   const lieu = an.lieu || (devisL || []).map(x => x.lieu).find(Boolean) || '';
-  const fiche = { nom: str(nom, 120), tel: str(tel, 40), email: str(email, 200), demande, oppId: d?.id || '', ref: d?.ref || '',
+  const fiche = { nom: str(nom, 120), tel: str(tel, 40), email: str(email, 200), demande, oppId: d?.id || '', ref: d?.ref || '', enCours: !!(d?.priseEnCharge && !d.classee && !d.archive), commercial: d?.commercial || '',
     type: str(ev.type, 60), date: str(ev.date, 10), invites: +ev.invites || 0, lieu: str(lieu, 120), prestations: str(an.prestations, 200), devis: (devisL || []).slice(0, 4) };
   return fiche.nom || fiche.tel || fiche.demande || fiche.devis.length ? fiche : null;
 }
+/* le client a eu sa réponse : e-mail envoyé d'ici après son dernier message, ou devis parti (« ➡ Passer en opportunité en cours » passe au vert) */
+const repondu = t => { const M = t.messages || [], k = M.map(m => m.sens).lastIndexOf('entrant'); return t.statut === 'attente' || M.slice(k + 1).some(m => m.sens === 'sortant' && !m.test) || !!(t.ia?.devis?.envoye && !t.ia.devis.essai); };
 const ligneListe = t => ({
   chrono: chronoTicket(t),
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
   boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive, teamleader: t.teamleader ? { par: t.teamleader.par, at: t.teamleader.at } : null,
   resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '', ...(t.ia.devis.essai ? { essai: t.ia.devis.essai } : {}) } : null,
+  repondu: repondu(t),
   nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours,
 });
 
@@ -572,8 +596,9 @@ function routes(app, A, deps) {
       if (r.envoye) return maj({ ...patch, suspens: false, raison: '', statut: statutApresEnvoi(r) }, { texte: (r.separes ? (r.essai ? `🧪 Mode essai : l’IA a fait 2 devis séparés, ${r.numero} (${r.ttc} en tout), et les a envoyés dans un seul e-mail à ${r.essai}, PAS au client. La demande est dans « Nouvelles opportunités ».` : `✨ L’IA a fait 2 devis séparés, ${r.numero} (${r.ttc} en tout), et les a envoyés dans un seul e-mail au client ${r.a}${r.sms ? ' (+ SMS)' : ''}. La demande est dans « Nouvelles opportunités ».`) : r.essai ? `🧪 Mode essai : l’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé à ${r.essai}, PAS au client. La demande est dans « Nouvelles opportunités ».` : `✨ L’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ' par e-mail'}. La demande est dans « Nouvelles opportunités ».`) + (r.numerosComplements?.length ? ` 🛥 Petite${r.numerosComplements.length > 1 ? 's' : ''} péniche${r.numerosComplements.length > 1 ? 's' : ''} en complément, dans le même e-mail : ${r.numerosComplements.join(' et ')}.` : '') + (r.essai ? '' : ' ' + CLOTURE_AUTO), devis: { id: r.devisId, numero: r.numero, lien: r.lien, ...(r.essai ? { essai: r.essai } : {}) } });
       return maj({ ...patch, suspens: true, raison: (r.devisId ? 'Devis préparé, pas envoyé : ' : 'Devis à faire : ') + (r.raisons || []).join(' ; ') }, { texte: r.devisId ? `✨ L’IA a préparé ${r.separes ? '2 devis séparés, ' : 'le devis '}${r.numero} (brouillon, rien n’est parti). À compléter puis envoyer : ${(r.raisons || []).join(' ; ')}.` : `✨ Demande de devis repérée, mais l’IA n’a rien pu préparer : ${(r.raisons || []).join(' ; ')}.`, ...(r.devisId ? { devis: { id: r.devisId, numero: r.numero } } : {}) });
     }
-    const attend = an.aRepondre && A_REPONDRE.concat('autre').includes(categorie);
-    return maj({ ...patch, suspens: attend, raison: attend ? (an.sansIa ? 'IA non activée : à lire et à traiter' : an.erreur ? 'L’IA n’a pas pu lire cet e-mail : à traiter' : categorie === 'reponse' ? 'Le client a répondu : réponse à faire' : 'Réponse à faire par l’équipe') : '', ...(['spam', 'prospection', 'notification'].includes(categorie) && t.messages.length === 1 && t.statut === 'nouveau' ? { statut: 'cloture' } : {}) });
+    const argent = categorie === 'notification' && RE_ARGENT.test([m.sujet, texteMail(m)].join(' ')); /* paiement refusé, service coupé : quelqu'un doit regarder */
+    const attend = argent || an.aRepondre && A_REPONDRE.concat('autre').includes(categorie);
+    return maj({ ...patch, suspens: attend, raison: attend ? (argent ? 'Avis de paiement ou de coupure : à vérifier' : an.sansIa ? 'IA non activée : à lire et à traiter' : an.erreur ? 'L’IA n’a pas pu lire cet e-mail : à traiter' : categorie === 'reponse' ? 'Le client a répondu : réponse à faire' : 'Réponse à faire par l’équipe') : '', ...(['spam', 'prospection', 'notification'].includes(categorie) && !attend && t.messages.length === 1 && t.statut === 'nouveau' ? { statut: 'cloture' } : {}) });
   }
 
   /* ---------- réception Brevo (webhook public, protégé par la clé secrète de l'adresse) ---------- */
@@ -586,10 +611,12 @@ function routes(app, A, deps) {
   }));
 
   /* ---------- back-office ---------- */
+  const aFaire = t => !t.archive && !!(t.suspens || t.enCours);
   const SEGMENTS = {
     /* « Toute la boîte » = e-mails ouverts seulement ; les clôturés se voient avec « Voir les clôturés » (Jean-Luc 2026-12-09) */
-    actifs: t => !t.archive && t.statut !== 'cloture', suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis' && !t.archive, portails: t => !!t.portail && !t.archive, /* archivés : seulement dans « Archivés » et « Tout » */
-    nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive, attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
+    /* « À traiter » = la vue de départ, exactement le nombre du compteur ; un e-mail que l'IA est en train de lire y est aussi */
+    actifs: t => !t.archive && t.statut !== 'cloture', suspens: aFaire, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis' && !t.archive, portails: t => !!t.portail && !t.archive, /* archivés : seulement dans « Archivés » et « Tout » */
+    nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive && !aFaire(t), attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
     archives: t => t.archive && t.categorie !== 'spam', spam: t => t.categorie === 'spam' || t.categorie === 'prospection', tous: () => true,
   };
   /* « Suivi par » (Jean-Luc 2026-12-16) : dès qu'un commercial prend l'opportunité née de ce ticket (Nouvelles opportunités → en cours),
@@ -617,8 +644,9 @@ function routes(app, A, deps) {
     for (const x of nu.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) dates.add(x[2] + '-' + x[3]);
     for (const x of nu.matchAll(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.]\d{2,4})?\b/g)) if (+x[1] <= 31 && +x[2] >= 1 && +x[2] <= 12) dates.add(p2(x[2]) + '-' + p2(x[1]));
     for (const x of nu.matchAll(new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS_FR.join('|')})`, 'g'))) dates.add(p2(MOIS_FR.indexOf(x[2]) + 1) + '-' + p2(x[1]));
-    const mails = new Set([t.clientEmail, t.de?.email, ...M.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
-    return { n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
+    /* nos alertes « Interne » : l'e-mail du client est écrit dans le texte, pas dans l'en-tête */
+    const mails = new Set([...(t.categorie === 'interne' ? mailsDe(M.map(m => texteMail(m)).join('\n')) : []), t.clientEmail, t.de?.email, ...M.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
+    return { v: 2, n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
       nums: tous_(/\b(D-\d{4}-\d{2,6})\b/g), refs: tous_(/\b(R-\d{4}-\d{2,6})\b/g), mails: [...mails].slice(0, 30), dates: [...dates].slice(0, 40) };
   }
   /* tout ce qu'il faut pour relier les tickets aux opportunités, préparé une fois par lecture de la liste */
@@ -638,11 +666,12 @@ function routes(app, A, deps) {
       const ecl = d.clientId ? lower((await store.get('clients/' + d.clientId))?.email) : '';
       for (const e of new Set([lower(d.contact?.email), ecl].filter(Boolean))) { if (!parMail.has(e)) parMail.set(e, []); parMail.get(e).push(d); }
     }
+    const equipe = new Set((await store.list('_users')).map(x => x.data).filter(Boolean).flatMap(u => [lower(u.email), cleQui(u.name)]).filter(Boolean));
     /* devis de chaque opportunité, pour la fiche de la liste (Jean-Luc 2026-12-17 : 👁 le devis envoyé au client) */
     const parDem = new Map();
     for (const d of dvs) { if (!parDem.has(d.demandeId)) parDem.set(d.demandeId, []); parDem.get(d.demandeId).push(resumeDevis(d)); }
     for (const l of parDem.values()) l.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
-    return { nous, dem, parNum, parTok, parId, parMail, parDem, parRef };
+    return { nous, equipe, dem, parNum, parTok, parId, parMail, parDem, parRef };
   }
   function oppDe(t, r, I) {
     if (t.demandeId && I.dem.has(t.demandeId)) return t.demandeId;
@@ -659,10 +688,32 @@ function routes(app, A, deps) {
   }
   /* écrit un petit changement sur la version la plus fraîche du ticket (jamais par-dessus une analyse en cours) */
   const retoucher = async (id, f) => { const x = await lireT(id); if (!x) return null; const n = f(x); await store.set(COL + '/' + id, n); return n; };
+  /* archive tout seul ce qui n'attend rien de l'équipe, et rattrape ce que l'IA aurait classé « rien à faire » par erreur.
+     Restent en place : à traiter (« ! »), en attente du client, confié à la main à quelqu'un. Une décision prise par l'équipe n'est jamais refaite. */
+  async function ranger(t, I, d) {
+    if (t.archive || t.enCours || t.statut === 'attente' && !t.suspens) return t;
+    const M = t.messages || [], recus = M.filter(m => m.sens === 'entrant'), der = recus[recus.length - 1];
+    if (!der) return t;
+    const main = M.slice(M.indexOf(der) + 1).some(m => m.sens !== 'entrant' && m.par && !/ a pris l’opportunité : /.test(m.texte || '')); /* quelqu'un a déjà décidé */
+    const copie = copieEquipe(der, I.equipe, I.nous), client = A_REPONDRE.includes(t.categorie);
+    const sys = texte => ({ id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte });
+    const archiver = (x, texte) => ({ ...x, archive: true, archiveAuto: new Date().toISOString(), nonLu: false, suspens: false, raison: '', messages: [...(x.messages || []), sys(texte)] });
+    const poser = async f => (await retoucher(t.id, x => x.archive || x.enCours || (x.messages || []).length !== M.length ? x : f(x))) || t;
+    if (t.suspens) {
+      if (main || t.demandeId || t.portail) return t;
+      if (copie) return poser(x => recus.length > 1 ? { ...x, statut: 'attente', suspens: false, raison: '', messages: [...x.messages, sys('↩ L’équipe a répondu au client depuis sa propre messagerie : en attente du client.')] } : archiver(x, ARCHIVE_COPIE));
+      if (t.categorie === 'autre' && recus.length === 1 && !t.clientId && !t.oppId && t.ia?.analyse && !t.ia.erreur && !t.ia.sansIa && avisAuto(der) && !RE_ARGENT.test([t.sujet, texteMail(der)].join(' '))) return poser(x => archiver(x, ARCHIVE_RIEN));
+      return t;
+    }
+    if (t.statut === 'en_cours' && t.responsable && t.responsable !== t.suiviOpp) return t; /* confié à la main */
+    if (!main && !copie && client && t.statut !== 'cloture' && !avisAuto(der) && (attendSuite(der) || ['accord', 'reserve'].includes(d?.statut) && (t.categorie === 'commande' || RE_ABANDON.test(sansCitation(texteMail(der))))) /* un client qui a signé et qui annule ne disparaît jamais */)
+      return poser(x => ({ ...x, suspens: true, raison: 'Le client a écrit : à vérifier avant d’archiver' }));
+    return poser(x => archiver(x, copie ? ARCHIVE_COPIE : ARCHIVE_RIEN));
+  }
   async function suiviOpportunite(t, I) {
     if (!t || t.supprime || t.enCours) return t;
     const nb = (t.messages || []).filter(m => m.sens !== 'systeme').length;
-    if (t.oppRefs?.n !== nb || !t.oppRefs.refs) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
+    if (t.oppRefs?.n !== nb || t.oppRefs.v !== 2) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
     const id = oppDe(t, t.oppRefs, I);
     if (id !== (t.oppId || '')) t = (await retoucher(t.id, x => ({ ...x, oppId: id }))) || t;
     /* copie de NOTRE alerte équipe (« Interne ») reliée à une opportunité : la demande est déjà dans « Nouvelles opportunités »,
@@ -675,6 +726,7 @@ function routes(app, A, deps) {
     if (id && seulDemande && ['interne', 'devis'].includes(t.categorie) && !t.archive && !t.archiveAuto && !t.enCours)
       t = (await retoucher(t.id, x => ({ ...x, archive: true, archiveAuto: new Date().toISOString(), nonLu: false,
         messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: x.categorie === 'interne' ? ARCHIVE_INTERNE : ARCHIVE_OPP }] }))) || t;
+    t = await ranger(t, I, id ? I.dem.get(id) : null);
     const d = id ? await store.get('demandes/' + id) : null; /* toujours la version du moment (l'index peut avoir 5 s) */
     const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';
     if (!qui || qui === (t.suiviOpp || '')) return t;
@@ -700,10 +752,10 @@ function routes(app, A, deps) {
     const actifs = L.filter(t => !t.archive);
     const I = await indexOpp(), avecFiche = t => ({ ...ligneListe(t), fiche: ficheTicket(t, t.oppId ? I.dem.get(t.oppId) : null, t.oppId ? I.parDem.get(t.oppId) : [], I.nous) });
     res.set('Cache-Control', 'no-store').json({ liste: l.slice((pg - 1) * par, pg * par).map(avecFiche), total: l.length, page: pg, pages, par,
-      compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(t => t.suspens).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(t => t.statut === 'en_cours').length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
+      compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(aFaire).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(SEGMENTS.en_cours).length, archives: L.filter(SEGMENTS.archives).length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
       config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
   }));
-  A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(t => t.suspens).length, nonlus: L.filter(t => t.nonLu).length }); }));
+  A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(aFaire).length, nonlus: L.filter(t => t.nonLu).length }); }));
   A.get('/boite/stats', wrap(async (req, res) => {
     const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
     const perso = (await config()).portailsPerso || [];
@@ -802,9 +854,10 @@ function routes(app, A, deps) {
     const i = L.findIndex(x => x.id === t.id);
     const cl = t.clientId ? await store.get('clients/' + t.clientId) : null;
     const dem = t.demandeId ? await store.get('demandes/' + t.demandeId) : null;
+    const opp = t.oppId || t.demandeId ? await store.get('demandes/' + (t.oppId || t.demandeId)) : null;
     const dv = t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null;
     return { ...t, messages: (t.messages || []).map(m => ({ ...m, html: m.html ? true : false })), prec: i > 0 ? L[i - 1].id : null, suiv: i >= 0 && i < L.length - 1 ? L[i + 1].id : null,
-      client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
+      client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, repondu: repondu(t), opp: opp ? { id: opp.id, ref: opp.ref || '', enCours: !!(opp.priseEnCharge && !opp.classee && !opp.archive), commercial: opp.commercial || '' } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
       devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token, lien: SITE ? String(SITE).replace(/\/$/, '') + '/devis/' + dv.token : '', evenement: { type: dv.evenement?.type || '', date: dv.evenement?.date || '', invites: dv.evenement?.invites || '' }, ttcCents: require('./devis').totaux(dv).ttcCents } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
   }
   A.get('/boite/:id', wrap(async (req, res) => {
@@ -881,15 +934,15 @@ function routes(app, A, deps) {
     const par = ctx.name || 'équipe', now = new Date().toISOString();
     const trace = texte => ({ id: rid(6), at: now, sens: 'systeme', texte, par });
     switch (quoi) {
-      case 'statut': if (!STATUTS[v]) throw Object.assign(new Error('Statut inconnu.'), { status: 400 }); return { ...t, statut: v, classeMain: v === 'cloture' ? now : '', ...(v === 'cloture' ? { suspens: false } : {}), messages: [...t.messages, trace(`${par} : statut « ${STATUTS[v]} »`)] };
-      case 'responsable': return { ...t, responsable: str(v, 80), ...(str(v, 80) && t.statut === 'nouveau' ? { statut: 'en_cours' } : {}), messages: [...t.messages, trace(str(v, 80) ? `${par} a confié ce ticket à ${str(v, 80)}` : `${par} a retiré le responsable`)] };
+      case 'statut': if (!STATUTS[v]) throw Object.assign(new Error('Statut inconnu.'), { status: 400 }); return { ...t, statut: v, classeMain: v === 'cloture' ? now : '', ...(v === 'cloture' ? { suspens: false } : t.archive || t.statut === 'cloture' ? { archive: false, ...(v === 'attente' ? {} : { suspens: true, raison: 'Rouvert par ' + par }) } : {}), messages: [...t.messages, trace(`${par} : statut « ${STATUTS[v]} »`)] };
+      case 'responsable': return { ...t, responsable: str(v, 80), ...(str(v, 80) && t.statut === 'nouveau' ? { statut: 'en_cours' } : {}), ...(str(v, 80) && t.archive ? { archive: false, classeMain: '', statut: 'en_cours' } : {}), messages: [...t.messages, trace(str(v, 80) ? `${par} a confié ce ticket à ${str(v, 80)}` : `${par} a retiré le responsable`)] };
       case 'archiver': return { ...t, archive: true, classeMain: now, suspens: false, messages: [...t.messages, trace(`${par} a archivé ce ticket`)] };
-      case 'desarchiver': return { ...t, archive: false, classeMain: '', messages: [...t.messages, trace(`${par} a sorti ce ticket des archives`)] };
+      case 'desarchiver': return { ...t, archive: false, classeMain: '', suspens: true, raison: 'Sorti des archives par ' + par, ...(t.statut === 'cloture' ? { statut: 'en_cours' } : {}), messages: [...t.messages, trace(`${par} a sorti ce ticket des archives`)] };
       case 'spam': return { ...t, categorie: 'spam', archive: true, classeMain: now, suspens: false, statut: 'cloture', messages: [...t.messages, trace(`${par} a classé ce ticket en indésirable`)] };
       case 'categorie': if (!CATEGORIES[v]) throw Object.assign(new Error('Catégorie inconnue.'), { status: 400 }); return { ...t, categorie: v, messages: [...t.messages, trace(`${par} : classé « ${CATEGORIES[v]} »`)] };
       case 'lu': return { ...t, nonLu: false };
       case 'nonlu': return { ...t, nonLu: true };
-      case 'suspens': return { ...t, suspens: !!v, raison: v ? 'Marqué « à traiter » par ' + par : '', messages: [...t.messages, trace(v ? `${par} a remis le point d’exclamation (à traiter)` : `${par} a retiré le point d’exclamation (traité)`)] };
+      case 'suspens': return { ...t, suspens: !!v, ...(v && t.archive ? { archive: false, classeMain: '' } : {}), raison: v ? 'Marqué « à traiter » par ' + par : '', messages: [...t.messages, trace(v ? `${par} a remis le point d’exclamation (à traiter)` : `${par} a retiré le point d’exclamation (traité)`)] };
       case 'client': { const cl = v ? await store.get('clients/' + str(v, 40)) : null; if (v && !cl) throw Object.assign(new Error('Client introuvable.'), { status: 404 }); return { ...t, clientId: cl ? str(v, 40) : null, clientNom: cl?.nom || '', messages: [...t.messages, trace(cl ? `${par} a relié ce ticket à la fiche de ${cl.nom}` : `${par} a détaché la fiche client`)] }; }
       case 'supprimer': return { ...t, supprime: true, supprimeLe: now, supprimePar: par };
       default: throw Object.assign(new Error('Action inconnue.'), { status: 400 });
@@ -901,6 +954,31 @@ function routes(app, A, deps) {
     for (const id of L) { const t = await lireT(id); if (!t) continue; await ecrireT(await agir(t, str(req.body.quoi, 20), req.body.valeur, req.ctx)); n++; }
     audit(req.ctx, 'boîte mail : action groupée', COL, `${req.body?.quoi} × ${n}`);
     res.json({ ok: true, n });
+  }));
+  /* « ➡ Passer en opportunité en cours » (Jean-Luc, 2026-12-24) : une fois le client répondu, son e-mail devient (ou rejoint) une opportunité suivie
+     par un commercial. Jamais de doublon : l'opportunité du client est retrouvée d'abord ; aucune → on demande avant de la créer. Rien n'est envoyé. */
+  A.post('/boite/:id/en-cours', sameSite, json, wrap(async (req, res) => {
+    let t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t || t.supprime) return res.status(404).json({ error: 'Ticket introuvable.' });
+    if (t.enCours) return res.status(409).json({ error: 'L’IA lit encore cet e-mail : réessayez dans quelques secondes.' });
+    indexCache = null;
+    const I = await indexOpp();
+    t = await suiviOpportunite(t, I);
+    const d = t.oppId ? I.dem.get(t.oppId) : null, fiche = ficheTicket(t, d, [], I.nous) || {};
+    const der = [...(t.messages || [])].reverse().find(m => m.sens === 'entrant') || {};
+    const nom = fiche.nom || (t.categorie === 'interne' ? '' : t.clientNom || der.de?.nom) || '', email = fiche.email || (t.categorie === 'interne' || I.nous.has(der.de?.email) || noReply(der.de?.email) ? '' : der.de?.email) || '';
+    const an = t.ia?.analyse || {};
+    const r = await deps.passerEnCours({ oppId: t.oppId || '', clientId: t.clientId || '', qui: equipier(t.responsable), creer: req.body?.creer === true, ctx: req.ctx, canal: t.portail || 'E-mail', ticketId: t.id,
+      fiche: { ...ficheDe(an), email }, nom, dates: t.oppRefs?.dates || [], texte: texteMail(der), resume: t.ia?.resume || '' });
+    if (r.erreur) return res.status(409).json({ error: r.erreur, demandeId: r.demandeId || '' });
+    if (r.aCreer) return res.json({ aCreer: true, nom: nom || email, date: an.evenement?.date || '', invites: +an.evenement?.invites || 0, type: an.evenement?.type || '' });
+    const now = new Date().toISOString(), par = req.ctx.name || 'équipe';
+    await retoucher(t.id, x => ({ ...x, demandeId: r.demandeId, oppId: r.demandeId, ...(r.clientId && !x.clientId ? { clientId: r.clientId, clientNom: r.clientNom || x.clientNom || '' } : {}), responsable: r.commercial || x.responsable || '', suiviOpp: r.commercial || x.suiviOpp || '',
+      archive: true, archiveAuto: now, classeMain: now, suspens: false, raison: '', nonLu: false,
+      messages: [...(x.messages || []), { id: rid(6), at: now, sens: 'systeme', par, texte: `➡ ${par} a passé ce client en « Opportunités en cours »${r.ref ? ' (' + r.ref + ')' : ''} : e-mail archivé, il revient dans « À traiter » si le client répond.` }] }));
+    indexCache = null;
+    audit(req.ctx, 'boîte mail : passé en opportunité en cours', COL + '/' + t.id, r.ref || '');
+    res.json({ ok: true, ...r });
   }));
   A.post('/boite/:id/action', sameSite, json, wrap(async (req, res) => {
     const t = idOk(req.params.id) && await lireT(req.params.id);
@@ -992,4 +1070,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { attendSuite, copieEquipe, avisAuto, ARCHIVE_RIEN, ARCHIVE_COPIE, sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };

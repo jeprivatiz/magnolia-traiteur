@@ -170,7 +170,7 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     await call('/api/admin/boite/' + tl.id + '/action', { method: 'POST', body: { quoi: 'archiver', v: true } });
     /* opportunité prise par un commercial : le chronomètre du ticket s'arrête (Jean-Luc 2026-12-16) */
     assert.ok(LA.find(x => x.sujet === 'Nouvelle demande').chrono && !LA.find(x => x.sujet === 'Nouvelle demande').chrono.depuis, 'chronomètre arrêté');
-    assert.ok(LA.find(x => x.sujet === 'Point de la semaine').chrono?.depuis, 'sans opportunité : le chronomètre tourne');
+    assert.ok(LA.find(x => x.sujet === 'Point de la semaine').archive && !LA.find(x => x.sujet === 'Point de la semaine').chrono?.depuis, 'alerte sans rien à répondre : archivée toute seule, pas de chronomètre (Jean-Luc 2026-12-24)');
 
     /* 3) question d'un client, avec pièce jointe ajoutée à la main : suspens ; ✨ réponse de l'IA ; réponse envoyée → plus de « ! » */
     const fd = new FormData();
@@ -279,13 +279,12 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     sp = (await call('/api/admin/actions/supprimes')).j;
     assert.ok(!sp.liste.some(x => x.cle === tgm.id || x.cle === spD.cle), 'plus dans la liste une fois restaurés');
 
-    /* 11) clôturé : disparaît de « Toute la boîte », visible avec « Voir les clôturés » ; en suspens en haut */
+    /* 11) clôturé : disparaît de la liste, visible dans « Archivés » ; en suspens en haut */
     await call('/api/admin/boite/' + tgm.id + '/action', { method: 'POST', body: { quoi: 'statut', valeur: 'cloture' } });
     const ouv = (await call('/api/admin/boite?par=100')).j;
     assert.ok(!ouv.liste.some(x => x.id === tgm.id), 'clôturé masqué');
-    assert.ok(ouv.compteurs.clotures >= 1);
     assert.ok(ouv.liste.findIndex(x => !x.suspens) === -1 || ouv.liste.slice(ouv.liste.findIndex(x => !x.suspens)).every(x => !x.suspens), 'en suspens en haut');
-    assert.ok((await call('/api/admin/boite?seg=cloture&par=100')).j.liste.some(x => x.id === tgm.id));
+    assert.ok((await call('/api/admin/boite?seg=archives&par=100')).j.liste.some(x => x.id === tgm.id), 'clôturé = rangé dans « Archivés » (Jean-Luc 2026-12-24)');
 
     /* 12) deux e-mails « demande de devis » du même expéditeur, même objet : deux tickets, deux demandes, chacun son lieu et son client */
     const essai = (k, extra = {}) => ({ MessageId: `<essai-${k}-${Date.now()}@jlb.test>`, From: { Name: 'Jean-Luc', Address: 'jlb@essai.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'demande de devis', RawTextBody: 'DEMANDE-ESSAI-' + k, ...extra });
