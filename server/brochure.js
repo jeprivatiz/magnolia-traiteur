@@ -559,7 +559,7 @@ ${bullesCouverture()}
   const pagePhoto = (src, legende) => ajoute(n => `<section class="pg photo-pleine" id="p${n}">${photo(src, legende)}<div class="pp-voile"></div>${legende ? `<p class="pp-legende">${esc(legende)}</p>` : ''}${pied(n)}</section>`);
   const formulesMonde = (d, L) => {
     const s = sous(d.sous); if (!s || L.length < 2) return;
-    if (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)) { if (PHOTO_PLEINE[d.sous]) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]); return; }
+    if (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)) return;
     grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, max: 6, cols: L.length === 4 ? 2 : 3 /* 4 formules = 2 × 2, sans trou blanc */,
       bandeauPhoto: BANDEAU_FORMULES[d.sous], classe: 'g-formules g-remplit', items: L.map(p => p.slug) });
   };
@@ -601,17 +601,19 @@ ${bullesCouverture()}
   const sm = rub('saveurs-du-monde');
   if (sm) {
     const ss = MONDE.map(d => sous(d.sous)).filter(Boolean);
+    /* photos pleine page choisies par Jean-Luc (2026-12-24), toujours sur la page de gauche, le texte à droite : un buffet avant la carte
+       du monde, une paëlla avant la page Paëlla party (Adobe Stock 69060208), le couscous avant Couscous party. Le buffet antillais
+       et ses formules sont en vis-à-vis. */
+    pagePhoto('/site/c/brochure/cocktails-buffet-chauffant.webp', 'Des buffets généreux, à partager');
     ajoute(n => `<section class="pg monde" id="p${n}"><div class="monde-ph">${carteMonde(ss, slug => pageDe[slug] ? '#p' + pageDe[slug] : lien(slug))}<div class="monde-titre"><p class="eyebrow or">02 · Saveurs du monde</p><h2>Cocktails & buffets du monde</h2></div><p class="monde-aide">Cliquez sur le pays de votre choix</p></div><div class="pg-in">
 <h3 class="monde-h3">${esc(NOMBRES[ss.length] || String(ss.length))} traiteurs, une seule maison</h3>
 <p class="lead">Un monde de saveurs, une même attention. Choisissez l’univers culinaire qui vous ressemble : notre équipe vous accompagne pour composer un menu et un service adaptés à votre réception.</p>
 <div class="monde-g">${ss.map(s => `<div class="monde-t">${photo(s.photo && !/\.mp4$/.test(s.photo) ? s.photo : s.bandeauPhoto, s.nom)}<a class="monde-n" href="${esc(lien(s.slug))}"><b>${esc(s.nom)}</b><i>Voir le prix ↗</i></a>${qr(s.slug, 'xs', '')}</div>`).join('')}</div>
 </div>${pied(n)}</section>`, 'Saveurs du monde', 1);
-    /* photos pleine page choisies par Jean-Luc (2026-12-24) : un buffet en face de la carte du monde, ce qui met le buffet antillais et ses formules
-       en vis-à-vis ; puis une paëlla à gauche de la page Paëlla party (Adobe Stock 69060208). Deux pages de plus : la suite garde ses doubles pages. */
-    pagePhoto('/site/c/brochure/cocktails-buffet-chauffant.webp', 'Des buffets généreux, à partager');
     for (const d of MONDE) {
       if (d.sous === 'paella-party' && sous(d.sous)) pagePhoto('/site/c/brochure/paella-pleine-page.webp', 'La paëlla, généreuse et colorée');
       const L = formulesDe(d), peu = L.length >= 2 && (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)); /* jusqu'à 4 sous la présentation quand la page d'en face est une grande photo (couscous) */
+      if (PHOTO_PLEINE[d.sous] && L.length <= 4 && sous(d.sous)) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]);
       formule(peu ? { ...d, inline: L } : d, 'Saveurs du monde');
       if (peu) L.forEach(p => montres.add(p.slug));
       formulesMonde(d, L);
