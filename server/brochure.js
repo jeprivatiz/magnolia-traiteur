@@ -626,7 +626,7 @@ ${bullesCouverture()}
   }
 
   /* ---------- chapitre 3 : coffrets, plateaux, boissons ---------- */
-  ouverture('03', 'Coffrets, plateaux & boissons', 'Des coffrets à partager, des plateaux généreux, notre cave et nos open bars.', '/site/c/brochure/coffret-bois-9-cases-entier.webp' /* photo choisie par Jean-Luc (2026-12-24) */, 'coffrets-plateaux', ['Nos coffrets gourmands', 'Nos plateaux à partager', 'La cave de Magnolia'], 'ouv-haute');
+  ouverture('03', 'Coffrets, plateaux & boissons', 'Des coffrets à partager, des plateaux généreux, notre cave et nos open bars.', '/site/c/brochure/coffrets-a-partager.webp' /* photo choisie par Jean-Luc (2026-12-24) */, 'coffrets-plateaux', ['Nos coffrets gourmands', 'Nos plateaux à partager', 'La cave de Magnolia'], 'ouv-haute');
   grille(GRILLES.coffrets); grille(GRILLES.plateaux); grille(GRILLES.plateauxRepas); grille(GRILLES.boissons);
 
   /* ---------- chapitre 4 : animations & douceurs ---------- */
