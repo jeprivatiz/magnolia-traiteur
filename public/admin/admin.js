@@ -6599,9 +6599,9 @@ function nomPropre(v) {
   /* Origine de la demande, visible d'un coup d'œil comme le bandeau rouge « rappel » (Jean-Luc, 2026-12-10) :
      💬 bouton « Demander un devis » (conseil, devis estimatif) · 🛒 sélection produit par produit (devis exact) · ✨ devis estimatif d'une demande incomplète */
   /* lieu fermé remplacé (Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : le commercial voit exactement ce qui s'est passé */
-  const lieuRempTag = d => !d?.lieuRemplace ? '' : `<div class="or-tag or-lieu"><span>🔁 ${esc(d.lieuRemplace.de)} remplacé par ${esc(d.lieuRemplace.par)}</span><small>Le client demandait ${esc(d.lieuRemplace.de)} (indisponible) · ${d.devisAuto?.envoye ? `devis ${esc(d.lieuRemplace.par)} envoyé par l’IA avec le message prévu` : 'devis ' + esc(d.lieuRemplace.par) + ' en brouillon, à vérifier'} · à rappeler</small></div>`;
+  const lieuRempTag = d => !d?.lieuRemplace ? null : { c: 'or-lieu', t: `🔁 ${esc(d.lieuRemplace.de)} remplacé par ${esc(d.lieuRemplace.par)}`, s: `Le client demandait ${esc(d.lieuRemplace.de)} (indisponible) · ${d.devisAuto?.envoye ? `devis ${esc(d.lieuRemplace.par)} envoyé par l’IA avec le message prévu` : 'devis ' + esc(d.lieuRemplace.par) + ' en brouillon, à vérifier'} · à rappeler` };
   /* petit budget 1001 Salles / ABC Salles (Jean-Luc 2026-12-15, règle changée le 2026-12-16) : 2 devis indicatifs premiers prix + traiteur */
-  const petitBudgetTag = d => { const p = d.petitBudget; return `<div class="or-tag or-pb"><span>💶 Petit budget : ${esc(p.budgetEur)} € (moins de ${esc(p.seuilEur)} €) · ${esc(p.portail)}</span><small>${p.lieu ? 'Lieu demandé : ' + esc(p.lieu) + ' · ' : ''}pas de devis du lieu demandé · ${p.envoye ? `e-mail « petit budget » envoyé${(p.devisIndicatifs || []).length ? ' avec les devis indicatifs ' + esc(p.devisIndicatifs.join(', ')) : ''}${p.essai ? ' (mode essai, à ' + esc(p.essai) + ')' : ''}` : 'e-mail pas envoyé' + ((p.raisons || []).length ? ' : ' + esc(p.raisons.join(' ; ')) : '')} · à rappeler (lieu premier prix ou traiteur)</small></div>`; };
+  const petitBudgetTag = d => { const p = d.petitBudget; return { c: 'or-pb', t: `💶 Petit budget : ${esc(p.budgetEur)} € (moins de ${esc(p.seuilEur)} €) · ${esc(p.portail)}`, s: `${p.lieu ? 'Lieu demandé : ' + esc(p.lieu) + ' · ' : ''}pas de devis du lieu demandé · ${p.envoye ? `e-mail « petit budget » envoyé${(p.devisIndicatifs || []).length ? ' avec les devis indicatifs ' + esc(p.devisIndicatifs.join(', ')) : ''}${p.essai ? ' (mode essai, à ' + esc(p.essai) + ')' : ''}` : 'e-mail pas envoyé' + ((p.raisons || []).length ? ' : ' + esc(p.raisons.join(' ; ')) : '')} · à rappeler (lieu premier prix ou traiteur)` }; };
   /* pastille T / L / T + L (Jean-Luc, 2026-12-15) : traiteur seul, lieu seul, ou les deux. Calculée d'après les lignes du devis
      (MGSections.typeDevis, public/js/devis-sections.js) ; le serveur la renvoie dans « tl ». Interne : jamais montrée au client. */
   const TL_LIB = { T: 'Traiteur seul', L: 'Lieu seul', TL: 'Traiteur + lieu' };
@@ -6612,7 +6612,7 @@ function nomPropre(v) {
   /* pastille d'une opportunité : celle de son devis principal, sinon celle de la demande du site */
   const tlOpp = (d, main) => tlPastille(main ? main.tl : d?.tl);
   /* demande 1001 Salles / ABC Salles sans lieu reconnu (Jean-Luc 2026-12-16) : aucun devis fait, à traiter à la main */
-  const lieuIntrouvableTag = d => { const p = d.lieuIntrouvable; return `<div class="or-tag or-pb"><span>📍 Nom du lieu introuvable · ${esc(p.portail)}</span><small>${p.nomLu ? 'Lieu lu dans l’e-mail : « ' + esc(p.nomLu) + ' », pas dans nos lieux' : 'Aucun nom de lieu trouvé dans la demande (il devrait toujours y être)'} · aucun devis fait · ouvrir l’e-mail</small></div>`; };
+  const lieuIntrouvableTag = d => { const p = d.lieuIntrouvable; return { c: 'or-pb', t: `📍 Nom du lieu introuvable · ${esc(p.portail)}`, s: `${p.nomLu ? 'Lieu lu dans l’e-mail : « ' + esc(p.nomLu) + ' », pas dans nos lieux' : 'Aucun nom de lieu trouvé dans la demande (il devrait toujours y être)'} · aucun devis fait · ouvrir l’e-mail` }; };
   /* lieux tout en haut des cartes d'opportunités (Jean-Luc, 2026-12-17) : « Lieu choisi par le client » (calculé par le serveur, lieuxChoisis)
      et « Lieu envoyé » = lieux des devis déjà envoyés (lieuxNoms, comme la carte du lieu sur le devis) : le commercial le voit sans ouvrir la fiche */
   /* même client + même date = une seule opportunité (Jean-Luc, 2026-12-24) : demandes regroupées ici, « Séparer » pour revenir en
@@ -6643,42 +6643,48 @@ function nomPropre(v) {
     if (!confirm(`Remettre la demande ${b.dataset.joref} dans une opportunité à part, avec ses devis ?`)) return;
     try { await api(A + '/opps-jointes/separer/' + encodeURIComponent(b.dataset.josep), { method: 'POST' }); toast('Demande séparée.'); render(); } catch (x) { toast(x.message, true); }
   }, true);
-  function lieuxOppHtml(d, dvL) {
+  function lieuxOpp(d, dvL) {
     const k = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const uniq = a => a.filter((x, i) => x && a.findIndex(y => k(y) === k(x)) === i);
-    const ch = uniq(d?.lieuxChoisis || []);
-    const env = uniq((dvL || []).filter(v => v.demandeId === d.id && ((v.statut && v.statut !== 'brouillon') || v.envoyeLe)).flatMap(v => v.lieuxNoms || []));
+    const choisis = uniq(d?.lieuxChoisis || []);
+    const envoyes = uniq((dvL || []).filter(v => v.demandeId === d.id && ((v.statut && v.statut !== 'brouillon') || v.envoyeLe)).flatMap(v => v.lieuxNoms || []));
+    return { choisis, envoyes };
+  }
+  function lieuxOppHtml(d, dvL) {
+    const { choisis: ch, envoyes: env } = lieuxOpp(d, dvL);
     const jo = jointesHtml(d);
     if (!ch.length && !env.length) return jo;
     const bloc = (cls, ico, lib, L) => `<div class="op-lieu ${cls}" title="${esc(lib)} : ${esc(L.join(', '))}"><small>${ico} ${lib}</small><b>${L.map(esc).join(' · ')}</b></div>`;
     return `<div class="op-lieux">${ch.length ? bloc('op-ch', '📍', ch.length > 1 ? 'Lieux choisis par le client' : 'Lieu choisi par le client', ch) : ''}${env.length ? bloc('op-env', '📨', env.length > 1 ? 'Lieux envoyés' : 'Lieu envoyé', env) : ''}</div>` + jo;
   }
-  function origineTag(d) { return d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineTag0(d); }
-  function origineTag0(d) {
-    if (!d || d.type === 'contact') return '';
+  /* origine = { c couleur, t titre, s détail } : grand bandeau dans Nouvelles opportunités, simple ligne « Demande » dans Opps en cours */
+  const origineInfo = d => d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineInfo0(d);
+  function origineTag(d) { const x = origineInfo(d); return x ? `<div class="or-tag ${x.c}"><span>${x.t}</span><small>${x.s}</small></div>` : ''; }
+  function origineInfo0(d) {
+    if (!d || d.type === 'contact') return null;
     const da = d.devisAuto || {}, est = da.envoye && (da.estimatif || da.conseil);
     if (d.conseil) {
       const pg = d.pageOrigine?.chemin && d.pageOrigine.chemin !== '/' ? (d.pageOrigine.nom || d.pageOrigine.chemin) : 'Accueil';
-      return `<div class="or-tag or-cons"><span>💬 Demande de conseil · bouton « Demander un devis »</span><small>Le client veut être conseillé · page ${esc(pg)}${d.budget ? ' · ' + esc(d.budget) : ''} · ${da.envoye ? 'devis estimatif envoyé par l’IA' : da.enCours ? 'devis estimatif en préparation' : 'devis à préparer'} · à rappeler</small></div>`;
+      return { c: 'or-cons', t: `💬 Demande de conseil · bouton « Demander un devis »`, s: `Le client veut être conseillé · page ${esc(pg)}${d.budget ? ' · ' + esc(d.budget) : ''} · ${da.envoye ? 'devis estimatif envoyé par l’IA' : da.enCours ? 'devis estimatif en préparation' : 'devis à préparer'} · à rappeler` };
     }
     /* formulaire court de la page Entreprises / Anniversaire : rien choisi sur le site, à rappeler pour le devis (Jean-Luc, 2026-12-16) */
     if (d.entreprise && !(d.lignes || []).length) {
       const soc = d.contact?.societe;
-      return `<div class="or-tag or-ent"><span>🏢 Demande d’une entreprise · page Entreprises</span><small>${soc ? esc(soc) + ' · ' : ''}formulaire court, aucun produit choisi sur le site${d.paiement && d.paiement !== 'À voir' ? ' · paiement souhaité : ' + esc(d.paiement) : ''} · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'l’entreprise attend qu’on la rappelle pour son devis'}</small></div>`;
+      return { c: 'or-ent', t: `🏢 Demande d’une entreprise · page Entreprises`, s: `${soc ? esc(soc) + ' · ' : ''}formulaire court, aucun produit choisi sur le site${d.paiement && d.paiement !== 'À voir' ? ' · paiement souhaité : ' + esc(d.paiement) : ''} · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'l’entreprise attend qu’on la rappelle pour son devis'}` };
     }
-    if (d.sujet === 'Demande anniversaire' && !(d.lignes || []).length) return `<div class="or-tag or-anniv"><span>🎂 Demande d’anniversaire · page Anniversaire</span><small>Formulaire court, aucun produit choisi sur le site · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'le client attend qu’on le rappelle pour son devis'}</small></div>`;
-    if (est) return `<div class="or-tag or-est"><span>✨ Devis estimatif envoyé par l’IA</span><small>Demande incomplète${canalDe(d) ? ' · ' + esc(canalDe(d)) : ''} · à rappeler pour l’ajuster</small></div>`;
+    if (d.sujet === 'Demande anniversaire' && !(d.lignes || []).length) return { c: 'or-anniv', t: `🎂 Demande d’anniversaire · page Anniversaire`, s: `Formulaire court, aucun produit choisi sur le site · ${da.envoye ? (est ? 'devis estimatif envoyé par l’IA · à rappeler pour l’ajuster' : 'devis envoyé') : 'le client attend qu’on le rappelle pour son devis'}` };
+    if (est) return { c: 'or-est', t: `✨ Devis estimatif envoyé par l’IA`, s: `Demande incomplète${canalDe(d) ? ' · ' + esc(canalDe(d)) : ''} · à rappeler pour l’ajuster` };
     /* demande créée par l'équipe ou par l'IA de la boîte mail (1001 Salles, ABC Salles, e-mail…) : les produits n'ont PAS été choisis
        par le client sur le site (Jean-Luc 2026-12-16, Mael Genevois : « ABC Salles ne propose pas de traiteur »). Seules les demandes
        du site n'ont pas de champ `source`. */
     if ((d.lignes || []).length && d.source) {
       const mail = /e-?mail/i.test(d.source), prov = canalDe(d);
       return mail
-        ? `<div class="or-tag or-mail"><span>📥 Demande reçue par e-mail${prov && prov !== 'E-mail' ? ' · ' + esc(prov) : ''}</span><small>Le client n’a rien choisi sur le site · produits proposés par l’IA d’après son e-mail · ${da.envoye ? 'devis envoyé par l’IA' : 'devis à vérifier à la main'}</small></div>`
-        : `<div class="or-tag or-mail"><span>📞 Commande préparée par l’équipe</span><small>Produits choisis avec l’IA d’après ${/t[ée]l[ée]phone|appel/i.test(d.source) ? 'l’appel' : 'la demande'} du client${prov ? ' · ' + esc(prov) : ''}</small></div>`;
+        ? { c: 'or-mail', t: `📥 Demande reçue par e-mail${prov && prov !== 'E-mail' ? ' · ' + esc(prov) : ''}`, s: `Le client n’a rien choisi sur le site · produits proposés par l’IA d’après son e-mail · ${da.envoye ? 'devis envoyé par l’IA' : 'devis à vérifier à la main'}` }
+        : { c: 'or-mail', t: `📞 Commande préparée par l’équipe`, s: `Produits choisis avec l’IA d’après ${/t[ée]l[ée]phone|appel/i.test(d.source) ? 'l’appel' : 'la demande'} du client${prov ? ' · ' + esc(prov) : ''}` };
     }
-    if ((d.lignes || []).length) return `<div class="or-tag or-exact"><span>🛒 Sélection produit par produit</span><small>Le client a composé sa demande lui-même sur le site · ${da.envoye ? 'devis exact envoyé automatiquement' : 'devis à finir à la main'}</small></div>`;
-    return '';
+    if ((d.lignes || []).length) return { c: 'or-exact', t: `🛒 Sélection produit par produit`, s: `Le client a composé sa demande lui-même sur le site · ${da.envoye ? 'devis exact envoyé automatiquement' : 'devis à finir à la main'}` };
+    return null;
   }
   function rapTag(v, tel) {
     if (!v) return '';
@@ -6937,17 +6943,6 @@ function nomPropre(v) {
     /* 2 groupes : une seule ligne sur ordinateur, 2 lignes sur iPad, liste de haut en bas sur iPhone (admin.css) */
     return `<div class="qs-tl">${[out.slice(0, iDisc), out.slice(iDisc)].map(g => `<div class="qs-g">${g.join('')}</div>`).join('')}</div>`;
   }
-  function badge(o) {
-    if (o.d.annulee) return `<span class="qs-tag t-ko">Annulée${o.d.annulee.rembourseCents ? ' · remboursé ' + euros(o.d.annulee.rembourseCents) : ''}</span>`;
-    if (o.d.cloture) return '<span class="qs-tag t-ok">Clôturée</span>';
-    if (o.cat === 'ko') return `<span class="qs-tag t-ko">${o.d.motifRefus && o.d.motifRefusClient ? 'Refusé par le client' : 'Refusé · classé'}</span>`;
-    if (o.cat === 'ok') return `<span class="qs-tag t-ok">${o.d.statut === 'termine' ? 'Terminé' : 'Réservé'}</span>`;
-    if (o.cat === 'acc') return '<span class="qs-tag t-acc">En attente d’acompte</span>';
-    if (o.cat === 'disc') { const t = Date.parse(o.at('discussion')); return `<span class="qs-tag t-disc${Date.now() - t > CHRONO_ROUGE_MS ? ' rouge' : ''}">💬 En discussion${isNaN(t) ? '' : ' · ' + dureeCourte(Date.now() - t)}</span>`; }
-    if (o.late) return `<span class="qs-tag t-late">${o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'} sans nouvelles</span>`;
-    if (o.cat === 'draft') return `<span class="qs-tag t-draft">Devis à envoyer</span>`;
-    return `<span class="qs-tag t-sent">${o.relances.length ? 'Relancé' : 'Envoyé'}</span>`;
-  }
   /* « Réserver » (Jean-Luc, 2026-11-27) : le cadre « Acompte reçu » s'ouvre sous la frise ; à la validation, le règlement va
      sur la facture du devis (créée au besoin, avec le reste dû) et la fiche quitte « En cours » pour « Réservé ». */
   const MOYENS_RG = ['Chèque', 'Virement', 'Chorus Pro', 'Espèces', 'Carte bancaire', 'Lien de paiement', 'Chèques vacances / CESU', 'Autre'];
@@ -7010,40 +7005,56 @@ function nomPropre(v) {
       const f = $(`[data-relform="${id}"]`); f?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (err) { SV.rel = null; suiviDessin(); toast(err.message, true); }
   }
+  /* état d'une opportunité = la bande de couleur en haut de sa carte, la seule chose à lire pour savoir quoi faire :
+     rouge = urgent, jaune = devis à envoyer, bleu = en discussion, vert = accord, vert pâle = on attend le client, gris = classée */
+  function occEtat(o) {
+    const d = o.d, attente = h => h >= 48 ? Math.floor(h / 24) + ' jours' : h + ' h';
+    if (d.annulee) return ['gris', 'Annulée', d.annulee.rembourseCents ? 'remboursé ' + euros(d.annulee.rembourseCents) : ''];
+    if (d.cloture) return ['gris', 'Clôturée', ''];
+    if (o.cat === 'ko') return ['gris', d.motifRefus && d.motifRefusClient ? 'Refusée par le client' : 'Refusée', d.motifRefus || ''];
+    if (o.cat === 'ok') return ['ok', d.statut === 'termine' ? 'Terminée' : 'Réservée', ''];
+    if (o.cat === 'acc') return ['ok', 'Accord du client', 'en attente d’acompte'];
+    if (o.cat === 'disc') { const ms = Date.now() - Date.parse(o.at('discussion')); return [ms > CHRONO_ROUGE_MS ? 'urg' : 'disc', 'En discussion', isNaN(ms) ? '' : 'depuis ' + dureeCourte(ms)]; }
+    if (o.cat === 'draft') return o.late ? ['urg', 'Devis à envoyer', 'le client attend depuis ' + attente(o.late)] : ['todo', 'Devis à envoyer', o.main ? 'brouillon prêt' : 'à préparer'];
+    if (o.late) return ['urg', 'À relancer', attente(o.late) + ' sans nouvelles'];
+    return ['std', o.relances.length ? 'Relancé' : 'Devis envoyé', 'on attend sa réponse'];
+  }
+  /* Carte refaite sur le modèle d'« Opps validées » (Jean-Luc et Romain, 2026-12-24 : « très difficiles à lire, brouillon ») :
+     mêmes informations au même endroit sur toutes les cartes, frise inchangée, 5 boutons alignés, le reste dans « Autres actions ». */
   function carte(o) {
-    const c = o.d.contact || {}, e = o.d.evenement || {}, tel = String(c.tel || '').replace(/[^\d+]/g, ''), first = (c.nom || '').split(' ')[0];
-    const ini = (c.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    const ouvert = OUVERT.includes(o.d.statut) || ['discussion', 'accord'].includes(o.d.statut);
-    const icons = `${tel ? `<a class="qs-ic" href="tel:${esc(tel)}" data-qappel="${o.d.id}" title="Appeler ${esc(c.tel)}" aria-label="Appeler">📞</a>` : ''}${o.envoyeLe && ouvert && c.email ? `<button class="qs-ic" type="button" data-qrel="${o.d.id}" data-canal="mail" title="Relancer par e-mail" aria-label="Relancer par e-mail">✉</button>` : ''}${o.envoyeLe && ouvert && tel ? `<button class="qs-ic" type="button" data-qrel="${o.d.id}" data-canal="sms" title="Relancer par SMS" aria-label="Relancer par SMS">💬</button>` : ''}`;
-    const quand = e.date ? dateFr(e.date, { day: 'numeric', month: 'short', year: 'numeric' }) : 'date à définir', src = canalDe(o.main) || canalDe(o.d);
-    /* Carte rangée en 4 colonnes titrées (Jean-Luc, 2026-12-01) : Client · Événement · Suivi · Montant, puis la frise (inchangée),
-       l'alerte éventuelle et une seule rangée de boutons en bas. Sur iPhone les colonnes passent les unes sous les autres. */
-    const vRap = devisRappel(o.dv, o.d.id), rap = !!vRap;
-    const apR = alerteP(a => (o.main && a.devisId === o.main.id) || a.demandeId === o.d.id);
-    return `<article class="qs-card qs-v2${apR ? ' ap-carte' : ''}${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
-      ${rapTag(vRap, c.tel)}${origineTag(o.d)}${o.d.archive?.auto === 'date' ? `<div class="ab-tag">📅 Archivée automatiquement le ${esc(dateFr(o.d.archive.at, { day: 'numeric', month: 'short' }))} : date de l’événement passée</div>` : ''}
-      ${finOppHtml(o.d)}
-      <div class="qs-hd">
-        <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}${o.d.statut === 'accord' || o.d.chorus ? chorusCase(o.d) : ''}
-          ${o.main?.numero ? numDevisHtml(o.main) : ''}
-          ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
-          ${!c.tel && c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
-        </div></div>
-        <div class="qs-col qs-evt"><small class="qs-lb">Événement</small>
-          <div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
-          <div class="qs-li">📅 ${esc(quand)}${prestaHtml(e.date, cache.demTout)}</div>
-          ${e.invites || e.ville ? `<div class="qs-li">${e.invites ? '👥 ' + esc(e.invites) + ' pers.' : ''}${e.invites && e.ville ? ' · ' : ''}${e.ville ? '📍 ' + esc(e.ville) : ''}</div>` : ''}
-        </div>
-        <div class="qs-col qs-sui"><small class="qs-lb">Commercial</small>
-          <div><button type="button" class="qs-own-pick${o.com ? '' : ' none'}" data-qown="${o.d.id}" title="Attribuer ou changer le commercial">👤 ${esc(o.com || 'Non attribué')} <span aria-hidden="true">▾</span></button></div>
-          ${src || o.d.provenance ? `<small class="qs-lb">Source</small><div>${pillSource(src)}${pillProv(o.d.provenance, src)}</div>` : ''}
-        </div>
-        <div class="qs-col qs-mt"><small class="qs-lb">${o.main ? 'Devis n° ' + esc(o.main.numero) : 'Estimation du site'}</small>${k4Html(o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }), o.main ? '#/devis/' + o.main.id : '')}</div>
-      </div>
-      ${alertePHtml(apR, 'ap-bande')}${frise(o)}${obsCarte(o)}${SV.rsv === o.d.id ? formReserver(o) : ''}${SV.rel?.id === o.d.id ? formRelance(o) : ''}${SV.refus === o.d.id ? formRefus(o) : ''}
-      ${o.late ? `<div class="qs-alert"><b>⚠ Plus de ${o.envoyeLe ? DELAI_RELANCE_H : 24} h sans nouvelles.</b> <span>${o.envoyeLe ? `Rappelez ${esc(first || 'ce client')} ou relancez-le.` : `La demande de ${esc(first || 'ce client')} attend son devis.`}</span><span class="sp"></span>${tel ? `<a class="qs-pill dark" href="tel:${esc(tel)}" data-qappel="${o.d.id}">📞 Appeler</a>` : ''}${o.envoyeLe && c.email ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="mail">✉ Relancer par e-mail</button>` : ''}${o.envoyeLe && tel ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="sms">💬 Relancer par SMS</button>` : ''}${o.envoyeLe ? '' : `<button class="qs-pill dark" type="button" data-qdevis="${o.d.id}">✎ Préparer le devis</button>`}<button class="qs-pill" type="button" data-qfait="${o.d.id}">✓ Relance faite (noter)</button></div>` : ''}
-      <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${o.main && o.d.statut !== 'refuse' ? `<a class="qs-back qs-mod" href="#/devis/${esc(o.main.id)}?lignes=1" title="Ouvrir directement les lignes du devis">✏️ Modifier le devis</a>` : ''}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.annulee || o.d.cloture ? '↺ Rouvrir l’opportunité' : o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${depBouton(o.d.id)}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${o.d.statut !== 'termine' && !o.d.annulee ? `<button class="qs-back qs-renouv" type="button" data-qnouv="${o.d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
+    const d = o.d, c = d.contact || {}, e = d.evenement || {}, tel = String(c.tel || '').replace(/[^\d+]/g, ''), nom = c.nom || '—';
+    const [ton, etat, sous] = occEtat(o), vRap = devisRappel(o.dv, d.id), apR = alerteP(a => (o.main && a.devisId === o.main.id) || a.demandeId === d.id);
+    const actif = !['refuse', 'reserve', 'termine'].includes(d.statut), relancable = actif && !!o.envoyeLe;
+    const j = e.date ? ovJours(String(e.date).slice(0, 10), archJour()) : NaN, dans = isNaN(j) ? '' : j < 0 ? 'passé' : j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`;
+    const ori = origineInfo(d), src = canalDe(o.main) || canalDe(d), prov = d.provenance && d.provenance !== src ? d.provenance : '';
+    const { choisis, envoyes } = lieuxOpp(d, o.dv);
+    const ligne = (lib, val, cls = '') => val ? `<div${cls ? ` class="${cls}"` : ''}><dt>${lib}</dt><dd>${val}</dd></div>` : '';
+    const btn = (ok, tag, attr, ico, lib, titre, cls = '') => ok ? `<${tag} class="occ-b${cls}" ${attr} title="${esc(titre)}"><i aria-hidden="true">${ico}</i>${lib}</${tag}>` : `<span class="occ-b off" title="${esc(titre)}"><i aria-hidden="true">${ico}</i>${lib}</span>`;
+    const pasRel = !actif ? 'Opportunité classée' : 'Possible une fois le devis envoyé', dep = cache.depR?.[d.id];
+    const principaux = [
+      btn(!!tel, 'a', `href="tel:${esc(tel)}"${actif ? ` data-qappel="${d.id}"` : ''}`, '📞', 'Appeler', tel ? 'Appeler ' + c.tel : 'Pas de téléphone sur la fiche', o.late ? ' fort' : ''),
+      ...(actif ? [btn(relancable && !!c.email, 'button', `type="button" data-qrel="${d.id}" data-canal="mail"`, '✉', 'Relancer par e‑mail', relancable ? (c.email ? 'Choisir un modèle et relancer par e-mail' : 'Pas d’e-mail sur la fiche') : pasRel),
+        btn(relancable && !!tel, 'button', `type="button" data-qrel="${d.id}" data-canal="sms"`, '💬', 'Relancer par SMS', relancable ? (tel ? 'Choisir un modèle et relancer par SMS' : 'Pas de téléphone sur la fiche') : pasRel)]
+        : [btn(true, 'button', `type="button" data-qback="${d.id}"`, '↺', d.annulee || d.cloture ? 'Rouvrir l’opportunité' : d.statut === 'refuse' ? 'Réactiver la fiche' : 'Remettre en cours', 'Remettre dans les opportunités en cours')]),
+      o.main ? btn(d.statut !== 'refuse', 'a', `href="#/devis/${esc(o.main.id)}?lignes=1"`, '✏️', 'Modifier le devis', d.statut === 'refuse' ? 'Opportunité classée' : 'Ouvrir directement les lignes du devis', o.cat === 'draft' ? ' fort' : '')
+        : btn(actif, 'button', `type="button" data-qdevis="${d.id}"`, '✏️', 'Préparer le devis', actif ? 'Préparer le devis' : 'Opportunité classée', ' fort'),
+      btn(true, 'button', `type="button" data-qopen="${d.id}"`, '📂', 'Ouvrir la fiche', 'Tout le détail de l’opportunité', ' vert')];
+    const autres = `${o.late ? `<button class="qs-back" type="button" data-qfait="${d.id}" title="J’ai déjà relancé ce client autrement">✓ Relance faite (noter)</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(d.statut) ? `<button class="qs-back" type="button" data-qanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${depBouton(d.id)}${d.clientId ? `<a class="qs-back" href="#/clients/${esc(d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${d.statut !== 'termine' && !d.annulee ? `<button class="qs-back" type="button" data-qnouv="${d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}${d.annulee ? '' : finCases(d)}`;
+    return `<article class="occ occ-${ton}${vRap ? ' rap' : ''}" data-open="${d.id}">
+      <header class="ovc-h"><p><b>${etat}</b>${sous ? ` <span class="ovc-q">${esc(sous)}</span>` : ''}</p><label class="ovc-sel qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${d.id}"${SV.sel.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label></header>
+      ${rapTag(vRap, c.tel)}
+      <div class="occ-i"><h3>${tlOpp(d, o.main)}<a href="#/demandes/${esc(d.id)}">${esc(nom)}</a></h3>${c.societe && c.societe !== nom ? `<p class="occ-so">${esc(c.societe)}</p>` : ''}
+        <p class="ovc-d">${[c.tel ? `<a class="qs-tel" href="tel:${esc(tel)}">📞 ${esc(c.tel)}</a>` : c.email ? '✉ ' + esc(c.email) : '', '🎉 ' + esc(e.type || 'Type à définir'), e.invites ? '👥 ' + esc(e.invites) + ' pers.' : '', e.ville ? '📍 ' + esc(e.ville) : ''].filter(Boolean).map(v => `<span>${v}</span>`).join('')}</p>
+        <p class="occ-dt">📅 <b>${e.date ? esc(dateFr(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : 'Date à définir'}</b>${dans ? ` <small>${dans}</small>` : ''}${prestaHtml(e.date, cache.demTout)}</p>
+        <dl class="occ-l">${ligne('Lieu demandé', choisis.map(esc).join(' · '))}${ligne('Lieu envoyé', envoyes.map(esc).join(' · '))}
+          ${ligne('Suivi par', `<button type="button" class="qs-own-pick${o.com ? '' : ' none'}" data-qown="${d.id}" title="Attribuer ou changer le commercial">👤 ${esc(o.com || 'Non attribué')} <span aria-hidden="true">▾</span></button>`)}
+          ${ligne('Source', [src, prov].filter(Boolean).map(esc).join(' · '))}
+          ${ligne('Demande', ori ? `<details data-stop><summary>${ori.t}</summary><p>${ori.s}</p></details>` : esc('Reçue le ' + d1(d.createdAt)), ori && /or-(pb|lieu)/.test(ori.c) ? 'att' : '')}</dl>
+        ${jointesHtml(d)}${d.archive?.auto === 'date' ? `<p class="occ-n">📅 Archivée automatiquement le ${esc(dateFr(d.archive.at, { day: 'numeric', month: 'short' }))} : date de l’événement passée</p>` : ''}${d.notes ? `<p class="occ-n">📝 ${esc(String(d.notes).slice(0, 140))}${String(d.notes).length > 140 ? '…' : ''}</p>` : ''}${d.statut === 'accord' || d.chorus ? chorusCase(d) : ''}</div>
+      <div class="occ-m">${k4Html(o.main ? chiffres(o.main) : chiffres(d, { lignes: lignesDemande(d), ttc: d.totalEstimeCents }), o.main ? '#/devis/' + o.main.id : '')}${o.main?.numero ? numDevisHtml(o.main) : `<p class="occ-sd">${d.totalEstimeCents ? 'Estimation du site, pas encore de devis' : 'Pas encore de devis'}</p>`}</div>
+      <div class="occ-t">${finInfo(d)}${alertePHtml(apR, 'ap-bande')}${frise(o)}${obsCarte(o)}${SV.rsv === d.id ? formReserver(o) : ''}${SV.rel?.id === d.id ? formRelance(o) : ''}${SV.refus === d.id ? formRefus(o) : ''}</div>
+      <div class="occ-f" data-stop><div class="occ-bs">${principaux.join('')}</div>
+        <details class="occ-plus"><summary>Autres actions${dep?.retard ? ' <span class="occ-ret">💸 dépense en retard</span>' : ''}</summary><div class="occ-au">${autres}</div></details></div>
     </article>`;
   }
   /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : fenêtre ouverte au clic sur « En discussion » ;
@@ -7394,17 +7405,22 @@ function nomPropre(v) {
 
   /* ---------- « Annuler » / « Clôturer » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) ----------
      petites cases en tête de la carte ; une fenêtre montre l'argent reçu et ce qui va se passer avant de valider */
-  function finOppHtml(d) {
+  /* finInfo = « Annulée le… » / « Clôturée le… » ; finCases = les cases à cliquer (dans « Autres actions » sur la carte) */
+  const finOppHtml = d => finInfo(d) + finCases(d);
+  function finInfo(d) {
     const a = d.annulee, c = d.cloture;
     if (a) {
       const rb = (a.remboursements || []).map(r => `${euros(r.montantCents)} remboursés le ${dateFr(r.date)} (${esc(r.moyen)})`);
       return `<div class="fo-info ko"><b>✕ Annulée le ${esc(dateFr(a.at))}${a.par ? ' par ' + esc(a.par) : ''}</b><span>${[esc(a.motif), a.recuCents ? euros(a.recuCents) + ' réglés par le client' : '', ...rb, a.gardeCents ? `<b>${euros(a.gardeCents)} pas remboursés</b>` : '', (a.avoirs || []).length ? 'avoir ' + a.avoirs.map(x => `<a href="#/factures/${esc(x.id)}">${esc(x.numero)}</a>`).join(', ') : ''].filter(Boolean).join(' · ')}</span>${a.gardeCents ? `<button type="button" class="btn ghost sm" data-fin="rembourser" data-finid="${esc(d.id)}">↩ Noter un remboursement</button>` : ''}</div>`;
     }
+    if (c) return `<div class="fo-info ok"><b>✓ Clôturée le ${esc(dateFr(c.at))}${c.par ? ' par ' + esc(c.par) : ''}</b><span>${[c.resteCents ? `il restait ${euros(c.resteCents)} à régler${(c.factures || []).length ? ' (facture ' + esc(c.factures.join(', ')) + ')' : ''}` : '', esc(c.note || '')].filter(Boolean).join(' · ')}</span></div>`;
+    return '';
+  }
+  function finCases(d) {
+    if (d.annulee || (d.statut === 'refuse' && !d.cloture)) return '';
     const caseFin = (k, lib, titre) => `<button type="button" class="fo-case ${k}" data-fin="${k}" data-finid="${esc(d.id)}" title="${titre}"><i aria-hidden="true"></i>${lib}</button>`;
     const ann = caseFin('annuler', 'Annuler', 'La prestation n’aura pas lieu, même si le client a déjà réglé ou a été remboursé');
-    if (c) return `<div class="fo-info ok"><b>✓ Clôturée le ${esc(dateFr(c.at))}${c.par ? ' par ' + esc(c.par) : ''}</b><span>${[c.resteCents ? `il restait ${euros(c.resteCents)} à régler${(c.factures || []).length ? ' (facture ' + esc(c.factures.join(', ')) + ')' : ''}` : '', esc(c.note || '')].filter(Boolean).join(' · ')}</span></div><div class="fo-cases">${ann}</div>`;
-    if (d.statut === 'refuse') return '';
-    return `<div class="fo-cases">${ann}${caseFin('cloturer', 'Clôturer', 'L’affaire est finie, même s’il manque un règlement')}</div>`;
+    return `<div class="fo-cases">${ann}${d.cloture ? '' : caseFin('cloturer', 'Clôturer', 'L’affaire est finie, même s’il manque un règlement')}</div>`;
   }
   async function ouvrirFin(d, mode, apres) {
     let I; try { I = await api(`${A}/actions/fin-opportunite/${encodeURIComponent(d.id)}`); } catch (err) { return toast(err.message, true); }
