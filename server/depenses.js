@@ -4,14 +4,17 @@
  * cette opportunité : factures des lieux, des traiteurs, du staff, des gâteaux… et un suivi de ce qu'on a réglé, acompte, solde ») :
  *  - une dépense = une facture fournisseur (collection `depenses`) : type, fournisseur, montant TTC et HT, échéance, documents joints ;
  *  - ce que Magnolia a payé est noté dépense par dépense (`reglements`) : acomptes puis solde ; rien n'est payé ici ;
- *  - bilan de l'opportunité : vente HT des devis signés − dépenses HT saisies = marge réelle, à côté de la marge prévue au devis ;
+ *  - marge de l'opportunité (Jean-Luc, 2026-12-24 : « quand on calcule la marge, on tient compte des prix des produits, donc elles sont
+ *    déjà incluses ») : vente HT − prix d'achat HT des produits du devis ; la facture d'un produit (lieu, paella, personnel…) REMPLACE
+ *    son prix d'achat prévu, sans s'y ajouter ; une facture qui ne correspond à aucun produit est un coût en plus ;
  *  - écran CRM › Dépenses : toutes les factures fournisseurs, ce qui reste à régler, ce qui est en retard.
  *  - facture GÉNÉRALE (`generale`, sans opportunité : Solia, Metro, Transgourmet… Jean-Luc, 2026-12-23 : « des produits qu'on achète
- *    en quantité pour toutes les opportunités ») : à part, jamais comptée dans la marge d'une opportunité.
+ *    en quantité pour toutes les opportunités ») : à part ; son coût est déjà dans le prix d'achat des produits, jamais ajouté à une marge.
  * INTERNE : jamais montré au client. Les documents sont dans le dossier privé (var/prive/depenses), jamais dans /media.
  */
 const fs = require('fs'), path = require('path');
-const { totaux } = require('./devis');
+const { totaux, ratioRemise } = require('./devis');
+const { fournisseursDe } = require('./achats');
 const { norm } = require('./util');
 
 const TYPES = [['lieu', 'Lieu'], ['traiteur', 'Traiteur'], ['staff', 'Staff / personnel'], ['gateau', 'Gâteaux & desserts'], ['boissons', 'Boissons'], ['materiel', 'Matériel & location'], ['animation', 'Musique & animations'], ['transport', 'Livraison & transport'], ['alimentaire', 'Produits alimentaires'], ['emballage', 'Emballages & sacs'], ['autre', 'Autre']];
@@ -51,8 +54,8 @@ function vente(demande, devis) {
   /* annulée : ses devis sont « refusés » ; il ne reste que l'argent gardé */
   const base = signes.length ? signes : demande?.annulee ? devis.filter(v => v.annulation?.ancien === 'accepte')
     : [...devis].sort((a, b) => (b.statut === 'envoye') - (a.statut === 'envoye') || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 1);
-  const v = { venteTtcCents: 0, venteHtCents: 0, achatPrevuHtCents: 0, sansAchat: 0, signe: signes.length > 0, numeros: base.map(x => x.numero).filter(Boolean) };
-  for (const x of base) { const t = totaux(x); v.venteTtcCents += t.ttcCents; v.venteHtCents += t.htCents; v.achatPrevuHtCents += t.marge.achatHtCents; v.sansAchat += t.marge.manquants.length; }
+  const v = { base, venteTtcCents: 0, venteHtCents: 0, signe: signes.length > 0, numeros: base.map(x => x.numero).filter(Boolean) };
+  for (const x of base) { const t = totaux(x); v.venteTtcCents += t.ttcCents; v.venteHtCents += t.htCents; }
   if (demande?.annulee) {
     const garde = demande.annulee.gardeCents || 0;
     v.venteHtCents = v.venteTtcCents ? Math.round(garde * v.venteHtCents / v.venteTtcCents) : garde;
@@ -60,16 +63,75 @@ function vente(demande, devis) {
   }
   return v;
 }
-function bilan(demande, devis, depenses) {
-  const v = vente(demande, devis), b = { n: depenses.length, ttcCents: 0, htCents: 0, regleCents: 0, resteCents: 0, parType: [] }, par = {};
+/* produits du devis avec leur prix d'achat prévu (HT) et leur prix de vente (HT, après remise) : même calcul que marge() de devis.js */
+const LIEU_LIBRE = /\b(location|privatisation)\b.*\b(lieu|salle|loft|espace|peniche|chateau|domaine|villa)\b/; /* lieu tapé à la main, sans fiche */
+const plat = x => norm(String(x || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+function produitsPrevus(devis, bySlug) {
+  const out = [], vus = new Map();
+  for (const x of devis) {
+    const L = (x.lignes || []).filter(l => l.type !== 'titre'), { ratio } = ratioRemise(L, x.remiseCents);
+    for (const l of L) {
+      const qte = Number(l.qte) || 0; if (!qte) continue;
+      const taux = 1 + Number(l.tva ?? 10) / 100, k0 = `${x.id || x.numero || ''}|${l.produit || plat(l.designation)}`, n = (vus.get(k0) || 0) + 1;
+      vus.set(k0, n);
+      const slug = String(l.produit || ''), p = bySlug?.get?.(slug);
+      out.push({ cle: n > 1 ? k0 + '#' + n : k0, nom: s(String(l.designation || 'Ligne sans nom').replace(/\*\*/g, ''), 140), genre: /^lieu-/.test(slug) || (!slug && LIEU_LIBRE.test(plat(l.designation))) ? 'lieu' : l.personnel || p?.rubrique === 'personnel' ? 'staff' : l.livraison || l.unite === 'km' ? 'transport' : '',
+        fournisseurs: fournisseursDe(p), venteHtCents: Math.round(Math.round((l.puCents || 0) * qte * ratio(l)) / taux), achatHtCents: l.coutCents == null || l.coutCents === '' ? null : Math.round(Math.round(l.coutCents * qte) / taux) });
+    }
+  }
+  return out;
+}
+/* produits qu'une facture concerne : choix de l'équipe (`couvre`), sinon reconnus tout seuls (lieu, personnel, livraison, fournisseur
+   de la fiche produit, ou même mot dans l'objet : « Paella géante » → « Paëlla royale ») */
+const MOTS_VIDES = new Set('facture acompte solde location livraison prestation evenement buffet cocktail plateau plateaux repas personnes personne pieces piece formule menu traiteur maison grand grande petit petite assortiment mariage anniversaire seminaire soiree heures magnolia royale royal'.split(' '));
+const mots = t => plat(t).split(' ').filter(m => m.length >= 5 && !MOTS_VIDES.has(m)).map(m => m.replace(/s$/, ''));
+function produitsConcernes(d, L) {
+  if (Array.isArray(d.couvre)) { const c = L.filter(l => d.couvre.includes(l.cle)); if (c.length || !d.couvre.length) return c; }
+  const g = ['lieu', 'staff', 'transport'].includes(d.type) ? L.filter(l => l.genre === d.type) : []; if (g.length) return g;
+  const autres = L.filter(l => !l.genre), f = autres.filter(l => l.fournisseurs.some(n => estGeneral(d.fournisseur, [n]) || estGeneral(n, [d.fournisseur])));
+  if (f.length) return f;
+  const m = new Set(mots(`${d.objet || ''} ${d.fournisseur || ''}`));
+  return autres.filter(l => mots(l.nom).some(x => m.has(x)));
+}
+/* d'autres factures sont attendues pour ces produits : on garde au moins le prix prévu (personnel : souvent une facture par personne) */
+const suiteAttendue = d => d.suite ?? d.type === 'staff';
+function marge(demande, base, depenses, bySlug) {
+  const L = demande?.annulee ? [] : produitsPrevus(base, bySlug), detail = {}, groupes = [];
+  let plusHtCents = 0;
+  for (const d of depenses) {
+    const c = produitsConcernes(d, L);
+    detail[d.id] = { produits: c.map(l => ({ cle: l.cle, nom: l.nom })), suite: suiteAttendue(d), aPreciser: !c.length && !Array.isArray(d.couvre) && L.some(l => l.achatHtCents) };
+    if (!c.length) { plusHtCents += d.htCents; continue; }
+    /* deux factures pour un même produit (acompte puis solde, plusieurs extras) : un seul groupe */
+    const g = { cles: new Set(c.map(l => l.cle)), factures: [d] };
+    for (let i = groupes.length - 1; i >= 0; i--) if ([...groupes[i].cles].some(k => g.cles.has(k))) { groupes[i].cles.forEach(k => g.cles.add(k)); g.factures.push(...groupes[i].factures); groupes.splice(i, 1); }
+    groupes.push(g);
+  }
+  const factures = new Set(groupes.flatMap(g => [...g.cles]));
+  let facturesHtCents = plusHtCents, prevuHtCents = 0, venteHtCents = 0;
+  const manquants = [];
+  for (const g of groupes) {
+    const recu = g.factures.reduce((t, d) => t + d.htCents, 0), prevu = L.reduce((t, l) => t + (g.cles.has(l.cle) ? l.achatHtCents || 0 : 0), 0);
+    facturesHtCents += recu;
+    if (g.factures.every(suiteAttendue)) prevuHtCents += Math.max(0, prevu - recu);
+  }
+  for (const l of L) {
+    if (!factures.has(l.cle) && l.achatHtCents == null) { if (l.venteHtCents > 0) manquants.push(l.nom); continue; } /* sans prix d'achat : hors du calcul, comme sur le devis */
+    venteHtCents += l.venteHtCents;
+    if (!factures.has(l.cle)) prevuHtCents += l.achatHtCents;
+  }
+  return { detail, produits: L.map(({ cle, nom, achatHtCents }) => ({ cle, nom, achatHtCents })), facturesHtCents, prevuHtCents, coutHtCents: facturesHtCents + prevuHtCents, manquants, venteComptee: venteHtCents };
+}
+function bilan(demande, devis, depenses, bySlug) {
+  const { base, ...v } = vente(demande, devis), m = marge(demande, base, depenses, bySlug), b = { n: depenses.length, ttcCents: 0, htCents: 0, regleCents: 0, resteCents: 0, parType: [] }, par = {};
   for (const d of depenses) {
     const e = etat(d), t = (par[d.type] ||= { type: d.type, nom: TYPE[d.type] || TYPE.autre, n: 0, ttcCents: 0, regleCents: 0, resteCents: 0 });
     b.ttcCents += d.ttcCents; b.htCents += d.htCents; b.regleCents += e.regleCents; b.resteCents += e.resteCents;
     t.n++; t.ttcCents += d.ttcCents; t.regleCents += e.regleCents; t.resteCents += e.resteCents;
   }
   b.parType = TYPES.map(([k]) => par[k]).filter(Boolean);
-  const margeHtCents = v.venteHtCents - b.htCents;
-  return { ...v, ...b, margeHtCents, margePct: v.venteHtCents ? Math.round(1000 * margeHtCents / v.venteHtCents) / 10 : null };
+  const { venteComptee, ...c } = m, sur = v.annulee ? v.venteHtCents : venteComptee, margeHtCents = sur - c.coutHtCents;
+  return { ...v, ...b, ...c, margeHtCents, margePct: sur ? Math.round(1000 * margeHtCents / sur) / 10 : null };
 }
 
 /* champs saisis → dépense propre ; HT = TTC ÷ TVA, ou HT recopié de la facture quand il y a plusieurs taux */
@@ -108,7 +170,7 @@ function formatDe(buf) {
 /* multer lit les noms en latin1 : « reçu été.pdf » est remis en UTF-8 */
 const nomOrigine = n => { const u = Buffer.from(String(n || ''), 'latin1').toString('utf8'); return s((u.includes('\ufffd') ? String(n) : u).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_'), 140) || 'document'; };
 
-function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDir, multer, rid, disque }) {
+function routes(A, { store, cat, sameSite, json, wrap, audit, peut, visibles, priveDir, multer, rid, disque }) {
   const dir = path.join(priveDir, 'depenses');
   fs.mkdirSync(dir, { recursive: true });
   const tous = async coll => (await store.list(coll)).map(x => x.data && { ...x.data, id: x.data.id || x.id }).filter(Boolean);
@@ -152,10 +214,10 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
 
   A.get('/actions/depenses/opportunite/:demande', route(async (req, res) => {
     const o = await opportunite(req, req.params.demande);
-    const [dep, dv, lieux] = await Promise.all([tous('depenses'), tous('devis'), tous('lieux')]);
+    const [dep, dv, lieux, C] = await Promise.all([tous('depenses'), tous('devis'), tous('lieux'), cat.get()]);
     const L = dep.filter(d => d.demandeId === o.id).sort(parDate), noms = new Map();
     for (const n of [...dep.map(d => d.fournisseur), ...lieux.map(l => l.nom || l.titre)]) { const k = norm(n || ''); if (k && !noms.has(k)) noms.set(k, n); }
-    res.set('Cache-Control', 'no-store').json({ depenses: L.map(vue), bilan: bilan(o, dv.filter(v => v.demandeId === o.id), L), types: TYPES, moyens: MOYENS, fournisseurs: [...noms.values()].sort((a, b) => a.localeCompare(b, 'fr')) });
+    res.set('Cache-Control', 'no-store').json({ depenses: L.map(vue), bilan: bilan(o, dv.filter(v => v.demandeId === o.id), L, C.bySlug), types: TYPES, moyens: MOYENS, fournisseurs: [...noms.values()].sort((a, b) => a.localeCompare(b, 'fr')) });
   }));
   /* petit résumé pour les cartes d'Opportunités en cours */
   A.get('/actions/depenses/resume', route(async (req, res) => {
@@ -170,11 +232,11 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   }));
   /* écran CRM › Dépenses : toutes les factures fournisseurs et le bilan de chaque opportunité qui en a */
   A.get('/actions/depenses', peut('factures'), route(async (req, res) => {
-    const vis = await visibles(req), [dep, dem, dv] = await Promise.all([tous('depenses'), tous('demandes'), tous('devis')]);
+    const vis = await visibles(req), [dep, dem, dv, C] = await Promise.all([tous('depenses'), tous('demandes'), tous('devis'), cat.get()]);
     const L = dep.filter(d => !vis || vis.demandes.has(d.demandeId)).sort(parDate), byId = new Map(dem.map(d => [d.id, d])), par = new Map(), dvPar = new Map();
     for (const d of L) if (!d.generale) par.set(d.demandeId, [...(par.get(d.demandeId) || []), d]);
     for (const v of dv) if (par.has(v.demandeId)) dvPar.set(v.demandeId, [...(dvPar.get(v.demandeId) || []), v]);
-    const opps = [...par].map(([id, l]) => { const o = byId.get(id); return { id, ref: o?.ref || '', client: o?.contact?.nom || 'Opportunité effacée', societe: o?.contact?.societe || '', evenement: o?.evenement?.type || '', date: o?.evenement?.date || '', existe: !!o, ...bilan(o, dvPar.get(id) || [], l) }; });
+    const opps = [...par].map(([id, l]) => { const o = byId.get(id); return { id, ref: o?.ref || '', client: o?.contact?.nom || 'Opportunité effacée', societe: o?.contact?.societe || '', evenement: o?.evenement?.type || '', date: o?.evenement?.date || '', existe: !!o, ...bilan(o, dvPar.get(id) || [], l, C.bySlug) }; });
     res.set('Cache-Control', 'no-store').json({ depenses: L.map(vue), opportunites: opps, generaux: await generaux(store), peutGenerales: !vis, types: TYPES, etats: ETATS, moyens: MOYENS });
   }));
 
@@ -208,7 +270,7 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   /* facture générale → une opportunité, ou l'inverse ; paiements et documents suivent */
   A.post('/actions/depenses/:id/deplacer', sameSite, json, peut('factures'), route(async (req, res) => {
     await voitTout(req);
-    const { auto, generale, ...d } = await lire(req), vers = req.body?.generale === true ? null : await opportunite(req, String(req.body?.demande || ''));
+    const { auto, generale, couvre, suite, ...d } = await lire(req), vers = req.body?.generale === true ? null : await opportunite(req, String(req.body?.demande || ''));
     res.json({ ok: true, depense: await ecrire({ ...d, demandeId: vers ? vers.id : '', ref: vers?.ref || '', ...(vers ? {} : { generale: true }) }, req, vers ? 'dépense rattachée à une opportunité' : 'dépense passée en facture générale') });
   }));
   A.post('/actions/depenses/:id/modifier', sameSite, recevoir, route(async (req, res) => {
@@ -216,6 +278,12 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
     if (n.ttcCents < regleCents) throw refuse(`${euros(regleCents)} sont déjà notés comme payés : le montant de la facture ne peut pas être plus petit.`);
     n.fichiers = [...(d.fichiers || []), ...ranger(controler(req.files), qui(req))];
     res.json({ ok: true, depense: await ecrire(n, req, 'dépense modifiée') });
+  }));
+  /* quels produits du devis cette facture remplace dans la marge ; aucun = coût en plus */
+  A.post('/actions/depenses/:id/produits', sameSite, json, route(async (req, res) => {
+    const d = await lire(req); if (d.generale) throw refuse('Une facture générale ne concerne pas un produit précis.');
+    const couvre = [...new Set((Array.isArray(req.body?.couvre) ? req.body.couvre : []).map(x => s(x, 200)).filter(Boolean))].slice(0, 200);
+    res.json({ ok: true, depense: await ecrire({ ...d, couvre, suite: req.body?.suite === true }, req, 'dépense : produits concernés') });
   }));
   A.post('/actions/depenses/:id/reglement', sameSite, json, peut('factures'), route(async (req, res) => {
     const d = await lire(req), r = reglement(req.body || {}, d, qui(req), rid);
@@ -250,8 +318,8 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   }
   A.delete('/actions/depenses/:id', sameSite, peut('factures'), route(async (req, res) => { await corbeille(await lire(req), req); res.json({ ok: true }); }));
   /* facture reçue par e-mail (server/factures-recues.js) ; `auto` = ajoutée toute seule, et pourquoi */
-  async function ajouter({ demandeId, ref = '', champs, fichier, par, auto }) {
-    const d = { id: 'dep_' + rid(9), demandeId: demandeId || '', ...(demandeId ? {} : { generale: true }), ref, ...propre(champs), reglements: [], fichiers: [], par, createdAt: new Date().toISOString(), ...(auto ? { auto } : {}) };
+  async function ajouter({ demandeId, ref = '', champs, fichier, par, auto, suite }) {
+    const d = { id: 'dep_' + rid(9), demandeId: demandeId || '', ...(demandeId ? {} : { generale: true }), ref, ...propre(champs), reglements: [], fichiers: [], par, createdAt: new Date().toISOString(), ...(auto ? { auto } : {}), ...(suite ? { suite } : {}) };
     if (fichier) d.fichiers = ranger([{ f: { nom: s(fichier.nom, 140) || 'facture', buffer: fichier.buf, size: fichier.buf.length }, t: formatDe(fichier.buf) }], par);
     await store.set('depenses/' + d.id, { ...d, updatedAt: d.createdAt });
     return vue(d);
@@ -259,4 +327,4 @@ function routes(A, { store, sameSite, json, wrap, audit, peut, visibles, priveDi
   return { ajouter, corbeille };
 }
 
-module.exports = { routes, generaux, estGeneral, GENERAUX, etat, vente, bilan, propre, formatDe, nomOrigine, TYPES, ETATS, MOYENS };
+module.exports = { routes, marge, produitsPrevus, produitsConcernes, generaux, estGeneral, GENERAUX, etat, vente, bilan, propre, formatDe, nomOrigine, TYPES, ETATS, MOYENS };
