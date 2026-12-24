@@ -137,6 +137,9 @@ test('reprise dans le back-office : aucun envoi, aucun numéro de facture, règl
     await store.set('factures/' + f1.id, { ...f1, envoyeeLe: new Date().toISOString() }); assert.equal((await un('v_tl_90001')).suivi.facture.etat, 'fait');
     const l2 = (await call(A + '/opps-validees')).j.liste;
     assert.deepEqual(l2.map(x => [x.devisId, x.payeCents, x.resteCents]), [['v_tl_90002', 46575, 46575], ['v_tl_90004', 50000, 0], ['v_tl_90001', 53150, 40000], ['v_tl_90003', 40000, 53150]]);
+    /* motif de la remise écrit sur la facture */
+    const f4 = (await post('/facture-depuis-devis/v_tl_90004', { type: 'totale' })).j.id, h4 = (await call('/api/admin/factures/' + f4 + '/apercu')).j;
+    assert.match(h4, /Geste commercial/); assert.match(h4, /500,00/); await store.delete('factures/' + f4);
     /* même fichier déposé deux fois : rien en double */
     const up2 = (await deposer(dossiers)).j; assert.ok(up2.lignes.every(x => x.etat === 'deja'));
     /* annulation : les dossiers déjà utilisés restent */

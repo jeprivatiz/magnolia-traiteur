@@ -3388,3 +3388,6 @@ body.p4-ouvert{overflow:hidden}
 .p-avis.page-mer .avis-plier { background: #fff; color: var(--vert); }
 #avis-pli[hidden] { display: none; }
 .p-avis #avis { scroll-margin-top: 110px; }
+
+/* montant jamais coupé à la ligne à côté d'un motif de remise */
+.totaux dd { white-space: nowrap; }

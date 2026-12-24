@@ -2787,7 +2787,7 @@ function devisLignesHtml(d, c = null, { choix = '' } = {}) {
   </tbody></table>${(d.lignes || []).some(l => l.promo || l.offreTraiteur) ? '<p class="dv-cumul">🎁 Offres non cumulables avec d’autres promotions : une seule offre s’applique par commande.</p>' : ''}`;
 }
 function totauxHtml(t) {
-  return `<dl class="totaux">${t.remiseCents ? `<div><dt>Sous-total</dt><dd>${euros(t.brutCents)}</dd></div><div><dt>Remise${t.remisePct ? ' ' + String(t.remisePct).replace('.', ',') + ' %' : ''}</dt><dd>− ${euros(t.remiseCents)}</dd></div>` : ''}
+  return `<dl class="totaux">${t.remiseCents ? `<div><dt>Sous-total</dt><dd>${euros(t.brutCents)}</dd></div><div><dt>Remise${t.remisePct ? ' ' + String(t.remisePct).replace('.', ',') + ' %' : ''}${t.remiseMotif ? ` <small>(${esc(t.remiseMotif)})</small>` : ''}</dt><dd>− ${euros(t.remiseCents)}</dd></div>` : ''}
   ${Object.entries(t.tva).filter(([, v]) => v).map(([taux, v]) => `<div class="sm"><dt>dont TVA ${String(taux).replace(".", ",")} %</dt><dd>${euros(v)}</dd></div>`).join('')}
   <div class="sm"><dt>Total HT</dt><dd>${euros(t.htCents)}</dd></div><div class="tot"><dt>Total TTC</dt><dd>${euros(t.ttcCents)}</dd></div></dl>`;
 }
