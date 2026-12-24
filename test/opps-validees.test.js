@@ -29,6 +29,9 @@ test('fichier : prix HT passés en TTC au centime du total, erreurs de recopie r
   assert.equal(r.affaires.length, 1); assert.equal(r.erreurs.length, 3); assert.match(r.erreurs[0], /ne font pas le total/);
   assert.equal(require('../server/devis').totaux(r.affaires[0]).ttcCents, 93150);
   assert.equal(r.affaires[0].client.nom, 'Alice ESSAI');
+  const rem = O.lignesTtc([{ designation: 'Pack', qte: 10, htCents: 1000, tva: 20, remisePct: 20 }, { designation: 'Vasque', qte: 2, htCents: 3000, tva: 20, remisePct: 100 }, { type: 'titre', note: true, designation: 'Four sur place' }, { type: 'titre', designation: 'Buffet' }], 9600);
+  assert.equal(rem.ecart, 0);
+  assert.deepEqual(rem.lignes.map(l => [l.puCents, l.puBaseCents, l.remisePct, l.offert, l.note]), [[960, 1200, 20, undefined, undefined], [0, 3600, 100, true, undefined], [undefined, undefined, undefined, undefined, true], [undefined, undefined, undefined, undefined, undefined]]);
   assert.ok(O.lireFichier('Nom;Prénom').erreur);
   assert.ok(O.dejaAuPlanning('Alice ESSAI', '2027-01-01', [{ date: '2027-01-01', calendrier: 'Planning des PRESTATIONS', motif: 'REGI //ESSAI//' }]));
   assert.ok(!O.dejaAuPlanning('Alice ESSAI', '2027-01-01', [{ date: '2027-01-02', calendrier: 'Planning des PRESTATIONS', motif: 'REGI //ESSAI//' }]));
