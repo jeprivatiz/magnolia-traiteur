@@ -118,6 +118,9 @@ h2 { font-size: 27pt; }
 /* photo presque carrée montrée en entier : le texte commence plus bas */
 .ouv-haute .ouv-img { height: 198mm; }
 .ouv-haute .ouv-b { top: 184mm; }
+.ouv-tres-haute .ouv-img { height: 206mm; }
+.ouv-tres-haute .ouv-b { top: 192mm; padding-top: 13mm; }
+.ouv-tres-haute .ouv-pied { margin-top: 4mm; }
 .ouv .qr span { color: var(--or-2); }
 .ouv .pg-f, .dos .pg-f { border-color: rgba(201, 164, 106, .35); color: rgba(246, 241, 232, .7); }
 
@@ -252,6 +255,7 @@ h2 { font-size: 27pt; }
 .dos-qr a { font-family: var(--serif); font-size: 15pt; color: var(--or-2); }
 .dos-c { list-style: none; padding: 0; margin: 12mm 0 0; font-size: 10pt; line-height: 1.9; }
 .dos-c a { font-family: var(--serif); font-size: 15pt; color: #fff; }
+.dos-livr { font-family: var(--serif); font-size: 17pt; line-height: 1.7; color: #fff; white-space: nowrap; } /* sous le téléphone, un peu plus gros que l'e-mail (Jean-Luc, 2026-12-24) */
 .dos-m { position: absolute; bottom: 12mm; left: 20mm; right: 20mm; font-size: 7.4pt; color: rgba(246, 241, 232, .6); margin: 0; }
 .fdm-zone .fdm a { padding: 1.1mm 0; }
 .fdm-zone .fdm i { display: inline; margin-left: 1.5mm; }
@@ -327,6 +331,7 @@ h2 { font-size: 27pt; }
 /* page photo en fond perdu */
 .photo-pleine > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pp-voile { position: absolute; left: 0; right: 0; bottom: 0; height: 60mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .75)); }
+.photo-pleine > img[src*="churros"] ~ .pp-voile { height: 85mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .72) 55%, rgba(18, 38, 30, .92)); } /* photo claire */
 .pp-legende { position: absolute; left: 15mm; bottom: 22mm; margin: 0; font-family: var(--serif); font-size: 20pt; color: #fff; }
 .photo-pleine .pg-f { border-color: rgba(246, 241, 232, .4); color: rgba(246, 241, 232, .85); }
 /* pages qui remplissent toute la hauteur sous le bandeau (jamais de grand blanc, Jean-Luc 2026-12-10) */
