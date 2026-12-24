@@ -2960,7 +2960,7 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
   const P = R.paiement || {};
   const etiquette = avoir ? ['accepte', 'Avoir'] : f.annuleeParAvoir ? ['refuse', 'Annulée par avoir'] : f.annulation ? ['refuse', 'Annulée'] : e.payee ? ['accepte', 'Acquittée'] : e.regleCents ? ['envoye', 'Acompte reçu'] : ['envoye', 'À régler'];
   const reglementsHtml = avoir ? '' : (regs.length || (f.dejaRegleCents || 0)) ? `<dl class="totaux regl">
-    ${(f.dejaRegleCents || 0) ? `<div><dt>Déjà réglé (facture d’acompte)</dt><dd>− ${euros(f.dejaRegleCents)}</dd></div>` : ''}
+    ${(f.dejaRegleCents || 0) ? `<div><dt>${esc(f.dejaRegleLibelle || 'Déjà réglé (facture d’acompte)')}</dt><dd>− ${euros(f.dejaRegleCents)}</dd></div>` : ''}
     ${regs.map(r => `<div><dt>${esc(r.libelle)} versé le ${esc(dateFr(r.date))} <small>(${esc(r.moyen)})</small></dt><dd>− ${euros(r.montantCents)}</dd></div>`).join('')}
     ${(f.remboursements || []).map(r => `<div><dt>Remboursé le ${esc(dateFr(r.date))} <small>(${esc(r.moyen)})</small></dt><dd>+ ${euros(r.montantCents)}</dd></div>`).join('')}
     <div class="tot"><dt>${e.resteCents ? 'Solde restant dû' : 'Solde'}</dt><dd>${e.resteCents ? euros(e.resteCents) : '0,00 €'}</dd></div></dl>

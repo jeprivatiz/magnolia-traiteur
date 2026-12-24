@@ -101,6 +101,9 @@ function montantPropose(f, devis, T) {
 
 /* Alerte rouge « paiement » (Jean-Luc, 2026-12-09) : devis signé (ou fiche réservée) dont l'événement est dans 20 jours
    ou moins (ou passé depuis moins de 60 jours) et qui n'est pas entièrement payé : aucun acompte, ou solde non reçu. */
+/* devis repris de Teamleader (server/opps-validees.js) : l'argent reçu est noté sur le devis, sans numéro de facture */
+const estRepris = d => !!d?.teamleader?.repris;
+const payeRepris = d => estRepris(d) ? (d.teamleader.payeCents || 0) + (d.teamleader.reglements || []).reduce((t, r) => t + (r.montantCents || 0), 0) : 0;
 const JOURS_ALERTE = 20;
 function alertesPaiement(devisL = [], factures = [], demandes = [], today = new Date().toISOString().slice(0, 10), jours = JOURS_ALERTE) {
   const reserve = new Set(demandes.filter(d => d && d.statut === 'reserve').map(d => d.id));
@@ -116,7 +119,7 @@ function alertesPaiement(devisL = [], factures = [], demandes = [], today = new 
     const fs = factures.filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir);
     let regle = 0, reste;
     if (fs.length) { reste = 0; for (const f of fs) { const e = etat(f); regle += e.regleCents + (f.dejaRegleCents || 0); reste += e.resteCents; } }
-    else reste = totaux(d).ttcCents;
+    else { regle = payeRepris(d); reste = totaux(d).ttcCents - regle; }
     if (!(reste > 0)) continue;
     const quand = n > 1 ? `Événement dans ${n} jours` : n === 1 ? 'Événement demain' : n === 0 ? 'Événement aujourd’hui' : `Événement passé depuis ${-n} jour${n < -1 ? 's' : ''}`;
     out.push({ devisId: d.id, numero: d.numero, demandeId: d.demandeId || '', clientId: d.clientId || '', factureIds: fs.map(f => f.id), jours: n, regleCents: regle, resteCents: reste, aucun: !regle,
@@ -125,4 +128,4 @@ function alertesPaiement(devisL = [], factures = [], demandes = [], today = new 
   return out.sort((a, b) => a.jours - b.jours);
 }
 
-module.exports = { JOURS_ALERTE, alertesPaiement, MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };
+module.exports = { estRepris, payeRepris, JOURS_ALERTE, alertesPaiement, MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };

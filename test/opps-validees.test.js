@@ -1,0 +1,105 @@
+'use strict';
+/* « Opps validées » et reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) : clients inventés.
+   Rien ne part au client ni à l'équipe, aucun numéro de facture, pas de double compte, annulation du lot. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), os = require('os'), path = require('path');
+const O = require('../server/opps-validees');
+const FAC = require('../server/factures');
+
+const jour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+const affaire = (o = {}) => ({ numero: '90001', statut: 'signe', date: jour(40), type: 'Anniversaire', invites: 30, lieu: 'Salle des fêtes', ville: 'Massy', cp: '91300', client: { nom: 'alice ESSAI', email: 'Alice@essai.test', tel: '06 11 22 33 44' },
+  lignes: [{ type: 'titre', designation: 'Buffet' }, { designation: 'Buffet antillais', qte: 30, htCents: 1990, tva: 10 }, { designation: 'Serveur', qte: 1, htCents: 22900, tva: 20 }], totalTtcCents: 93150, payeCents: 46575, encaissePar: 'magnolia', ...o });
+const fichier = affaires => JSON.stringify({ type: 'reprise-teamleader', version: 1, affaires });
+
+test('liste : signées à venir du site et de Teamleader, triées, acompte et reste dû', () => {
+  const l = (c, q = 1) => [{ designation: 'X', qte: q, puCents: c, tva: 10 }];
+  const L = O.lister({ auj: '2027-01-10', bons: [], demandes: [
+    { id: 'o1', statut: 'reserve', evenement: { date: '2027-03-01' }, contact: { nom: 'Bob TEST' } }, { id: 'o2', statut: 'refuse', evenement: { date: '2027-03-01' } }, { id: 'o3', statut: 'demande', evenement: { date: '2027-03-02' } }],
+  devis: [{ id: 'a', numero: 'D-1', demandeId: 'o1', statut: 'accepte', lignes: l(100000), createdAt: '1' }, { id: 'a2', demandeId: 'o1', statut: 'envoye', lignes: l(5000), createdAt: '2' },
+    { id: 'b', demandeId: 'o2', statut: 'accepte', lignes: l(100000) }, { id: 'c', demandeId: 'o3', statut: 'envoye', lignes: l(100000) },
+    { id: 'd', statut: 'accepte', evenement: { date: '2027-01-09' }, lignes: l(100000) }, { id: 'e', clientNom: 'Zoé', statut: 'accepte', evenement: { date: '2027-01-10' }, lignes: l(20000) },
+    { id: 'f', clientNom: 'Tom', statut: 'envoye', evenement: { date: '2027-02-10' }, lignes: l(20000), teamleader: { repris: true, attente: true, numero: '1' } }],
+  factures: [{ id: 'f1', devisId: 'a', type: 'totale', lignes: l(100000), reglements: [{ montantCents: 40000, date: '2026-12-01' }] }, { id: 'f2', devisId: 'e', type: 'avoir', lignes: l(20000) }] });
+  assert.deepEqual(L.map(x => [x.client, x.date, x.totalCents, x.payeCents, x.resteCents, x.attente]), [['Zoé', '2027-01-10', 20000, 0, 20000, false], ['Tom', '2027-02-10', 20000, 0, 20000, true], ['Bob TEST', '2027-03-01', 100000, 40000, 60000, false]]);
+});
+
+test('fichier : prix HT passés en TTC au centime du total, erreurs de recopie refusées', () => {
+  const r = O.lireFichier(fichier([affaire(), affaire({ numero: '90002', totalTtcCents: 120000 }), affaire({ numero: '90001' }), affaire({ numero: '90003', date: '' })]));
+  assert.equal(r.affaires.length, 1); assert.equal(r.erreurs.length, 3); assert.match(r.erreurs[0], /ne font pas le total/);
+  assert.equal(require('../server/devis').totaux(r.affaires[0]).ttcCents, 93150);
+  assert.equal(r.affaires[0].client.nom, 'Alice ESSAI');
+  assert.ok(O.lireFichier('Nom;Prénom').erreur);
+  assert.ok(O.dejaAuPlanning('Alice ESSAI', '2027-01-01', [{ date: '2027-01-01', calendrier: 'Planning des PRESTATIONS', motif: 'REGI //ESSAI//' }]));
+  assert.ok(!O.dejaAuPlanning('Alice ESSAI', '2027-01-01', [{ date: '2027-01-02', calendrier: 'Planning des PRESTATIONS', motif: 'REGI //ESSAI//' }]));
+});
+
+test('reprise dans le back-office : aucun envoi, aucun numéro de facture, règlements, annulation', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-opv-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port, store = app.locals.store;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, form } = {}) => { const r = await fetch(base + u, { method, headers: { ...(form ? {} : { 'content-type': 'application/json' }), 'x-mg': '1', cookie }, body: form || (body ? JSON.stringify(body) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  const A = '/api/admin/actions', post = (u, body = {}) => call(A + u, { method: 'POST', body });
+  const deposer = l => { const fd = new FormData(); fd.append('fichier', new Blob([fichier(l)]), 'reprise.json'); return call(A + '/reprise-teamleader/fichier', { method: 'POST', form: fd }); };
+  try {
+    assert.equal((await call(A + '/opps-validees')).status, 401);
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const connu = (await call('/api/admin/clients', { method: 'POST', body: { nom: 'Alice ESSAI', email: 'alice@essai.test', notes: '' } })).j;
+    await store.set('rdv/r1', { id: 'r1', date: jour(40), calendrier: 'Planning des PRESTATIONS', type: 'rdv', titre: 'REGI //ESSAI//', motif: 'REGI //ESSAI//' });
+    const caAvant = (await call('/api/admin/stats')).j;
+    const dossiers = [affaire(),
+      affaire({ numero: '90002', date: jour(4), client: { nom: 'Bruno DEMO', email: 'bruno@essai.test', tel: '0699887766' }, encaissePar: 'jlb', note: 'Acompte JLB' }),
+      affaire({ numero: '90003', date: jour(60), statut: 'attente', payeCents: 0, client: { nom: 'Chloe TEST', tel: '0688776655' } }),
+      affaire({ numero: '90004', date: jour(5), remiseCents: 43150, remiseMotif: 'Geste commercial', payeCents: 50000, client: { nom: 'David OFFERT', email: 'david@essai.test' } })];
+    const up = await deposer(dossiers);
+    assert.equal(up.status, 200, JSON.stringify(up.j)); assert.equal(up.j.erreurs.length, 0);
+    assert.deepEqual(up.j.lignes.map(x => [x.etat, x.clientConnu]), [['nouveau', true], ['nouveau', false], ['nouveau', false], ['nouveau', false]]);
+    assert.equal((await store.list('devis')).filter(x => x.data.teamleader).length, 0, 'l’aperçu n’enregistre rien');
+    const envoisAvant = (await store.list('_outbox')).length, nbDem = (await store.list('demandes')).length;
+    const imp = (await post('/reprise-teamleader/enregistrer', { tok: up.j.tok })).j;
+    assert.deepEqual([imp.signees, imp.attente, imp.clients], [3, 1, 3], JSON.stringify(imp));
+    const l1 = (await call(A + '/opps-validees')).j;
+    assert.deepEqual(l1.liste.map(x => [x.client, x.totalCents, x.payeCents, x.resteCents, x.attente]), [['Bruno DEMO', 93150, 46575, 46575, false], ['David OFFERT', 50000, 50000, 0, false], ['Alice ESSAI', 93150, 46575, 46575, false], ['Chloe TEST', 93150, 0, 93150, true]]);
+    assert.equal(l1.liste[2].clientId, connu.id);
+    /* tout ce qui tourne tout seul : rien ne part, même après la date de l'événement */
+    for (const j of [0, 3, 6, 45, 70]) { const t = Date.now() + j * 864e5, h = new Date(t); h.setUTCHours(10, 0, 0, 0);
+      await app.locals.tourRelancesDevis(+h, { forcer: true }); await app.locals.tourPlateaux(+h); await app.locals.alerte24h(+h); await app.locals.archiverDatesPassees(+h); await app.locals.deroulesTour?.(); await app.locals.envoiAvis.tour(+h, { forcer: true }); }
+    assert.equal((await store.list('_outbox')).length, envoisAvant, JSON.stringify((await store.list('_outbox')).slice(-2).map(x => x.data.payload)).slice(0, 400));
+    assert.equal((await store.list('factures')).length, 0); assert.equal((await store.list('demandes')).length, nbDem);
+    const st = (await call('/api/admin/stats')).j;
+    assert.equal(st.caSigneCents, caAvant.caSigneCents); assert.equal(st.devisEnAttente, caAvant.devisEnAttente);
+    /* bon de commande, alerte de paiement, planning sans doublon */
+    const pr = (await call('/api/admin/prepa')).j, lp = JSON.stringify(pr);
+    assert.ok(lp.includes('v_tl_90002')); assert.equal(pr.devis.find(x => x.devisId === 'v_tl_90004').paiement.etat, 'paye');
+    const al = (await call(A + '/alertes-paiement')).j;
+    assert.deepEqual(al.map(x => [x.devisId, x.resteCents, x.texte]), [['v_tl_90002', 46575, 'Événement dans 4 jours : solde non reçu']]);
+    const ag = JSON.stringify((await call(A + '/agenda')).j);
+    assert.ok(ag.includes('devis-v_tl_90002')); assert.ok(!ag.includes('devis-v_tl_90001'), 'déjà au planning par l’import de l’agenda');
+    /* règlement noté sans facture ; l'acompte reçu signe le dossier */
+    assert.equal((await post('/opps-validees/v_tl_90003/reglement', { montantCents: 40000, moyen: 'Virement' })).j.resteCents, 53150);
+    assert.equal((await store.get('devis/v_tl_90003')).statut, 'accepte');
+    assert.equal((await post('/reglement-devis/v_tl_90001', { montantCents: 6575 })).j.sansFacture, true);
+    assert.equal((await store.list('factures')).length, 0);
+    /* enregistrer le devis garde la marque Teamleader */
+    const d1 = (await call('/api/admin/devis/v_tl_90001')).j;
+    await call('/api/admin/devis/v_tl_90001', { method: 'PUT', body: { ...d1, conditions: 'Essai' } });
+    assert.equal((await store.get('devis/v_tl_90001')).teamleader.payeCents, 46575);
+    /* factures demandées par l'équipe : acompte JLB jamais facturé par Magnolia, rien compté deux fois */
+    assert.equal((await post('/facture-depuis-devis/v_tl_90002', { type: 'acompte' })).status, 400);
+    const f2 = await store.get('factures/' + (await post('/facture-depuis-devis/v_tl_90002', { type: 'totale' })).j.id);
+    assert.equal(FAC.etat(f2).ttcCents, 46575); assert.match(f2.lignes[0].designation, /JLB Event/);
+    const f1 = await store.get('factures/' + (await post('/facture-depuis-devis/v_tl_90001', { type: 'totale' })).j.id);
+    assert.equal(FAC.etat(f1).resteCents, 40000);
+    const l2 = (await call(A + '/opps-validees')).j.liste;
+    assert.deepEqual(l2.map(x => [x.devisId, x.payeCents, x.resteCents]), [['v_tl_90002', 46575, 46575], ['v_tl_90004', 50000, 0], ['v_tl_90001', 53150, 40000], ['v_tl_90003', 40000, 53150]]);
+    /* même fichier déposé deux fois : rien en double */
+    const up2 = (await deposer(dossiers)).j; assert.ok(up2.lignes.every(x => x.etat === 'deja'));
+    /* annulation : les dossiers déjà utilisés restent */
+    const an = (await post(`/reprise-teamleader/${imp.lot}/annuler`)).j;
+    assert.equal(an.retires, 1); assert.equal(an.gardes.length, 3); assert.equal(an.clients, 1);
+    assert.ok(await store.get('clients/' + connu.id));
+    assert.equal((await post(`/reprise-teamleader/${imp.lot}/annuler`)).status, 400);
+  } finally { srv.close(); }
+});

@@ -33,6 +33,7 @@ const ARCH_DATES = require('./archive-dates');
 const MRL = require('./mail-relance');
 const SIG = require('./signature');
 const STATS = require('./statistiques');
+const OPV = require('./opps-validees');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
 const BONSM = require('./bons-achat');
@@ -2239,7 +2240,7 @@ async function createApp(opts = {}) {
     if (!client) return res.send(views.espaceConnexion(c));
     const demandes = (await store.list('demandes')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.type !== 'contact').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     /* tous les devis du client, y compris ceux faits par un commercial sans demande sur le site */
-    const devis = (await store.list('devis')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.statut !== 'brouillon')
+    const devis = (await OPV.sansRepris(store).list('devis')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.statut !== 'brouillon')
       .map(d => ({ ...d, _ttc: totaux(d).ttcCents })).sort((a, b) => String(b.envoyeLe || b.createdAt).localeCompare(String(a.envoyeLe || a.createdAt)));
     /* factures envoyées au client (ou déjà réglées) ; jamais une facture en préparation */
     const factures = (await store.list('factures')).map(d => d.data).filter(f => f && f.clientId === req.client.id && (f.envoyeeLe || FAC.etat(f).regleCents))
@@ -2469,7 +2470,7 @@ async function createApp(opts = {}) {
     if (d.commandeDirecte) cible = d.commandeDirecte.paiement === 'carte' ? t.ttcCents : 0;
     else if (d.paiementDemande?.carte && d.paiementDemande.montantCents > 0) cible = d.paiementDemande.montantCents;
     else if (d.statut === 'accepte') cible = regleAcompte(t.ttcCents, d, (await cat.get()).reglages.tarifs).cents;
-    const deja = (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
+    const deja = FAC.payeRepris(d) + (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
     return Math.max(0, Math.min(cible - deja, t.ttcCents - deja));
   }
   async function docPaiement(type, token) {
@@ -2507,7 +2508,7 @@ async function createApp(opts = {}) {
   /* tout ce qui reste à régler sur un devis (déjà réglé déduit) */
   async function resteDevis(d) {
     if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
-    const deja = (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
+    const deja = FAC.payeRepris(d) + (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
     return Math.max(0, totaux(d).ttcCents - deja);
   }
   /* enregistre un paiement Stripe une seule fois (retour du client ET webhook peuvent arriver ensemble) */
@@ -2764,7 +2765,7 @@ async function createApp(opts = {}) {
   /* tableau de bord : ?com=Nom filtre tout sur un commercial (« — » = sans commercial), comme le sélecteur du Suivi client */
   A.get('/stats', wrap(async (req, res) => {
     const catSR = await cat.get(); /* plateaux repas : jamais dans « Devis à relancer » (Jean-Luc, 2026-12-06) */
-    const [dem, dv, fa, us, rdv0, reg] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.list('_users'), store.list('rdv'), store.get('site/reglages')]);
+    const [dem, dv, fa, us, rdv0, reg] = await Promise.all([store.list('demandes'), OPV.sansRepris(store).list('devis'), store.list('factures'), store.list('_users'), store.list('rdv'), store.get('site/reglages')]);
     const archivee = new Set(dem.map(d => d.data).filter(d => d?.archive).map(d => d.id)); /* « 📦 Archiver » : hors du tableau de bord */
     const demandesTous = dem.map(d => d.data).filter(d => d && !d.archive), devisTous = dv.map(d => d.data).filter(v => v && !archivee.has(v.demandeId)), facturesTous = fa.map(d => d.data).filter(Boolean);
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
@@ -2818,7 +2819,7 @@ async function createApp(opts = {}) {
 
   /* statistiques par rubrique : marge moyenne du catalogue + ventes signées des 12 derniers mois (server/statistiques.js) */
   A.get('/statistiques', wrap(async (req, res) => {
-    const [rub, prod, dv, li, dm] = await Promise.all([store.list('rubriques'), store.list('produits'), store.list('devis'), store.list('lieux'), store.list('demandes')]);
+    const [rub, prod, dv, li, dm] = await Promise.all([store.list('rubriques'), store.list('produits'), OPV.sansRepris(store).list('devis'), store.list('lieux'), store.list('demandes')]);
     const vis = await visibles(req); /* « seulement ses opportunités » : seulement ses devis */
     const devis = dv.map(d => ({ ...d.data, id: d.data?.id || d.id })).filter(v => !vis || vis.devis.has(v.id));
     const demandesL = dm.map(d => ({ ...d.data, id: d.data?.id || d.id })).filter(d => !vis || vis.demandes.has(d.id));
@@ -3246,7 +3247,7 @@ ${texteAppel}`;
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   /* Envoi des avis clients (Jean-Luc, 2026-12-23) : e-mail automatique après chaque prestation, avis positif publié, sinon client à rappeler (server/envoi-avis.js) */
-  const AVIS = require('./envoi-avis').creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries: DIF.feries, log, audit, lienDesinscription: id => lienDesinscription(id), alerter: x => alerterAvis(x), creerBon: (b, par) => BONS.creer(b, par) });
+  const AVIS = require('./envoi-avis').creerEnvoiAvis({ store: OPV.sansRepris(store), cat, brevo, ia, views, SITE, feries: DIF.feries, log, audit, lienDesinscription: id => lienDesinscription(id), alerter: x => alerterAvis(x), creerBon: (b, par) => BONS.creer(b, par) });
   app.locals.envoiAvis = AVIS;
   AVIS.routes(app, A, { sameSite, json, wrap, peut, visibles });
   /* Relance « Un an après » (Jean-Luc, 2026-12-14) : e-mail aux personnes qui nous ont demandé un anniversaire le même mois d'une année passée, champagne offert dès 300 € (server/relance-un-an.js) ; envoi à la main seulement */
@@ -5265,6 +5266,7 @@ ${texteAppel}`;
     return { texte, a: cl.email };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
+  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, visibles, multer }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
@@ -5450,7 +5452,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!conf.actif) return { envoyees: 0, coupe: true, finies };
     if (!forcer && !RDA.creneauOk(now, DIF.feries)) return { envoyees: 0, horsCreneau: true, finies };
     const c = await cat.get(), R = c.reglages || {};
-    const [dv, dem] = await Promise.all([store.list('devis'), store.list('demandes')]);
+    const [dv, dem] = await Promise.all([OPV.sansRepris(store).list('devis'), store.list('demandes')]);
     const demById = new Map(dem.map(x => x.data).filter(Boolean).map(d => [d.id, d]));
     const out = [];
     for (const d of dv.map(x => x.data).filter(x => x && x.statut === 'envoye')) {
@@ -5616,6 +5618,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const autres = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && !f.annuleeParAvoir && f.type !== 'avoir');
     const acompteFacture = autres.filter(f => f.type === 'acompte').reduce((s2, f) => s2 + totaux(f).ttcCents, 0);
     let lignes = d.lignes, remiseCents = d.remiseCents || 0, dejaRegleCents = 0;
+    const tl = FAC.estRepris(d) ? d.teamleader : null;
+    if (tl && type === 'acompte') throw new Error('Dossier repris de Teamleader : l’acompte y a déjà été traité. Créez la facture de solde.');
     if (type === 'acompte') {
       const acR = regleAcompte(t.ttcCents, d, (await cat.get()).reglages.tarifs);
       const montant = acR.cents;
@@ -5624,13 +5628,22 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (lignes.length) lignes[lignes.length - 1].puCents += montant - lignes.reduce((s2, l) => s2 + l.puCents, 0); /* le centime d'arrondi va sur la dernière ligne */
       remiseCents = 0;
     } else if (type === 'solde' || (type === 'totale' && acompteFacture)) dejaRegleCents = acompteFacture;
+    if (tl?.payeCents && tl.encaissePar === 'jlb') {
+      /* acompte encaissé par JLB Event : la facture Magnolia ne porte que sur le reste, réparti au prorata des taux de TVA */
+      const montant = Math.max(0, t.ttcCents - tl.payeCents);
+      if (!montant) throw new Error('Tout a été encaissé par JLB Event : il n’y a rien à facturer par Magnolia.');
+      lignes = Object.entries(t.tva).map(([taux, tv]) => { const ttc = +taux ? tv + Math.round(tv / (taux / 100)) : t.ttcCents; return { designation: `Solde de la prestation, devis ${d.numero}, après l’acompte de ${euros(tl.payeCents)} encaissé par JLB Event (TVA ${taux} %)`, qte: 1, unite: '', puCents: Math.round(montant * ttc / t.ttcCents), tva: +taux }; });
+      lignes[lignes.length - 1].puCents += montant - lignes.reduce((s2, l) => s2 + l.puCents, 0);
+      remiseCents = 0;
+    } else if (tl?.payeCents) dejaRegleCents += tl.payeCents;
     const id = 'f_' + rid(8), token = rid(18);
     const numero = await prochainNumero(store, 'facture');
     const f = FAC.resume({ id, numero, token, type, devisId: d.id, devisNumero: d.numero, clientId: d.clientId, client: { nom: cl?.nom || d.clientNom || '', societe: cl?.societe || '', email: cl?.email || '', tel: cl?.tel || '', adresse: [cl?.adresse, [cl?.cp, cl?.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n') },
-      objet: `${d.evenement?.type || 'Événement'} du ${dateFr(d.evenement?.date)}`, evenementDate: d.evenement?.date || '', commercial: d.commercial?.nom || '', date: new Date().toISOString().slice(0, 10), lignes, remiseCents, remisePct: remiseCents ? d.remisePct ?? null : null, dejaRegleCents, reglements: [], payee: false, createdAt: new Date().toISOString(), creePar: ctx.name });
+      objet: `${d.evenement?.type || 'Événement'} du ${dateFr(d.evenement?.date)}`, evenementDate: d.evenement?.date || '', commercial: d.commercial?.nom || '', date: new Date().toISOString().slice(0, 10), lignes, remiseCents, remisePct: remiseCents ? d.remisePct ?? null : null, dejaRegleCents, ...(tl && dejaRegleCents ? { dejaRegleLibelle: 'Acompte déjà réglé' } : {}), reglements: tl?.reglements || [], payee: false, createdAt: new Date().toISOString(), creePar: ctx.name });
     if (cl?.enCompte && !f.echeance) f.echeance = new Date(Date.now() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10); /* client en compte : paiement à 30 jours */
     await store.set('factures/' + id, f);
     await store.set('_facturetoken/' + sha(token), { id });
+    if (tl?.reglements?.length) await store.set('devis/' + d.id, { ...d, teamleader: { ...tl, reglements: [], reglementsFactures: tl.reglements } }); /* passés sur la facture : jamais comptés deux fois */
     audit(ctx, 'facture créée', 'factures/' + id, numero);
     return f;
   }
@@ -5662,13 +5675,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
     if (d.statut !== 'accepte') return res.status(400).json({ error: 'Le devis doit d’abord être accepté.' });
     const type = ['acompte', 'solde', 'totale'].includes(req.body?.type) ? req.body.type : 'totale';
-    res.json({ ok: true, id: (await creerFacture(d, type, req.ctx)).id });
+    if (FAC.estRepris(d) && (await facturesDuDevis(d)).length) return res.status(400).json({ error: 'Une facture existe déjà pour ce dossier.' });
+    try { res.json({ ok: true, id: (await creerFacture(d, type, req.ctx)).id }); } catch (e) { if (!FAC.estRepris(d)) throw e; res.status(400).json({ error: e.message }); }
   }));
   /* un règlement du client sur un devis signé : la facture du devis est créée (« à envoyer ») ou complétée */
   /* règlement du client sur un devis accepté : la facture « totale » du devis est créée (« à envoyer ») ou complétée, la fiche passe en « Réservé » */
   async function reglementSurDevis(d, body, ctx, { statut = true } = {}) {
     const r = FAC.nouveauReglement(body, ctx.name, rid);
-    const ex = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && f.type === 'totale' && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    const ex = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && (f.type === 'totale' || (FAC.estRepris(d) && f.type === 'solde')) && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    if (!ex && FAC.estRepris(d)) return OPPS.noterReglement(d, body, ctx.name); /* repris de Teamleader : noté sur le devis, aucun numéro de facture */
     const f = ex || await creerFacture(d, 'totale', ctx);
     r.at = new Date().toISOString(); /* après la création de la facture, pour l'historique */
     const next = FAC.resume({ ...f, reglements: [...(f.reglements || []), r] });
@@ -6363,7 +6378,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       ...rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id })), /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
       /* devis signés : la prestation apparaît dans le Planning dès la signature (Jean-Luc, 2026-12-14), server/planning-signes.js */
       ...await (async () => { try { const [dv, bons, fa] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures')]), bySlugS = (await cat.get()).bySlug;
-        return require('./planning-signes').prestationsSignees({ devis: dv.filter(x => !vis || vis.devis.has(x.data?.id || x.id)), bons, demandes: dem, factures: fa, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } }); } catch (e) { console.error('[planning] devis signés', e.message); return []; } })(),
+        /* dossier repris de Teamleader : pas de deuxième case si l'import de l'agenda l'a déjà mis au planning */
+        const rdvs = rdv.map(r => r.data), aMontrer = x => !FAC.estRepris(x.data) || !OPV.dejaAuPlanning(`${x.data.clientNom} ${x.data.teamleader.societe || ''}`, x.data.evenement?.date, rdvs);
+        return require('./planning-signes').prestationsSignees({ devis: dv.filter(x => (!vis || vis.devis.has(x.data?.id || x.id)) && aMontrer(x)), bons, demandes: dem, factures: fa, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } }); } catch (e) { console.error('[planning] devis signés', e.message); return []; } })(),
       ...(await anniversaires(400)).map(a => ({ id: 'anniv-' + a.id, type: 'anniversaire', date: a.date, titre: '🎂 ' + a.nom, detail: `Anniversaire (${a.age} ans)`, statut: 'anniv', lien: '#/clients/' + a.id })),
     ];
     /* livreur de chaque ligne du Planning (Jean-Luc, 2026-12-14) : celui tapé dans le Planning, sinon le 1er livreur du bon de commande */
@@ -6874,7 +6891,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const auj = jourParis(Date.now());
     let du = jourOk(req.query.du) ? req.query.du : auj.slice(0, 8) + '01', au = jourOk(req.query.au) ? req.query.au : auj;
     if (du > au) [du, au] = [au, du];
-    const [dvL, dmL, us, bareme, c] = await Promise.all([store.list('devis'), store.list('demandes'), store.list('_users'), primesTL(), cat.get()]);
+    const [dvL, dmL, us, bareme, c] = await Promise.all([OPV.sansRepris(store).list('devis'), store.list('demandes'), store.list('_users'), primesTL(), cat.get()]);
     const dem = new Map(dmL.map(x => [x.data?.id || x.id, x.data]));
     const comDe = v => String((v.commercial === null ? '' : v.commercial?.nom || (typeof v.commercial === 'string' ? v.commercial : '')) || dem.get(v.demandeId)?.commercial || '').trim();
     const signes = dvL.map(x => ({ id: x.id, ...x.data })).filter(v => v && v.statut === 'accepte' && signeLeDevis(v));
@@ -7165,7 +7182,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const reg = await pcReglages();
     if (!force && reg.actif === false) return null;
     const x = await pcCommande(devisId);
-    if (!x || (!force && x.devis.statut !== 'accepte')) return null;
+    if (!x || (!force && (x.devis.statut !== 'accepte' || FAC.estRepris(x.devis)))) return null;
     const fiche = await pcFiche(devisId);
     if (fiche.alerteLe && !force) return null;
     const envois = await pcEnvoyer(x.cmd, { R: x.R, fiche, par });
@@ -7845,7 +7862,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const debut = await pcDebut(), c = await cat.get();
     const faits = new Set((await store.list('plateauxCommandes')).filter(x => x.data?.alerteLe).map(x => x.id));
     for (const { id, data: d } of await store.list('devis')) {
-      if (!d || d.statut !== 'accepte' || faits.has(d.id || id) || d.plateauxArchive || d.plateauxSupprime) continue;
+      if (!d || d.statut !== 'accepte' || FAC.estRepris(d) || faits.has(d.id || id) || d.plateauxArchive || d.plateauxSupprime) continue;
       const quand = d.signature?.at || d.accordManuel?.at || d.accepteLe || d.updatedAt || d.createdAt || '';
       if (quand < debut || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
       await alerterPlateaux(d.id || id).catch(e => log.error?.('[plateaux repas]', e));
@@ -8474,7 +8491,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     /* « Payé » / « À régler » (Jean-Luc, 2026-12-03) : le paiement ne décide pas de l'arrivée dans la liste, il est seulement affiché */
     /* 4 états (Jean-Luc, 2026-12-08) : ✅ Payé · Acompte reçu + Solde à devoir · Aucun règlement (+ « payé après la livraison » si coché) */
     const paiementPrepa = d => {
-      const ttc = totaux(d).ttcCents, recu = regDe.get(d.id) || 0, reste = Math.max(0, ttc - recu), apres = !!d.payeApres;
+      const ttc = totaux(d).ttcCents, recu = (regDe.get(d.id) || 0) + FAC.payeRepris(d), reste = Math.max(0, ttc - recu), apres = !!d.payeApres;
       if (d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0)) return { paye: true, etat: 'paye' };
       return recu > 0 ? { paye: false, etat: 'acompte', recuCents: recu, resteCents: reste, partiel: true, apres } : { paye: false, etat: 'aucun', recuCents: 0, resteCents: reste, partiel: false, apres };
     };
@@ -9743,7 +9760,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   async function alerte24h(now = Date.now()) {
     const h = parseInt(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now)), 10) /* « 06 h » : le + donnait NaN */;
     if (h < 8 || h >= 20) return null;
-    const a = await preparerAlerte(store, { site: SITE, esc, bySlug: (await cat.get()).bySlug }, now);
+    const a = await preparerAlerte(OPV.sansRepris(store), { site: SITE, esc, bySlug: (await cat.get()).bySlug }, now);
     if (a) { await alerterEquipe(a.sujet, a.html, a.sms); log.log?.(`[alerte 24 h] ${a.demandes} demande(s), ${a.devis} devis`); }
     return a;
   }

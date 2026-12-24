@@ -7243,3 +7243,31 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .qs-back.dep-q.retard{color:light-dark(#a3352b,#f0a59b)}
 @media (max-width:600px){.dep-l,.dep-l.large{grid-template-columns:1fr;padding:10px;gap:10px}.dep-b,.dep-pvs{grid-template-columns:1fr 1fr}.dep-b b,.dep-pv b{font-size:1.02rem}.dep-fil select,.dep-vue{flex:1 1 100%}.dep-vue button{flex:1}.dep-act .btn{flex:1 1 auto}.dep-r .lnk{min-width:44px;min-height:44px}}
 .dep-nw{white-space:nowrap}
+
+/* « Opps validées » (Jean-Luc, 2026-12-24) */
+.ov-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.ov-t td { vertical-align: top; }
+.ov-t tr[data-ovl] { cursor: pointer; }
+.ov-t td small { display: block; color: var(--bo-soft); font-size: 12.5px; }
+.ov-dt { white-space: nowrap; }
+.ov-cl { min-width: 240px; }
+.ov-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; }
+.ov-jlb { background: #efe6d4; color: #6b4c14; }
+.ov-t td .ov-note, .ov-t td small.ov-note { color: #7a5a1e; margin-top: 4px; }
+.ov-ok { color: #1f7a45; font-weight: 600; white-space: nowrap; }
+.ov-rouge { color: #b3261e; }
+.ov-urg .ov-dt { box-shadow: inset 4px 0 0 #b3261e; }
+.ov-act .btn:empty { display: none; }
+.ov-h2 { margin: 26px 0 4px; }
+.ov-tl { border-left: 4px solid var(--or); }
+.ov-tl p { margin: 0 0 4px; }
+/* colonne étroite (iPhone, ou Barbara ouverte à côté) : une carte par dossier, montants sur une ligne */
+.ov-t { container-type: inline-size; }
+@container (max-width: 760px) {
+  .ov-t table, .ov-t tbody { display: block; } .ov-t thead { display: none; }
+  .ov-t tr { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; padding: 12px; border-bottom: 1px solid var(--bo-line); }
+  .ov-t td { display: block !important; width: auto !important; padding: 0 !important; border: 0 !important; text-align: left !important; }
+  .ov-t .ov-dt, .ov-t .ov-cl, .ov-t .ov-act { grid-column: 1 / -1; min-width: 0; }
+  .ov-t .ov-dt { padding-left: 8px !important; } .ov-dt small { display: inline !important; margin-left: 6px; }
+  .ov-t td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--bo-soft); }
+}
