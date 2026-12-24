@@ -1545,17 +1545,22 @@ function nomPropre(v) {
      et un champ obligatoire vide rouvre son cadre. Les cadres qui ont déjà leur propre flèche (Catalogue, Prépa, Plateaux…) ne sont pas touchés. */
   const BP_FERMEES = ['site', 'entreprise', 'outils'];
   const bpRoute = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'accueil';
-  const bpLire = () => { try { return JSON.parse(mem.get('mg_bp_' + bpRoute()) || '{}'); } catch { return {}; } };
+  /* fiche d'une opportunité (Jean-Luc, 2026-12-24) : TOUT est fermé à chaque arrivée, le commercial ouvre ce dont il a besoin.
+     Un cadre ouvert le reste tant qu'on est sur la fiche (même redessinée après un enregistrement) ; rien n'est gardé quand on en sort. */
+  const BP_OPP = { id: '', etat: {} };
+  const bpOpp = () => (location.hash.match(/^#\/?demandes\/([^/?]+)/) || [])[1] || '';
+  addEventListener('hashchange', () => { const id = bpOpp(); if (id !== BP_OPP.id) { BP_OPP.id = id; BP_OPP.etat = {}; } });
+  const bpLire = () => { if (bpOpp()) return BP_OPP.etat; try { return JSON.parse(mem.get('mg_bp_' + bpRoute()) || '{}'); } catch { return {}; } };
   const bpCle = h2 => (h2.firstChild?.textContent || h2.textContent || '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const bpCadres = () => $$('.content .box.bp-box');
   function bpMettre(box, ferme, garder = true) {
     box.classList.toggle('bp-plie', ferme);
     const h2 = $(':scope > h2.bp-h', box); if (h2) h2.setAttribute('aria-expanded', String(!ferme));
-    if (garder) { const e = bpLire(); e[box.dataset.bp] = ferme ? 1 : 0; mem.set('mg_bp_' + bpRoute(), JSON.stringify(e)); }
+    if (garder) { const e = bpLire(); e[box.dataset.bp] = ferme ? 1 : 0; if (!bpOpp()) mem.set('mg_bp_' + bpRoute(), JSON.stringify(e)); }
   }
   function plisPartout() {
     const ct = $('.content'); if (!ct) return;
-    const etat = bpLire(), defaut = BP_FERMEES.includes(bpRoute());
+    const etat = bpLire(), defaut = !!bpOpp() || BP_FERMEES.includes(bpRoute());
     $$('.box', ct).forEach(box => {
       const h2 = box.firstElementChild;
       if (!h2 || h2.tagName !== 'H2' || h2.querySelector('.bp-chev')) return;
@@ -6442,7 +6447,7 @@ function nomPropre(v) {
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite, d.provenance)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
         <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
-        <section class="box"><h2>Suivi</h2>${d.type !== 'contact' ? finOppHtml(d) + (d.annulee || d.cloture ? '<p><button type="button" class="btn ghost sm" data-finrouvrir>↺ Rouvrir l’opportunité</button></p>' : '') : ''}${d.type !== 'contact' && !aTraiter(d, dv) && d.statut !== 'termine' && !d.annulee ? '<p><button type="button" class="btn ghost sm qs-renouv" data-dmnouv title="Devis, notes et historique sont gardés">↩ Remettre en Nouvelles opportunités</button></p>' : ''}<label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <section class="box"><h2>Suivi${d.annulee ? ' <span class="pill pill-ko">✕ Annulée</span>' : d.cloture ? ' <span class="pill pill-ent">✓ Clôturée</span>' : ''}</h2>${d.type !== 'contact' ? finOppHtml(d) + (d.annulee || d.cloture ? '<p><button type="button" class="btn ghost sm" data-finrouvrir>↺ Rouvrir l’opportunité</button></p>' : '') : ''}${d.type !== 'contact' && !aTraiter(d, dv) && d.statut !== 'termine' && !d.annulee ? '<p><button type="button" class="btn ghost sm qs-renouv" data-dmnouv title="Devis, notes et historique sont gardés">↩ Remettre en Nouvelles opportunités</button></p>' : ''}<label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${h.annule ? 'Annulé (' + esc(h.motif || '') + ')' : (h.reouverture ? '↺ Rouverte : ' : '') + (STATUTS[h.statut] || h.statut)}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
       ${d.type !== 'contact' ? '<section class="box" id="opDep"><h2>💸 Dépenses de cette opportunité</h2><div data-depz><p class="muted">Chargement…</p></div></section>' : ''}
@@ -6452,7 +6457,9 @@ function nomPropre(v) {
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
   demande.after = id => {
-    if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') }); if (q.has('ajouter')) history.replaceState(null, '', `#/demandes/${id}?depenses=1`); }
+    if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') });
+      /* bouton « 💸 Dépenses » d'une carte : ce cadre-là s'ouvre ; l'adresse est nettoyée pour que la fiche soit fermée au retour */
+      if (q.has('depenses')) { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opDep > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); } }
     $('[data-dmsrc]')?.addEventListener('change', async e => { const v = e.target.value; if (v === NOUV_SRC) return; try { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, canal: v } }); cache.demande.canal = v; toast(v ? `Source enregistrée : ${v}.` : 'Source retirée.'); } catch (err) { toast(err.message, true); } });
     $('[data-statut]')?.addEventListener('change', async e => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, statut: e.target.value } }); toast('Statut mis à jour.'); render(); });
     $('[data-savenotes]')?.addEventListener('click', async () => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, notes: $('[data-notes]').value } }); toast('Note enregistrée.'); });
@@ -7150,6 +7157,9 @@ function nomPropre(v) {
       ${D.depenses.length ? `<div class="dep-l">${D.depenses.map(d => depCarte(d, '', D.bilan)).join('')}</div>` : '<p class="muted">Aucune dépense pour l’instant. Ajoutez la facture du lieu, du traiteur, du staff, du gâteau… avec son PDF.</p>'}`;
     z.querySelector('[data-depadd]').addEventListener('click', () => depForm({ demandeId: id, D, apres: recharge }));
     depBrancher(z, D, recharge);
+    /* cadre fermé : une facture en retard se voit quand même sur le titre */
+    const nr = D.depenses.filter(x => x.etat === 'retard').length, h2 = $('#opDep > h2');
+    $('.pill-ko', h2)?.remove(); if (nr) h2.insertAdjacentHTML('beforeend', ` <span class="pill pill-ko">⚠ ${nr} facture${nr > 1 ? 's' : ''} en retard</span>`);
     if (options.voir) $('#opDep')?.scrollIntoView({ block: 'start' });
     if (options.ajouter) depForm({ demandeId: id, D, apres: recharge });
   }
