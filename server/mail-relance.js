@@ -10,12 +10,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g;
 
 /* paragraphe : texte échappé, retours à la ligne, adresses web cliquables */
-function paragraphe(p, lien) {
+function paragraphe(p, lien, liens = []) {
   const parts = []; let i = 0;
   for (const m of p.matchAll(URL_RE)) {
     parts.push(esc(p.slice(i, m.index)));
     const u = m[0], devis = lien && u === lien;
-    parts.push(`<a href="${esc(u)}" style="color:#1d3b2f;font-weight:600;text-decoration:underline">${devis ? 'consulter votre devis en ligne' : esc(u)}</a>`);
+    parts.push(`<a href="${esc(u)}" style="color:#1d3b2f;font-weight:600;text-decoration:underline">${devis ? 'consulter votre devis en ligne' : liens.some(x => x.lien === u) ? 'consulter ce devis en ligne' : esc(u)}</a>`);
     i = m.index + u.length;
   }
   parts.push(esc(p.slice(i)));
@@ -42,9 +42,11 @@ function cadre({ contenu = '', R = {}, siteUrl = '' } = {}) {
 }
 
 /* texte = message relu dans le cadre « Relancer » ; lien = adresse du devis (bouton) si la relance porte sur un devis */
-function emailHtml({ texte = '', R = {}, siteUrl = '', lien = '', bouton = 'Consulter mon devis', apres = '' } = {}) {
-  const corps = String(texte || '').replace(/\r/g, '').trim().split(/\n{2,}/).map(p => paragraphe(p, lien)).join('');
-  const btn = lien ? `<p style="margin:22px 0 14px;text-align:center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:14px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">${esc(bouton)}</a></p>` : '';
+function emailHtml({ texte = '', R = {}, siteUrl = '', lien = '', bouton = 'Consulter mon devis', apres = '', liens = [] } = {}) {
+  const corps = String(texte || '').replace(/\r/g, '').trim().split(/\n{2,}/).map(p => paragraphe(p, lien, liens)).join('');
+  /* `liens` : relance qui porte sur plusieurs devis, un bouton chacun [{ lien, bouton }] */
+  const un = (lien, bouton) => `<p style="margin:22px 0 14px;text-align:center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:14px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">${esc(bouton)}</a></p>`;
+  const btn = liens.length ? liens.map(x => un(x.lien, x.bouton)).join('') : lien ? un(lien, bouton) : '';
   return cadre({ contenu: corps + apres + btn, R, siteUrl }); /* apres : html déjà prêt (photo du cadeau de la dernière offre) */
 }
 

@@ -3585,6 +3585,30 @@ ${texteAppel}`;
 
   /* ---------- source des demandes de devis (server/sources.js) ---------- */
   const SOURCES = SRC.creerSources({ store });
+  /* un client = une seule relance par étape (Jean-Luc, 2026-12-24) : pour chaque devis en attente, sa demande, sa fiche client et
+     l'avancée des relances du CLIENT (même e-mail, toutes demandes confondues). Même calcul pour l'envoi et pour la frise. */
+  async function contexteRelances(devis, demById, { bySlug, now }) {
+    const RD = require('./relances-devis-auto'), fiches = new Map();
+    const utiles = devis.filter(d => d && d.id && (d.statut === 'envoye' || (d.relances || []).length));
+    await Promise.all([...new Set(utiles.map(d => d.clientId).filter(Boolean))].map(async id => fiches.set(id, await store.get('clients/' + id))));
+    /* e-mails reçus du client lui-même (boîte partagée) : s'il a répondu, plus de relance « sans nouvelles de votre part » */
+    const ecrits = new Map();
+    for (const { data: t } of await store.list('tickets')) for (const m of t?.messages || []) if (m?.sens === 'entrant' && m.de?.email) { const k = String(m.de.email).trim().toLowerCase(), q = Date.parse(m.at || m.recuLe || '') || 0; if (q > (ecrits.get(k) || 0)) ecrits.set(k, q); }
+    const L = utiles.map(d => { const client = fiches.get(d.clientId) || null; return { d, dem: d.demandeId ? demById.get(d.demandeId) || null : null, client, clientEcrit: ecrits.get(String(client?.email || '').trim().toLowerCase()) || 0 }; });
+    /* passage à la règle « sans commercial, la relance part quand même » (2026-12-24) : les devis déjà arrêtés par une action de
+       l'équipe à ce moment-là sont notés UNE fois et retenus, pour ne pas envoyer d'un coup des relances en retard */
+    let ret = await store.get('_relancesDevis/retenus');
+    if (!ret) {
+      const cas = L.filter(x => x.d.statut === 'envoye' && !RD.nomCommercial(x.d, x.dem) && !RD.blocage(x.d, { ...x, bySlug, now }) && now - RD.depart(x.d) <= 30 * 864e5
+        && RD.actionApresEnvoi(x.d, x.dem ? { ...x.dem, commercial: 'équipe' } : null, x.client) && x.dem);
+      ret = { at: new Date(now).toISOString(), ids: cas.map(x => x.d.id), liste: cas.map(x => ({ numero: x.d.numero, nom: x.client?.nom || x.d.clientNom || '', envoyeLe: x.d.envoyeLe || '', date: x.d.evenement?.date || '' })) };
+      await store.set('_relancesDevis/retenus', ret);
+    }
+    const retenus = new Set(ret.ids || []);
+    for (const x of L) if (retenus.has(x.d.id)) x.retenu = true;
+    const G = RD.groupes(L, { bySlug, now });
+    return new Map(L.map(x => [x.d.id, { ...x, groupe: G.get(x.d.id) }]));
+  }
   /* demandes et devis : `canalAuto` = la source qui s'applique (la leur, sinon celle de la demande, sinon celle du client) */
   async function avecCanal(coll, docs) {
     if (coll !== 'demandes' && coll !== 'devis') return docs;
@@ -3604,10 +3628,11 @@ ${texteAppel}`;
     const plans = new Map();
     if (coll === 'devis') {
       const RD = require('./relances-devis-auto'), actif = ((await store.get('_relancesDevis/reglages')) || {}).actif !== false;
-      await Promise.all(docs.filter(d => d.statut === 'envoye').map(async d => {
-        const client = d.clientId ? await store.get('clients/' + d.clientId) : null;
-        plans.set(d.id, RD.planRelances(d, { dem: d.demandeId ? demById.get(d.demandeId) : null, client, bySlug: cT.bySlug, feries: DIF.feries, actif }));
-      }));
+      const cible = docs.filter(d => d.statut === 'envoye');
+      if (cible.length) {
+        const contexte = await contexteRelances((await store.list('devis')).map(x => x.data), demById, { bySlug: cT.bySlug, now: Date.now() });
+        for (const d of cible) plans.set(d.id, RD.planRelances(d, { ...contexte.get(d.id), bySlug: cT.bySlug, feries: DIF.feries, actif }));
+      }
     }
     return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId));
       /* coordonnées du client pour la recherche de la liste des devis (Jean-Luc 2026-12-21 : nom, téléphone, e-mail, société…) */
@@ -5453,6 +5478,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!signe && d.demandeId) await refuserSansReponse(d.demandeId, at);
       fin.push(d.numero);
     }
+    /* un seul magnum par client : dès qu'un des devis de la même relance est signé, il est retiré des autres encore en attente */
+    for (const d of (await store.list('devis')).map(x => x.data).filter(x => x?.statut === 'envoye' && x.offreDerniere?.magnum && (x.offreDerniere.groupe || []).length > 1 && !x.offreDerniere.retiree)) {
+      let pris = false;
+      for (const id of d.offreDerniere.groupe) if (id !== d.id && (await store.get('devis/' + id))?.statut === 'accepte') pris = true;
+      if (pris) await store.set('devis/' + d.id, { ...RDA.sansOffre(d), offreDerniere: { ...d.offreDerniere, retiree: new Date(now).toISOString() } });
+    }
     if (fin.length) log.log?.(`[dernière offre] terminée : ${fin.join(', ')}`);
     return fin;
   }
@@ -5465,31 +5496,57 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const [dv, dem] = await Promise.all([OPV.sansRepris(store).list('devis'), store.list('demandes')]);
     const demById = new Map(dem.map(x => x.data).filter(Boolean).map(d => [d.id, d]));
     const out = [];
-    for (const d of dv.map(x => x.data).filter(x => x && x.statut === 'envoye')) {
+    const ctx = await contexteRelances(dv.map(x => x.data), demById, { bySlug: c.bySlug, now });
+    /* un e-mail par CLIENT et par étape, avec tous ses devis en attente (Jean-Luc, 2026-12-24) */
+    const faits = new Set();
+    for (const { groupe } of ctx.values()) {
       if (out.length >= RDA.PAR_TOUR) break;
-      const dm = d.demandeId ? demById.get(d.demandeId) : null;
-      const cl = await store.get('clients/' + d.clientId);
-      const ex = RDA.examiner(d, { dem: dm, client: cl, bySlug: c.bySlug, now });
-      if (ex.raison) continue;
+      if (faits.has(groupe)) continue;
+      faits.add(groupe);
+      /* devis relus juste avant l'envoi : un devis signé ou refusé entre-temps n'y figure pas */
+      const lot = [];
+      for (const id of groupe.ids) {
+        const d = await store.get('devis/' + id), x = ctx.get(id);
+        const ex = RDA.examiner(d, { ...x, bySlug: c.bySlug, now, groupe });
+        if (!ex.raison) lot.push({ d, dm: x.dem, cl: x.client, ex });
+      }
+      if (!lot.length) continue;
+      lot.sort((a, b) => String(a.d.numero).localeCompare(String(b.d.numero), 'fr', { numeric: true }));
+      const { cl, ex } = lot[0], plusieurs = lot.length > 1;
       const m = await store.get('modeles/' + ex.modele);
       if (!m || !m.texte || m.canal === 'sms') { log.warn?.('[relance auto devis] modèle absent : ' + ex.modele); continue; }
       const at = new Date(now).toISOString();
-      /* dernière relance : « dernière offre » si personne n'a relancé à la main (Jean-Luc, 2026-12-18) */
+      /* dernière relance : « dernière offre » si personne n'a relancé à la main (Jean-Luc, 2026-12-18) ; calculée devis par devis */
       const derniere = ex.etape + 1 >= RDA.NB;
-      const touteAuto = (d.relances || []).every(r => r && r.auto) && !(dm?.relancesNotees || []).some(r => r && r.modele);
-      const of = derniere && touteAuto ? RDA.calculOffre(d, { bySlug: c.bySlug, conf, marge: require('./devis').marge }) : { raison: 'pas la dernière relance' };
-      const ofOk = !!(of.pct || of.magnum);
-      const jusqua = ofOk ? new Date(now + of.dureeH * 36e5).toISOString() : '';
-      const dOffre = ofOk ? { ...d, lignes: [...(d.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))] } : d;
-      const vars = { ...varsRelance(dOffre, cl, [dm?.contact?.nom]) };
-      let texte = remplirR(m.texte, vars), sujet = remplirR(m.sujet || 'Votre devis Magnolia {numero}', vars);
+      for (const x of lot) {
+        const touteAuto = (x.d.relances || []).every(r => r && r.auto) && !(x.dm?.relancesNotees || []).some(r => r && r.modele);
+        x.of = derniere && touteAuto ? RDA.calculOffre(x.d, { bySlug: c.bySlug, conf, marge: require('./devis').marge }) : { raison: 'pas la dernière relance' };
+        x.ofOk = !!(x.of.pct || x.of.magnum);
+        x.jusqua = x.ofOk ? new Date(now + x.of.dureeH * 36e5).toISOString() : '';
+        x.dOffre = x.ofOk ? { ...x.d, lignes: [...(x.d.lignes || []), ...RDA.lignesOffre(x.of, jusquaFr(x.jusqua))] } : x.d;
+        x.vars = varsRelance(x.dOffre, cl, lot.map(y => y.dm?.contact?.nom));
+      }
+      const offerts = lot.filter(x => x.ofOk), of = offerts[0]?.of || lot[0].of, jusqua = offerts[0]?.jusqua || '';
+      const nums = lot.map(x => x.d.numero), vars = { ...lot[0].vars };
+      let mTexte = m.texte, mSujet = m.sujet || 'Votre devis Magnolia {numero}';
+      if (plusieurs) {
+        const dates = new Set(lot.map(x => x.d.evenement?.date || '')).size > 1;
+        mTexte = RDA.auPluriel(mTexte, { dates }); mSujet = RDA.auPluriel(mSujet, { dates });
+        vars.numero = nums.slice(0, -1).join(', ') + ' et ' + nums.at(-1);
+        const quoi = d => d.nomProposition || d.titre || ({ T: 'traiteur', L: 'location du lieu', TL: 'lieu et traiteur' }[String(SECTIONS.typeDevis(d, slug => c.bySlug.get(slug), c.lieux) || '').replace(/[^TL]/g, '')] || '');
+        vars.lien = lot.map(x => `• Devis ${[x.d.numero, quoi(x.d), dates && x.d.evenement?.date ? `${x.vars.evenement} du ${x.vars.date}` : '', x.vars.montant + ' TTC'].filter(Boolean).join(' · ')} : ${x.vars.lien}`).join('\n');
+      }
+      let texte = remplirR(mTexte, vars), sujet = remplirR(mSujet, vars);
       if (of.pct) {
-        const avant = totaux(d).ttcCents, apres = totaux(dOffre).ttcCents;
-        const para = `🎁 Notre dernière offre, rien que pour vous : −${of.pct} % sur la nourriture et les boissons de votre devis, soit ${euros(avant - apres)} de moins. Votre devis passe de ${euros(avant)} à ${euros(apres)} TTC.\nCette offre est valable ${of.dureeH} heures, jusqu’au ${jusquaFr(jusqua)}. Elle est déjà appliquée sur votre devis : il vous suffit de l’accepter en ligne.`;
+        const baisse = x => { const avant = totaux(x.d).ttcCents, apres = totaux(x.dOffre).ttcCents; return { avant, apres }; };
+        const { avant, apres } = baisse(offerts[0]);
+        const para = plusieurs
+          ? `🎁 Notre dernière offre, rien que pour vous, sur la nourriture et les boissons :\n${offerts.map(x => { const b = baisse(x); return `• Devis ${x.d.numero} : −${x.of.pct} %, il passe de ${euros(b.avant)} à ${euros(b.apres)} TTC`; }).join('\n')}\nCette offre est valable ${of.dureeH} heures, jusqu’au ${jusquaFr(jusqua)}. Elle est déjà appliquée : il vous suffit d’accepter en ligne.`
+          : `🎁 Notre dernière offre, rien que pour vous : −${of.pct} % sur la nourriture et les boissons de votre devis, soit ${euros(avant - apres)} de moins. Votre devis passe de ${euros(avant)} à ${euros(apres)} TTC.\nCette offre est valable ${of.dureeH} heures, jusqu’au ${jusquaFr(jusqua)}. Elle est déjà appliquée sur votre devis : il vous suffit de l’accepter en ligne.`;
         const parts = texte.split(/\n{2,}/);
         parts.splice(Math.max(1, parts.length - 1), 0, para); /* avant la formule de politesse */
         texte = parts.join('\n\n');
-        sujet = `Dernière offre : −${of.pct} % pendant ${of.dureeH} h · ` + sujet;
+        sujet = `Dernière offre : ${offerts.length > 1 ? 'une remise' : `−${of.pct} %`} pendant ${of.dureeH} h · ` + sujet;
       }
       /* dernière offre « magnum de champagne André Diligent offert » avec sa photo (Jean-Luc, 2026-12-18) */
       let apresTexte = '';
@@ -5497,10 +5554,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
         /* texte de la Relance 3 « nous classons votre dossier » + magnum (Jean-Luc, 2026-12-23) : « avant de classer votre dossier,
            une dernière attention… », et le classement annoncé pour la fin de l'offre, pas tout de suite */
         const fin = jusquaFr(jusqua);
-        const para = `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez votre devis d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne.`;
+        const para = plusieurs
+          ? `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez ${offerts.length > 1 ? 'l’un de vos devis' : `votre devis ${offerts[0].d.numero}`} d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande (un magnum par client).\nIl est déjà ajouté : il vous suffit d’accepter en ligne.`
+          : `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez votre devis d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne.`;
         /* ordre : « Sans nouvelles… » → offre « Avant de classer votre dossier… » → « Sans réponse d'ici le …, nous classerons votre dossier » */
         let classe = '';
-        texte = texte.split('\n').filter(l => { const m = /^\s*Nous classons donc votre dossier\.\s*(.*)$/.exec(l); if (!m) return true; classe = `Sans réponse de votre part d’ici le ${fin}, nous classerons votre dossier.${m[1] ? ' ' + m[1] : ''}`; return false; }).join('\n');
+        texte = texte.replace(/^[ \t]*Nous classons donc votre dossier\.[ \t]*(.*(?:\n• .*)*)$/m, (_, suite) => { classe = `Sans réponse de votre part d’ici le ${fin}, nous classerons votre dossier.${suite ? ' ' + suite : ''}`; return ''; });
         const parts = texte.split(/\n{2,}/);
         const iSans = parts.findIndex(x => /^Sans nouvelles/i.test(x.trim()));
         parts.splice(iSans >= 1 ? iSans + 1 : Math.max(1, parts.length - 1), 0, para, ...(classe ? [classe] : []));
@@ -5509,22 +5568,28 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
         const ph = photoMagnum(c);
         if (ph) apresTexte = `<p style="margin:6px 0 16px;text-align:center"><img src="${esc(/^https?:/.test(ph.src) ? ph.src : SITE + ph.src)}" alt="${esc(ph.alt)}" width="420" style="max-width:100%;height:auto;border-radius:8px"></p>`;
       }
-      const sig = (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || (typeof dm?.commercial === 'string' ? dm.commercial : dm?.commercial?.nom) || undefined;
-      const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien, apres: apresTexte }), text: texte }).catch(e => ({ error: e.message }));
-      if (r?.error) { log.warn?.(`[relance auto devis] ${d.numero} : ${r.error}`); continue; }
-      const d2 = await store.get('devis/' + d.id);
-      const base2 = ofOk ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { ...(of.magnum ? { magnum: true } : { pct: of.pct, cents: of.cents }), at, jusqua } } : d2;
-      const nomOf = of.magnum ? ' + dernière offre : magnum offert' : of.pct ? ` + dernière offre −${of.pct} %` : '';
-      await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + nomOf, canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true }] });
-      if (dm) {
-        await relanceStatut(dm.id, 'IA (relance automatique)');
-        /* dernière relance sans offre : « Refusé » tout de suite, comme à la main ; avec offre : à la fin des 72 h (finOffres) */
-        if (derniere && !ofOk) await refuserSansReponse(dm.id, at);
+      const nomCom = x => (typeof x?.commercial === 'string' ? x.commercial : x?.commercial?.nom) || '';
+      const sig = lot.map(x => nomCom(x.d) || nomCom(x.dm)).find(Boolean) || undefined;
+      const liens = plusieurs ? lot.map(x => ({ lien: x.vars.lien, bouton: 'Consulter le devis ' + x.d.numero })) : [];
+      const r = await brevo.sendEmail({ signature: sig, to: cl.email, name: cl.nom, demandeId: lot[0].d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: plusieurs ? '' : vars.lien, liens, apres: apresTexte }), text: texte }).catch(e => ({ error: e.message }));
+      if (r?.error) { log.warn?.(`[relance auto devis] ${nums.join(' + ')} : ${r.error}`); continue; }
+      /* la relance est notée sur chaque devis du lot */
+      const demOffertes = new Set(offerts.map(x => x.d.demandeId));
+      for (const { d, dm, of, ofOk, jusqua } of lot) {
+        const d2 = await store.get('devis/' + d.id);
+        const base2 = ofOk ? { ...d2, lignes: [...(d2.lignes || []), ...RDA.lignesOffre(of, jusquaFr(jusqua))], offreDerniere: { ...(of.magnum ? { magnum: true } : { pct: of.pct, cents: of.cents }), at, jusqua, ...(offerts.length > 1 ? { groupe: offerts.map(x => x.d.id) } : {}) } } : d2;
+        const nomOf = of.magnum ? ' + dernière offre : magnum offert' : of.pct ? ` + dernière offre −${of.pct} %` : '';
+        await store.set('devis/' + d.id, { ...base2, derniereRelance: at, relances: [...(d2.relances || []), { at, modele: m.nom + nomOf, etape: ex.etape, canal: 'email', sujet, texte: texte.slice(0, 3000), par: 'IA', ia: true, auto: true, ...(plusieurs ? { avec: nums.filter(n => n !== d.numero) } : {}) }] });
+        if (dm) {
+          await relanceStatut(dm.id, 'IA (relance automatique)');
+          /* dernière relance sans offre : « Refusé » tout de suite, comme à la main ; avec offre : à la fin des 72 h (finOffres) */
+          if (derniere && !demOffertes.has(dm.id)) await refuserSansReponse(dm.id, at);
+        }
+        audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (ofOk ? nomOf : derniere ? ` (sans offre : ${of.raison})` : ''));
       }
-      audit({ name: 'IA (relance automatique)' }, 'relance envoyée', 'devis/' + d.id, m.nom + (ofOk ? nomOf : derniere ? ` (sans offre : ${of.raison})` : ''));
-      out.push({ id: d.id, numero: d.numero, modele: m.nom, offre: of.pct || 0, magnum: !!of.magnum, sansOffre: derniere && !ofOk ? of.raison : undefined });
+      out.push({ id: lot[0].d.id, numero: nums[0], devis: nums, modele: m.nom, offre: of.pct || 0, magnum: !!of.magnum, sansOffre: derniere && !offerts.length ? of.raison : undefined });
     }
-    if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.numero + ' · ' + x.modele + (x.offre ? ` −${x.offre} %` : '')).join(', ')}`);
+    if (out.length) log.log?.(`[relance auto devis] ${out.length} relance(s) : ${out.map(x => x.devis.join(' + ') + ' · ' + x.modele + (x.offre ? ` −${x.offre} %` : '')).join(', ')}`);
     return { envoyees: out.length, liste: out, finies };
   }
   app.locals.tourRelancesDevis = tourRelancesDevis;
