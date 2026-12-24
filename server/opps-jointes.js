@@ -83,7 +83,7 @@ function creer({ store, log = console, lieuxDe = async () => [], prevenir = asyn
     const trace = { id: n.id, ref: n.ref || '', createdAt: n.createdAt, jointeLe: at, par, auto, source: n.source || '', canal: n.canal || '', provenance: n.provenance || '', ...(n.visite ? { visite: n.visite } : {}), clientId: n.clientId || '',
       evenement: { type: n.evenement?.type || '', invites: n.evenement?.invites || 0, ville: n.evenement?.ville || '' }, message: String(n.message || '').slice(0, 1500), notes: String(n.notes || '').slice(0, 1500), lieux: await lieuxDe(n, devis).catch(() => []), devis: devis.map(v => v.numero).filter(Boolean) };
     const p2 = await store.get('demandes/' + p.id);
-    await store.set('demandes/' + p.id, { ...p2, statut, commercial, ...(prise ? { priseEnCharge: prise } : {}), jointes: [...(p2.jointes || []), trace] });
+    await store.set('demandes/' + p.id, { ...p2, statut, commercial, ...(prise ? { priseEnCharge: prise } : {}), ...(n.chorus && !p2.chorus ? { chorus: n.chorus } : {}), jointes: [...(p2.jointes || []), trace] });
     await store.delete('demandes/' + n.id);
     return { ok: true, principal: p2, jointe: n, trace };
   }

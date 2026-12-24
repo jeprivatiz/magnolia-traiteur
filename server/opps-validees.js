@@ -68,6 +68,22 @@ function validePar(signes, dem, facDe) {
   return { qui: touche ? 'commercial' : 'site', moyen };
 }
 
+/* ---------- Chorus (Jean-Luc, 2026-12-24) : le client paie par Chorus Pro, donc après la prestation ----------
+   Un seul réglage : `chorus` sur l'opportunité, repris sur ses devis dans `payeApres` (moyen « chorus »), le champ que lisent déjà
+   Bon de commande et Plateaux repas (« Paiement après la livraison »). Un devis sans opportunité ne porte que `payeApres`.
+   Coché : signé suffit pour passer dans Opps validées, et le dossier y reste après l'événement tant qu'il n'est pas payé. */
+const { estChorus } = FAC;
+async function poserChorus(store, { dem, devis }, on, par) {
+  const marque = { at: new Date().toISOString(), par };
+  if (dem) { const { chorus: _c, ...d } = await store.get('demandes/' + dem.id); await store.set('demandes/' + dem.id, on ? { ...d, chorus: marque } : d); }
+  for (const { id } of devis) {
+    const d = await store.get('devis/' + id), p = d?.payeApres;
+    if (!d || on === (p?.moyen === 'chorus')) continue;
+    /* « Il paie après la livraison » déjà coché avant Chorus : on le retrouve en décochant */
+    await store.set('devis/' + id, { ...d, payeApres: on ? { ...(p || marque), ...(p ? { avant: true } : {}), moyen: 'chorus' } : p.avant ? { at: p.at, par: p.par } : null });
+  }
+}
+
 const REGLE_REGLEMENT = '2026-12-24T07:38:00.000Z';
 const signeLe = (d, dem) => String(d.signature?.at || d.accordManuel?.at || (dem.historique || []).filter(h => h.statut === 'accord').pop()?.at || d.updatedAt || d.createdAt || '');
 /* ---------- la liste (fonction pure, testée) ---------- */
@@ -98,21 +114,24 @@ function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [
     const p = signes[0] || {}, b = bonDe.get(p.id) || {}, be = b.evenement || {}, e = p.evenement || {}, de = dem?.evenement || {}, tl = estRepris(p) ? p.teamleader : null;
     const date = [be.date, e.date, de.date].find(estJour) || '';
     const cle = dem?.id || p.id, archive = archDe.get(cle) || null;
-    if (!date || (date < auj && !archive)) continue; /* une opportunité archivée reste retrouvable après l'événement */
+    const chorus = !attente && (dem ? !!dem.chorus : signes.some(d => estChorus(d))), passe = !!date && date < auj;
+    if (!date || (passe && !archive && !chorus)) continue; /* une opportunité archivée reste retrouvable après l'événement */
     let total = 0, paye = 0, reste = 0;
     for (const d of signes) {
       const t = totaux(d).ttcCents, fs = facDe.get(d.id) || [];
       const regle = d.regle || d.commandeDirecte?.payeLe ? t : Math.min(t, payeRepris(d) + fs.reduce((x, f) => x + FAC.etat(f).regleCents, 0));
       total += t; paye += regle; reste += Math.max(0, t - regle);
     }
+    if (passe && !archive && (!reste || dem?.cloture)) continue; /* Chorus : visible après l'événement tant que ce n'est pas payé */
     /* règle de Jean-Luc (2026-12-24) : une opportunité passe ici dès le premier règlement reçu ; signée sans règlement, elle reste dans « Opps en cours ».
-       Exceptions pour ne perdre aucun dossier : déjà réservée à la main, devis sans opportunité, reprise de Teamleader, signée avant la règle. */
-    if (dem && !paye && !tl && !archive && !['reserve', 'termine'].includes(dem.statut) && signeLe(p, dem) >= REGLE_REGLEMENT) continue;
+       Exceptions pour ne perdre aucun dossier : déjà réservée à la main, devis sans opportunité, reprise de Teamleader, signée avant la règle.
+       Chorus coché : signé suffit, le client ne paie qu'après (Jean-Luc, 2026-12-24 : « oui, fais comme ça »). */
+    if (dem && !paye && !chorus && !tl && !archive && !['reserve', 'termine'].includes(dem.statut) && signeLe(p, dem) >= REGLE_REGLEMENT) continue;
     const suivi = avancement(signes, { facDe, etatDe, bonDe, drDe, manques });
     out.push({ id: cle, valide: validePar(signes, dem, facDe), suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && suivi.bon.etat === 'fait' && suivi.deroule.etat === 'fait', devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
       client: s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), societe: s(tl?.societe || dem?.contact?.societe, 80), type: s(e.type || de.type, 80), invites: be.invites || e.invites || de.invites || '',
       lieu: s([be.lieu || e.lieu, be.ville || e.ville || de.ville].filter((x, i, a) => x && a.indexOf(x) === i).join(', ')), commercial: nomDe(p.commercial) || nomDe(dem?.commercial),
-      totalCents: total, payeCents: paye, resteCents: reste, attente, bon: !!b.id,
+      totalCents: total, payeCents: paye, resteCents: reste, attente, chorus, passe, bon: !!b.id,
       teamleader: tl ? { numero: tl.numero, encaissePar: tl.encaissePar || '', note: s(tl.note, 400), url: tl.url || '' } : null });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.client.localeCompare(b.client, 'fr'));
@@ -167,7 +186,7 @@ function dejaAuPlanning(client, date, rdvs) {
   return rdvs.some(r => r?.date === date && r.calendrier && mots.some(m => motsNom(`${r.motif || ''} ${r.titre || ''}`).includes(m)));
 }
 
-function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, multer, manquesDe = async () => () => [] }) {
+function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitDoc = async () => true, multer, manquesDe = async () => () => [] }) {
   const datas = async c => (await store.list(c)).filter(x => x.data).map(x => ({ ...x.data, id: x.data.id || x.id }));
   const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const qui = req => req.ctx?.name || req.ctx?.email || 'équipe';
@@ -200,6 +219,15 @@ function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, multer, man
     }
     audit(req.ctx, `${c.nom} : ${etat === 'fait' ? 'fait' : etat === 'afaire' ? 'à faire' : 'décoché'} (Opps validées)`, x.demandeId ? 'demandes/' + x.demandeId : 'devis/' + x.devisId, x.client);
     res.json({ ok: true, x: (await listeComplete()).find(y => y.id === x.id) });
+  }));
+  /* case « Chorus » : depuis Opps validées, la carte d'Opps en cours (client signé) ou la fiche ; :id = opportunité, sinon devis */
+  A.post('/actions/chorus/:id', sameSite, json, wrap(async (req, res) => {
+    const id = req.params.id, on = !!req.body?.on, ok = /^[\w-]{1,60}$/.test(id), dem = ok ? await store.get('demandes/' + id) : null, seul = ok && !dem ? await store.get('devis/' + id) : null, x0 = dem || seul;
+    const nom = c => (typeof c === 'string' ? c : c?.nom) || '';
+    if (!x0 || !((await voitDoc(req, dem ? 'demandes' : 'devis', id)) || (await aMoi(req))({ commercial: nom(x0.commercial) }))) return res.status(404).json({ error: 'Opportunité introuvable.' });
+    await poserChorus(store, { dem, devis: dem ? (await datas('devis')).filter(d => d.demandeId === id && !['refuse', 'annule'].includes(d.statut)) : [seul] }, on, qui(req));
+    audit(req.ctx, on ? 'Chorus coché (paiement après la prestation)' : 'Chorus décoché', (dem ? 'demandes/' : 'devis/') + id, dem?.contact?.nom || seul?.clientNom || '');
+    res.json({ ok: true, on, x: (await listeComplete()).find(y => y.id === id) || null });
   }));
   /* 📦 archiver : la ligne quitte seulement « Opps validées ». Bon de commande, planning, chiffre d'affaires et demande d'avis ne changent pas
      (à la différence de « Archiver » d'Opps en cours, qui retire la fiche des compteurs). */

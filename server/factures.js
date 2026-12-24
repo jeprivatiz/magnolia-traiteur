@@ -8,7 +8,7 @@
  */
 const { totaux, regleAcompte } = require('./devis');
 
-const MOYENS = ['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'];
+const MOYENS = ['Virement', 'Chorus Pro', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'];
 
 /* montant dû, réglé, reste ; une ancienne facture « payée » sans liste de règlements compte comme réglée */
 function etat(f) {
@@ -104,11 +104,14 @@ function montantPropose(f, devis, T) {
 /* devis repris de Teamleader (server/opps-validees.js) : l'argent reçu est noté sur le devis, sans numéro de facture */
 const estRepris = d => !!d?.teamleader?.repris;
 const payeRepris = d => estRepris(d) ? (d.teamleader.payeCents || 0) + (d.teamleader.reglements || []).reduce((t, r) => t + (r.montantCents || 0), 0) : 0;
+/* Chorus Pro (Jean-Luc, 2026-12-24) : le client paie après la prestation. Case de l'opportunité, ou du devis s'il n'a pas d'opportunité */
+const estChorus = (d, dem) => dem ? !!dem.chorus : d?.payeApres?.moyen === 'chorus';
+const JOURS_CHORUS = 30; /* délai légal de paiement d'un organisme public : pas d'alerte rouge avant */
 const JOURS_ALERTE = 20;
 function alertesPaiement(devisL = [], factures = [], demandes = [], today = new Date().toISOString().slice(0, 10), jours = JOURS_ALERTE) {
   const reserve = new Set(demandes.filter(d => d && d.statut === 'reserve').map(d => d.id));
   const close = new Set(demandes.filter(d => d && d.cloture).map(d => d.id)); /* clôturée sans règlement (2026-12-23) : plus d'alerte rouge, la facture reste dans « Non réglées » */
-  const t0 = Date.parse(today + 'T12:00:00Z'), out = [];
+  const t0 = Date.parse(today + 'T12:00:00Z'), out = [], demDe = new Map(demandes.filter(Boolean).map(d => [d.id, d]));
   for (const d of devisL) {
     if (!d || !(d.statut === 'accepte' || (d.demandeId && reserve.has(d.demandeId) && d.statut !== 'refuse' && d.statut !== 'brouillon'))) continue;
     if (d.demandeId && close.has(d.demandeId)) continue;
@@ -116,6 +119,7 @@ function alertesPaiement(devisL = [], factures = [], demandes = [], today = new 
     if (!/^\d{4}-\d\d-\d\d$/.test(ev)) continue;
     const n = Math.round((Date.parse(ev + 'T12:00:00Z') - t0) / 864e5);
     if (n > jours || n < -60) continue;
+    if (n >= -JOURS_CHORUS && estChorus(d, demDe.get(d.demandeId))) continue;
     const fs = factures.filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir);
     let regle = 0, reste;
     if (fs.length) { reste = 0; for (const f of fs) { const e = etat(f); regle += e.regleCents + (f.dejaRegleCents || 0); reste += e.resteCents; } }
@@ -128,4 +132,4 @@ function alertesPaiement(devisL = [], factures = [], demandes = [], today = new 
   return out.sort((a, b) => a.jours - b.jours);
 }
 
-module.exports = { estRepris, payeRepris, JOURS_ALERTE, alertesPaiement, MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };
+module.exports = { estChorus, JOURS_CHORUS, estRepris, payeRepris, JOURS_ALERTE, alertesPaiement, MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };

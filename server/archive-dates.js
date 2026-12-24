@@ -9,6 +9,7 @@
  *    Jamais les Réservé, Terminé ni les refusées : ce sont de vraies prestations / des dossiers déjà classés.
  *  - le lendemain de la date de l'événement (heure de Paris), la fiche est archivée (`archive.auto = 'date'`) ;
  *    si elle était encore dans « Nouvelles opportunités », elle y passe aussi en « Déjà traitées » (classee).
+ *  - un client signé qui paie par Chorus (après la prestation) reste dans Opps validées jusqu'à son paiement (Jean-Luc, 2026-12-24).
  *  - rien n'est effacé ni envoyé ; « ↩ Désarchiver » la remet, et elle n'est plus jamais archivée toute seule (`archiveDateNon`).
  *  - avertissement : les opportunités concernées dont l'événement tombe dans les 7 prochains jours (aujourd'hui compris).
  */
@@ -21,7 +22,7 @@ const plusJours = (jour, n) => { const t = new Date(jour + 'T12:00:00Z'); t.setU
 
 /* opportunité encore ouverte, qui peut être archivée toute seule */
 function concernee(d) {
-  return !!d && d.type !== 'contact' && !d.supprime && !d.archive && !d.archiveDateNon && OUVERTS.includes(d.statut || 'demande') && !!dateEvt(d);
+  return !!d && d.type !== 'contact' && !d.supprime && !d.archive && !d.archiveDateNon && !(d.chorus && d.statut === 'accord') && OUVERTS.includes(d.statut || 'demande') && !!dateEvt(d);
 }
 const aArchiver = (d, auj = jourParis()) => concernee(d) && dateEvt(d) < auj;
 /* celles qui seront archivées dans les AVANT_JOURS prochains jours : [{ d, date, jours }] (jours = 0 → archivée demain matin) */
