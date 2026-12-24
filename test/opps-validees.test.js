@@ -24,6 +24,17 @@ test('liste : signées à venir du site et de Teamleader, triées, acompte et re
   assert.deepEqual(L.map(x => [x.client, x.date, x.totalCents, x.payeCents, x.resteCents, x.attente]), [['Zoé', '2027-01-10', 20000, 0, 20000, false], ['Tom', '2027-02-10', 20000, 0, 20000, true], ['Bob TEST', '2027-03-01', 100000, 40000, 60000, false]]);
 });
 
+test('premier règlement : la règle qui sépare Opps en cours et Opps validées', () => {
+  const l = [{ designation: 'X', qte: 1, puCents: 100000, tva: 10 }], ev = { date: '2027-03-01' }, apres = '2027-01-05T10:00:00.000Z';
+  const vu = (dem, dv, factures = []) => O.lister({ auj: '2027-01-10', demandes: [{ id: 'o', statut: 'accord', evenement: ev, ...dem }], devis: [{ id: 'v', demandeId: 'o', statut: 'accepte', lignes: l, signature: { at: apres }, ...dv }], factures }).length;
+  const f = c => [{ id: 'f', devisId: 'v', type: 'totale', lignes: l, reglements: c ? [{ montantCents: c, date: '2027-01-06' }] : [] }];
+  assert.equal(vu({}, {}), 0, 'signée sans règlement : reste dans Opps en cours');
+  assert.equal(vu({}, {}, f(0)), 0, 'facture envoyée mais rien reçu');
+  assert.equal(vu({}, {}, f(5000)), 1, 'acompte reçu');
+  assert.equal(vu({ statut: 'reserve' }, {}), 1); assert.equal(vu({}, { signature: { at: '2026-12-20T10:00:00.000Z' } }), 1, 'déjà là avant la règle');
+  assert.equal(vu({}, { demandeId: '' }), 1, 'devis sans opportunité : jamais perdu');
+});
+
 test('fichier : prix HT passés en TTC au centime du total, erreurs de recopie refusées', () => {
   const r = O.lireFichier(fichier([affaire(), affaire({ numero: '90002', totalTtcCents: 120000 }), affaire({ numero: '90001' }), affaire({ numero: '90003', date: '' })]));
   assert.equal(r.affaires.length, 1); assert.equal(r.erreurs.length, 3); assert.match(r.erreurs[0], /ne font pas le total/);
@@ -85,6 +96,33 @@ test('reprise dans le back-office : aucun envoi, aucun numéro de facture, règl
     assert.equal((await store.get('devis/v_tl_90003')).statut, 'accepte');
     assert.equal((await post('/reglement-devis/v_tl_90001', { montantCents: 6575 })).j.sansFacture, true);
     assert.equal((await store.list('factures')).length, 0);
+    /* cases facture / bon / déroulé et archivage : rien ne part, rien ne disparaît de Bon de commande ni du planning */
+    const un = async id => (await call(A + '/opps-validees')).j.liste.find(x => x.id === id), etats = x => [x.suivi.facture.etat, x.suivi.bon.etat, x.suivi.deroule.etat, x.pret];
+    const cocher = (id, quoi, etat) => post(`/opps-validees/${id}/case`, { quoi, etat }), D4 = 'v_tl_90004';
+    assert.deepEqual(etats(await un(D4)), ['', '', '', false]);
+    assert.equal((await cocher('v_tl_90001', 'bon', 'afaire')).j.x.suivi.bon.etat, 'afaire');
+    assert.ok((await call('/api/admin/prepa')).j.aRealiser.includes('v_tl_90001'), 'à 40 jours, mis à faire par la case');
+    await cocher('v_tl_90001', 'bon', ''); assert.ok(!(await call('/api/admin/prepa')).j.aRealiser.includes('v_tl_90001'));
+    await cocher(D4, 'deroule', 'afaire'); assert.ok((await call('/api/admin/prepa')).j.aEnvoyer.includes(D4));
+    await cocher(D4, 'deroule', 'fait'); await cocher(D4, 'bon', 'fait'); await cocher(D4, 'facture', 'fait');
+    assert.deepEqual(etats(await un(D4)), ['fait', 'fait', 'fait', true]);
+    assert.equal((await cocher(D4, 'facture', 'afaire')).status, 404); assert.equal((await cocher('inconnu', 'bon', 'fait')).status, 404);
+    assert.equal((await post('/opps-validees-archiver', { ids: [D4] })).j.n, 1);
+    assert.ok((await un(D4)).archive); assert.ok((await call('/api/admin/prepa')).j.devis.some(x => x.devisId === D4 && !x.retire)); assert.ok(JSON.stringify((await call(A + '/agenda')).j).includes('devis-' + D4));
+    assert.equal((await post('/opps-validees-archiver', { ids: [D4], archive: false })).j.n, 1); assert.equal((await un(D4)).archive, null);
+    await store.set('deroulesEnvois/den_x', { id: 'den_x', devisId: 'v_tl_90001', statut: 'envoye', createdAt: new Date().toISOString() });
+    assert.equal((await un('v_tl_90001')).suivi.deroule.envoye, true); await store.delete('deroulesEnvois/den_x');
+    assert.equal((await store.list('_outbox')).length, envoisAvant);
+    /* opportunité du site : signée sans règlement = Opps en cours ; premier règlement = Opps validées ; règlement retiré = retour */
+    const neuf = new Date().toISOString();
+    await store.set('demandes/d_r', { id: 'd_r', ref: 'R1', statut: 'accord', priseEnCharge: { at: neuf }, createdAt: neuf, contact: { nom: 'Rita REGLE' }, evenement: { date: jour(50) }, historique: [] });
+    await store.set('devis/v_r', { id: 'v_r', numero: 'D-R', demandeId: 'd_r', clientNom: 'Rita REGLE', statut: 'accepte', signature: { at: neuf }, createdAt: neuf, evenement: { date: jour(50) }, lignes: [{ designation: 'Buffet', qte: 1, puCents: 90000, tva: 10 }] });
+    assert.equal(await un('d_r'), undefined);
+    const rg = (await post('/reserver/d_r', { montantCents: 45000, moyen: 'Virement' })).j;
+    assert.deepEqual([(await un('d_r')).payeCents, (await store.get('demandes/d_r')).statut], [45000, 'reserve']);
+    await post('/facture-reglement-retirer/' + rg.id, { rid: (await store.get('factures/' + rg.id)).reglements[0].id });
+    assert.deepEqual([await un('d_r'), (await store.get('demandes/d_r')).statut], [undefined, 'accord']);
+    for (const k of ['factures/' + rg.id, 'devis/v_r', 'demandes/d_r']) await store.delete(k);
     /* enregistrer le devis garde la marque Teamleader */
     const d1 = (await call('/api/admin/devis/v_tl_90001')).j;
     await call('/api/admin/devis/v_tl_90001', { method: 'PUT', body: { ...d1, conditions: 'Essai' } });
@@ -95,6 +133,8 @@ test('reprise dans le back-office : aucun envoi, aucun numéro de facture, règl
     assert.equal(FAC.etat(f2).ttcCents, 46575); assert.match(f2.lignes[0].designation, /JLB Event/);
     const f1 = await store.get('factures/' + (await post('/facture-depuis-devis/v_tl_90001', { type: 'totale' })).j.id);
     assert.equal(FAC.etat(f1).resteCents, 40000);
+    assert.equal((await un('v_tl_90001')).suivi.facture.etat, 'afaire');
+    await store.set('factures/' + f1.id, { ...f1, envoyeeLe: new Date().toISOString() }); assert.equal((await un('v_tl_90001')).suivi.facture.etat, 'fait');
     const l2 = (await call(A + '/opps-validees')).j.liste;
     assert.deepEqual(l2.map(x => [x.devisId, x.payeCents, x.resteCents]), [['v_tl_90002', 46575, 46575], ['v_tl_90004', 50000, 0], ['v_tl_90001', 53150, 40000], ['v_tl_90003', 40000, 53150]]);
     /* même fichier déposé deux fois : rien en double */

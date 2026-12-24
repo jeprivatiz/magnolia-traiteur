@@ -19,13 +19,14 @@ const EFFACEES = [
   ['prepas', 'Bons de préparation (Bon de commande)'],
   ['prepasEtat', 'Cases cochées des bons de préparation'],
   ['prepasRetires', 'Bons de préparation retirés'],
+  ['oppsArchivees', 'Opps validées archivées'],
   ['plateauxCommandes', 'Suivi des commandes de plateaux repas'],
   ['_stripe', 'Paiements par carte de test'],
   ['_devistoken', 'Liens des devis envoyés'],
   ['_facturetoken', 'Liens des factures envoyées'],
 ];
 /* fiches techniques sans intérêt pour Jean-Luc : effacées aussi, mais pas montrées dans la liste */
-const TECH = new Set(['prepasEtat', 'prepasRetires', '_devistoken', '_facturetoken']);
+const TECH = new Set(['prepasEtat', 'prepasRetires', 'oppsArchivees', '_devistoken', '_facturetoken']);
 const GARDEES = [
   ['clients', 'Fiches clients et prestataires (import MADER compris)'],
   ['entreprises', 'Entreprises'],
