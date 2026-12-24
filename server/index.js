@@ -1634,7 +1634,7 @@ async function createApp(opts = {}) {
   /* Lecture seule des données pour Claude (Jean-Luc, 2026-12-17) : appelée par le workflow GitHub diagnostic.yml (jeton OIDC
      de GitHub vérifié, réponse chiffrée, aucune écriture). Coupure dans Outils. Voir server/diagnostic.js. */
   const diagTries = limiter(30, 10 * 60e3);
-  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log })));
+  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo })));
   /* ---------- fichiers statiques ---------- */
   app.get('/sante', wrap(async (req, res) => {
     const c = await cat.get();
@@ -6258,7 +6258,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       ia: ia.actif, brevo: brevo.live, lienSms: await lienSms(), moi: { email: req.ctx.email || '', tel: String(R.alertes?.sms || '').split(/[,;]/)[0].trim() }, creneauSms: DIF.creneauSms(),
     });
   }));
-  A.get('/diffusion/credits', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await brevo.compte?.() || { live: brevo.live, sms: null, email: null }); }));
+  A.get('/diffusion/credits', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); const { titulaire, ...c } = await brevo.compte?.() || { live: brevo.live, sms: null, email: null }; res.json(c); }));
   A.post('/diffusion/selection', sameSite, json, wrap(async (req, res) => {
     const l = await lesProfils(), canal = canalDe(req.body?.canal), b = req.body || {};
     const choisis = await destinataires(l, canal, b), ids = new Set(choisis.map(p => p.id));

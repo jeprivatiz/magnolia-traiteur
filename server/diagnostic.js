@@ -76,9 +76,10 @@ function resume(d, champs) {
  *   "doc:<chemin>"                          → un document entier (ex. doc:tickets/abc, doc:_migr/emailsPortails2)
  *   "liste:<collection>[?n=50&champs=a,b.c&tri=updatedAt]" → résumés, les plus récents d'abord
  *   "cherche:<collection>:<texte>"          → documents entiers dont le contenu contient le texte (max 20)
+ *   "brevo"                                 → compte Brevo du site : titulaire (e-mail masqué), forfait, crédits ; jamais la clé
  *   "outbox[:n]"                            → derniers e-mails / SMS partis (destinataire masqué, objet, résultat)
  */
-async function executer(store, requetes, { version = '' } = {}) {
+async function executer(store, requetes, { version = '', brevo } = {}) {
   const out = [];
   let taille = 0;
   for (const q0 of (Array.isArray(requetes) ? requetes : []).slice(0, 30)) {
@@ -121,6 +122,9 @@ async function executer(store, requetes, { version = '' } = {}) {
           objet: d.payload?.subject || '', sms: d.kind === 'sms' ? d.payload?.content : undefined,
           resultat: typeof d.result === 'string' ? d.result : d.result?.error ? 'erreur : ' + d.result.error : d.result?.retenu ? 'retenu (à valider)' : 'envoyé',
         }));
+      } else if (q === 'brevo') {
+        if (!brevo?.compte) throw new Error('compte Brevo illisible');
+        r = nettoyer(await brevo.compte());
       } else throw new Error('requête inconnue');
       const t = JSON.stringify(r ?? null).length;
       if (taille + t > 4e6) { out.push({ requete: q, erreur: 'réponse trop grosse : demander moins (n=…, champs=…)' }); continue; }
@@ -181,7 +185,7 @@ function dechiffrer(env, privPem) {
 const actif = async (store, env) => !(env.DIAG_OFF === '1') && (await store.get('_reglages/diag'))?.actif !== false;
 
 /* POST /api/diag  (Authorization: Bearer <jeton OIDC>)  { cle: <PEM publique>, nonce, requetes: [...] } */
-function route({ store, env = process.env, version = '', fetchFn = fetch, log = console, cleTest } = {}) {
+function route({ store, env = process.env, version = '', fetchFn = fetch, log = console, cleTest, brevo } = {}) {
   return async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (env.DIAG_OFF === '1') return res.status(404).json({ error: 'Introuvable.' });
@@ -193,7 +197,7 @@ function route({ store, env = process.env, version = '', fetchFn = fetch, log = 
     let env2;
     const at = new Date().toISOString();
     try {
-      const resultats = await executer(store, requetes, { version });
+      const resultats = await executer(store, requetes, { version, brevo });
       env2 = chiffrer({ nonce: String(nonce).slice(0, 80), at, resultats }, cle);
     } catch (e) { return res.status(400).json({ error: e.message }); }
     try {

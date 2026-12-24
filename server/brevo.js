@@ -86,7 +86,7 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
       if (!r.ok) throw new Error('Brevo ' + r.status);
       const d = await r.json(), plan = Array.isArray(d?.plan) ? d.plan : [];
       const sms = plan.find(x => x.type === 'sms'), mail = plan.find(x => x.type !== 'sms' && x.creditsType === 'sendLimit');
-      const v = { live: true, sms: sms ? Math.floor(+sms.credits || 0) : 0, email: mail ? Math.floor(+mail.credits || 0) : null, forfait: plan.find(x => x.type !== 'sms')?.type || '' };
+      const v = { live: true, sms: sms ? Math.floor(+sms.credits || 0) : 0, email: mail ? Math.floor(+mail.credits || 0) : null, forfait: plan.find(x => x.type !== 'sms')?.type || '', titulaire: { email: d?.email || '', nom: [d?.firstName, d?.lastName].filter(Boolean).join(' '), societe: d?.companyName || '' } };
       compteCache = { at: Date.now(), v };
       return v;
     } catch (e) { log.warn?.('[brevo] compte', e.message); return { live: true, sms: null, email: null, erreur: true }; }

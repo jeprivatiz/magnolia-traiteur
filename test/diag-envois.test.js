@@ -131,6 +131,19 @@ test('lecture seule : réponse chiffrée, rien d’écrit, secrets retirés, e-m
   assert.throws(() => DIAG.chiffrer({}, crypto.generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ type: 'spki', format: 'pem' })), /3072/);
 });
 
+test('lecture seule : « brevo » dit à quel compte le site est relié, sans jamais montrer la clé', async () => {
+  const { createBrevo } = require('../server/brevo');
+  const vrai = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ email: 'titulaire@exemple.fr', firstName: 'Ada', lastName: 'ESSAI', companyName: 'SOCIÉTÉ ESSAI', plan: [{ type: 'subscription', credits: 20000, creditsType: 'sendLimit' }, { type: 'sms', credits: 0 }] }) });
+  try {
+    const brevo = createBrevo({ env: { BREVO_API_KEY: 'xkeysib-essai' }, store: memStore(), log: {} });
+    const [r] = await DIAG.executer(memStore(), ['brevo'], { brevo });
+    assert.deepEqual(r.resultat, { live: true, sms: 0, email: 20000, forfait: 'subscription', titulaire: { email: 'ti…@exemple.fr', nom: 'Ada ESSAI', societe: 'SOCIÉTÉ ESSAI' } });
+    assert.ok(!JSON.stringify(r).includes('xkeysib'));
+    assert.match((await DIAG.executer(memStore(), ['brevo']))[0].erreur, /illisible/);
+  } finally { globalThis.fetch = vrai; }
+});
+
 test('lecture seule : la route complète (jeton → réponse chiffrée + journal), coupure dans Outils', async () => {
   const store = memStore();
   await store.set('demandes/d1', { ref: 'D1', client: { nom: 'Achille DE CUREL' } });
