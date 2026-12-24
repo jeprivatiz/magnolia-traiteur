@@ -3995,7 +3995,7 @@ function nomPropre(v) {
   const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '', salade: '', autre: '' }, flt: { rub: '', four: '', prix: '', verif: false }, tri: '', sel: new Set(), voirM: false, anim: new Set() };
   function gplateaux() { return prepaMetro(); }
   gplateaux.after = () => prepaMetro.after();
-  const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
+  const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? p.unite !== 'pièce' && !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
   document.addEventListener('click', e => { const a = e.target.closest?.('[data-pmgo]'); if (a) { PMX.ouvert.add(a.dataset.pmgo); PMX.go = a.dataset.pmgo; } const b = e.target.closest?.('[data-pmedit]'); if (b) PMX.edit = b.dataset.pmedit; });
   try { const e = +mem.get('mg_pm_essai'); if (e > 0) PMX.essai = e; } catch { /* */ }
   async function prepaMetro() {

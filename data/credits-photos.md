@@ -135,3 +135,10 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
 ## Danseurs et danseuses antillais (`/musique-animations/danseurs-antillais`, 2026-12-21, licence Pexels)
   - Danseuse en madras et chapeau de paille : https://www.pexels.com/photo/33509410/
   - Danseuse en tenue traditionnelle (Limón) : https://www.pexels.com/photo/36087601/
+
+## Mini cassolettes gourmandes (`/cocktails-buffets/mini-cassolettes-gourmandes`, 2026-12-24, licence Pexels, recadrées, copies dans public/site/c/mini-cassolettes/)
+  - Mini cassolettes sur plateau en bois (photo principale) : https://www.pexels.com/photo/18853372/
+  - Mini cassolettes de riz et gambas : https://www.pexels.com/photo/31224910/
+  - Cassolettes en cuivre, bœuf mijoté et gratin : https://www.pexels.com/photo/32710323/
+  - Mini cassolettes et verrines au plateau : https://www.pexels.com/photo/33791930/
+  - Portions individuelles au plateau (logo du tablier coupé au recadrage) : https://www.pexels.com/photo/5531638/

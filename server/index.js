@@ -9258,6 +9258,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
+  try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
   try { if (await require('./raclette-party').creerRaclette(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] raclette party', e); }
   try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); if (await require('./petits-fours-maison').prixPetitsFoursMaison2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
   /* Petit Cocktail Apéritif 8 pièces, copie du 7 pièces × 8/7 (Jean-Luc, 2026-12-18) : server/cocktail-aperitif-8.js */
