@@ -17,7 +17,7 @@
  *  - l'interrupteur est coupé (Outils › Modèles, `_relancesDevis/reglages`) ;
  *  - le devis n'est plus « envoyé » (signé, refusé, brouillon…) ou n'a jamais vraiment été envoyé au client
  *    (envoi de la boîte mail en mode essai, devis repris de l'ancien CRM) ;
- *  - l'opportunité est archivée ou n'est plus à « Devis envoyé » / « Relancé » (en discussion, accord, réservé, refusé, terminé) ;
+ *  - l'opportunité est archivée, rangée par l'équipe dans « Déjà traitées » (Jean-Luc, 2026-12-24 : un devis archivé n'est pas relancé) ou n'est plus à « Devis envoyé » / « Relancé » (en discussion, accord, réservé, refusé, terminé) ;
  *  - l'équipe a agi après l'envoi du devis : devis modifié ou renvoyé, relance à la main, note / appel / rendez-vous / information
  *    sur la fiche client ou l'opportunité, étape changée ; ou le client a laissé un commentaire sur son devis ;
  *  - plateaux repas (server/sans-relance.js), date de l'événement passée ou dans moins de 2 jours ;
@@ -123,6 +123,7 @@ function blocage(d, { dem, client, bySlug = new Map(), now = Date.now(), clientE
   if (d.complementaire) return { raison: 'péniche en complément : la relance part sur le devis demandé', court: 'péniche en complément' };
   if (!vraiEnvoi(d)) return { raison: 'jamais envoyé au vrai client', court: 'devis pas envoyé au client par le site' };
   if (dem && (dem.archive || !OUVERTES.has(dem.statut))) return { raison: 'opportunité fermée ou en cours de discussion', court: dem.archive ? 'opportunité archivée' : 'opportunité fermée ou en discussion' };
+  if (dem?.classee) return { raison: 'opportunité archivée dans « Déjà traitées »', court: 'opportunité archivée (« Déjà traitées »)' };
   if (SR.devisSansRelance(d, bySlug, now)) return { raison: 'plateaux repas', court: 'plateaux repas' };
   if (tropProche(d, now)) return { raison: 'événement passé ou dans moins de 2 jours', court: 'événement trop proche' };
   if (!client?.email) return { raison: 'pas d’e-mail', court: 'pas d’e-mail' };

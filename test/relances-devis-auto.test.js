@@ -381,3 +381,7 @@ test('mise en route : les devis déjà arrêtés sont retenus une fois, les suiv
   assert.equal((await tour(now + 60 * H)).envoyees, 0);
   assert.equal(mails.length, 1);
 });
+
+test('opportunité rangée dans « Déjà traitées » : jamais relancée', () => {
+  assert.match(RDA.examiner(base(), { dem: dem({ classee: true }), client: cl, now: NOW }).raison, /Déjà traitées/);
+});

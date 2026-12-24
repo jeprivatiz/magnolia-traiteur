@@ -30,6 +30,7 @@ const DELAI = require('./regles-traiteur');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
 const ARCH_DATES = require('./archive-dates');
+const OJ = require('./opps-jointes');
 const MRL = require('./mail-relance');
 const SIG = require('./signature');
 const STATS = require('./statistiques');
@@ -3613,7 +3614,8 @@ ${texteAppel}`;
   async function avecCanal(coll, docs) {
     if (coll !== 'demandes' && coll !== 'devis') return docs;
     const { canaux } = await annuaireServeur();
-    const demById = coll === 'devis' ? new Map((await store.list('demandes')).map(x => [x.data?.id || x.id, { ...x.data, id: x.data?.id || x.id }])) : null;
+    const demTous = (await store.list('demandes')).map(x => ({ ...x.data, id: x.data?.id || x.id }));
+    const demById = coll === 'devis' ? new Map(demTous.map(d => [d.id, d])) : null, origById = new Map(OJ.recues(demTous).map(d => [d.id, d]));
     const prov = d => d ? (d.provenance || SRC.provenance(d.visite)) : '';
     /* pastille T / L / T + L (Jean-Luc, 2026-12-15) : recalculée à chaque lecture, anciens devis compris */
     const cT = await cat.get(), trouverT = slug => cT.bySlug.get(slug);
@@ -3623,7 +3625,7 @@ ${texteAppel}`;
     const trouverL = nom => require('./boite-mail').trouverLieu(cT.lieux, nom);
     const dvParDem = new Map();
     if (coll === 'demandes') for (const { data: v } of await store.list('devis')) if (v?.demandeId) { if (!dvParDem.has(v.demandeId)) dvParDem.set(v.demandeId, []); dvParDem.get(v.demandeId).push(v); }
-    const lieuxDe = d => { try { return coll === 'demandes' ? { lieuxChoisis: LOPP.lieuxChoisis(d, dvParDem.get(d.id) || [], cT.lieux || [], trouverL) } : { lieuxNoms: views.lieuxDuDevis(cT, d).map(l => l.nom) }; } catch { return {}; } };
+    const lieuxDe = d => { try { return coll === 'demandes' ? { lieuxChoisis: LOPP.sansDoublons([...LOPP.lieuxChoisis(d, (dvParDem.get(d.id) || []).filter(v => !v.demandeOrigine), cT.lieux || [], trouverL), ...(d.jointes || []).flatMap(j => j.lieux || [])]), memeDate: OJ.memeDate(d, demTous) } : { lieuxNoms: views.lieuxDuDevis(cT, d).map(l => l.nom) }; } catch { return {}; } };
     /* frise des opportunités (Jean-Luc, 2026-12-23) : relances à venir de chaque devis envoyé (date réelle ou raison de l'arrêt) */
     const plans = new Map();
     if (coll === 'devis') {
@@ -3634,7 +3636,7 @@ ${texteAppel}`;
         for (const d of cible) plans.set(d.id, RD.planRelances(d, { ...contexte.get(d.id), bySlug: cT.bySlug, feries: DIF.feries, actif }));
       }
     }
-    return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, d.demandeId ? demById.get(d.demandeId) : null, canaux.get(d.clientId));
+    return docs.map(d => { const canalAuto = coll === 'demandes' ? SRC.canalDemande(d, canaux.get(d.clientId)) : SRC.canalDevis(d, (d.demandeOrigine && origById.get(d.demandeOrigine)) || (d.demandeId ? demById.get(d.demandeId) : null), canaux.get(d.clientId));
       /* coordonnées du client pour la recherche de la liste des devis (Jean-Luc 2026-12-21 : nom, téléphone, e-mail, société…) */
       const cliDe = () => { if (coll !== 'devis') return {}; const c = canaux.get(d.clientId) || {}, dm = d.demandeId ? demById.get(d.demandeId) : null, ct = dm?.contact || {};
         const un = L => [...new Set(L.map(x => String(x || '').trim()).filter(Boolean))].join(' · ');
@@ -3826,6 +3828,40 @@ ${texteAppel}`;
     res.json({ ok: true, ...r });
   }));
 
+  /* même client + même date = une seule opportunité (Jean-Luc, 2026-12-24) : server/opps-jointes.js */
+  const OPJ = OJ.creer({ store, log,
+    lieuxDe: async (d, devis) => { const c = await cat.get(); return LOPP.lieuxChoisis(d, devis, c.lieux || [], nom => require('./boite-mail').trouverLieu(c.lieux, nom)); },
+    /* l'équipe a déjà reçu l'alerte de la nouvelle demande ; si un commercial suit déjà le client, lui aussi est prévenu (e-mail) */
+    prevenir: async ({ principal: p, jointe: n, trace: t }) => {
+      const at = new Date().toISOString(), quoi = [n.canal || n.source || 'nouvelle demande', ...(t.lieux || [])].filter(Boolean).join(' · ');
+      const cl = p.clientId ? await store.get('clients/' + p.clientId) : null;
+      if (cl) await store.set('clients/' + cl.id, { ...cl, journal: [...(cl.journal || []), { id: rid(6), at, type: 'note', texte: `🔗 Nouvelle demande ${n.ref || ''} (${quoi}) ajoutée à l’opportunité ${p.ref || ''} : même client, même date.${t.devis.length ? ' Devis ' + t.devis.join(', ') + '.' : ''}`, par: 'IA' }] });
+      const nom = OJ.comDe(p) || OJ.comDe(n), com = nom ? await commercialDuDevis({ commercial: { nom } }) : null;
+      if (!com?.email) return;
+      const qui = nomPropre(p.contact?.nom || '') || 'Votre client', lien = `${SITE}/admin#/demandes/${p.id}`;
+      await prevenirCommercial({ ...com, tel: '' }, { sujet: `🔗 ${qui} a refait une demande pour la même date`, html: `<p>Bonjour ${esc(com.nom.split(' ')[0])},</p><p><b>${esc(qui)}</b>, que vous suivez, a envoyé une nouvelle demande pour le <b>${esc(dateFr(p.evenement?.date))}</b> (${esc(quoi)}).</p><p>Elle est rangée dans la même opportunité ${esc(p.ref || '')}${t.devis.length ? ', avec le devis ' + esc(t.devis.join(', ')) : ', sans devis pour l’instant'}.</p><p><a href="${lien}">Ouvrir l’opportunité</a></p>` });
+    } });
+  app.locals.oppsJointes = OPJ;
+  const resumeOpp = d => ({ id: d.id, ref: d.ref || '', nom: d.contact?.nom || '', date: d.evenement?.date || '', type: d.evenement?.type || '', statut: d.statut, classee: !!d.classee, commercial: OJ.comDe(d), source: d.canal || d.source || '', createdAt: d.createdAt });
+  A.get('/opps-jointes/doublons', peut('admin'), wrap(async (req, res) => {
+    const dv = (await store.list('devis')).map(x => x.data).filter(Boolean), nums = id => dv.filter(v => v.demandeId === id).map(v => ({ id: v.id, numero: v.numero, statut: v.statut }));
+    const vue = d => ({ ...resumeOpp(d), devis: nums(d.id) });
+    res.set('Cache-Control', 'no-store').json(OJ.doublons((await store.list('demandes')).map(x => ({ ...x.data, id: x.data?.id || x.id }))).map(g => ({ principal: vue(g.principal), autres: g.autres.map(vue), commerciaux: g.commerciaux })));
+  }));
+  A.post('/opps-jointes/regrouper', sameSite, json, peut('admin'), wrap(async (req, res) => {
+    const p = s(req.body?.principal, 60), ids = (Array.isArray(req.body?.autres) ? req.body.autres : []).map(x => s(x, 60)).filter(Boolean).slice(0, 20), par = req.ctx.name || req.ctx.email || '';
+    let n = 0;
+    for (const id of ids) { const r = await OPJ.joindre(p, id, { par }); if (r.error) return res.status(n ? 207 : 400).json({ error: r.error, n }); n++; audit(req.ctx, 'opportunités regroupées', 'demandes/' + p, (r.jointe.ref || id) + ' → ' + (r.principal.ref || p)); }
+    res.json({ ok: true, n });
+  }));
+  A.post('/opps-jointes/separer/:id', sameSite, wrap(async (req, res) => {
+    const p = await OPJ.principalDe(req.params.id);
+    if (!p || !(await voitDoc(req, 'demandes', p.id))) return res.status(404).json({ error: 'Demande introuvable.' });
+    const r = await OPJ.separer(req.params.id);
+    if (r.error) return res.status(400).json({ error: r.error });
+    audit(req.ctx, 'opportunité séparée', 'demandes/' + req.params.id, r.jointe.ref || '');
+    res.json({ ok: true, id: req.params.id });
+  }));
   A.get('/:coll', wrap(async (req, res, next) => {
     if (!COLLECTIONS.includes(req.params.coll)) return next();
     const vis = OPP.includes(req.params.coll) ? await visibles(req) : null;
@@ -3834,7 +3870,9 @@ ${texteAppel}`;
   }));
   A.get('/:coll/:id', wrap(async (req, res, next) => {
     if (!COLLECTIONS.includes(req.params.coll)) return next();
-    const d = await store.get(req.params.coll + '/' + req.params.id);
+    let d = await store.get(req.params.coll + '/' + req.params.id);
+    /* demande regroupée avec une autre (même client, même date) : les anciens liens ouvrent l'opportunité gardée */
+    if (!d && req.params.coll === 'demandes') { const p = await OPJ.principalDe(req.params.id); if (p) { d = p; req.params.id = p.id; } }
     if (!d || !(await voitDoc(req, req.params.coll, req.params.id))) return res.status(404).json({ error: 'Introuvable.' });
     res.set('Cache-Control', 'no-store').json((await avecCanal(req.params.coll, [{ id: req.params.id, ...d }]))[0]);
   }));
@@ -3849,6 +3887,13 @@ ${texteAppel}`;
     const before = await store.get(coll + '/' + id);
     if (before && !(await voitDoc(req, coll, id))) return res.status(404).json({ error: 'Introuvable : ce dossier est suivi par un autre commercial.' });
     let data = { ...(req.body || {}) };
+    if (coll === 'demandes') {
+      const p = before ? null : await OPJ.principalDe(id);
+      if (p) return res.status(409).json({ error: `Cette demande a été regroupée dans l’opportunité ${p.ref || ''} (même client, même date) : rechargez la page.` });
+      delete data.memeDate; if (before?.jointes) data.jointes = before.jointes; else delete data.jointes;
+    }
+    /* devis regroupé ou séparé pendant qu'un onglet était ouvert : son opportunité ne bouge pas */
+    if (coll === 'devis' && before && (before.demandeOrigine || data.demandeOrigine)) { data.demandeId = before.demandeId; if (before.demandeOrigine) data.demandeOrigine = before.demandeOrigine; else delete data.demandeOrigine; }
     delete data._maj; delete data.canalAuto; if (coll === 'devis') { delete data.cli; delete data.relancesPlan; }
     if ('canal' in data) data.canal = SRC.propre(data.canal);
     if (coll === 'produits' && before && !req.ctx.droits.prix && empreintePrix(data) !== empreintePrix(before)) return refus(res, 'prix');
@@ -10112,6 +10157,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
+    setInterval(() => OPJ.tour().catch(e => log.error?.('[même client, même date]', e)), 6e4).unref(); /* une nouvelle demande rejoint l'opportunité ouverte (Jean-Luc, 2026-12-24) */
     setInterval(() => tourRelancesDevis().catch(e => log.error?.('[relance auto devis]', e)), 15 * 6e4).unref(); /* relances de devis automatiques (Jean-Luc, 2026-12-18) */
     setTimeout(() => RECUES.tour().catch(() => {}), 90e3).unref(); setInterval(() => RECUES.tour().catch(() => {}), 10 * 6e4).unref(); /* factures fournisseurs reçues par e-mail (Jean-Luc, 2026-12-23) */
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();

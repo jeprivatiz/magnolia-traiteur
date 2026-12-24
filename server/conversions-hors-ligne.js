@@ -22,14 +22,14 @@ const dateSignature = v => v?.signature?.at || v?.accordManuel?.at || v?.accepte
 /* devis signés dont la demande vient d'un clic Google Ads
    → { lignes: [{ gclid, nom, quand, valeur, numero, client, campagne, entree }], sansGclid, tropVieux } */
 function conversionsHorsLigne({ devis = [], demandes = [], totaux, nom = NOM_DEFAUT, depuis = '', maintenant = Date.now() }) {
-  const dem = new Map(demandes.filter(Boolean).map(d => [d.id, d]));
+  const dem = new Map(require('./opps-jointes').recues(demandes.filter(Boolean)).map(d => [d.id, d]));
   const lignes = [], vus = new Set();
   let sansGclid = 0, tropVieux = 0;
   for (const v of devis) {
     if (!v || v.statut !== 'accepte') continue;
     const quand = dateSignature(v);
     if (!quand || (depuis && quand.slice(0, 10) < depuis)) continue;
-    const d = v.demandeId ? dem.get(v.demandeId) : null, vis = d?.visite || {};
+    const d = (v.demandeOrigine && dem.get(v.demandeOrigine)) || (v.demandeId ? dem.get(v.demandeId) : null), vis = d?.visite || {};
     if (!vis.gclid) { if (vis.gbraid || vis.wbraid) sansGclid++; continue; }
     const clic = d.createdAt ? new Date(d.createdAt).getTime() : NaN;
     if (Number.isFinite(clic) && (new Date(quand).getTime() - clic > JOURS_MAX * 864e5 || maintenant - clic > JOURS_MAX * 864e5)) { tropVieux++; continue; }
