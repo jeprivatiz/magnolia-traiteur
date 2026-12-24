@@ -331,7 +331,7 @@ h2 { font-size: 27pt; }
 /* page photo en fond perdu */
 .photo-pleine > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pp-voile { position: absolute; left: 0; right: 0; bottom: 0; height: 60mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .75)); }
-.photo-pleine > img[src*="churros"] ~ .pp-voile { height: 85mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .72) 55%, rgba(18, 38, 30, .92)); } /* photo claire */
+.photo-pleine > img:is([src*="churros"], [src*="paella-genereuse"]) ~ .pp-voile { height: 85mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .72) 55%, rgba(18, 38, 30, .92)); } /* photo claire */
 .pp-legende { position: absolute; left: 15mm; bottom: 22mm; margin: 0; font-family: var(--serif); font-size: 20pt; color: #fff; }
 .photo-pleine .pg-f { border-color: rgba(246, 241, 232, .4); color: rgba(246, 241, 232, .85); }
 /* pages qui remplissent toute la hauteur sous le bandeau (jamais de grand blanc, Jean-Luc 2026-12-10) */
