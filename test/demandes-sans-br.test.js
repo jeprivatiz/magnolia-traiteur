@@ -20,12 +20,15 @@ test('les <br /> et la mise en page disparaissent, le texte du client reste', ()
 test('reprise : demandes et e-mails déjà reçus, fin du message retrouvée, dates inchangées', async () => {
   const D = { 'tickets/t1': { updatedAt: 'x', messages: [{ sens: 'entrant', texte: ABC, html: '<br />' }, { sens: 'note', texte: 'ok' }] },
     'demandes/d1': { ticketId: 't1', updatedAt: 'y', message: 'Note IA.\n\nDemande reçue par e-mail (ABC salles) : ' + ABC.slice(0, 3000).trim() },
-    'demandes/d2': { message: 'Bonjour' } };
+    'demandes/d2': { message: 'Bonjour', jointes: [{ id: 'd3', message: 'Note.\n\nDemande reçue par e-mail (ABC salles) : <br />\r\n<br />' }, { id: 'd4', message: 'ok' }] },
+    'demandesJointes/d3': { ticketId: 't1', message: 'Note.\n\nDemande reçue par e-mail (ABC salles) : <br />\n<br />\nNouvelle' } };
   const store = { get: async k => D[k], set: async (k, v) => { D[k] = v; }, list: async c => Object.keys(D).filter(k => k.startsWith(c + '/')).map(k => ({ id: k.split('/')[1], data: D[k] })) };
-  assert.deepEqual(await SB.reprendre({ store }), { tickets: 1, demandes: 1 });
+  assert.deepEqual(await SB.reprendre({ store }), { tickets: 1, demandes: 2, jointes: 1 });
   const [avant, apres] = D['demandes/d1'].message.split('(ABC salles) : ');
   assert.equal(avant, 'Note IA.\n\nDemande reçue par e-mail '); assert.match(apres, PROPRE);
   assert.match(D['tickets/t1'].messages[0].texte, PROPRE); assert.equal(D['tickets/t1'].messages[0].html, '<br />');
   assert.equal(D['tickets/t1'].updatedAt, 'x'); assert.equal(D['demandes/d1'].updatedAt, 'y'); assert.equal(D['demandes/d2'].message, 'Bonjour');
-  assert.deepEqual(await SB.reprendre({ store }), { tickets: 0, demandes: 0 });
+  assert.match(D['demandesJointes/d3'].message.split('(ABC salles) : ')[1], PROPRE);
+  assert.equal(D['demandes/d2'].jointes[0].message, D['demandesJointes/d3'].message); assert.equal(D['demandes/d2'].jointes[1].message, 'ok');
+  assert.deepEqual(await SB.reprendre({ store }), { tickets: 0, demandes: 0, jointes: 0 });
 });
