@@ -29,8 +29,9 @@ test('examiner : quand la relance part, et quand elle ne part pas', () => {
   const e25 = iso(NOW - 25 * H), e20 = iso(NOW - 20 * H);
   assert.equal(RDA.examiner(base({ createdAt: e25, updatedAt: e25, envoyeLe: e25, envois: [{ at: e25 }] }), { dem: dem(), client: cl, now: NOW }).modele, 'relance-j3');
   assert.match(RDA.examiner(base({ createdAt: e20, updatedAt: e20, envoyeLe: e20, envois: [{ at: e20 }] }), { dem: dem(), client: cl, now: NOW }).raison, /24 h/);
-  /* une vraie action de l'équipe après l'envoi arrête les relances (pas un simple report) */
-  const apres = iso(NOW - 2 * J);
+  {
+  /* un commercial suit l'opportunité : une vraie action de l'équipe après l'envoi arrête les relances (pas un simple report) */
+  const apres = iso(NOW - 2 * J), dem = (o = {}) => ({ id: 'm1', statut: 'devis_envoye', commercial: 'Romain GOUJON', ...o });
   assert.match(RDA.examiner(base({ modifieLe: apres }), { dem: dem(), client: cl, now: NOW }).raison, /devis modifié/);
   assert.match(RDA.examiner(base({ relances: [{ at: apres, modele: 'Relance 1', par: 'Liam BERNARD' }] }), { dem: dem(), client: cl, now: NOW }).raison, /à la main/);
   assert.match(RDA.examiner(base(), { dem: dem(), client: { ...cl, journal: [{ at: apres, type: 'note', texte: 'Rappelée', par: 'Romain GOUJON' }] }, now: NOW }).raison, /fiche client/);
@@ -54,6 +55,7 @@ test('examiner : quand la relance part, et quand elle ne part pas', () => {
   assert.match(RDA.examiner(base({ createdAt: vieux, updatedAt: vieux, envoyeLe: vieux, envois: [{ at: vieux }] }), { dem: dem(), client: cl, now: NOW }).raison, /30 jours/);
   const bySlug = new Map([['plateau-x', { slug: 'plateau-x', rubrique: 'plateaux-repas' }]]);
   assert.match(RDA.examiner(base({ lignes: [{ slug: 'plateau-x', qte: 5 }] }), { dem: dem(), client: cl, bySlug, now: NOW }).raison, /plateaux/);
+  }
 });
 
 test('créneau : 9 h – 19 h à Paris, pas le dimanche ni un jour férié', () => {
@@ -84,7 +86,7 @@ test('frise : dates réelles des relances à venir, ou raison de l’arrêt', ()
   const r1 = base({ relances: [{ at: iso(NOW - H), modele: 'Relance 1', auto: true }], evenement: { date: '2027-03-20' } });
   assert.deepEqual(RDA.planRelances(r1, { ...C, dem: dem({ statut: 'relance' }), now: NOW }).map(x => x.n), [2, 3]);
   /* arrêts : action de l'équipe, interrupteur coupé, événement trop proche pour la dernière seulement */
-  assert.deepEqual(RDA.planRelances(base({ modifieLe: iso(NOW - J) }), { ...C, now: NOW }).map(x => x.non), Array(3).fill('devis modifié'));
+  assert.deepEqual(RDA.planRelances(base({ modifieLe: iso(NOW - J) }), { ...C, dem: dem({ commercial: 'Romain GOUJON' }), now: NOW }).map(x => x.non), Array(3).fill('devis modifié'));
   assert.match(RDA.planRelances(base(), { ...C, now: NOW, actif: false })[0].non, /arrêtées/);
   const proche = RDA.planRelances({ ...base(), evenement: { date: '2026-12-23' } }, { ...C, now: NOW });
   assert.ok(proche[0].prevue && proche[1].prevue);
@@ -202,7 +204,7 @@ test('tour : Relance 3 avec dernière offre, « Refusé » seulement à la fin d
   assert.match(dm.motifRefus, /3 relances/);
   /* relance faite à la main (Jean-Luc, 2026-12-23) : plus aucune relance automatique, l'opportunité reste ouverte */
   await store.set('devis/d1', { ...d, relances: [rel[0], { ...rel[1], auto: false, par: 'Liam BERNARD' }] });
-  await store.set('demandes/m1', { id: 'm1', statut: 'relance', historique: [] });
+  await store.set('demandes/m1', { id: 'm1', statut: 'relance', commercial: 'Liam BERNARD', historique: [] });
   const r2 = await app.locals.tourRelancesDevis(now, { forcer: true });
   assert.equal(r2.envoyees, 0);
   assert.equal((await store.get('demandes/m1')).statut, 'relance');
@@ -252,4 +254,128 @@ test('Relance 3 avec magnum : « Avant de classer votre dossier… » puis « no
   assert.ok(a > 0 && b > a, t);
   assert.match(mails.at(-1).subject, /magnum de champagne offert si vous signez sous 72 h/);
   assert.equal((await store.get('demandes/m1')).statut, 'relance', '« Refusé » seulement à la fin de l’offre');
+});
+
+/* ---------- un client = une seule relance par étape (Jean-Luc, 2026-12-24) ---------- */
+async function appli(nom) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-rdg-' + nom));
+  const mails = [];
+  const brevo = { live: false, async sendEmail(o) { mails.push(o); return { test: true }; }, async sendSms(o) { mails.push({ sms: o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const store = app.locals.store, now = Date.now();
+  const mettre = async (n, { il = 3, client = 'c1', demande = 'm' + n, ...o } = {}) => {
+    const t = iso(now - il * J);
+    if (!(await store.get('demandes/' + demande))) await store.set('demandes/' + demande, { id: demande, statut: 'devis_envoye', historique: [] });
+    await store.set('devis/d' + n, { ...base(), id: 'd' + n, numero: 'D-' + n, token: 'tok' + n, clientId: client, demandeId: demande, createdAt: t, updatedAt: t, envoyeLe: t, envois: [{ at: t }], evenement: { date: jour(now + 30 * J), type: 'Mariage' }, lignes: [{ designation: 'Colombo', puCents: 2000, coutCents: 900, qte: 50, tva: 10 }], ...o });
+  };
+  await store.set('clients/c1', { id: 'c1', ...cl });
+  return { store, mails, now, mettre, tour: t => app.locals.tourRelancesDevis(t, { forcer: true }) };
+}
+
+test('un client = un seul e-mail, avec tous ses devis en attente, même sur plusieurs demandes et deux fiches', async () => {
+  const { store, mails, now, mettre, tour } = await appli('a');
+  await store.set('clients/c2', { id: 'c2', nom: 'Marie DUPONT', email: 'Client@Exemple.fr' });
+  await store.set('clients/c3', { id: 'c3', nom: 'Paul MARTIN', email: 'paul@exemple.fr' });
+  await mettre(1); await mettre(2, { demande: 'm1' }); await mettre(3, { client: 'c2' });
+  await mettre(4, { statut: 'accepte' }); await mettre(5, { statut: 'refuse' });
+  await store.set('demandes/m6', { id: 'm6', statut: 'devis_envoye', archive: true }); await mettre(6);
+  await mettre(7, { client: 'c3' });
+  assert.equal((await tour(now)).envoyees, 2, 'un e-mail par client');
+  const m = mails.find(x => /client@exemple\.fr/i.test(x.to));
+  assert.equal(m.subject, 'Vos devis Magnolia D-1, D-2 et D-3');
+  assert.match(m.text, /consulter vos devis D-1, D-2 et D-3 pour votre mariage du/);
+  for (const n of [1, 2, 3]) { assert.match(m.html, new RegExp('Consulter le devis D-' + n + '<')); assert.match(m.text, new RegExp(`• Devis D-${n}.* TTC : \\S+/devis/tok${n}`)); }
+  assert.doesNotMatch(m.text, /D-[4567]|tok[4567]|\{/);
+  const seul = mails.find(x => x.to === 'paul@exemple.fr');
+  assert.match(seul.text, /votre devis D-7 pour votre mariage/, 'un seul devis : texte inchangé');
+  assert.match(seul.html, />Consulter mon devis</);
+  for (const n of [1, 2, 3, 7]) assert.equal((await store.get('devis/d' + n)).relances.length, 1);
+  for (const n of [4, 5, 6]) assert.equal((await store.get('devis/d' + n)).relances, undefined);
+  assert.equal((await tour(now + 36e5)).envoyees, 0);
+  assert.equal((await tour(now + 49 * H)).envoyees, 2, 'Relance 2 : encore un seul e-mail par client');
+});
+
+test('un second devis ne redéclenche pas une relance déjà reçue ; il rejoint l’étape suivante', async () => {
+  const { store, mails, now, mettre, tour } = await appli('b');
+  await mettre(1, { il: 1.1 });
+  assert.equal((await tour(now)).envoyees, 1);
+  await mettre(2, { il: -0.1 }); /* second devis, 2 h 24 après la Relance 1 */
+  assert.equal((await tour(now + 30 * H)).envoyees, 0, 'pas de deuxième Relance 1 le lendemain');
+  const r = await tour(now + 49 * H);
+  assert.deepEqual(r.liste.map(x => x.devis), [['D-1', 'D-2']]);
+  assert.match(r.liste[0].modele, /Relance 2/);
+  assert.match(mails.at(-1).text, /il suffit d’accepter vos devis en ligne :\n• Devis D-1/);
+  const d2 = await store.get('devis/d2');
+  assert.equal(d2.relances[0].etape, 1);
+  /* frise du second devis : seule la dernière reste à venir */
+  const dv = await Promise.all([1, 2].map(n => store.get('devis/d' + n)));
+  const client = await store.get('clients/c1'), dems = await Promise.all(dv.map(d => store.get('demandes/' + d.demandeId)));
+  const t = now + 50 * H, G = RDA.groupes(dv.map((d, i) => ({ d, dem: dems[i], client })), { now: t });
+  const p = RDA.planRelances(d2, { dem: dems[1], client, now: t, groupe: G.get('d2') });
+  assert.ok(p[0].prevue); assert.match(p[1].non, /autre devis/);
+});
+
+test('client déjà arrivé à la Relance 3 : plus rien, même avec un autre devis en attente', async () => {
+  const { now, mettre, tour, mails } = await appli('c');
+  await mettre(1, { il: 8, relances: [{ at: iso(now - 2 * H), modele: 'Relance 3 · dernière (72 h après la relance 2) + dernière offre : magnum offert', auto: true, par: 'IA' }] });
+  await mettre(2, { il: 2 });
+  for (const h of [0, 24, 48, 72, 200]) await tour(now + h * H);
+  assert.equal(mails.length, 0);
+});
+
+test('Relance 3 à plusieurs devis : un seul e-mail, un seul magnum par client', async () => {
+  const { store, mails, now, mettre, tour } = await appli('d');
+  await store.set('_relancesDevis/reglages', { actif: true, offre: { actif: true, type: 'magnum', dureeH: 72 } });
+  const relances = [{ at: iso(now - 6 * J), modele: 'Relance 1', auto: true, par: 'IA' }, { at: iso(now - 3.5 * J), modele: 'Relance 2', auto: true, par: 'IA' }];
+  await mettre(1, { il: 8, relances }); await mettre(2, { il: 8, relances, evenement: { date: jour(now + 60 * J), type: 'Cocktail' } });
+  assert.equal((await tour(now)).envoyees, 1);
+  const t = mails[0].text;
+  assert.match(mails[0].subject, /^Vos événements : un magnum/);
+  assert.match(t, /l’un de vos devis d’ici le/); assert.match(t, /un magnum par client/);
+  assert.match(t, /vos devis restent consultables ici :\n• Devis D-1 .*mariage du/);
+  assert.ok(t.indexOf('Avant de classer') < t.indexOf('nous classerons votre dossier'));
+  const magnum = async n => (await store.get('devis/d' + n)).lignes.filter(l => l.derniereOffre).length;
+  assert.deepEqual([await magnum(1), await magnum(2)], [1, 1]);
+  await store.set('devis/d1', { ...(await store.get('devis/d1')), statut: 'accepte' });
+  await tour(now + H);
+  assert.deepEqual([await magnum(1), await magnum(2)], [1, 0], 'retiré de l’autre dès la signature');
+  assert.equal(mails.length, 1);
+});
+
+/* ---------- sans nom de commercial sur l'opportunité, la relance part quand même (Jean-Luc, 2026-12-24) ---------- */
+test('sans commercial : fiche ou opportunité modifiée, note, étape… n’arrêtent rien ; le client qui répond, si', () => {
+  const apres = iso(NOW - 2 * J), ex = (d, m, c = {}, x = {}) => RDA.examiner(base(d), { dem: dem(m), client: { ...cl, ...c }, now: NOW, ...x });
+  const note = { journal: [{ at: apres, type: 'note', texte: 'Vue', par: 'Romain GOUJON' }] };
+  for (const [m, c] of [[{ modifieLe: apres }, {}], [{}, { modifieLe: apres }], [{}, note], [{ historique: [{ at: apres, statut: 'relance', par: 'Taylor' }] }, {}]]) {
+    assert.equal(ex({}, m, c).modele, 'relance-j3');
+    assert.equal(ex({}, { ...m, commercial: 'IA' }, c).modele, 'relance-j3', 'l’IA n’est pas un commercial');
+    assert.ok(ex({}, { ...m, commercial: 'Taylor MOKEKOLA' }, c).raison, 'avec un nom : arrêt');
+  }
+  assert.equal(ex({}, { commercial: 'Taylor MOKEKOLA' }).modele, 'relance-j3', 'un nom sans action : la relance part');
+  assert.match(ex({ modifieLe: apres }).raison, /pas encore renvoyé/);
+  const e = [{ at: iso(NOW - 5 * J) }, { at: apres, par: 'Romain GOUJON' }];
+  assert.equal(ex({ envois: e, modifieLe: iso(NOW - 2 * J - H) }).modele, 'relance-j3', 'modifié puis renvoyé');
+  assert.match(ex({ commentaires: [{ at: apres }] }).raison, /commentaire/);
+  assert.match(ex({ rappels: [{ at: apres }] }).raison, /rappelé/);
+  assert.match(ex({}, {}, {}, { clientEcrit: NOW - 2 * J }).raison, /répondu par e-mail/);
+  assert.equal(ex({}, {}, {}, { clientEcrit: NOW - 4 * J }).modele, 'relance-j3', 'e-mail d’avant le devis');
+  /* une relance faite à la main compte comme une étape : la suivante est la 2, 48 h après */
+  assert.match(ex({ relances: [{ at: iso(NOW - 40 * H), modele: 'Relance 1', par: 'Liam BERNARD' }] }).raison, /48 h/);
+  assert.equal(ex({ relances: [{ at: iso(NOW - 50 * H), modele: 'Relance 1', par: 'Liam BERNARD' }] }).modele, 'relance-j7');
+});
+
+test('mise en route : les devis déjà arrêtés sont retenus une fois, les suivants partent ; e-mail du client = arrêt', async () => {
+  const { store, mails, now, mettre, tour } = await appli('e');
+  await store.set('clients/c2', { id: 'c2', nom: 'Paul MARTIN', email: 'paul@exemple.fr' });
+  await store.set('demandes/m1', { id: 'm1', statut: 'devis_envoye', historique: [], modifieLe: iso(now - J) });
+  await mettre(1);
+  assert.equal((await tour(now)).envoyees, 0);
+  assert.deepEqual((await store.get('_relancesDevis/retenus')).liste.map(x => x.numero), ['D-1']);
+  await store.set('demandes/m2', { id: 'm2', statut: 'devis_envoye', historique: [], modifieLe: iso(now - J) });
+  await mettre(2, { client: 'c2' });
+  assert.deepEqual((await tour(now)).liste.map(x => x.numero), ['D-2']);
+  await store.set('tickets/t1', { id: 't1', messages: [{ sens: 'entrant', at: iso(now + H), de: { email: 'Paul@exemple.fr' }, texte: 'Merci, je réfléchis' }] });
+  assert.equal((await tour(now + 60 * H)).envoyees, 0);
+  assert.equal(mails.length, 1);
 });

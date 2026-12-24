@@ -7,6 +7,11 @@
  *   Relance 3 · dernière (relance-derniere) → 72 h après la Relance 2 (« nous classons votre dossier »). Délais comptés depuis la dernière action sur le devis.
  * RÈGLE (Jean-Luc, 2026-12-23) : dès que l'équipe a fait quelque chose sur le dossier après l'envoi du devis, les relances
  * automatiques s'arrêtent pour ce devis (voir actionApresEnvoi) : c'est le commercial qui suit le client.
+ * SANS COMMERCIAL (Jean-Luc, 2026-12-24) : tant qu'aucun nom de commercial n'est sur l'opportunité, une fiche ouverte, modifiée,
+ * une note… n'arrêtent rien : la relance part. Il faut un nom pour que l'action de l'équipe compte (voir nomCommercial).
+ * Le client qui répond (commentaire, « Rappelez-moi », e-mail reçu dans la boîte) arrête toujours les relances.
+ * UN CLIENT = UNE SEULE RELANCE PAR ÉTAPE (Jean-Luc, 2026-12-24) : tous ses devis en attente sont dans le même e-mail, et un
+ * second devis ne redéclenche pas une étape déjà reçue (voir groupes). Client = même adresse e-mail, même sur deux fiches.
  *
  * Jamais de relance automatique quand :
  *  - l'interrupteur est coupé (Outils › Modèles, `_relancesDevis/reglages`) ;
@@ -77,14 +82,29 @@ function memeContenu(a, b) {
   return JSON.stringify(A) === JSON.stringify(B);
 }
 const estIa = par => /^ia\b/i.test(String(par || '').trim());
-function actionApresEnvoi(d, dem, client) {
+/* nom du commercial qui suit l'opportunité ('' si personne ; l'IA, le site et le client ne sont pas des commerciaux) */
+function nomCommercial(d, dem) {
+  const x = dem ? dem.commercial : d?.commercial, n = String((x && typeof x === 'object' ? x.nom : x) || '').trim();
+  return /^((ia|site|client)\b|non attribu)/i.test(n) ? '' : n;
+}
+const dernierEnvoi = d => (d.envois || []).filter(x => x && !x.essai).map(x => Date.parse(x.at)).filter(x => !isNaN(x)).sort((a, b) => b - a)[0];
+/* `clientEcrit` : date (ms) du dernier e-mail reçu de ce client dans la boîte partagée */
+function actionApresEnvoi(d, dem, client, { clientEcrit = 0 } = {}) {
   const e = (d.envois || []).filter(x => x && x.at && !x.essai).map(x => Date.parse(x.at)).filter(x => !isNaN(x)).sort((a, b) => a - b)[0];
   if (!e) return '';
   const apres = at => { const t = Date.parse(at || ''); return !isNaN(t) && t > e + 2 * 6e4; };
+  /* 1. le client s'est manifesté : toujours un arrêt */
+  if ((d.commentaires || []).some(c => apres(c?.at))) return 'commentaire du client';
+  if ((d.rappels || []).some(r => apres(r?.at))) return 'le client a demandé à être rappelé';
+  if (clientEcrit > e + 2 * 6e4) return 'le client a répondu par e-mail';
+  if ((client?.journal || []).some(j => /^client\b/i.test(j?.par || '') && apres(j.at))) return 'le client a modifié ses coordonnées';
+  /* 2. personne sur l'opportunité : l'action de l'équipe n'arrête rien. Seule exception : un devis modifié et pas renvoyé,
+        car le lien de la relance montrerait au client une version qu'on ne lui a jamais envoyée */
+  if (!nomCommercial(d, dem)) return Date.parse(d.modifieLe || '') > dernierEnvoi(d) + 2 * 6e4 ? 'devis modifié, pas encore renvoyé au client' : '';
+  /* 3. un commercial suit l'opportunité : c'est lui qui s'occupe du client */
   if ((d.relances || []).some(r => r && !r.auto && apres(r.at))) return 'relance faite à la main';
   if ((d.envois || []).some(x => x && !x.essai && !x.ia && !estIa(x.par) && apres(x.at))) return 'devis renvoyé';
   if (apres(d.modifieLe)) return 'devis modifié';
-  if ((d.commentaires || []).some(c => apres(c?.at))) return 'commentaire du client';
   if (dem) {
     if ((dem.relancesNotees || []).some(r => r && apres(r.at))) return 'relance notée sur l’opportunité';
     if ((dem.historique || []).some(h => h && !estIa(h.par) && apres(h.at))) return 'étape de l’opportunité changée';
@@ -98,7 +118,7 @@ function actionApresEnvoi(d, dem, client) {
 }
 
 /* ce qui empêche toute relance, sans tenir compte des délais : { raison, court } (court = texte de la frise) ou null */
-function blocage(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
+function blocage(d, { dem, client, bySlug = new Map(), now = Date.now(), clientEcrit, retenu } = {}) {
   if (!d || d.statut !== 'envoye') return { raison: 'devis pas à l’état « envoyé »', court: 'devis pas en attente' };
   if (d.complementaire) return { raison: 'péniche en complément : la relance part sur le devis demandé', court: 'péniche en complément' };
   if (!vraiEnvoi(d)) return { raison: 'jamais envoyé au vrai client', court: 'devis pas envoyé au client par le site' };
@@ -108,22 +128,76 @@ function blocage(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) 
   if (!client?.email) return { raison: 'pas d’e-mail', court: 'pas d’e-mail' };
   if (client.nePasContacter || client.desinscrit?.email) return { raison: 'client désinscrit', court: 'client désinscrit' };
   if (nbRelances(d, dem) >= NB) return { raison: 'relances terminées', court: 'relances terminées' };
-  const act = actionApresEnvoi(d, dem, client);
+  const act = actionApresEnvoi(d, dem, client, { clientEcrit });
   if (act) return { raison: 'action de l’équipe après l’envoi (' + act + ') : relances automatiques arrêtées', court: act };
+  if (retenu) return { raison: 'retenu : accord de Jean-Luc attendu', court: 'en attente de votre accord' };
   return null;
 }
 function tropProche(d, now) {
   const date = String(d.evenement?.date || '');
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= SR.jourParis(now + 2 * 864e5);
 }
-/* délai compté depuis le premier envoi du devis, puis depuis la relance automatique précédente */
-const depart = d => [...(d.envois || []).filter(x => x && !x.essai).map(x => x.at), ...(d.relances || []).filter(r => r && r.auto).map(r => r.at), d.envoyeLe]
+/* délai compté depuis l'envoi du devis, puis depuis la relance précédente (automatique ou à la main) */
+const depart = d => [...(d.envois || []).filter(x => x && !x.essai).map(x => x.at), ...(d.relances || []).filter(Boolean).map(r => r.at), d.envoyeLe]
   .filter(Boolean).map(x => Date.parse(x)).filter(x => !isNaN(x)).sort((a, b) => b - a)[0];
 
+/* ---------- un client = une seule relance par étape ---------- */
+const cleClient = (d, client) => String(client?.email || '').trim().toLowerCase() || 'fiche:' + (d?.clientId || d?.id || '');
+/* étape d'une relance déjà faite (0, 1, 2), ou null si on ne sait pas la dire (SMS, modèle à soi) : `etape` depuis le 2026-12-24,
+   avant : « Relance 2 (48 h après…) » ou « Dernière relance » dans le nom du modèle */
+function etapeDe(r, i = 0) {
+  if (Number.isInteger(r?.etape)) return r.etape;
+  const m = /relance\s*([123])\b/i.exec(String(r?.modele || ''));
+  if (m) return +m[1] - 1;
+  if (/derni[èe]re relance/i.test(String(r?.modele || ''))) return NB - 1;
+  return r?.auto ? Math.min(i, NB - 1) : null;
+}
+/* où en est chaque CLIENT, tous devis et toutes demandes confondus. `liste` = [{ d, dem, client }] (tous les devis, pas seulement
+   ceux en attente : une relance reçue pour un devis depuis signé compte aussi). Rend Map id du devis → { n: prochaine étape,
+   du: moment où elle est due, ids: devis à mettre dedans }. Seules les relances des 30 derniers jours comptent. */
+function groupes(liste, { bySlug = new Map(), now = Date.now() } = {}) {
+  const parCle = new Map(), out = new Map();
+  for (const x of liste) { const k = cleClient(x.d, x.client); if (!parCle.has(k)) parCle.set(k, []); parCle.get(k).push(x); }
+  for (const L of parCle.values()) {
+    let n = 0, derniere = 0;
+    for (const { d, dem } of L) (d.relances || []).forEach((r, i) => {
+      const t = Date.parse(r?.at || '');
+      if (isNaN(t) || now - t > J30 || (dem?.reactiveeLe && String(r.at) <= dem.reactiveeLe)) return;
+      derniere = Math.max(derniere, t);
+      const e = etapeDe(r, i); if (e !== null) n = Math.max(n, e + 1);
+    });
+    for (const { dem } of L) for (const r of dem?.relancesNotees || []) { const t = Date.parse(r?.at || ''); if (t && now - t <= J30) derniere = Math.max(derniere, t); }
+    const ok = L.filter(x => !blocage(x.d, { ...x, bySlug, now }) && depart(x.d) && now - depart(x.d) <= J30);
+    for (const { d, dem } of ok) n = Math.max(n, nbRelances(d, dem));
+    /* délai depuis la dernière relance reçue par le client, et jamais moins de 24 h après l'envoi du plus récent de ses devis */
+    let du = derniere ? derniere + (DELAIS_H[n] ?? 48) * 36e5 : 0;
+    for (const { d } of ok) du = Math.max(du, (dernierEnvoi(d) || depart(d)) + DELAIS_H[0] * 36e5, derniere ? 0 : depart(d) + (DELAIS_H[n] ?? 48) * 36e5);
+    const g = { n, du, ids: ok.map(x => x.d.id) };
+    for (const { d } of L) out.set(d.id, g);
+  }
+  return out;
+}
+
+/* texte d'un modèle, mis au pluriel quand la relance porte sur plusieurs devis (« votre devis D-1 » → « vos devis D-1 et D-2 ») ;
+   `dates` : les devis n'ont pas tous la même date d'événement. Appliqué au modèle, AVANT de remplir {numero}, {date}, {lien}. */
+function auPluriel(t, { dates = false } = {}) {
+  let x = String(t || '');
+  if (dates) x = x.replace(/\b(v)otre \{evenement\} du \{date\}/gi, (_, v) => v + 'os événements').replace(/\b(v)otre date du \{date\}/gi, (_, v) => v + 'os dates');
+  return x.replace(/\b(v)otre devis\b/gi, (_, v) => v + 'os devis').replace(/\b(l)e devis\b/gi, (_, l) => (l === 'L' ? 'V' : 'v') + 'os devis')
+    .replace(/(vos devis )reste consultable\b/gi, '$1restent consultables').replace(/pour l[’']ajuster/gi, 'pour les ajuster')
+    .replace(/[ \t]*:?[ \t]*\{lien\}/g, ' :\n{lien}');
+}
+
 /* raison de ne pas relancer (texte) ou null si la relance peut partir ; `etape` = index du modèle à envoyer */
-function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {}) {
-  const b = blocage(d, { dem, client, bySlug, now });
+function examiner(d, { dem, client, bySlug = new Map(), now = Date.now(), groupe, clientEcrit, retenu } = {}) {
+  const b = blocage(d, { dem, client, bySlug, now, clientEcrit, retenu });
   if (b) return { raison: b.raison };
+  if (groupe) {
+    if (groupe.n >= NB) return { raison: 'client déjà relancé jusqu’à la dernière étape' };
+    if (now < groupe.du) return { raison: 'client relancé, ou devis envoyé, trop récemment' };
+    if (now - depart(d) > J30) return { raison: 'plus de 30 jours sans nouvelle' };
+    return { etape: groupe.n, modele: ETAPES[groupe.n] };
+  }
   const n = nbRelances(d, dem), t = depart(d);
   const delai = (DELAIS_H[n] ?? 48) * 36e5;
   if (!t || now - t < delai) return { raison: `action de moins de ${DELAIS_H[n] ?? 48} h` };
@@ -134,13 +208,17 @@ function examiner(d, { dem, client, bySlug = new Map(), now = Date.now() } = {})
 /* relances encore à venir, pour la frise des opportunités (Jean-Luc, 2026-12-23) : pour chaque numéro restant, la vraie date
    d'envoi prévue (`prevue`, 9 h – 19 h, ni dimanche ni jour férié) ou la raison pour laquelle elle ne partira pas (`non`).
    Mêmes règles que l'envoi (blocage, délais) : la frise ne peut pas annoncer autre chose que ce qui part. */
-function planRelances(d, { dem, client, bySlug = new Map(), now = Date.now(), feries = () => [], actif = true } = {}) {
+function planRelances(d, { dem, client, bySlug = new Map(), now = Date.now(), feries = () => [], actif = true, groupe, clientEcrit, retenu } = {}) {
   const out = [];
-  let non = actif ? blocage(d, { dem, client, bySlug, now })?.court || '' : 'relances automatiques arrêtées', t = depart(d);
+  let non = actif ? blocage(d, { dem, client, bySlug, now, clientEcrit, retenu })?.court || '' : 'relances automatiques arrêtées', t = depart(d);
   if (!non && !t) non = 'date d’envoi inconnue';
-  for (let n = nbRelances(d, dem); n < NB; n++) {
+  /* `n` = rang de la relance sur ce devis ; `e` = étape du client (plus avancée si un autre devis a déjà été relancé) */
+  const fait = nbRelances(d, dem), avance = Math.max(0, (groupe?.n || 0) - fait);
+  for (let n = fait; n < NB; n++) {
+    const e = n + avance;
+    if (!non && e >= NB) non = 'client déjà relancé pour un autre devis';
     if (!non) {
-      const du = prochainCreneau(Math.max(now, t + DELAIS_H[n] * 36e5), feries);
+      const du = prochainCreneau(Math.max(now, groupe && n === fait ? groupe.du : t + DELAIS_H[e] * 36e5), feries);
       if (du - t > J30) non = 'plus de 30 jours sans nouvelle';
       else if (tropProche(d, du)) non = 'événement trop proche';
       else { out.push({ n: n + 1, prevue: new Date(du).toISOString() }); t = du; continue; }
@@ -203,4 +281,4 @@ function lignesOffre(o, jusquaTexte) {
 }
 const sansOffre = d => ({ ...d, lignes: (d.lignes || []).filter(l => l?.promo?.id !== ID_OFFRE) });
 
-module.exports = { memeContenu, actionApresEnvoi, examiner, planRelances, prochainCreneau, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, DELAIS_H, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };
+module.exports = { nomCommercial, blocage, depart, cleClient, etapeDe, groupes, auPluriel, memeContenu, actionApresEnvoi, examiner, planRelances, prochainCreneau, creneauOk, nbRelances, vraiEnvoi, ETAPES, NB, PAR_TOUR, H48, DELAIS_H, calculOffre, lignesOffre, sansOffre, confOffre, ligneAlim, ID_OFFRE, NOM_MAGNUM };
