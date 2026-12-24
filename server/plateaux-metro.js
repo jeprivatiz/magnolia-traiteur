@@ -26,7 +26,7 @@ const titreNet = t => String(t || '').replace(/\*\*/g, '').trim();
 function estFormule(p) {
   if (!p || p.fusionneDans) return false;
   const r = [p.rubrique, ...(p.autresRubriques || [])];
-  if (r.some(x => RUBRIQUES.includes(x))) return !/sur mesure/i.test(p.titre || '');
+  if (r.some(x => RUBRIQUES.includes(x))) return p.unite !== 'pièce' /* produit à la pièce (mini cassolettes) : pas une formule */ && !/sur mesure/i.test(p.titre || '');
   return r.includes(RUB_VEG) && /cocktail|buffet/i.test(p.titre || '');
 }
 
