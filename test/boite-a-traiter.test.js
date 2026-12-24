@@ -1,0 +1,106 @@
+'use strict';
+/* Boîte mail : seuls les e-mails à traiter restent visibles, le reste s'archive tout seul ; bouton « Passer en opportunité en cours »
+   (Jean-Luc, 2026-12-24). Jamais de doublon, rien n'est envoyé, un client qui attend quelque chose ne disparaît jamais. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), os = require('os'), path = require('path');
+const BM = require('../server/boite-mail');
+
+const ent = (de, texte, extra = {}) => ({ id: 'm' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString(), sens: 'entrant', de: { nom: de.split('@')[0], email: de }, a: ['infos@magnoliatraiteur.fr'], texte, ...extra });
+
+test('une personne qui attend quelque chose est reconnue, un renoncement ou un merci non', () => {
+  const s = t => BM.attendSuite({ sens: 'entrant', texte: t });
+  assert.ok(s('Bonjour, pouvez-vous me rappeler demain ?'));
+  assert.ok(s('Je valide le devis, je fais le virement ce soir.'));
+  assert.ok(s('Nous annulons le DJ, mais peut-on ajouter un dessert ?'), 'une question compte toujours');
+  assert.ok(s('Je souhaite donner suite à votre devis.'));
+  assert.ok(!s('Merci pour votre devis, je reviendrai vers vous en janvier.\n\nLe mer. 23 déc. 2026 à 09:13, Magnolia Traiteur\n<x@y.fr> a écrit :\n> Avez-vous pu consulter votre devis ?'), 'la question citée est la nôtre');
+  assert.ok(!s('Malheureusement notre client désire annuler sa demande de devis.'));
+  assert.ok(!s('Nous avons décidé de ne pas faire appel à un traiteur.'));
+});
+
+test('boîte mail : la liste = le compteur, rangement automatique, passage en opportunité en cours', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const app = await createApp({ env, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const st = app.locals.store, srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port + '/api/admin';
+  let cookie = '';
+  const call = async (u, body) => {
+    const r = await fetch(/^http/.test(u) ? u : base + u, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, j: await r.json().catch(() => null) };
+  };
+  let n = 500;
+  const t = (id, o, ...messages) => st.set('tickets/' + id, { id, numero: ++n, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), statut: 'nouveau', sujet: id, suspens: false, nonLu: true, de: messages[0].de, ia: { analyse: { client: {} } }, ...o, messages });
+  const lire = id => st.get('tickets/' + id);
+  try {
+    await call('http://127.0.0.1:' + srv.address().port + '/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    await st.set('_users/u_com', { email: 'com@magnolia.test', name: 'Camille TESTEUR', role: 'collab' });
+    const cli = 'client@exemple.test';
+
+    await t('alerte', { categorie: 'notification', statut: 'cloture' }, ent('no-reply@service.test', 'Nouvelle connexion à votre compte'));
+    await t('abandon', { categorie: 'notification', statut: 'cloture', portail: 'ABC salles' }, ent('contact@portail.test', 'Abandon de la demande'));
+    await t('modele', { categorie: 'autre', suspens: true }, ent('support@service.test', 'Model deprecation notice', { liste: true }));
+    await t('impaye', { categorie: 'autre', suspens: true }, ent('billing@service.test', 'Your payment failed, your service will be suspended', { liste: true }));
+    await t('copie', { categorie: 'autre', suspens: true }, ent('camille@ailleurs.test', 'Nous vous remercions pour votre demande', { de: { nom: 'Camille Testeur', email: 'camille@ailleurs.test' }, a: [cli] }));
+    await t('fil', { categorie: 'reponse', suspens: true }, ent('camille@ailleurs.test', 'Voici notre devis', { de: { nom: 'Camille Testeur', email: 'camille@ailleurs.test' }, a: [cli] }), ent(cli, 'Votre devis me convient, je souhaiterais un rendez-vous', { a: ['camille@ailleurs.test'] }));
+    await t('vrai', { categorie: 'question', suspens: true }, ent('vrai@exemple.test', 'Faites-vous des repas sans gluten ?'));
+    await t('rate', { categorie: 'reponse' }, ent('rate@exemple.test', 'Je valide le devis, merci de me rappeler'));
+    await t('merci', { categorie: 'reponse', statut: 'en_cours' }, ent('merci@exemple.test', 'Merci beaucoup, à bientôt'));
+    await t('confie', { categorie: 'fournisseur', statut: 'en_cours', responsable: 'Camille TESTEUR' }, ent('facture@exemple.test', 'Facture à régler'));
+    await t('attente', { categorie: 'reponse', statut: 'attente' }, ent('att@exemple.test', 'Bonjour'));
+
+    let L = (await call('/boite?seg=suspens&par=100')).j;
+    assert.deepEqual(L.liste.map(x => x.id).sort(), ['fil', 'impaye', 'rate', 'vrai']);
+    assert.equal(L.compteurs.suspens, L.total);
+    assert.equal((await call('/boite/compte')).j.suspens, L.total, 'bulle du menu = liste');
+    assert.deepEqual((await call('/boite?seg=archives&par=100')).j.liste.map(x => x.id).sort(), ['abandon', 'alerte', 'copie', 'merci', 'modele']);
+    assert.deepEqual((await call('/boite?seg=en_cours')).j.liste.map(x => x.id), ['confie']);
+    assert.deepEqual((await call('/boite?seg=attente')).j.liste.map(x => x.id), ['attente']);
+    assert.equal((await lire('merci')).supprime, undefined);
+    assert.equal((await lire('copie')).messages.at(-1).texte, BM.ARCHIVE_COPIE);
+    assert.equal((await call('/boite?seg=tous&q=connexion')).j.total, 1, 'la recherche retrouve un archivé');
+
+    /* sorti des archives à la main : il reste à traiter ; « traité » : il repart, et n'est pas rattrapé une 2e fois */
+    await call('/boite/merci/action', { quoi: 'desarchiver' });
+    assert.ok((await call('/boite?seg=suspens')).j.liste.some(x => x.id === 'merci'));
+    await call('/boite/rate/action', { quoi: 'suspens', valeur: '' });
+    L = (await call('/boite?seg=suspens')).j;
+    assert.ok(!L.liste.some(x => x.id === 'rate')); assert.ok((await lire('rate')).archive);
+    await call('/boite/rate/action', { quoi: 'statut', valeur: 'en_cours' });
+    assert.ok((await call('/boite?seg=suspens')).j.liste.some(x => x.id === 'rate'), 'rouvert = à traiter');
+
+    /* opportunité existante + devis fait depuis la fiche client, pas relié (l'alerte « Interne » porte l'e-mail dans son texte) */
+    const jour = '2027-02-08', hier = new Date(Date.now() - 864e5).toISOString(), now = new Date().toISOString();
+    await st.set('clients/c1', { id: 'c1', nom: 'Dina MODELE', email: 'dina@exemple.test' });
+    await st.set('demandes/d1', { id: 'd1', ref: 'R-1', type: 'devis', statut: 'demande', clientId: 'c1', contact: { nom: 'Dina MODELE', email: 'dina@exemple.test' }, evenement: { date: jour }, lignes: [], createdAt: hier });
+    await st.set('devis/v1', { id: 'v1', numero: 'D-1', clientId: 'c1', statut: 'envoye', envoyeLe: now, evenement: { date: jour }, lignes: [], createdAt: now });
+    await st.set('devis/v2', { id: 'v2', numero: 'D-2', clientId: 'c1', statut: 'brouillon', evenement: { date: '2027-05-01' }, lignes: [], createdAt: now });
+    await t('interne', { categorie: 'interne', suspens: true }, ent('infos@magnoliatraiteur.fr', 'Lieu introuvable. Client : Dina, dina@exemple.test'));
+    const nbOut = (await st.list('_outbox')).length;
+    let r = await call('/boite/interne/en-cours', {});
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.equal(r.j.demandeId, 'd1'); assert.deepEqual(r.j.devisRelies, ['D-1']);
+    let d = await st.get('demandes/d1');
+    assert.equal(d.statut, 'devis_envoye'); assert.ok(d.priseEnCharge && d.commercial);
+    assert.equal((await st.get('devis/v1')).demandeId, 'd1'); assert.equal((await st.get('devis/v2')).demandeId, undefined, 'autre date : pas relié');
+    assert.ok((await lire('interne')).archive);
+    r = await call('/boite/interne/en-cours', {}); assert.equal(r.j.deja, true);
+
+    /* client sans opportunité : on demande, puis une seule est créée */
+    const avant = (await st.list('demandes')).length;
+    r = await call('/boite/vrai/en-cours', {}); assert.equal(r.j.aCreer, true); assert.equal((await st.list('demandes')).length, avant);
+    r = await call('/boite/vrai/en-cours', { creer: true }); assert.equal(r.j.cree, true, JSON.stringify(r.j));
+    d = await st.get('demandes/' + r.j.demandeId);
+    assert.ok(d.priseEnCharge && d.clientId); assert.equal(d.contact.email, 'vrai@exemple.test');
+    await call('/boite/vrai/en-cours', { creer: true });
+    assert.equal((await st.list('demandes')).length, avant + 1, 'pas de doublon');
+    assert.ok(!(await call('/boite?seg=suspens')).j.liste.some(x => x.id === 'vrai'));
+
+    /* opportunité terminée : jamais rouverte en silence */
+    await st.set('demandes/d3', { id: 'd3', ref: 'R-3', type: 'devis', statut: 'refuse', contact: { nom: 'Zed', email: 'zed@exemple.test' }, evenement: {}, createdAt: hier });
+    await t('zed', { categorie: 'question', suspens: true }, ent('zed@exemple.test', 'Bonjour ?'));
+    assert.equal((await call('/boite/zed/en-cours', {})).status, 409);
+    assert.equal((await st.list('_outbox')).length, nbOut, 'rien envoyé');
+  } finally { srv.close(); }
+});

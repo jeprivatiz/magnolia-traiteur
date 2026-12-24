@@ -7381,3 +7381,7 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 @container (min-width: 600px) and (max-width: 899px) { .bxc .occ-l { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 18px; } }
 @container (max-width: 599px) { .bxc .occ-bs > :first-child { grid-column: 1 / -1; } .bxc .occ-bs > :last-child:nth-child(odd) { grid-column: auto; } }
 .bxc .occ-i h3 { font-size: 24px; }
+/* boîte mail : « À traiter » seul à l'écran, le reste dans « Archivés » (Jean-Luc, 2026-12-24) */
+.bx-rien { font-size: 16px; } .bx-rien b { color: var(--bo-green); }
+.bx-ou { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 12px; font-size: 15px; }
+.bx-voirclo { min-height: 46px; margin-top: 12px; font-size: 15.5px; }

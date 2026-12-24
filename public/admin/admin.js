@@ -4406,8 +4406,9 @@ function nomPropre(v) {
      Liste des tickets (un ticket = un e-mail reçu et ses suites), fiche du ticket avec son fil d'activité, réponse au client,
      transfert, note interne, pièces jointes, responsable, tâches. L'IA classe chaque e-mail ; une demande de devis complète
      (y compris 1001 salles, ABC salles) part toute seule. « ! » rouge = e-mail qui attend une réponse de l'équipe. */
-  const BX = { seg: mem.get('mg_bx_seg') || 'actifs', q: '', page: 1, par: +(mem.get('mg_bx_par') || 20), moi: false, boite: '', sel: new Set(), stats: mem.get('mg_bx_per') || 'mois', du: '', au: '' };
-  const BX_SEG = [['actifs', 'Toute la boîte (sauf clôturés)'], ['suspens', '❗ En suspens (sans réponse)'], ['nonlus', 'Non lus'], ['nouveau', 'Nouveaux'], ['en_cours', 'En cours'], ['attente', 'En attente du client'], ['cloture', 'Clôturés'], ['devis', '💶 Demandes de devis'], ['portails', '🏛 Portails (1001 salles, ABC salles…)'], ['archives', '🗄 Archivés'], ['spam', '🚫 Pub et indésirables'], ['tous', 'Tout, archives comprises']];
+  const BX = { seg: 'suspens', q: '', page: 1, par: +(mem.get('mg_bx_par') || 20), moi: false, boite: '', sel: new Set(), stats: mem.get('mg_bx_per') || 'mois', du: '', au: '' };
+  /* on arrive toujours sur « À traiter » : le même nombre que la bulle du menu ; le reste est archivé tout seul (Jean-Luc, 2026-12-24) */
+  const BX_SEG = [['suspens', '❗ À traiter'], ['attente', '⏳ En attente du client'], ['en_cours', '👤 Confiés à quelqu’un'], ['archives', '🗄 Archivés'], ['spam', '🚫 Pub et indésirables'], ['tous', 'Tout, archives comprises']];
   const BX_ST_C = { nouveau: '--c:var(--orange)', en_cours: '--c:var(--bleu)', attente: '--c:var(--violet)', cloture: '--c:var(--vert-ok)' };
   const bxStatut = (t, S) => `<span class="pill" style="${BX_ST_C[t.statut] || ''}">${esc((S || {})[t.statut] || t.statut || '')}</span>`;
   const bxExcl = t => t.suspens ? `<span class="bx-excl" title="${esc(t.raison || 'En suspens : personne n’a encore répondu')}">!</span>` : '';
@@ -4461,7 +4462,7 @@ function nomPropre(v) {
     const devis = (f.devis || []).map(d => `<a class="bxc-dv${d.envoye ? ' ok' : ''}" data-stop ${d.envoye ? `href="${A}/devis/${esc(d.id)}/apercu${d.envoi >= 0 ? '?envoi=' + d.envoi : ''}" target="_blank" rel="noopener" title="Voir le devis tel qu’il a été envoyé au client"` : `href="#/devis/${esc(d.id)}" title="Devis pas encore envoyé : l’ouvrir pour le finir"`}><i aria-hidden="true">${d.envoye ? '👁' : '✏️'}</i><span><b>${esc(d.numero)}${d.genre ? ' · ' + esc(d.genre) : ''}</b><small>${d.statut === 'signe' ? '✍ signé' : d.envoye ? 'envoyé' + (d.envoyeLe ? ' le ' + esc(jour(d.envoyeLe)) : ' au client') : 'pas encore envoyé'}</small></span>${d.ttcCents ? `<b class="bxc-ttc">${euros(d.ttcCents)} <small>TTC</small></b>` : ''}</a>`).join('')
       || (t.devis ? `<p class="bxc-dv"><i aria-hidden="true">${t.devis.envoye ? '✅' : '📝'}</i><span><b>Devis ${esc(t.devis.numero || '')}</b><small>${t.devis.envoye ? (t.devis.essai ? 'essai envoyé à ' + esc(t.devis.essai) + ', pas au client' : 'envoyé par l’IA') : 'à finir'}</small></span></p>` : '');
     return `<article class="occ bxc occ-${ton}" data-bx="${esc(t.id)}">
-      <header class="ovc-h"><p>${t.nonLu ? '<span class="bxc-nl">Non lu</span>' : ''}<b>${esc(etat)}</b>${sous ? `<span class="ovc-q">${esc(sous)}</span>` : ''}${chrono}</p><label class="ovc-sel" data-stop title="Cocher pour archiver, clôturer, confier…"><input type="checkbox" data-bxsel="${esc(t.id)}"${BX.sel.has(t.id) ? ' checked' : ''} aria-label="Cocher l’e-mail de ${esc(nom)}"></label></header>
+      <header class="ovc-h"><p>${t.nonLu ? '<span class="bxc-nl">Non lu</span>' : ''}<b>${esc(etat)}</b>${sous ? `<span class="ovc-q">${esc(sous)}</span>` : ''}${chrono}</p><label class="ovc-sel" data-stop title="Cocher pour archiver, confier…"><input type="checkbox" data-bxsel="${esc(t.id)}"${BX.sel.has(t.id) ? ' checked' : ''} aria-label="Cocher l’e-mail de ${esc(nom)}"></label></header>
       <div class="occ-i"><h3><a href="${lien}">${esc(nom)}</a></h3>
         <p class="bxc-s">${esc(t.sujet || '(sans objet)')}</p>${demande ? `<p class="bxc-dem">${esc(demande)}</p>` : ''}
         ${infos.length ? `<p class="ovc-d">${infos.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
@@ -4470,13 +4471,13 @@ function nomPropre(v) {
       <div class="occ-f" data-stop><div class="occ-bs">${[
         btn(true, 'a', `href="${lien}"`, '✉', 'Ouvrir l’e‑mail', 'Lire l’e-mail et y répondre', ton === 'urg' ? ' fort' : ' vert'),
         btn(!!tel, 'a', `href="tel:${esc(tel)}"`, '📞', 'Appeler', tel ? 'Appeler ' + nom + ' au ' + f.tel : 'Pas de téléphone trouvé dans l’e-mail'),
+        f.enCours ? btn(true, 'a', `href="#/demandes/${esc(f.oppId)}"`, '✓', 'Déjà en opp. en cours', 'Suivie par ' + (f.commercial || 'l’équipe') + ' : ouvrir l’opportunité') : btn(!t.enCours, 'button', `type="button" data-bxopp="${esc(t.id)}"`, '➡', 'Passer en opp. en cours', 'Ce client passe dans « Opportunités en cours », l’e-mail est archivé, rien n’est envoyé', t.repondu ? ' vert' : ''),
         btn(!!f.oppId, 'a', `href="#/demandes/${esc(f.oppId)}"`, '📂', 'Ouvrir la demande', f.oppId ? 'Opportunité ' + (f.ref || '') : 'Aucune opportunité reliée à cet e-mail'),
-        btn(t.statut !== 'cloture', 'button', `type="button" data-bxun="statut" data-v="cloture" data-id="${esc(t.id)}"`, '✓', 'Clôturer', t.statut !== 'cloture' ? 'Terminé : l’e-mail quitte la liste, rien n’est envoyé' : 'Déjà clôturé'),
-        btn(!t.archive, 'button', `type="button" data-bxun="archiver" data-id="${esc(t.id)}"`, '🗄', 'Archiver', !t.archive ? 'Ranger dans les archives, rien n’est supprimé' : 'Déjà archivé')].join('')}</div></div>
+        t.archive ? btn(true, 'button', `type="button" data-bxun="desarchiver" data-id="${esc(t.id)}"`, '↩', 'Remettre à traiter', 'Sortir des archives : l’e-mail revient dans « À traiter »') : btn(true, 'button', `type="button" data-bxun="archiver" data-id="${esc(t.id)}"`, '🗄', 'Archiver', 'Traité : l’e-mail quitte la liste, rien n’est supprimé ni envoyé')].join('')}</div></div>
     </article>`;
   }
   /* actions groupées, les mêmes sous la liste et dans le cadre « 📭 Demandes de devis dont le client n'a rien reçu » (Jean-Luc 2026-12-22) */
-  const bxLotBtns = (cf, noms) => `${tlActif(cf) ? '<button class="btn ghost sm bx-tl" data-bxtl title="Ce client a déjà eu sa réponse dans Teamleader : on clôture ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>' : ''}<button class="btn ghost sm" data-bxlot="archiver">🗄 Archiver</button><button class="btn ghost sm" data-bxlot="lu">✉ Marquer lu</button><button class="btn ghost sm" data-bxlot="nonlu">✉ Non lu</button><button class="btn ghost sm" data-bxlot="statut" data-v="cloture">✓ Clôturer</button><button class="btn ghost sm" data-bxlot="spam">🚫 Indésirable</button><button class="btn ghost sm" data-bxlot="supprimer">🗑 Supprimer</button><select data-bxlotresp><option value="">Confier à…</option>${noms.map(n => `<option>${esc(n)}</option>`).join('')}</select>`;
+  const bxLotBtns = (cf, noms) => `${tlActif(cf) ? '<button class="btn ghost sm bx-tl" data-bxtl title="Ce client a déjà eu sa réponse dans Teamleader : on clôture ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>' : ''}<button class="btn ghost sm" data-bxlot="archiver">🗄 Archiver</button><button class="btn ghost sm" data-bxlot="lu">✉ Marquer lu</button><button class="btn ghost sm" data-bxlot="nonlu">✉ Non lu</button><button class="btn ghost sm" data-bxlot="spam">🚫 Indésirable</button><button class="btn ghost sm" data-bxlot="supprimer">🗑 Supprimer</button><select data-bxlotresp><option value="">Confier à…</option>${noms.map(n => `<option>${esc(n)}</option>`).join('')}</select>`;
   const BX_FAIT = { archiver: 'archivé', spam: 'mis en indésirable', supprimer: 'supprimé', lu: 'marqué lu', nonlu: 'marqué non lu', statut: 'clôturé' };
   /* z = barre de boutons ; sel = e-mails cochés ; fini() = après l'action */
   function bxLotBind(z, sel, fini) {
@@ -4490,23 +4491,34 @@ function nomPropre(v) {
     /* « Déjà traité dans Teamleader » (Jean-Luc, 2026-12-15) : clôture ici sans rien envoyer ; l'opportunité liée est classée aussi */
     $('[data-bxtl]', z)?.addEventListener('click', () => faire(async () => { const r = await api(A + '/teamleader/classer', { method: 'POST', body: { tickets: [...sel] } }); toast(`${r.tickets} e-mail(s) classé(s) « déjà traité dans Teamleader »${r.demandes ? ` et ${r.demandes} opportunité(s)` : ''}. Rien n’a été envoyé au client.`); }));
   }
+  /* « ➡ Passer en opportunité en cours » (Jean-Luc, 2026-12-24) : l'opportunité du client est retrouvée (jamais de doublon) ; s'il n'en a pas, on demande avant de la créer */
+  async function bxEnCours(b, id, fini) {
+    b.disabled = true;
+    const appel = creer => api(A + '/boite/' + id + '/en-cours', { method: 'POST', body: { creer } });
+    try {
+      let r = await appel(false);
+      if (r.aCreer) {
+        const det = [r.type, r.date ? 'le ' + dateFr(r.date) : '', r.invites ? r.invites + ' personnes' : ''].filter(Boolean).join(', ');
+        if (!await confirmer(`<h2>➡ Créer l’opportunité de ${esc(r.nom)} ?</h2><p>Ce client n’a pas encore d’opportunité${r.date ? ' à cette date' : ''}. Elle sera créée dans « Opportunités en cours »${det ? ' : ' + esc(det) : ''}.</p><p class="muted sm">Rien n’est envoyé au client.</p>`, 'Créer l’opportunité')) { b.disabled = false; return; }
+        r = await appel(true);
+      }
+      toast(`${r.cree ? 'Opportunité créée' : r.deja ? 'Déjà en opportunité en cours' : 'Passé en opportunité en cours'}${r.commercial ? ', suivie par ' + r.commercial : ''}.${r.devisRelies?.length ? ' Devis ' + r.devisRelies.join(', ') + ' relié.' : ''} E-mail archivé.`);
+      fini(r);
+    } catch (e) { toast(e.message, true); b.disabled = false; }
+  }
   async function boite(id) {
     if (id) return boiteTicket(id);
-    const qs = new URLSearchParams({ seg: BX.seg, q: BX.q, page: BX.page, par: BX.par, ...(BX.moi ? { moi: '1' } : {}), ...(BX.boite ? { boite: BX.boite } : {}) });
+    const qs = new URLSearchParams({ seg: BX.q ? 'tous' : BX.seg, q: BX.q, page: BX.page, par: BX.par, ...(BX.moi ? { moi: '1' } : {}), ...(BX.boite ? { boite: BX.boite } : {}) });
     const [r, noms] = await Promise.all([api(A + '/boite?' + qs), bxEquipe()]);
     cache.bx = r; cache.boiteSuspens = r.compteurs.suspens;
     const C = r.compteurs, cf = r.config, S = r.statuts, K = r.categories;
     const etat = !cf.dernierRecu ? `<p class="bx-etat warn">⚠ La réception automatique n’est pas encore branchée : aucun e-mail n’est arrivé par Gmail. <a href="#/boite/reglages">Voir comment la brancher (3 étapes)</a>. En attendant, vous pouvez <b>ajouter un e-mail à la main</b> (bouton en haut).</p>` : `<p class="bx-etat ok">✓ Réception branchée · dernier e-mail reçu ${esc(dateH(cf.dernierRecu))}</p>`;
     const cartes = r.liste.map(t => bxCarte(t, S, K)).join('');
-    const pg = `<div class="bx-pg"><button class="btn ghost sm" data-bxp="1"${r.page <= 1 ? ' disabled' : ''}>«</button><button class="btn ghost sm" data-bxp="${r.page - 1}"${r.page <= 1 ? ' disabled' : ''}>‹</button><span>Page ${r.page} de ${r.pages}</span><button class="btn ghost sm" data-bxp="${r.page + 1}"${r.page >= r.pages ? ' disabled' : ''}>›</button><button class="btn ghost sm" data-bxp="${r.pages}"${r.page >= r.pages ? ' disabled' : ''}>»</button><span class="muted">Total : ${r.total}</span><span class="bx-par">${[10, 20, 50, 100].map(n => `<button class="btn sm${n === r.par ? '' : ' ghost'}" data-bxpar="${n}">${n}</button>`).join('')}</span></div>${BX.seg === 'actifs' && C.clotures ? `<button type="button" class="btn ghost sm bx-voirclo" data-bxseg="cloture">✓ Voir les clôturés (${C.clotures})</button>` : BX.seg === 'cloture' ? '<button type="button" class="btn ghost sm bx-voirclo" data-bxseg="actifs">← Revenir aux e-mails ouverts</button>' : ''}`;
+    const pg = `<div class="bx-pg"><button class="btn ghost sm" data-bxp="1"${r.page <= 1 ? ' disabled' : ''}>«</button><button class="btn ghost sm" data-bxp="${r.page - 1}"${r.page <= 1 ? ' disabled' : ''}>‹</button><span>Page ${r.page} de ${r.pages}</span><button class="btn ghost sm" data-bxp="${r.page + 1}"${r.page >= r.pages ? ' disabled' : ''}>›</button><button class="btn ghost sm" data-bxp="${r.pages}"${r.page >= r.pages ? ' disabled' : ''}>»</button><span class="muted">Total : ${r.total}</span><span class="bx-par">${[10, 20, 50, 100].map(n => `<button class="btn sm${n === r.par ? '' : ' ghost'}" data-bxpar="${n}">${n}</button>`).join('')}</span></div>${BX.seg !== 'archives' && !BX.q ? `<button type="button" class="btn ghost bx-voirclo" data-bxseg="archives">🗄 Voir les archivés (${C.archives})</button>` : ''}`;
     const boites = cf.boites || [];
     return page('📥 Boîte mail partagée', `<button class="btn" data-bxnew>+ Ajouter un e-mail</button><a class="btn ghost" href="#/boite/reglages">⚙ Réglages et boîtes branchées</a>`, `
       <section class="box bx-top"><div class="bx-cpt">
-        <button class="bx-k bx-k-sus${BX.seg === 'suspens' ? ' on' : ''}" data-bxseg="suspens"><b>${C.suspens}</b><span>❗ En suspens</span></button>
-        <button class="bx-k${BX.seg === 'nonlus' ? ' on' : ''}" data-bxseg="nonlus"><b>${C.nonlus}</b><span>Non lus</span></button>
-        <button class="bx-k${BX.seg === 'nouveau' ? ' on' : ''}" data-bxseg="nouveau"><b>${C.nouveau}</b><span>Nouveaux</span></button>
-        <button class="bx-k${BX.seg === 'en_cours' ? ' on' : ''}" data-bxseg="en_cours"><b>${C.en_cours}</b><span>En cours</span></button>
-        <button class="bx-k${BX.seg === 'attente' ? ' on' : ''}" data-bxseg="attente"><b>${C.attente}</b><span>En attente du client</span></button></div>
+        ${[['suspens', C.suspens, '❗ À traiter', ' bx-k-sus'], ['attente', C.attente, '⏳ En attente du client', ''], ['en_cours', C.en_cours, '👤 Confiés à quelqu’un', ''], ['archives', C.archives, '🗄 Archivés', ' bx-k-arc']].map(([k, n, lib, cl]) => `<button type="button" class="bx-k${cl}${BX.seg === k && !BX.q ? ' on' : ''}" data-bxseg="${k}" aria-pressed="${BX.seg === k && !BX.q}"><b>${n}</b><span>${lib}</span></button>`).join('')}</div>
         ${cf.dernierRecu ? '' : etat}
         <details class="ov-aide bx-rg"${BX.rg ? ' open' : ''}><summary>✨ Réponse automatique : <b>${cf.auto ? 'activée' : 'désactivée'}</b> · Mode essai : <b>${cf.essai ? 'activé' : 'désactivé'}</b></summary><div>
         <label class="chk bx-auto"><input type="checkbox" data-bxauto${cf.auto ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Réponse automatique de l’IA : ${cf.auto ? 'activée' : 'désactivée'}</b></label>
@@ -4522,7 +4534,8 @@ function nomPropre(v) {
       <section class="box bx-nr" data-bxnr hidden></section>
       <div class="bx-bar"><input type="search" data-bxq placeholder="Rechercher (nom, e-mail, sujet, texte, n°…)" value="${esc(BX.q)}"><select data-bxsegsel>${BX_SEG.map(([k, v]) => `<option value="${k}"${k === BX.seg ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>${boites.length > 1 ? `<select data-bxboite><option value="">Toutes les boîtes</option>${boites.map(b => `<option${b.adresse === BX.boite ? ' selected' : ''}>${esc(b.adresse)}</option>`).join('')}</select>` : ''}<label class="chk"><input type="checkbox" data-bxmoi${BX.moi ? ' checked' : ''}> Seulement mes tickets</label></div>
       <div class="qs-selbar ov-sb bx-sb${BX.sel.size ? ' on' : ''}" data-bxsb><label class="qs-chk"><input type="checkbox" data-bxall aria-label="Tout cocher"></label><span data-bxnb></span><div class="bx-lot" data-bxbas${BX.sel.size ? '' : ' hidden'}>${bxLotBtns(cf, noms)}</div></div>
-      <div class="ovc-l">${cartes || '<section class="box muted">Aucun e-mail ici.</section>'}</div>${pg}
+      ${BX.q ? `<p class="bx-ou">🔎 Recherche dans toute la boîte, archives comprises : <b>${r.total}</b> e-mail${r.total > 1 ? 's' : ''}</p>` : BX.seg === 'archives' ? '<p class="bx-ou">🗄 E-mails archivés : rien n’est supprimé. <button type="button" class="btn ghost sm" data-bxseg="suspens">← Revenir aux e-mails à traiter</button></p>' : ''}
+      <div class="ovc-l">${cartes || `<section class="box bx-rien">${BX.q ? 'Aucun e-mail trouvé.' : BX.seg === 'suspens' ? '<b>✅ Tout est traité.</b> Les nouveaux e-mails qui attendent une réponse apparaîtront ici.' : 'Aucun e-mail ici.'}</section>`}</div>${pg}
       <section class="box bx-stats"><h2>📊 E-mails reçus par portail</h2><div class="row bx-per"><select data-bxper>${[['jour', 'Aujourd’hui'], ['7j', '7 derniers jours'], ['mois', 'Ce mois-ci'], ['moisPrec', 'Le mois dernier'], ['annee', 'Cette année'], ['tout', 'Depuis le début'], ['dates', 'De date à date…']].map(([k, v]) => `<option value="${k}"${k === BX.stats ? ' selected' : ''}>${v}</option>`).join('')}</select><span data-bxdates ${BX.stats === 'dates' ? '' : 'hidden'}><input type="date" data-bxdu value="${esc(BX.du)}"> au <input type="date" data-bxau value="${esc(BX.au)}"></span></div><div data-bxst><p class="muted">Chargement…</p></div></section>`);
   }
   /* 📊 E-mails reçus par portail + moteur de recherche (Jean-Luc 2026-12-09) : lignes et chiffres cliquables = filtres */
@@ -4635,8 +4648,8 @@ function nomPropre(v) {
     let tq; $('[data-bxq]').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => { BX.q = e.target.value; BX.page = 1; go(); }, 450); });
     $('[data-bxq]').addEventListener('search', e => { BX.q = e.target.value; BX.page = 1; go(); });
     if (BX.q) { const i = $('[data-bxq]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-    $('[data-bxsegsel]').addEventListener('change', e => { BX.seg = e.target.value; mem.set('mg_bx_seg', BX.seg); BX.page = 1; go(); });
-    $$('[data-bxseg]').forEach(b => b.addEventListener('click', () => { BX.seg = BX.seg === b.dataset.bxseg ? 'actifs' : b.dataset.bxseg; mem.set('mg_bx_seg', BX.seg); BX.page = 1; go(); }));
+    $('[data-bxsegsel]').addEventListener('change', e => { BX.seg = e.target.value; BX.page = 1; go(); });
+    $$('[data-bxseg]').forEach(b => b.addEventListener('click', () => { BX.seg = BX.seg === b.dataset.bxseg ? 'suspens' : b.dataset.bxseg; BX.q = ''; BX.page = 1; go(); }));
     $('[data-bxboite]')?.addEventListener('change', e => { BX.boite = e.target.value; BX.page = 1; go(); });
     $('[data-bxmoi]').addEventListener('change', e => { BX.moi = e.target.checked; BX.page = 1; go(); });
     $$('[data-bxp]').forEach(b => b.addEventListener('click', () => { BX.page = +b.dataset.bxp; go(); }));
@@ -4646,14 +4659,15 @@ function nomPropre(v) {
     const majLot = () => {
       const n = BX.sel.size, C = $$('[data-bxsel]'), k = C.filter(c => c.checked).length, tout = $('[data-bxall]');
       $('[data-bxbas]').hidden = !n; $('[data-bxsb]').classList.toggle('on', !!n); tout.checked = !!k && k === C.length; tout.indeterminate = !!k && k < C.length;
-      $('[data-bxnb]').innerHTML = n ? `<b>${n}</b> coché${n > 1 ? 's' : ''}` : 'Cochez des e-mails pour les archiver, les clôturer ou les confier ensemble';
+      $('[data-bxnb]').innerHTML = n ? `<b>${n}</b> coché${n > 1 ? 's' : ''}` : 'Cochez des e-mails pour les archiver ou les confier ensemble';
     };
     $$('[data-bxsel]').forEach(c => c.addEventListener('change', () => { c.checked ? BX.sel.add(c.dataset.bxsel) : BX.sel.delete(c.dataset.bxsel); majLot(); }));
     $('[data-bxall]').addEventListener('change', e => { $$('[data-bxsel]').forEach(c => { c.checked = e.target.checked; c.checked ? BX.sel.add(c.dataset.bxsel) : BX.sel.delete(c.dataset.bxsel); }); majLot(); });
     majLot();
     bxLotBind($('[data-bxbas]'), BX.sel, go);
     /* actions rapides de la ligne (Jean-Luc 2026-12-17) : clôturer / archiver sans ouvrir */
-    $$('[data-bxun]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(A + '/boite/lot', { method: 'POST', body: { ids: [b.dataset.id], quoi: b.dataset.bxun, valeur: b.dataset.v } }); toast(b.dataset.bxun === 'archiver' ? 'E-mail archivé.' : 'E-mail clôturé.'); go(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-bxun]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(A + '/boite/lot', { method: 'POST', body: { ids: [b.dataset.id], quoi: b.dataset.bxun, valeur: b.dataset.v } }); toast(b.dataset.bxun === 'archiver' ? 'E-mail archivé.' : 'E-mail remis dans « À traiter ».'); go(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-bxopp]').forEach(b => b.addEventListener('click', () => bxEnCours(b, b.dataset.bxopp, go)));
     $('[data-bxessai]')?.addEventListener('change', async e => { try { await api(A + '/boite/reglages', { method: 'POST', body: { essai: e.target.checked } }); toast(e.target.checked ? 'Mode essai activé : les devis automatiques vous sont envoyés, pas aux clients.' : 'Mode essai désactivé : les devis automatiques partent aux vrais clients.'); render(); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
     $('[data-bxpbok]')?.addEventListener('click', async () => { try { await api(A + '/boite/reglages', { method: 'POST', body: { petitBudget: { actif: $('[data-bxpbactif]').checked, seuilEur: String($('[data-bxpbseuil]').value).replace(/[^\d]/g, ''), texte: $('[data-bxpbtexte]').value } } }); toast('Règle « petit budget » enregistrée.'); render(); } catch (err) { toast(err.message, true); } });
     $('[data-bxauto]')?.addEventListener('change', async e => { try { await api(A + '/boite/reglages', { method: 'POST', body: { auto: e.target.checked } }); toast(e.target.checked ? 'Réponse automatique activée : les demandes de devis complètes partent toutes seules.' : 'Réponse automatique désactivée : l’IA prépare les devis en brouillon, l’équipe les envoie.'); render(); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
@@ -4770,11 +4784,10 @@ function nomPropre(v) {
     const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
     const cl = t.client;
     return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `${t.supprime ? `<div class="bx-supp">🗑 Ticket supprimé par <b>${esc(t.supprimePar || '?')}</b>${t.supprimeLe ? ' le ' + esc(dateH(t.supprimeLe)) : ''}. L’équipe ne le voit plus ; vous le consultez depuis Équipe & activité › Supprimés. <a class="btn ghost sm" href="#/equipe/supprimes">← Retour aux supprimés</a></div>` : ''}${t.teamleader ? `<div class="bx-tlb">✅ <b>Déjà traité dans Teamleader</b> : classé par ${esc(t.teamleader.par || '?')} le ${esc(dateH(t.teamleader.at))}. Rien n’a été envoyé au client depuis ici.${t.teamleader.lot ? ' <small>(classement du jour de la bascule)</small>' : ''} <button type="button" class="btn ghost sm" data-bxtlx>↺ Annuler</button></div>` : ''}
-      <div class="bx-acts row"><button class="btn sm bx-vu" data-bxvu title="Voir exactement ce qui est parti au client (devis, e-mail, SMS)">👁 Voir l’e-mail envoyé au client</button><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
+      <div class="bx-acts row"><button class="btn sm bx-vu" data-bxvu title="Voir exactement ce qui est parti au client (devis, e-mail, SMS)">👁 Voir l’e-mail envoyé au client</button><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button>${t.supprime ? '' : t.opp?.enCours ? `<a class="btn ghost sm" href="#/demandes/${esc(t.opp.id)}" title="Suivie par ${esc(t.opp.commercial || 'l’équipe')}">✓ Déjà en opportunité en cours</a>` : `<button class="btn${t.repondu ? '' : ' ghost'} sm" data-bxopp1 title="Ce client passe dans « Opportunités en cours », l’e-mail est archivé, rien n’est envoyé">➡ Passer en opportunité en cours</button>`}<button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
         ${t.teamleader || !tlActif(t.config) ? '' : '<button class="btn ghost sm bx-tl" data-bxtl1 title="Ce client a déjà eu sa réponse dans Teamleader : on clôture ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>'}
-        ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
-        ${t.statut !== 'cloture' ? '<button class="btn ghost sm" data-bxa="statut" data-v="cloture">✓ Clôturer</button>' : '<button class="btn ghost sm" data-bxa="statut" data-v="en_cours">↺ Rouvrir</button>'}
-        ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">🗄 Sortir des archives</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
+        ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : t.archive ? '' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
+        ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">↩ Remettre à traiter</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
         <button class="btn ghost sm" data-bxa="nonlu">✉ Marquer non lu</button><button class="btn ghost sm" data-bxa="spam">🚫 Indésirable</button><button class="btn ghost sm" data-bxprint>🖨 Imprimer</button><button class="btn ghost sm" data-bxa="supprimer">🗑 Supprimer</button></div>
       <div class="cols c21 bx-head">
         <section class="box"><h2>${bxExcl(t)} ${esc(t.sujet)} ${bxStatut(t, S)}</h2><p class="bx-arrive">Arrivé sur la boîte ${bxBoiteTag(t.boite)}</p>${t.suspens && t.raison ? `<p class="bx-raison">❗ ${esc(t.raison)}</p>` : ''}
@@ -4812,6 +4825,7 @@ function nomPropre(v) {
       try { const r = await api(A + `/boite/${id}/action`, { method: 'POST', body: { quoi, valeur } }); if (r.supprime || quoi === 'archiver' || quoi === 'spam' || quoi === 'nonlu') { toast(quoi === 'nonlu' ? 'Marqué non lu.' : 'Fait.'); location.hash = '#/boite'; return; } toast('Enregistré.'); redess(r); }
       catch (e) { toast(e.message, true); if (b) b.disabled = false; }
     };
+    $('[data-bxopp1]')?.addEventListener('click', e => bxEnCours(e.currentTarget, id, r => { location.hash = '#/demandes/' + r.demandeId; }));
     $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
     $('[data-bxtl1]')?.addEventListener('click', async e => { e.target.disabled = true; try { const r = await api(A + '/teamleader/classer', { method: 'POST', body: { tickets: [id] } }); toast(`Classé « déjà traité dans Teamleader »${r.demandes ? ', opportunité classée aussi' : ''}. Rien n’a été envoyé au client.`); location.hash = '#/boite'; } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     $('[data-bxtlx]')?.addEventListener('click', async e => { e.target.disabled = true; try { await api(A + '/teamleader/annuler', { method: 'POST', body: { tickets: [id] } }); toast('Annulé : le ticket revient comme avant.'); redess(await api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg))); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
@@ -4859,6 +4873,7 @@ function nomPropre(v) {
       if (t.devisDoc) { location.hash = '#/devis/' + t.devisDoc.id; return; }
       e.target.disabled = true;
       try {
+        if (t.opp) { const r = await api(A + '/actions/devis-depuis-demande/' + t.opp.id, { method: 'POST' }); location.hash = '#/devis/' + r.id; return; } /* relié à l'opportunité : elle avance quand le devis part */
         if (t.clientId) { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: t.clientId } }); location.hash = '#/devis/' + r.id; return; }
         await agir('devis');
       } catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }

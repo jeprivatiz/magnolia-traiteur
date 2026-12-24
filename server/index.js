@@ -4607,6 +4607,7 @@ ${texteAppel}`;
     return `${debut}Merci pour votre demande${portail ? ' reçue par ' + portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. ${indicatif ? `Vous trouverez ci-dessous notre devis pour la location du lieu (${euros(t1)} TTC). Nous y joignons, simplement à titre indicatif, un devis traiteur complémentaire (${euros(t2)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable.` : `Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC).`} Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
   }
   async function envoyerDevisGroupe(liste, { canaux = ['email'], message = '', par = '', signature, ia = false, essaiA = '', ctx = null } = {}) {
+    liste = await Promise.all(liste.map(oppDuDevis));
     const cl0 = await store.get('clients/' + liste[0].clientId);
     const cl = essaiA ? { ...cl0, email: essaiA, tel: '' } : cl0;
     if (essaiA) canaux = canaux.filter(x => x === 'email');
@@ -4626,6 +4627,7 @@ ${texteAppel}`;
   }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
   async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
+    d = await oppDuDevis(d);
     /* dernier filet (Jean-Luc 2026-12-15) : l'IA n'envoie jamais un devis sans prestation (seulement livraison ou frais) */
     if (ia && !lignesVendues(d.lignes).length) throw new Error('envoi automatique bloqué : ' + SANS_PRESTATION);
     const cl0 = await store.get('clients/' + d.clientId);
@@ -5302,11 +5304,74 @@ ${texteAppel}`;
       `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
     return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
+  /* devis faits depuis la fiche client, sans lien avec l'opportunité (Jean-Luc, 2026-12-24 : devis parti, mais la carte disait « Devis à envoyer ») :
+     reliés à elle quand la date d'événement est la même, ou que le devis n'a pas de date et que c'est la seule opportunité ouverte du client */
+  const vraimentParti = v => !!v.envoyeLe && !(v.envois?.length && v.envois.every(e => e.essai));
+  async function relierDevis(d) {
+    if (!d?.clientId) return [];
+    const date = d.evenement?.date || '';
+    const dem = (await store.list('demandes')).map(x => x.data).filter(x => x && x.clientId === d.clientId && x.type !== 'contact' && !x.archive && x.id !== d.id && !['refuse', 'termine'].includes(x.statut));
+    const L = (await store.list('devis')).map(x => x.data).filter(v => v && !v.demandeId && v.clientId === d.clientId && v.statut !== 'annule' && String(v.createdAt || '') >= String(d.createdAt || '')
+      && (v.evenement?.date ? v.evenement.date === date && !dem.some(x => x.evenement?.date === date) : !dem.length));
+    for (const v of L) await store.set('devis/' + v.id, { ...v, demandeId: d.id, relieApres: new Date().toISOString() });
+    return L;
+  }
+  /* au moment d'envoyer un devis sans opportunité : celle du même client à la même date, s'il n'y en a qu'une d'ouverte */
+  async function oppDuDevis(v) {
+    if (v.demandeId || !v.clientId || !v.evenement?.date) return v;
+    const L = (await store.list('demandes')).map(x => x.data).filter(x => x && x.clientId === v.clientId && x.type !== 'contact' && !x.commandePlateaux && !x.archive && !['refuse', 'termine'].includes(x.statut) && x.evenement?.date === v.evenement.date && String(x.createdAt || '') <= String(v.createdAt || ''));
+    return L.length === 1 ? { ...v, demandeId: L[0].id, relieApres: new Date().toISOString() } : v;
+  }
+  /* « ➡ Passer en opportunité en cours » depuis la Boîte mail (server/boite-mail.js) */
+  async function passerEnCours({ oppId, clientId, qui, creer, ctx, canal, ticketId, fiche, nom, dates, texte, resume }) {
+    const moi = ctx.name || ctx.email || '', c = await cat.get(), f = IA.nettoyerFiche(fiche || {}, c.reglages.evenements || []);
+    if (f.email && !isEmail(f.email)) f.email = '';
+    let d = oppId ? await store.get('demandes/' + oppId) : null;
+    if (!d) {
+      const mail = String(f.email || '').toLowerCase(), finies = ['refuse', 'termine'];
+      const L = (await store.list('demandes')).map(x => x.data).filter(x => x && x.id && x.type !== 'contact' && !x.supprime && ((clientId && x.clientId === clientId) || (mail && String(x.contact?.email || '').toLowerCase() === mail)));
+      const jour = x => String(x.evenement?.date || ''), memeDate = L.filter(x => jour(x) && (jour(x) === f.date || dates.includes(jour(x).slice(5, 10))));
+      /* une autre date écrite dans l'e-mail = un autre événement = une nouvelle opportunité */
+      const cand = memeDate.length ? memeDate : f.date ? L.filter(x => !jour(x)) : L.filter(x => !x.archive && !finies.includes(x.statut));
+      d = cand.sort((a, b) => finies.includes(a.statut) - finies.includes(b.statut) || !!a.archive - !!b.archive || String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
+    }
+    if (d) {
+      const qd = d.ref || d.contact?.nom || '';
+      if (['refuse', 'termine'].includes(d.statut) || d.annulee || d.cloture) return { erreur: `L’opportunité ${qd} de ce client est déjà terminée, annulée ou clôturée. Ouvrez-la si vous voulez la reprendre.`, demandeId: d.id };
+      const { archive: _a, classee: _c, remiseNouvelle: _r, ...x } = d, com = equipier(d.commercial) || qui || moi, deja = !!d.priseEnCharge && !!equipier(d.commercial) && !d.archive && !d.classee;
+      await store.set('demandes/' + d.id, { ...x, commercial: com, priseEnCharge: d.priseEnCharge || { at: new Date().toISOString(), par: moi, quoi: 'passé en cours depuis la Boîte mail' } });
+      const relies = await relierDevis(d), dv = (await store.list('devis')).map(y => y.data).filter(v => v?.demandeId === d.id);
+      for (const v of dv) if (!v.commercial) await store.set('devis/' + v.id, { ...v, commercial: com });
+      if (d.statut === 'demande' && dv.some(vraimentParti)) await changerStatut(d.id, 'devis_envoye', moi);
+      if (!deja || relies.length) audit(ctx, 'opportunité passée en cours depuis la Boîte mail', 'demandes/' + d.id, [d.ref, ...relies.map(v => v.numero)].filter(Boolean).join(' · '));
+      return { demandeId: d.id, ref: d.ref || '', commercial: com, clientId: d.clientId || '', clientNom: d.contact?.nom || '', deja, devisRelies: relies.map(v => v.numero) };
+    }
+    const cl0 = clientId ? await store.get('clients/' + clientId) : null, nomC = cl0?.nom || nomPropre(f.prenom || '', f.nom || '') || nomPropre('', nom || '');
+    if (!nomC) return { erreur: 'Aucun client reconnu dans cet e-mail : reliez-le d’abord à une fiche client.' };
+    if (!creer) return { aCreer: true };
+    const cid = cl0 ? clientId : await clientDepuisFiche(f, nomC, canal);
+    const dem = await demandeCommandeIa({ f: { ...f, email: f.email || cl0?.email || '', tel: f.tel || cl0?.tel || '', societe: f.societe || cl0?.societe || '', notes: resume || f.notes || '' }, nom: nomC, clientId: cid, canalIa: canal, articles: [], km: 0, texte, ctx: { ...ctx, name: qui || moi }, c, T: c.reglages.tarifs || {}, intro: 'E-mail reçu du client : ', source: 'E-mail (boîte partagée)' });
+    await store.set('demandes/' + dem.id, { ...dem, ticketId });
+    const relies = await relierDevis(dem);
+    if (relies.some(vraimentParti)) await changerStatut(dem.id, 'devis_envoye', moi);
+    return { demandeId: dem.id, ref: dem.ref, commercial: dem.commercial, clientId: cid, clientNom: nomC, cree: true, devisRelies: relies.map(v => v.numero) };
+  }
   let RECUES = null; /* factures fournisseurs repérées dans la boîte mail (server/factures-recues.js), branché plus bas */
   const BOITE = BM.routes(app, A, { apresLecture: id => RECUES?.ticketRecu(id).catch(() => {}), store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe, mailPetitBudget, devisApercuPetitBudget, signer,
-    creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
+    creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal), passerEnCours,
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
+  /* reprise unique (2026-12-24) : opportunités prises en charge restées « Devis à envoyer » alors que leur devis, fait depuis la fiche client, est déjà parti */
+  if (!(await store.get('_migr/devisSansOpportunite1'))) {
+    const faits = [];
+    for (const d of (await store.list('demandes')).map(x => x.data).filter(d => d && d.statut === 'demande' && d.priseEnCharge && !d.archive && !d.classee && d.type !== 'contact' && d.evenement?.date)) {
+      const L = await relierDevis(d);
+      if (L.some(vraimentParti)) await changerStatut(d.id, 'devis_envoye', equipier(d.commercial) || 'site');
+      if (L.length) faits.push([d.ref, ...L.map(v => v.numero)].join(' · '));
+    }
+    await store.set('_migr/devisSansOpportunite1', { at: new Date().toISOString(), faits });
+    console.log(`[demarrage] devis reliés à leur opportunité : ${faits.join(', ') || 'aucun'}`);
+  }
   /* « 📭 Clients qui n'ont pas reçu leur devis » (Jean-Luc 2026-12-16, demandes ABC Salles / 1001 Salles sans devis) : server/devis-non-recus.js.
      Liste des e-mails de demande de devis des derniers jours dont le client n'a rien reçu, avec la raison, et envoi au client en un clic
      quand le devis est prêt (bloqué seulement par le mode essai ou la réponse automatique coupée). */
