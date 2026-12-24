@@ -4575,17 +4575,19 @@ function nomPropre(v) {
       bxLotBind(barre, SEL, async () => { SEL.clear(); cache.bxNr = await api(A + '/boite-non-recus?jours=' + BX.nrj); const y = scrollY; await render(); scrollTo(0, y); });
       maj();
     }
-    const envoyer = async id => (await api(A + `/boite-non-recus/${id}/envoyer`, { method: 'POST', body: {} }));
+    const envoyer = async (id, copie) => (await api(A + `/boite-non-recus/${id}/envoyer`, { method: 'POST', body: { copie } }));
+    /* fenêtre de confirmation avec la case « M'envoyer une copie » : null = annulé, sinon { copie } */
+    const confirmerCopie = async (html, oui) => { const p = confirmer(html + copieCase(), oui), k = $('.df-conf [data-copie]'); return await p ? { copie: !!k?.checked } : null; };
     $$('[data-bxnrsend]', z).forEach(b => b.addEventListener('click', async () => {
       const x = L.find(y => y.ticketId === b.dataset.bxnrsend);
-      if (!await confirmer(`<h2>Envoyer au client ?</h2><p>${x.petitBudget ? 'L’e-mail « petit budget »' : x.devis.length > 1 ? `Les devis ${esc(x.devis.map(d => d.numero).join(' et '))}` : `Le devis ${esc(x.devis[0]?.numero || '')}`} part maintenant à <b>${esc(x.client)}</b> (${esc(x.email)})${x.tel && !x.petitBudget ? ', avec un SMS' : ''}.</p>`, '📨 Envoyer')) return;
-      b.disabled = true; try { const r = await envoyer(x.ticketId); toast(r.texte.replace(/^📨 /, '')); bxNonRecus(); } catch (e) { toast(e.message, true); b.disabled = false; }
+      const ok = await confirmerCopie(`<h2>Envoyer au client ?</h2><p>${x.petitBudget ? 'L’e-mail « petit budget »' : x.devis.length > 1 ? `Les devis ${esc(x.devis.map(d => d.numero).join(' et '))}` : `Le devis ${esc(x.devis[0]?.numero || '')}`} part maintenant à <b>${esc(x.client)}</b> (${esc(x.email)})${x.tel && !x.petitBudget ? ', avec un SMS' : ''}.</p>`, '📨 Envoyer'); if (!ok) return;
+      b.disabled = true; try { const r = await envoyer(x.ticketId, ok.copie); toast(r.texte.replace(/^📨 /, '') + copieDite(ok.copie, r), ok.copie && !r.copie); bxNonRecus(); } catch (e) { toast(e.message, true); b.disabled = false; }
     }));
     $('[data-bxnrall]', z)?.addEventListener('click', async e => {
-      if (!await confirmer(`<h2>Envoyer ${prets.length} devis ?</h2><p>Chaque client reçoit son devis maintenant :</p><ul>${prets.map(x => `<li>${esc(x.client)} (${esc(x.email)})</li>`).join('')}</ul>`, '📨 Tout envoyer')) return;
-      e.target.disabled = true; let ok = 0; const ko = [];
-      for (const x of prets) { try { await envoyer(x.ticketId); ok++; } catch (err) { ko.push(`${x.client} : ${err.message}`); } }
-      toast(`${ok} devis envoyé${ok > 1 ? 's' : ''} aux clients.${ko.length ? ' Pas envoyés : ' + ko.join(' ; ') : ''}`, !!ko.length); bxNonRecus();
+      const choix = await confirmerCopie(`<h2>Envoyer ${prets.length} devis ?</h2><p>Chaque client reçoit son devis maintenant :</p><ul>${prets.map(x => `<li>${esc(x.client)} (${esc(x.email)})</li>`).join('')}</ul>`, '📨 Tout envoyer'); if (!choix) return;
+      e.target.disabled = true; let ok = 0, cop = 0; const ko = [];
+      for (const x of prets) { try { const r = await envoyer(x.ticketId, choix.copie); ok++; if (r.copie) cop++; } catch (err) { ko.push(`${x.client} : ${err.message}`); } }
+      toast(`${ok} devis envoyé${ok > 1 ? 's' : ''} aux clients.${choix.copie ? ` ${cop} copie${cop > 1 ? 's' : ''} pour vous.` : ''}${ko.length ? ' Pas envoyés : ' + ko.join(' ; ') : ''}`, !!ko.length); bxNonRecus();
     });
     $$('[data-bxnrdevis]', z).forEach(b => b.addEventListener('click', async () => {
       b.disabled = true; b.textContent = '✨ L’IA prépare le devis…';
@@ -8433,10 +8435,12 @@ function nomPropre(v) {
       <p class="sm pay-calc" data-calc></p>
       <label>Message (facultatif)<textarea rows="3" data-pmsg placeholder="Vide = « Suite à notre échange téléphonique, voici votre devis… »"></textarea></label>
       <div class="row"><label class="chk"><input type="checkbox" data-pc="email" checked> E-mail</label><label class="chk"><input type="checkbox" data-pc="sms"> SMS</label></div>
+      ${copieCase()}
       <div class="row"><button class="btn pay-btn" type="button" data-go>📨 Envoyer au client</button><button class="btn ghost" type="button" data-ap>✉️ Aperçu de l’e-mail</button><button class="btn ghost" type="button" data-close>Annuler</button></div><div data-apr></div></div>`;
     document.body.append(m);
+    copieSuit(m.querySelector('[data-pc=email]'), m.querySelector('[data-copie]'));
     const q = x => m.querySelector(x), moy = () => [...m.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm);
-    const corps = () => { const mo = moy(), av = mo.includes('carte') || mo.includes('virement'); return { moyens: mo, montantCents: av ? toCents(q('[data-montant]').value) : 0, cautionCents: toCents(q('[data-caution]').value) || 0, message: q('[data-pmsg]').value, canaux: [...m.querySelectorAll('[data-pc]')].filter(x => x.checked).map(x => x.dataset.pc) }; };
+    const corps = () => { const mo = moy(), av = mo.includes('carte') || mo.includes('virement'); return { moyens: mo, montantCents: av ? toCents(q('[data-montant]').value) : 0, cautionCents: toCents(q('[data-caution]').value) || 0, message: q('[data-pmsg]').value, canaux: [...m.querySelectorAll('[data-pc]')].filter(x => x.checked).map(x => x.dataset.pc), copie: !!q('[data-copie]')?.checked }; };
     const calc = () => {
       const b = corps(), av = b.moyens.includes('carte') || b.moyens.includes('virement'), esp = b.moyens.includes('especes');
       q('[data-mt]').hidden = !av; q('[data-caut]').hidden = !esp;
@@ -8460,7 +8464,7 @@ function nomPropre(v) {
       if (e.target.closest('[data-go]')) {
         const b = corps(); if (!b.canaux.length) return toast('Choisissez e-mail et/ou SMS.', true);
         const btn = e.target.closest('[data-go]'); btn.disabled = true;
-        try { const r = await api(`${A}/actions/envoyer-paiement/${id}`, { method: 'POST', body: b }); m.remove(); toast(r.test ? 'Devis prêt avec paiement (mode test : aucun envoi réel tant que Brevo n’est pas branché).' : 'Devis renvoyé au client avec le paiement.'); render(); }
+        try { const r = await api(`${A}/actions/envoyer-paiement/${id}`, { method: 'POST', body: b }); m.remove(); toast((r.test ? 'Devis prêt avec paiement (mode test : aucun envoi réel tant que Brevo n’est pas branché).' : 'Devis renvoyé au client avec le paiement.') + copieDite(b.copie, r), b.copie && !r.copie); render(); }
         catch (err) { btn.disabled = false; toast(err.message, true); }
       }
     });
@@ -8646,7 +8650,7 @@ function nomPropre(v) {
       </form>
       <section class="box pay-cta"><div><h2>💳 Renvoyer le devis au client avec lien de paiement</h2><p class="muted sm">Après avoir eu le client au téléphone : renvoyez-lui le devis avec le montant à régler, par carte, par virement et / ou en espèces à la livraison. E-mail et SMS, noté dans l’historique du client.</p>${d.paiementDemande ? `<p class="sm pay-der">Dernier envoi : <b>${esc(d.paiementDemande.par || 'l’équipe')}</b> le ${dateH(d.paiementDemande.at)} · ${esc(payResume(d.paiementDemande))}</p>` : ''}</div><button class="btn pay-btn" type="button" data-pay>💳 Renvoyer avec lien de paiement</button></section>
       <div class="cols">
-        <section class="box"><h2>Envoyer au client</h2><label>Message (facultatif)<textarea rows="3" id="msg" placeholder="Bonjour, voici votre devis…"></textarea></label><div class="row"><label class="chk"><input type="checkbox" id="c-mail" checked> E-mail</label><label class="chk"><input type="checkbox" id="c-sms"> SMS</label></div>${(() => { const autres = (cache.tousDevis || []).filter(x => x.clientId && x.clientId === d.clientId && x.id !== d.id && x.statut !== 'refuse');
+        <section class="box"><h2>Envoyer au client</h2><label>Message (facultatif)<textarea rows="3" id="msg" placeholder="Bonjour, voici votre devis…"></textarea></label><div class="row"><label class="chk"><input type="checkbox" id="c-mail" checked> E-mail</label><label class="chk"><input type="checkbox" id="c-sms"> SMS</label></div>${copieCase()}${(() => { const autres = (cache.tousDevis || []).filter(x => x.clientId && x.clientId === d.clientId && x.id !== d.id && x.statut !== 'refuse');
             if (!autres.length) return '';
             const L = [d, ...autres].sort((a, b) => String(b.numero).localeCompare(String(a.numero)));
             const coche = x => x.id === d.id || x.statut === 'brouillon';
@@ -8655,7 +8659,7 @@ function nomPropre(v) {
             const vus = L.filter((x, i) => i < 5 || coche(x)), reste = L.filter(x => !vus.includes(x));
             return `<div class="grp"><p class="sm"><b>Devis de ce client à envoyer ensemble</b> <small class="muted">(un seul e-mail, chaque devis se signe séparément)</small></p>${vus.map(lab).join('')}${reste.length ? `<details class="dv-autres"><summary><span class="ouvrir">Voir les ${reste.length} autres devis</span><span class="fermer">Masquer</span></summary><div>${reste.map(lab).join('')}</div></details>` : ''}</div>`; })()}
           <div class="row"><button class="btn" type="button" data-sendgrp hidden></button><button class="btn" data-send>${d.statut === 'brouillon' ? 'Envoyer le devis' : 'Renvoyer le devis'}</button><button class="btn ghost" type="button" data-apmail>✉️ Aperçu de l’e-mail</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button></div>
-          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis ${e.paiement ? 'renvoyé avec paiement 💳' : 'envoyé'} par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}
+          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis ${e.paiement ? 'renvoyé avec paiement 💳' : 'envoyé'} par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}${e.copie ? ' · copie à ' + esc(e.copie) : ''}</li>`).join('')}</ul>` : ''}
           <details class="dv-autre"><summary>👥 Envoyer à une autre personne</summary>
             <p class="muted sm">Un commercial, un collègue, un partenaire… Il reçoit le lien du devis par SMS et / ou e-mail et voit exactement ce que voit le client (sans pouvoir signer). Le client ne reçoit rien.</p>
             ${(cache.equipe || []).some(u => u.portable || u.email) ? `<label>Choisir dans l’équipe<select data-dvaeq><option value="">— Choisir —</option>${cache.equipe.filter(u => u.portable || u.email).map((u, i) => `<option value="${i}">${esc(u.nom)}${u.portable ? ' · ' + esc(u.portable) : ''}</option>`).join('')}</select></label>` : ''}
@@ -9198,13 +9202,14 @@ function nomPropre(v) {
       if (seul) { seul.textContent = n >= 2 ? 'Envoyer ce devis uniquement' : (d.statut === 'brouillon' ? 'Envoyer le devis' : 'Renvoyer le devis'); seul.classList.toggle('ghost', n >= 2); }
     };
     $$('[data-grp]').forEach(x => x.addEventListener('change', majGrp)); majGrp();
+    const copieBox = $('[data-copie]'); copieSuit($('#c-mail'), copieBox);
     const canauxChoisis = () => [$('#c-mail').checked && 'email', $('#c-sms').checked && 'sms'].filter(Boolean);
     $('[data-sendgrp]')?.addEventListener('click', async () => {
       if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications.', true); return; }
-      const ids = grpIds(), canaux = canauxChoisis(); if (!canaux.length) return toast('Choisissez e-mail et/ou SMS.', true);
+      const ids = grpIds(), canaux = canauxChoisis(), copie = !!copieBox?.checked; if (!canaux.length) return toast('Choisissez e-mail et/ou SMS.', true);
       const noms = $$('[data-grp]').filter(x => x.checked).map(x => x.closest('label').querySelector('b').textContent);
       if (!confirm(`Envoyer ces ${ids.length} devis au client en un seul message ?\n\n${noms.join(', ')}`)) return;
-      try { const r = await api(A + '/actions/envoyer-devis-groupe', { method: 'POST', body: { ids, canaux, message: $('#msg').value } }); toast(r.test ? `${r.nb} devis prêts (mode test : aucun e-mail réel tant que Brevo n’est pas branché).` : `${r.nb} devis envoyés en un seul message.`); render(); }
+      try { const r = await api(A + '/actions/envoyer-devis-groupe', { method: 'POST', body: { ids, canaux, message: $('#msg').value, copie } }); toast((r.test ? `${r.nb} devis prêts (mode test : aucun e-mail réel tant que Brevo n’est pas branché).` : `${r.nb} devis envoyés en un seul message.`) + copieDite(copie, r), copie && !r.copie); render(); }
       catch (err) { toast(err.message, true); }
     });
     $('[data-apmail]')?.addEventListener('click', async () => {
@@ -9222,8 +9227,9 @@ function nomPropre(v) {
       if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications.', true); return; }
       const canaux = [$('#c-mail').checked && 'email', $('#c-sms').checked && 'sms'].filter(Boolean);
       if (!canaux.length) return toast('Choisissez e-mail et/ou SMS.', true);
+      const copie = !!copieBox?.checked;
       if (!confirm('Envoyer le devis au client maintenant ?')) return;
-      try { const r = await api(`${A}/actions/envoyer-devis/${id}`, { method: 'POST', body: { canaux, message: $('#msg').value } }); toast(r.test ? 'Devis prêt (mode test : aucun e-mail réel tant que Brevo n’est pas branché).' : 'Devis envoyé.'); render(); }
+      try { const r = await api(`${A}/actions/envoyer-devis/${id}`, { method: 'POST', body: { canaux, message: $('#msg').value, copie } }); toast((r.test ? 'Devis prêt (mode test : aucun e-mail réel tant que Brevo n’est pas branché).' : 'Devis envoyé.') + copieDite(copie, r), copie && !r.copie); render(); }
       catch (err) { toast(err.message, true); }
     });
     /* « 👥 Envoyer à une autre personne » (Jean-Luc 2026-12-18) : lien du devis à un commercial / collègue, le client ne reçoit rien */
@@ -10682,6 +10688,11 @@ function nomPropre(v) {
     const lien = cache.dif?.conf?.lienSms || '', b = versGsm(texte).replace(/\{prenom\}/gi, 'Alexandra').trim();
     return b + (lien && !b.toLowerCase().includes(lien.toLowerCase()) ? '\n' + lien : '') + '\nSTOP au 36173';
   }
+  /* « M'envoyer une copie » (Jean-Luc 2026-12-24) : case à côté des envois de devis, copie par e-mail à la personne connectée */
+  const copieCase = () => session?.email ? `<label class="chk copie-moi"><input type="checkbox" data-copie> <span>M’envoyer une copie par e-mail <small class="muted">(${esc(session.email)}, le client ne le voit pas)</small></span></label>` : '';
+  const copieDite = (demandee, r) => !demandee ? '' : r.copie ? ` Copie envoyée à ${r.copie}.` : ' ⚠ La copie n’a pas pu partir.';
+  /* la copie est celle de l'e-mail : sans e-mail au client, la case se grise */
+  const copieSuit = (mail, copie) => { if (!mail || !copie) return; const maj = () => { copie.disabled = !mail.checked; if (!mail.checked) copie.checked = false; }; mail.addEventListener('change', maj); maj(); };
   function confirmer(html, oui, non = 'Annuler') {
     return new Promise(res => {
       const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
