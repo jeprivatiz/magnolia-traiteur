@@ -49,7 +49,7 @@ test('dépenses d’une opportunité : droits, documents, règlements, bilan', a
     const now = new Date().toISOString();
     for (const [id, commercial] of [['a', 'Romain TEST'], ['b', 'Autre PERSONNE']]) await store.set('demandes/' + id, { id, ref: 'R-' + id, type: 'devis', contact: { nom: 'Client ' + id }, commercial, evenement: { date: '2027-01-10', type: 'Mariage' }, statut: 'accord', createdAt: now });
     /* deux devis signés (lieu seul + traiteur seul) : les deux comptent dans la vente */
-    for (const n of [1, 2]) await store.set('devis/v' + n, { id: 'v' + n, numero: 'D-' + n, demandeId: 'a', statut: 'accepte', lignes: [{ designation: 'L', qte: 1, puCents: 120000, coutCents: 60000, tva: 20 }], createdAt: now });
+    for (const n of [1, 2]) await store.set('devis/v' + n, { id: 'v' + n, numero: 'D-' + n, demandeId: 'a', statut: 'accepte', lignes: [{ designation: 'L', ...(n === 1 ? { produit: 'lieu-loft' } : {}), qte: 1, puCents: 120000, coutCents: 60000, tva: 20 }], createdAt: now });
 
     /* saisie incomplète, faux PDF : rien n'est créé */
     assert.equal((await chef(X + '/opportunite/a', 'POST', form({ type: 'lieu', fournisseur: '', ttcCents: 100 }))).status, 400);
@@ -61,7 +61,12 @@ test('dépenses d’une opportunité : droits, documents, règlements, bilan', a
     assert.equal(r.status, 200, JSON.stringify(r.j));
     const d = r.j.depense; assert.equal(d.etat, 'acompte'); assert.equal(d.resteCents, 40000); assert.equal(d.fichiers[0].nom, 'facture été.pdf'); assert.equal(d.fichiers[0].fichier, undefined);
     let b = (await chef(X + '/opportunite/a')).j.bilan;
-    assert.equal(b.venteHtCents, 200000); assert.equal(b.htCents, 50000); assert.equal(b.margeHtCents, 150000); assert.equal(b.margePct, 75); assert.equal(b.achatPrevuHtCents, 100000);
+    assert.equal(b.venteHtCents, 200000); assert.equal(b.htCents, 50000); /* lieu : la facture (500) remplace le prix prévu ; traiteur : prix d'achat du devis (500) */
+    assert.equal(b.coutHtCents, 100000); assert.equal(b.margeHtCents, 100000); assert.equal(b.margePct, 50); assert.deepEqual(b.detail[d.id].produits, [{ cle: 'v1|lieu-loft', nom: 'L' }]);
+    assert.equal((await chef(X + '/' + d.id + '/produits', 'POST', { couvre: [] })).status, 200);
+    b = (await chef(X + '/opportunite/a')).j.bilan; assert.equal(b.margeHtCents, 50000, 'coût en plus');
+    assert.equal((await chef(X + '/' + d.id + '/produits', 'POST', { couvre: ['v1|lieu-loft'] })).status, 200);
+    b = (await chef(X + '/opportunite/a')).j.bilan; assert.equal(b.margeHtCents, 100000);
     /* document : l'équipe seulement */
     const u = `${X}/${d.id}/fichier/${d.fichiers[0].id}`, g = await chef(u);
     assert.equal(g.status, 200); assert.match(g.j, /^%PDF/); assert.equal(g.h.get('content-type'), 'application/pdf');
@@ -95,4 +100,32 @@ test('dépenses d’une opportunité : droits, documents, règlements, bilan', a
     assert.equal((await chef('/api/admin/actions/supprimes/restaurer', 'POST', { type: 'corbeille', cle: el.cle })).status, 200);
     assert.equal((await chef(u)).status, 200, 'le document revient avec la dépense');
   } finally { srv.close(); }
+});
+
+/* Jean-Luc, 2026-12-24 : la marge part des prix d'achat des produits du devis (achats généraux compris) ; une facture remplace
+   le prix prévu de son produit, elle ne s'y ajoute pas */
+test('marge : prix d’achat des produits, sans compter deux fois une facture', () => {
+  const l = (designation, vente, achat, plus) => ({ designation, qte: 1, puCents: vente, coutCents: achat, tva: 0, ...plus });
+  const dv = { id: 'v', numero: 'D-1', statut: 'accepte', remiseCents: 1000, lignes: [{ type: 'titre', designation: 'Buffet' }, l('Loft de Tito', 100000, 60000, { produit: 'lieu-loft' }), l('Paëlla royale', 50000, 30000, { produit: 'paella' }), l('Buffet libanais', 40000, 20000, { produit: 'liban' }), l('Serveur', 30000, 20000, { personnel: true }), l('Décor', 5000, null)] };
+  const bySlug = new Map([['liban', { fournisseurs: ['Traiteur du Cèdre'] }]]);
+  const b = (...d) => DEP.bilan({}, [dv], d.map((x, i) => ({ id: 'd' + i, ttcCents: x.htCents, ...x })), bySlug);
+  /* sans facture : exactement la marge du devis */
+  const m = require('../server/devis').marge(dv), b0 = b();
+  assert.equal(b0.margeHtCents, m.margeHtCents); assert.equal(b0.margePct, m.pct); assert.equal(b0.coutHtCents, 130000); assert.deepEqual(b0.manquants, ['Décor']);
+  const l0 = c => DEP.produitsPrevus([dv]).find(x => x.nom === 'Décor').venteHtCents * c / 5000;
+  const cout = (...d) => b(...d).coutHtCents;
+  assert.equal(cout({ type: 'lieu', htCents: 65000 }), 135000, 'le lieu : 650 au lieu de 600');
+  assert.equal(cout({ type: 'traiteur', objet: 'Paella géante', htCents: 28000 }), 128000, 'même mot');
+  assert.equal(cout({ type: 'traiteur', fournisseur: 'Traiteur du Cèdre SARL', htCents: 21000 }), 131000, 'fournisseur de la fiche');
+  /* personnel : une facture par extra, on garde le prix prévu tant que tout n'est pas arrivé */
+  assert.equal(cout({ type: 'staff', htCents: 9000 }), 130000); assert.equal(cout({ type: 'staff', htCents: 9000 }, { type: 'staff', htCents: 13000 }), 132000);
+  assert.equal(cout({ type: 'staff', htCents: 9000, suite: false }), 119000);
+  /* acompte puis solde du lieu */
+  assert.equal(cout({ type: 'lieu', htCents: 20000, suite: true }), 130000); assert.equal(cout({ type: 'lieu', htCents: 20000, suite: true }, { type: 'lieu', htCents: 42000 }), 132000);
+  /* inconnue : comptée en plus et à préciser ; puis choisie, ou confirmée « en plus » */
+  const x = b({ type: 'autre', fournisseur: 'Inconnu', htCents: 1000 }); assert.equal(x.coutHtCents, 131000); assert.equal(x.detail.d0.aPreciser, true);
+  assert.equal(b({ type: 'autre', couvre: [], htCents: 1000 }).detail.d0.aPreciser, false);
+  const y = b({ type: 'autre', couvre: ['v|decor'], htCents: 1000 }); assert.equal(y.coutHtCents, 131000); assert.deepEqual(y.manquants, [], 'le produit sans prix d’achat en a un'); assert.equal(y.margeHtCents, b0.margeHtCents + l0(5000) - 1000);
+  /* annulée : argent gardé moins factures */
+  assert.equal(DEP.bilan({ annulee: { gardeCents: 50000 } }, [{ ...dv, statut: 'refuse', annulation: { ancien: 'accepte' } }], [{ id: 'z', type: 'lieu', ttcCents: 20000, htCents: 20000 }], bySlug).margeHtCents, 30000);
 });

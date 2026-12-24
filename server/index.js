@@ -5843,7 +5843,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* « Clôturer » / « Annuler » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) */
   const FIN_OPP = require('./cloture').routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creerAvoir, rid });
   /* factures fournisseurs rattachées à une opportunité, acomptes et soldes payés, marge réelle (Jean-Luc, 2026-12-23, server/depenses.js) */
-  const DEPENSES = require('./depenses').routes(A, { store, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
+  const DEPENSES = require('./depenses').routes(A, { store, cat, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
     disque: octets => { const pl = DISQUE.place(uploadDir); if (pl && pl.libre < octets + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); throw Object.assign(new Error(DISQUE.MSG_PLEIN), { saisie: true, status: 507 }); } } });
   /* factures reçues par e-mail : ajoutées toutes seules à l'opportunité quand c'est certain, sinon « à rattacher » (Jean-Luc, 2026-12-23) */
   RECUES = require('./factures-recues').creer(A, { store, cat, ia, iaJson: IA.json, brevo, SITE, sameSite, json, wrap, audit, peut, visibles, rid, log, env, boiteConfig: () => BOITE.config(), depenses: DEPENSES,

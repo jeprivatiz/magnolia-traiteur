@@ -156,7 +156,7 @@ function creer(A, { store, cat, ia, iaJson, brevo, SITE, sameSite, json, wrap, a
     if (o && dep.some(d => d.demandeId === o.id && d.ttcCents === l.ttcCents && memeFournisseur(d.fournisseur, l.fournisseur))) res.push('une dépense du même montant existe déjà pour ce fournisseur');
     if (!o || res.length || x.manuel) return maj(x.id, { etat: 'a_voir', reserves: res });
     const pourquoi = r.pourquoi;
-    const d = await depenses.ajouter({ demandeId: o.id, ref: o.ref, champs: champsDe(l), fichier: { nom: x.nom, buf: lireFichier(x) }, par: 'Ajout automatique',
+    const d = await depenses.ajouter({ demandeId: o.id, ref: o.ref, champs: champsDe(l), suite: l.nature === 'facture_acompte', fichier: { nom: x.nom, buf: lireFichier(x) }, par: 'Ajout automatique',
       auto: { at: new Date().toISOString(), recue: x.id, ticketId: x.ticketId, ticket: x.ticket || null, de: x.de?.email || '', pourquoi } });
     const y = await maj(x.id, { etat: 'ajoutee', depenseId: d.id, demandeId: o.id, pourquoi, reserves: [] });
     audit({ name: 'Ajout automatique' }, 'dépense ajoutée toute seule', 'depenses/' + d.id, `${d.fournisseur} · ${euros(d.ttcCents)} · ${nomOpp(o)}`);
@@ -241,7 +241,7 @@ function creer(A, { store, cat, ia, iaJson, brevo, SITE, sameSite, json, wrap, a
       const x = enAttente(await laFiche(req)), gen = req.body?.generale === true, did = gen ? '' : String(req.body?.demande || ''), o = gen ? {} : idOk(did) && await store.get('demandes/' + did);
       if (!o || o.type === 'contact') throw Object.assign(new Error('Opportunité introuvable.'), { saisie: true, status: 404 });
       let fichier = null; try { fichier = { nom: x.nom, buf: lireFichier(x) }; } catch { /* pièce jointe effacée : la dépense est créée sans */ }
-      const n = await depenses.ajouter({ demandeId: did, ref: o.ref || '', champs: req.body?.donnees || {}, fichier, par: req.ctx.name || req.ctx.email || '' });
+      const n = await depenses.ajouter({ demandeId: did, ref: o.ref || '', champs: req.body?.donnees || {}, suite: !gen && x.lu?.nature === 'facture_acompte', fichier, par: req.ctx.name || req.ctx.email || '' });
       await maj(x.id, { etat: 'ajoutee', depenseId: n.id, demandeId: did, par: req.ctx.name || '' });
       audit(req.ctx, 'facture reçue rattachée', 'depenses/' + n.id, `${n.fournisseur} · ${euros(n.ttcCents)} · ${gen ? 'facture générale' : o.contact?.nom || o.ref || ''}`);
       return n;
