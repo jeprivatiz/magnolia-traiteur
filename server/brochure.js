@@ -606,7 +606,11 @@ ${bullesCouverture()}
 <p class="lead">Un monde de saveurs, une même attention. Choisissez l’univers culinaire qui vous ressemble : notre équipe vous accompagne pour composer un menu et un service adaptés à votre réception.</p>
 <div class="monde-g">${ss.map(s => `<div class="monde-t">${photo(s.photo && !/\.mp4$/.test(s.photo) ? s.photo : s.bandeauPhoto, s.nom)}<a class="monde-n" href="${esc(lien(s.slug))}"><b>${esc(s.nom)}</b><i>Voir le prix ↗</i></a>${qr(s.slug, 'xs', '')}</div>`).join('')}</div>
 </div>${pied(n)}</section>`, 'Saveurs du monde', 1);
+    /* photos pleine page choisies par Jean-Luc (2026-12-24) : un buffet en face de la carte du monde, ce qui met le buffet antillais et ses formules
+       en vis-à-vis ; puis une paëlla à gauche de la page Paëlla party (Pexels 33597325). Deux pages de plus : la suite garde ses doubles pages. */
+    pagePhoto('/site/c/brochure/cocktails-buffet-chauffant.webp', 'Des buffets généreux, à partager');
     for (const d of MONDE) {
+      if (d.sous === 'paella-party' && sous(d.sous)) pagePhoto('/site/c/brochure/paella-genereuse.webp', 'La paëlla, généreuse et colorée');
       const L = formulesDe(d), peu = L.length >= 2 && (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)); /* jusqu'à 4 sous la présentation quand la page d'en face est une grande photo (couscous) */
       formule(peu ? { ...d, inline: L } : d, 'Saveurs du monde');
       if (peu) L.forEach(p => montres.add(p.slug));
@@ -674,11 +678,8 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 
   /* en face de « Commander » : une cliente enthousiaste qui commande sur son ordinateur, au lieu d'une page « Vos notes » (Jean-Luc, 2026-12-11 ; Pexels 35184613, ale.studio_17) */
   ajoute(n => `<section class="pg photo-pleine pp-commande" id="p${n}">${photo(px(35184613), 'Commandez en quelques clics')}<div class="pp-voile"></div><p class="pp-legende">Commandez en quelques clics</p>${pied(n)}</section>`);
-  /* brochure agrafée : toujours un nombre de pages multiple de 4 (Jean-Luc, 2026-12-24 : Vistaprint refuse 66 pages, il veut 68 avec des photos).
-     Avant le dos, en ligne comme à l'impression : deux photos en pleine page (Pexels 6405673, Pavel Danilyuk ; 7826333, Nataliya Vaitkevich),
-     puis, à l'impression seulement et s'il en manque encore une, une page « Vos notes ». */
-  const PHOTOS_FIN = [['/site/c/brochure/soiree-entreprise-toast.webp', 'Vos soirées d’entreprise'], ['/site/c/brochure/anniversaire-entre-amies.webp', 'Vos anniversaires et fêtes de famille']];
-  for (const [src, legende] of PHOTOS_FIN) if ((pages.length + 1) % 4) pagePhoto(src, legende);
+  /* brochure agrafée : un nombre de pages multiple de 4 (Vistaprint refuse 66 pages). Les photos pleine page des pages 21 et 24 donnent 68 ;
+     s'il en manque un jour, l'impression est complétée par des pages « Vos notes » avant le dos. */
   if (opts.multiple4) while ((pages.length + 1) % 4) ajoute(n => `<section class="pg notes" id="p${n}"><div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`);
   /* dos */
   ajoute(n => `<section class="pg dos" id="p${n}"><div class="dos-in"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p>
