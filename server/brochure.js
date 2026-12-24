@@ -276,8 +276,8 @@ const MONDE = [
       ['Accompagnements', 'Riz cantonais · Nouilles sautées aux légumes · Riz sauté aux légumes.'],
       ['Et toute notre carte', 'Potages, raviolis, plats et desserts : plus de cent spécialités chinoises se commandent aussi à l’unité.'],
       ['Livraison ou pack traiteur', 'Livré en barquettes isothermes avec conseils de réchauffage, ou présenté sur buffet avec chauffe-plats en inox. Personnel de service en option.']],
-    /* Vistaprint 2026-12-11 : photo HD (Pexels 32860316, plats chinois sur table ronde) à la place de l'aperçu de vidéo trop petit */
-    photo: px(32860316), vignettes: ['canard-laque-chinois', 'nems-au-poulet-chinois'] },
+    /* rangée de chafing dishes, choisie par Jean-Luc le 2026-12-23 (Adobe Stock 454103353, licence achetée) */
+    photo: '/site/c/brochure/buffet-chinois-chafing-dishes.webp', vignettes: ['canard-laque-chinois', 'nems-au-poulet-chinois'] },
   { sous: 'buffet-italien', titre: 'Buffet italien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'La dolce vita à votre table.',
     chapo: 'Tomates parfumées, mozzarella di bufala, charcuteries généreuses et fromages italiens : offrez à vos invités un buffet ensoleillé, gourmand et convivial.',
     compo: [['Entrées', 'Tomates confites aux herbes · Brochettes de mozzarella di bufala et petites tomates · Cake jambon-olives · Gressins à l’huile d’olive · Olives noires et vertes.'],
@@ -427,12 +427,12 @@ function html(c, opts = {}) {
   const pied = n => `<footer class="pg-f"><span>Magnolia Traiteur · <a href="${esc(telHref)}">${esc(tel)}</a> · <a href="${esc(lien('accueil'))}">${esc(siteTxt)}</a> · <a class="pf-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a></span><b>${n}</b></footer>`;
 
   /* Bulles de champagne dans les deux flûtes de la couverture (Jean-Luc, 2026-12-11 : « on a l'impression que le champagne est éventé »).
-     Contour du liquide de chaque flûte en % de la page (photo Pexels 5834736 telle que recadrée par .couv-claire).
+     Contour du liquide visible (hors des doigts) des deux flûtes de devant, en % de la page (couverture-toast.webp).
      En ligne, les bulles remontent (animation CSS) ; dans le PDF (média print), elles restent fixes, réparties dans le verre. */
   const bullesCouverture = () => {
     const FLUTES = [
-      [[26.3, 31.7], [49.2, 32.3], [45.5, 50.5], [42.0, 52.0], [30.0, 46.0], [27.5, 42.0]],
-      [[50.2, 40.7], [72.7, 41.0], [74.9, 51.9], [56.5, 52.5], [51.0, 46.8]]
+      [[47.6, 28.4], [51.9, 28.4], [52.3, 31.8], [50.9, 32.4], [48.6, 29.3]],
+      [[52.8, 26.6], [60.1, 26.4], [60.5, 29.8], [55.5, 31.0], [53.1, 34.0]]
     ];
     let graine = 7;
     const hasard = () => { graine = (graine * 16807) % 2147483647; return (graine - 1) / 2147483646; };
@@ -441,13 +441,13 @@ function html(c, opts = {}) {
       const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       /* quelques colonnes de bulles (comme dans un vrai verre) + des bulles isolées */
-      const colonnes = Array.from({ length: 6 }, () => x0 + 1.5 + hasard() * (x1 - x0 - 3));
+      const colonnes = Array.from({ length: 4 }, () => x0 + .5 + hasard() * (x1 - x0 - 1));
       const bulles = [];
-      for (let n = 0; bulles.length < 60 && n < 2000; n++) {
+      for (let n = 0; bulles.length < 24 && n < 2000; n++) {
         const x = hasard() < .7 ? colonnes[Math.floor(hasard() * colonnes.length)] + (hasard() - .5) * .6 : x0 + hasard() * (x1 - x0);
-        const y = y0 + 1 + hasard() * (y1 - y0 - 1.5);
+        const y = y0 + .3 + hasard() * (y1 - y0 - .5);
         if (!dedans(x, y, P)) continue;
-        const t = .45 + hasard() * .8; /* taille en mm : plus grosses en remontant */
+        const t = .22 + hasard() * .4; /* taille en mm : plus grosses en remontant */
         const d = 2.2 + hasard() * 2.6, r = -hasard() * d;
         bulles.push(`<i style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;width:${t.toFixed(2)}mm;height:${t.toFixed(2)}mm;animation-duration:${d.toFixed(2)}s;animation-delay:${r.toFixed(2)}s"></i>`);
       }
@@ -457,8 +457,8 @@ function html(c, opts = {}) {
   /* 1. couverture */
   const chiffres = (R.accueil && R.accueil.chiffres) || [];
   const note = (R.avisGoogle && R.avisGoogle.note) || '4,9';
-  /* couverture : deux flûtes de champagne qui trinquent devant des lumières dorées, dans l'esprit de l'ancienne brochure de Jean-Luc (Pexels 5834736, 4000×6000 ; Jean-Luc 2026-12-11 a refusé la scène de bureau) */
-  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/5834736/pexels-photo-5834736.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Deux flûtes de champagne qui trinquent', 'couv-img')}
+  /* couverture : des amis qui trinquent au champagne (photo choisie par Jean-Luc le 2026-12-24, Adobe Stock 285437691, licence achetée) ; le fond de lumières est prolongé en haut, derrière le logo */
+  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('/site/c/brochure/couverture-toast.webp', 'Des amis qui trinquent au champagne', 'couv-img')}
 ${bullesCouverture()}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
