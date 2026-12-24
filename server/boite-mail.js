@@ -77,14 +77,26 @@ function htmlVersTexte(html) {
 /* texte d'un e-mail lisible pour l'IA (Jean-Luc 2026-12-17, demandes ABC Salles sans e-mail) : la version « texte » de certains portails
    commence par leurs règles CSS (« #outlook a { padding:0; } body {…} ») et met des dizaines de lignes vides entre chaque ligne ;
    l'IA ne lisait que les 12 000 premiers caractères, l'adresse « Coordonnées du demandeur › Email : » pouvait se trouver au-delà.
-   → CSS retiré, blancs resserrés, entités HTML décodées. */
+   → CSS retiré, blancs resserrés, entités HTML décodées.
+   Depuis, ABC Salles écrit « <br /> » en toutes lettres au bout de chaque ligne, des centaines de fois (Jean-Luc 2026-12-24) :
+   une ligne qui ne contient que « <br /> » est supprimée, le texte des autres lignes est gardé. */
+const BR = /<br\s*\/?\s*>/gi;
+const sansBr = t => t.split('\n').flatMap(l => {
+  if (l.search(BR) < 0) return [l];
+  const r = l.replace(BR, '\n').replace(/\s+$/, '');
+  return r.trim() ? [r] : [];
+}).join('\n');
+/* reste d'un « @import url(…wght@400;600;700&display=swap); » coupé à son premier « ; » par l'ancienne version de ce nettoyage */
+const RESTE_IMPORT = /^[ \t]*(?:\d{3};)*\d{3}&(?:amp;)?display=swap\);?[ \t]*$/gm;
 function texteNet(t) {
-  let x = String(t || '').replace(/\r\n?/g, '\n');
+  let x = sansBr(String(t || '').replace(/\r\n?/g, '\n')).replace(RESTE_IMPORT, '');
+  x = x.replace(/@import\s+(?:url\([^)\n]*\)|"[^"\n]*"|'[^'\n]*')[^;\n]*;/gi, ' ');
   x = x.replace(/@(?:media|supports|font-face|-ms-viewport|import)[^{};\n]*\{(?:[^{}]|\{[^{}]*\})*\}/gi, ' ').replace(/@import[^;\n]*;/gi, ' ');
   for (let i = 0; i < 4; i++) x = x.replace(/(^|\n)[ \t]*[@#.:\w \t,*>+~\[\]="'()%-]{1,300}\{[^{}]*\}/g, (m, d) => (/[:;]|\{\s*\}/.test(m) ? d : m));
-  return x
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n))
+  x = x
+    .replace(/&nbsp;/gi, ' ').replace(/&copy;/gi, '©').replace(/&middot;/gi, '·').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n));
+  return sansBr(x) /* « &lt;br /&gt; » une fois décodé */
     .replace(/[ \t\u00a0\u200b]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const RE_MAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
@@ -980,4 +992,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
