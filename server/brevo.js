@@ -83,16 +83,26 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     if (compteCache && Date.now() - compteCache.at < 120e3) return compteCache.v;
     try {
       const r = await fetch(API + '/account', { headers: { 'api-key': key, accept: 'application/json' } });
-      if (!r.ok) throw new Error('Brevo ' + r.status);
+      if (!r.ok) throw new Error('Brevo ' + r.status + ' : ' + (await r.text()).slice(0, 300));
       const d = await r.json(), plan = Array.isArray(d?.plan) ? d.plan : [];
       const sms = plan.find(x => x.type === 'sms'), mail = plan.find(x => x.type !== 'sms' && x.creditsType === 'sendLimit');
       const v = { live: true, sms: sms ? Math.floor(+sms.credits || 0) : 0, email: mail ? Math.floor(+mail.credits || 0) : null, forfait: plan.find(x => x.type !== 'sms')?.type || '', titulaire: { email: d?.email || '', nom: [d?.firstName, d?.lastName].filter(Boolean).join(' '), societe: d?.companyName || '' } };
       compteCache = { at: Date.now(), v };
       return v;
-    } catch (e) { log.warn?.('[brevo] compte', e.message); return { live: true, sms: null, email: null, erreur: true }; }
+    } catch (e) { log.warn?.('[brevo] compte', e.message); return { live: true, sms: null, email: null, erreur: true, raison: e.message }; }
   }
 
-  return { sendEmail, sendSms, live, compte };
+  /* expéditeurs et domaines déclarés dans le compte (lecture seule) : dit de quel compte il s'agit quand /account ne répond pas */
+  async function expediteurs() {
+    const lire = async (chemin, cle) => {
+      try { const r = await fetch(API + chemin, { headers: { 'api-key': key, accept: 'application/json' } }); const t = await r.text(); return r.ok ? (JSON.parse(t)[cle] || []) : 'Brevo ' + r.status + ' : ' + t.slice(0, 300); }
+      catch (e) { return e.message; }
+    };
+    const [S, D] = live ? await Promise.all([lire('/senders', 'senders'), lire('/senders/domains', 'domains')]) : [[], []];
+    return { expediteurs: Array.isArray(S) ? S.map(x => ({ nom: x.name, email: x.email, actif: x.active })) : S, domaines: Array.isArray(D) ? D.map(x => ({ domaine: x.domain_name, authentifie: x.authenticated })) : D };
+  }
+
+  return { sendEmail, sendSms, live, compte, expediteurs };
 }
 
 module.exports = { createBrevo, normPhone, isEmail, esc };
