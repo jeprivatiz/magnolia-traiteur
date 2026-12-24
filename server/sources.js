@@ -128,6 +128,7 @@ function creerSources({ store }) {
    demandes reçues, devis envoyés, devis signés, taux de signature, chiffre d'affaires TTC et HT signé */
 function parSource({ demandes = [], devis = [], clients = new Map(), totaux, maintenant = new Date() }) {
   const depuis = new Date(maintenant.getTime() - 365 * 86400e3).toISOString();
+  demandes = require('./opps-jointes').recues(demandes); /* demandes regroupées dans une même opportunité : chacune garde sa source */
   const demById = new Map(demandes.filter(Boolean).map(d => [d.id, d]));
   const acc = new Map();
   const get = k => { k = k || ''; if (!acc.has(k)) acc.set(k, { source: k, demandes: 0, devis: 0, envoyes: 0, signes: 0, caTtcCents: 0, caHtCents: 0, clients: new Set() }); return acc.get(k); };
@@ -140,7 +141,7 @@ function parSource({ demandes = [], devis = [], clients = new Map(), totaux, mai
     if (!v || !v.numero || v.modele) continue;
     const signe = v.statut === 'accepte', t = String((signe && (v.signature?.at || v.accepteLe)) || v.envoyeLe || v.createdAt || '');
     if (t < depuis) continue;
-    const dem = v.demandeId ? demById.get(v.demandeId) : null;
+    const dem = (v.demandeOrigine && demById.get(v.demandeOrigine)) || (v.demandeId ? demById.get(v.demandeId) : null);
     const a = get(canalDevis(v, dem, clients.get(v.clientId)));
     a.devis++;
     if (v.statut !== 'brouillon') a.envoyes++;

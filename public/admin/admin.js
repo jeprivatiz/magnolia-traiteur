@@ -501,7 +501,7 @@ function nomPropre(v) {
       `L’accusé de réception « votre demande est bien reçue » (ou l’e-mail choisi dans Gestion des alertes) ne part <b>que si aucun devis ne part</b> : l’IA n’a pas pu le faire, envoi automatique coupé, ou simple question.`,
       `Chaque devis envoyé tout seul est signalé par SMS au ${esc(d.devisAutoSms || '—')} (modifiable dans Nouvelles opportunités).`,
       `<b>Le client accepte sa commande</b> (devis signé en ligne, payé par carte, ou plateaux repas commandés) : SMS « Une commande a été validée » au ${esc(d.commandeSms || '—')}. ${ch('#/equipe/alertes')}`,
-      `<b>Relances des devis</b> ${etat(d.relancesDevisAuto, 'En marche', 'Arrêtées')} : un devis envoyé, sans réponse du client ni action de l’équipe, reçoit tout seul par e-mail la Relance 1 <b>24 h</b> après, puis la Relance 2 <b>48 h</b> après la première et la Relance 3 · dernière <b>72 h</b> après la deuxième (« nous classons votre dossier ») (textes dans Outils › Modèles d’e-mails et de relance). <b>Un client = une seule relance par étape</b> : tous ses devis en attente sont dans le même e-mail, et un second devis ne lui fait pas recevoir deux fois la même relance. Un devis signé, refusé ou archivé n’y figure pas. Aucun SMS de relance ne part tout seul. Après la dernière, l’opportunité passe en « Refusé ». ${d.derniereOffre && d.derniereOffre.actif && d.derniereOffre.type === 'magnum' && d.derniereOffre.dureeH != null ? `<b>Dernière offre</b> : si personne n’a relancé à la main, la Relance 3 offre un magnum de champagne André Diligent (avec sa photo), valable ${d.derniereOffre.dureeH} h ; l’opportunité passe alors en « Refusé » seulement à la fin de l’offre si le client n’a pas signé. ` : d.derniereOffre && d.derniereOffre.actif && d.derniereOffre.type !== 'magnum' && d.derniereOffre.maxPct != null && d.derniereOffre.margeMinPct != null && d.derniereOffre.dureeH != null ? `<b>Dernière offre</b> : si personne n’a relancé à la main, la Relance 3 offre jusqu’à −${d.derniereOffre.maxPct} % sur la nourriture et les boissons, calculé pour garder au moins ${d.derniereOffre.margeMinPct} % de marge, valable ${d.derniereOffre.dureeH} h ; l’opportunité passe alors en « Refusé » seulement à la fin de l’offre si le client n’a pas signé. ` : '<b>Dernière offre</b> : coupée ou pas encore réglée (Outils). '}<b>Tant qu’aucun commercial n’a son nom sur l’opportunité, la relance part</b>, même si quelqu’un a ouvert ou modifié la fiche. Avec un commercial, elles s’arrêtent dès que l’équipe fait une vraie action sur le dossier après l’envoi (devis modifié ou renvoyé, relance à la main, note, appel, information ajoutée sur la fiche client ou l’opportunité) ; ouvrir une fiche sans rien changer ne compte pas. Si le client répond (e-mail, commentaire, demande de rappel), elles s’arrêtent toujours. Un devis modifié mais pas renvoyé n’est pas relancé. Jamais pour les plateaux repas, un devis signé ou refusé, une opportunité « En discussion », un événement dans moins de 2 jours ou un client désinscrit ; envois de 9 h à 19 h, du lundi au samedi, hors jours fériés.`,
+      `<b>Relances des devis</b> ${etat(d.relancesDevisAuto, 'En marche', 'Arrêtées')} : un devis envoyé, sans réponse du client ni action de l’équipe, reçoit tout seul par e-mail la Relance 1 <b>24 h</b> après, puis la Relance 2 <b>48 h</b> après la première et la Relance 3 · dernière <b>72 h</b> après la deuxième (« nous classons votre dossier ») (textes dans Outils › Modèles d’e-mails et de relance). <b>Un client = une seule relance par étape</b> : tous ses devis en attente sont dans le même e-mail, et un second devis ne lui fait pas recevoir deux fois la même relance. Un devis signé, refusé ou archivé (« Déjà traitées » compris) n’y figure pas. <b>Même client et même date = une seule opportunité</b> : une nouvelle demande la rejoint toute seule, sauf si le dossier est déjà signé, refusé, archivé ou suivi par un autre commercial. Aucun SMS de relance ne part tout seul. Après la dernière, l’opportunité passe en « Refusé ». ${d.derniereOffre && d.derniereOffre.actif && d.derniereOffre.type === 'magnum' && d.derniereOffre.dureeH != null ? `<b>Dernière offre</b> : si personne n’a relancé à la main, la Relance 3 offre un magnum de champagne André Diligent (avec sa photo), valable ${d.derniereOffre.dureeH} h ; l’opportunité passe alors en « Refusé » seulement à la fin de l’offre si le client n’a pas signé. ` : d.derniereOffre && d.derniereOffre.actif && d.derniereOffre.type !== 'magnum' && d.derniereOffre.maxPct != null && d.derniereOffre.margeMinPct != null && d.derniereOffre.dureeH != null ? `<b>Dernière offre</b> : si personne n’a relancé à la main, la Relance 3 offre jusqu’à −${d.derniereOffre.maxPct} % sur la nourriture et les boissons, calculé pour garder au moins ${d.derniereOffre.margeMinPct} % de marge, valable ${d.derniereOffre.dureeH} h ; l’opportunité passe alors en « Refusé » seulement à la fin de l’offre si le client n’a pas signé. ` : '<b>Dernière offre</b> : coupée ou pas encore réglée (Outils). '}<b>Tant qu’aucun commercial n’a son nom sur l’opportunité, la relance part</b>, même si quelqu’un a ouvert ou modifié la fiche. Avec un commercial, elles s’arrêtent dès que l’équipe fait une vraie action sur le dossier après l’envoi (devis modifié ou renvoyé, relance à la main, note, appel, information ajoutée sur la fiche client ou l’opportunité) ; ouvrir une fiche sans rien changer ne compte pas. Si le client répond (e-mail, commentaire, demande de rappel), elles s’arrêtent toujours. Un devis modifié mais pas renvoyé n’est pas relancé. Jamais pour les plateaux repas, un devis signé ou refusé, une opportunité « En discussion », un événement dans moins de 2 jours ou un client désinscrit ; envois de 9 h à 19 h, du lundi au samedi, hors jours fériés.`,
       `<b>Demande d’avis après la prestation</b> ${etat(d.envoiAvis, 'En marche', 'Arrêtée')} : le lendemain de l’événement (10 h à 19 h, du lundi au samedi, hors jours fériés), le client d’un devis signé (ou d’une prestation ajoutée depuis Teamleader) reçoit <b>un seul</b> e-mail, écrit selon sa prestation (plateaux repas, lieu, livraison, réception complète…), avec un <b>bon de 10 %</b> pour sa prochaine commande (valable 3 mois, une fois, hors lieux et livraison ; offert à tous, avis ou non). Avis de 4 ou 5 étoiles sans problème : publié tout seul. Sinon : « Client à rappeler », l’équipe est prévenue par e-mail et SMS, et l’avis est publié au clic sur « Client rappelé ». ${voitEcran('avis') ? ch('#/avis') : ''}`,
       `<b>Paiement en 3 ou 4 fois sans frais</b> ${etat(d.quatreFois && d.quatreFois.actif, 'Affiché partout', 'Caché')} : mention sur le site (bandeau du haut, accueil, pages d’arrivée, fiches, Ma sélection) et encadré sur l’e-mail et la page de tous les devis des particuliers de 1 € à 4 500 € TTC ; une fois signé, bouton « Payer en plusieurs fois sans frais » (Klarna, la totalité). Il faut Stripe et Klarna activés.`,
       `<b>Formulaire Contact</b> (simple question) : pas de devis, accusé de réception + alerte à l’équipe.`,
@@ -6046,8 +6046,10 @@ function nomPropre(v) {
     } catch { m = { ttc: 0, ht: 0, marge: 0, partiel: false }; }
     dcpCa.set(cle, m); return m;
   }
+  const recuesOpp = L => L.flatMap(d => d ? [d, ...(d.jointes || []).map(j => ({ ...j, type: 'devis' }))] : []);
   function dcpCalcul(liste, du, au) {
-    const L = liste.filter(d => d && d.type !== 'contact' && !d.supprime && (x => x >= du && x <= au)(jourL(d.createdAt)));
+    /* demandes regroupées (même client, même date) : chacune compte dans sa source ; le montant, une seule fois */
+    const L = recuesOpp(liste).filter(d => d && d.type !== 'contact' && !d.supprime && (x => x >= du && x <= au)(jourL(d.createdAt)));
     const parS = Object.fromEntries(SRC_OPP.map(([k]) => [k, { n: 0, ca: 0, marge: 0, partiel: false, det: new Map() }]));
     let ca = 0, marge = 0, partiel = false;
     for (const d of L) { const [k, det] = srcOpp(d), m = dcpMontant(d), S = parS[k]; S.n++; S.ca += m.ht; S.marge += m.marge; S.partiel = S.partiel || m.partiel; ca += m.ht; marge += m.marge; partiel = partiel || m.partiel; if (det) S.det.set(det, (S.det.get(det) || 0) + 1); }
@@ -6238,7 +6240,7 @@ function nomPropre(v) {
        « À traiter » (ou un nouveau clic sur la case) revient à la liste habituelle */
     const SF = SRC_OPP.some(([k]) => k === demandes.src) ? demandes.src : '';
     const [sfDu, sfAu] = dcpBornes();
-    const parSrc = SF ? list0.filter(d => d.type !== 'contact' && !d.supprime && (x => x >= sfDu && x <= sfAu)(jourL(d.createdAt)) && srcOpp(d)[0] === SF).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
+    const parSrc = SF ? list0.filter(d => d.type !== 'contact' && !d.supprime && recuesOpp([d]).some(r => (x => x >= sfDu && x <= sfAu)(jourL(r.createdAt)) && srcOpp(r)[0] === SF)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
     const voir = SF ? 'src' : demandes.voir || 'todo', shown0 = SF ? parSrc : voir === 'done' ? done : voir === 'msg' ? msgs : voir === 'sans' ? sansDv : todo;
     /* filtre T / L / T + L (Jean-Luc, 2026-12-19) : traiteur seul, lieu seul, ou traiteur + lieu, d'après la pastille de la carte
        (devis signé, sinon envoyé, sinon le plus récent ; sans devis : la demande du site). Mémorisé (mg_dem_tl). */
@@ -6321,6 +6323,7 @@ function nomPropre(v) {
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section></details>
       ${rechBox}
       ${dcpBox(list0)}
+      ${peut('admin') ? '<div data-jozone></div>' : ''}
       ${archBientotHtml(todoTous, list0.filter(d => d.type !== 'contact' && /^automatique/.test(d.classeePar || '')))}
       <div data-rgzone>${barreRegles(DMR, todo.length, DMR.n)}</div>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('sans', 'Sans devis', sansDv.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div>${tlBarre}</div>
@@ -6332,6 +6335,7 @@ function nomPropre(v) {
   demandes.after = id => {
     if (id) return demande.after(id);
     dcpBrancher(demandes.tous || []);
+    doublonsCharger();
     rqBrancher('dm');
     $$('[data-dmpli]').forEach(x => x.addEventListener('toggle', () => { DM_PLI[x.dataset.dmpli] = x.open; }));
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
@@ -6442,10 +6446,11 @@ function nomPropre(v) {
   }
   async function demande(id) {
     const d = await api(A + '/demandes/' + id);
-    const dv = (await api(A + '/devis')).filter(x => x.demandeId === id);
+    const dv = (await api(A + '/devis')).filter(x => x.demandeId === d.id);
+    if (d.id && d.id !== id) { history.replaceState(null, '', '#/demandes/' + d.id); } /* demande regroupée : on est sur l'opportunité gardée */
     cache.demande = d; cache.demandeDevis = dv;
     return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
-      ${origineTag(d)}
+      ${origineTag(d)}${jointesHtml(d)}
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite, d.provenance)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
         <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
@@ -6459,6 +6464,7 @@ function nomPropre(v) {
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
   demande.after = id => {
+    id = cache.demande?.id || id;
     if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') });
       /* bouton « 💸 Dépenses » d'une carte : ce cadre-là s'ouvre ; l'adresse est nettoyée pour que la fiche soit fermée au retour */
       if (q.has('depenses')) { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opDep > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); } }
@@ -6609,14 +6615,43 @@ function nomPropre(v) {
   const lieuIntrouvableTag = d => { const p = d.lieuIntrouvable; return `<div class="or-tag or-pb"><span>📍 Nom du lieu introuvable · ${esc(p.portail)}</span><small>${p.nomLu ? 'Lieu lu dans l’e-mail : « ' + esc(p.nomLu) + ' », pas dans nos lieux' : 'Aucun nom de lieu trouvé dans la demande (il devrait toujours y être)'} · aucun devis fait · ouvrir l’e-mail</small></div>`; };
   /* lieux tout en haut des cartes d'opportunités (Jean-Luc, 2026-12-17) : « Lieu choisi par le client » (calculé par le serveur, lieuxChoisis)
      et « Lieu envoyé » = lieux des devis déjà envoyés (lieuxNoms, comme la carte du lieu sur le devis) : le commercial le voit sans ouvrir la fiche */
+  /* même client + même date = une seule opportunité (Jean-Luc, 2026-12-24) : demandes regroupées ici, « Séparer » pour revenir en
+     arrière ; en orange, un autre dossier du même client à la même date qui n'a pas été regroupé tout seul (signé, refusé, archivé…) */
+  function jointesHtml(d) {
+    const J = d?.jointes || [], M = d?.memeDate || [];
+    if (!J.length && !M.length) return '';
+    const etat = x => x.statut === 'refuse' ? 'refusée' : ['accord', 'reserve', 'termine'].includes(x.statut) ? 'déjà signée' : x.archive ? 'archivée' : x.commercial ? 'suivie par ' + x.commercial : 'ouverte';
+    return `${J.length ? `<details class="op-jo" data-stop><summary>🔗 ${J.length + 1} demandes regroupées</summary><ul>${J.map(j => `<li><b>${esc(j.ref)}</b> · ${esc([j.canal || j.source, ...(j.lieux || [])].filter(Boolean).join(' · ') || 'demande')} · ${dateH(j.createdAt)}${(j.devis || []).length ? '<br><small>Devis ' + esc(j.devis.join(', ')) + '</small>' : ''}${j.message ? `<br><small>💬 ${esc(String(j.message).slice(0, 220))}${j.message.length > 220 ? '…' : ''}</small>` : ''}${j.notes ? `<br><small>📝 ${esc(j.notes)}</small>` : ''}<br><button type="button" class="lnk sm" data-josep="${esc(j.id)}" data-joref="${esc(j.ref)}">Séparer cette demande</button></li>`).join('')}</ul></details>` : ''}${M.length ? `<div class="op-md" data-stop>⚠ Même client, même date : ${M.map(x => `<a href="#/demandes/${esc(x.id)}">${esc(x.ref)}</a> (${esc(etat(x))})`).join(', ')}</div>` : ''}`;
+  }
+  /* « 🔗 Clients en double » : opportunités ouvertes du même client pour la même date, à regrouper d'un clic (administrateur) */
+  async function doublonsCharger() {
+    const z = $('[data-jozone]'); if (!z) return;
+    const L = await api(A + '/opps-jointes/doublons').catch(() => []);
+    if (!L.length) { z.innerHTML = ''; return; }
+    const un = (x, garde) => `<li>${garde ? '✅ <b>gardée</b> : ' : '↳ '}<a href="#/demandes/${esc(x.id)}">${esc(x.ref)}</a> · ${esc(STATUTS[x.statut] || x.statut)}${x.classee ? ' · déjà traitée' : ''} · ${esc(x.commercial || 'sans commercial')} · ${esc(x.source)} · ${x.devis.length ? esc(x.devis.map(v => v.numero).join(', ')) : 'sans devis'}</li>`;
+    z.innerHTML = `<details class="dm-pli jo-box"${z.dataset.ouvert ? ' open' : ''}><summary>🔗 Clients en double : ${L.length} <span class="muted sm">même client, même date</span></summary><p class="muted sm">« Regrouper » met tous les devis dans l’opportunité gardée. Rien n’est envoyé au client, et « Séparer cette demande » permet de revenir en arrière.</p>${L.map((g, i) => `<div class="jo-g"><div><b>${esc(g.principal.nom || 'Client')}</b> · ${esc(dateFr(g.principal.date))}${g.commerciaux.length > 1 ? ` <span class="pill da-remise">2 commerciaux : ${esc(g.commerciaux.join(' et '))}</span>` : ''}<ul>${un(g.principal, true)}${g.autres.map(x => un(x)).join('')}</ul></div><button type="button" class="btn sm" data-jogo="${i}">Regrouper</button></div>`).join('')}</details>`;
+    $$('[data-jogo]', z).forEach(b => b.addEventListener('click', async () => {
+      const g = L[+b.dataset.jogo];
+      if (g.commerciaux.length > 1 && !confirm(`Cette opportunité restera au nom de ${g.principal.commercial}. Continuer ?`)) return;
+      b.disabled = true;
+      try { await api(A + '/opps-jointes/regrouper', { method: 'POST', body: { principal: g.principal.id, autres: g.autres.map(x => x.id) } }); toast('Demandes regroupées. Rien n’a été envoyé au client.'); z.dataset.ouvert = '1'; await doublonsCharger(); } catch (e) { b.disabled = false; toast(e.message, true); }
+    }));
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-josep]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!confirm(`Remettre la demande ${b.dataset.joref} dans une opportunité à part, avec ses devis ?`)) return;
+    try { await api(A + '/opps-jointes/separer/' + encodeURIComponent(b.dataset.josep), { method: 'POST' }); toast('Demande séparée.'); render(); } catch (x) { toast(x.message, true); }
+  }, true);
   function lieuxOppHtml(d, dvL) {
     const k = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const uniq = a => a.filter((x, i) => x && a.findIndex(y => k(y) === k(x)) === i);
     const ch = uniq(d?.lieuxChoisis || []);
     const env = uniq((dvL || []).filter(v => v.demandeId === d.id && ((v.statut && v.statut !== 'brouillon') || v.envoyeLe)).flatMap(v => v.lieuxNoms || []));
-    if (!ch.length && !env.length) return '';
+    const jo = jointesHtml(d);
+    if (!ch.length && !env.length) return jo;
     const bloc = (cls, ico, lib, L) => `<div class="op-lieu ${cls}" title="${esc(lib)} : ${esc(L.join(', '))}"><small>${ico} ${lib}</small><b>${L.map(esc).join(' · ')}</b></div>`;
-    return `<div class="op-lieux">${ch.length ? bloc('op-ch', '📍', ch.length > 1 ? 'Lieux choisis par le client' : 'Lieu choisi par le client', ch) : ''}${env.length ? bloc('op-env', '📨', env.length > 1 ? 'Lieux envoyés' : 'Lieu envoyé', env) : ''}</div>`;
+    return `<div class="op-lieux">${ch.length ? bloc('op-ch', '📍', ch.length > 1 ? 'Lieux choisis par le client' : 'Lieu choisi par le client', ch) : ''}${env.length ? bloc('op-env', '📨', env.length > 1 ? 'Lieux envoyés' : 'Lieu envoyé', env) : ''}</div>` + jo;
   }
   function origineTag(d) { return d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineTag0(d); }
   function origineTag0(d) {

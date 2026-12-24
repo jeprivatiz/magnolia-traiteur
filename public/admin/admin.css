@@ -7295,3 +7295,16 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 .copie-moi input { margin-top: 3px; flex: none; }
 .copie-moi span { min-width: 0; overflow-wrap: anywhere; }
 .copie-moi:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+
+/* même client + même date = une seule opportunité (Jean-Luc, 2026-12-24) */
+.op-jo,.op-md{font-size:13px;line-height:1.45;border-radius:10px;padding:6px 10px;margin:4px 0;overflow-wrap:anywhere}
+.op-jo{background:#eef5f0;border:1px solid #bcd6c5;color:#1d3b2f}
+.op-jo summary{cursor:pointer;font-weight:600}
+.op-jo ul,.jo-g ul{margin:6px 0 0;padding-left:16px}
+.op-jo li+li{margin-top:8px}
+.op-md{background:#fff4e2;border:1px solid #e8c48a;color:#7a4a08}
+.op-md a{color:inherit;font-weight:700;text-decoration:underline}
+.jo-g{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:10px 14px;margin-top:8px}
+.jo-g>div{min-width:0;overflow-wrap:anywhere}
+.jo-g .btn{flex:none}
+@media (max-width:640px){.jo-g{flex-direction:column;align-items:stretch}}
