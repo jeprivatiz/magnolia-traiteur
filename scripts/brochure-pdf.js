@@ -42,8 +42,8 @@ const [LARG, HAUT] = A5 ? [154, 216] : [216, 303];
     const sansPhoto = [...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src'));
     return { out, sansPhoto, pages: document.querySelectorAll('.pg').length };
   });
-  /* papier : le pied de page remonte (à plus de 5 mm de la coupe une fois le fond perdu ajouté), les liens « Envoyer » ne servent à rien */
-  if (VISTAPRINT) await page.addStyleTag({ content: '.pg-f{bottom:11.5mm!important}.couv-env,.pf-env{display:none!important}' + (A5 ? '.monde-aide{bottom:8.5mm!important}' : '') });
+  /* papier : le pied de page remonte (à plus de 5 mm de la coupe une fois le fond perdu ajouté), le cadre du QR code et les cartes remontent d'autant ; les liens « Envoyer » ne servent à rien */
+  if (VISTAPRINT) await page.addStyleTag({ content: '.pg-f{bottom:11.5mm!important}.form-bas{bottom:20mm!important;height:34.5mm!important;padding:1.8mm 3.5mm!important}.form-bas-t a{margin-top:1mm!important}.som-plus{bottom:20mm!important}.grille.g2:not(.avec-bandeau):not(.g-remplit) .cartes{grid-auto-rows:71.5mm!important}.g-remplit .pg-in,.monde .pg-in{bottom:22.5mm!important}.couv-env,.pf-env{display:none!important}' + (A5 ? '.monde-aide{bottom:8.5mm!important}' : '') });
   const brut = sortie.replace(/\.pdf$/, '') + '-brut.pdf';
   await page.pdf({ path: brut, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   await nav.close();

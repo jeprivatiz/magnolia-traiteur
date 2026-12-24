@@ -341,7 +341,7 @@ h2 { font-size: 27pt; }
 .g-remplit .g-h { flex: none; }
 .g-remplit .cartes { flex: 1; min-height: 0; grid-auto-rows: 1fr !important; margin-top: 4mm; }
 .g-remplit .carte { min-height: 0; }
-.g-remplit .carte-ph { flex: 1; height: auto; min-height: 30mm; }
+.g-remplit .carte-ph { flex: 1; height: auto; min-height: 20mm; } /* la photo rétrécit plutôt que de couper « Voir le prix sur le site » */
 .g-remplit .carte-b { flex: none; }
 .g-remplit .carte-b p { flex: none; }
 .g-formules .g-h .intro { display: none; }
