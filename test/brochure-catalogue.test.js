@@ -30,3 +30,10 @@ test('brochure : catalogue à feuilleter, envoi du lien, impression inchangée',
     assert.match(env, /wa\.me\/\?text=[^"]*%2Fbrochure"/, 'le lien envoyé ouvre le catalogue');
   } finally { srv.close(); }
 });
+
+test('brochure : la couverture annonce l’année qui vient dès décembre', () => {
+  const { anneeBrochure } = require('../server/brochure');
+  assert.equal(anneeBrochure(new Date(2026, 11, 24)), 2027);
+  assert.equal(anneeBrochure(new Date(2027, 0, 2)), 2027);
+  assert.equal(anneeBrochure(new Date(2027, 10, 30)), 2027);
+});
