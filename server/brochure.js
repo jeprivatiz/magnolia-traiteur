@@ -571,7 +571,11 @@ ${bullesCouverture()}
     const reste = L.length % 9;
     if (photoFin && L.length > 9 && reste && reste <= 2) L = L.slice(0, L.length - reste);
     grille({ eyebrow, titre, intro, cle: rubs[0], noSom: true, items: L.map(p => p.slug) });
-    if (photoFin) pagePhoto(photoFin[0], photoFin[1]);
+    if (photoFin) {
+      pagePhoto(photoFin[0], photoFin[1]);
+      /* la grande photo toujours sur la page de gauche (Jean-Luc, 2026-12-24) : tombée à droite, elle passe devant la dernière page de fiches */
+      if (pages.length % 2) pages.push(...pages.splice(-2).reverse());
+    }
   };
 
   /* ---------- chapitre 1 : le traiteur français ---------- */
@@ -667,6 +671,8 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 </div><div class="form-bas lieux-cta"><a class="qr qr-l" href="${esc(rechLieux)}">${qrSvg(rechLieux)}</a><div class="form-bas-t"><b>Trouvez le lieu qui correspondra à votre demande</b><span>Scannez ce QR code avec l’appareil photo de votre téléphone, ou cliquez dessus : vous arrivez directement sur notre moteur de recherche des lieux.</span><a href="${esc(rechLieux)}">Rechercher un lieu →</a></div></div>${pied(n)}</section>`, 'Nos lieux de réception');
 
   /* commander & livraison */
+  /* à gauche de « Commander » : une cliente enthousiaste qui commande sur son ordinateur, au lieu d'une page « Vos notes » (Jean-Luc, 2026-12-11 ; Pexels 35184613, ale.studio_17) */
+  ajoute(n => `<section class="pg photo-pleine pp-commande" id="p${n}">${photo(px(35184613), 'Commandez en quelques clics')}<div class="pp-voile"></div><p class="pp-legende">Commandez en quelques clics</p>${pied(n)}</section>`);
   ajoute(n => `<section class="pg cmd" id="p${n}"><div class="pg-in">
 <p class="eyebrow">Simple et rapide</p><h2>Commander, en toute sérénité</h2>
 <ol class="etapes grandes"><li><b>1</b><span><strong>Votre sélection</strong>Sur le site, ajoutez vos prestations à « Ma sélection » : le total s’affiche, livraison comprise.</span></li>
@@ -678,8 +684,6 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 <p class="petit">Les prix, les minimums de commande et la composition de chaque prestation sont indiqués sur le site et confirmés dans votre devis. Allergènes : merci de nous contacter pour toute question.</p>
 </div>${pied(n)}</section>`, 'Commander & livraison');
 
-  /* en face de « Commander » : une cliente enthousiaste qui commande sur son ordinateur, au lieu d'une page « Vos notes » (Jean-Luc, 2026-12-11 ; Pexels 35184613, ale.studio_17) */
-  ajoute(n => `<section class="pg photo-pleine pp-commande" id="p${n}">${photo(px(35184613), 'Commandez en quelques clics')}<div class="pp-voile"></div><p class="pp-legende">Commandez en quelques clics</p>${pied(n)}</section>`);
   /* brochure agrafée : un nombre de pages multiple de 4 (Vistaprint refuse 66 pages). Les photos pleine page des pages 21 et 24 donnent 68 ;
      s'il en manque un jour, l'impression est complétée par des pages « Vos notes » avant le dos. */
   if (opts.multiple4) while ((pages.length + 1) % 4) ajoute(n => `<section class="pg notes" id="p${n}"><div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`);
