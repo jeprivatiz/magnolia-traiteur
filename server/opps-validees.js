@@ -49,6 +49,25 @@ function avancement(signes, { facDe, etatDe, bonDe, drDe, manques }) {
   return { facture, bon, deroule };
 }
 
+/* ---------- « Validé par » : le site ou un commercial (Jean-Luc, 2026-12-24) ----------
+   Site = le client a payé en ligne sans qu'un membre de l'équipe soit intervenu avant ce paiement ; un devis envoyé par l'IA compte comme le site.
+   Un commercial qui prend le dossier APRÈS le paiement n'y change rien. Le moyen est celui du premier règlement, seulement s'il est connu. */
+const AUTOMATE = /^(?:ia\b|site\b|client\b|commande en ligne|automatique)/i;
+const humain = par => !!String(par || '').trim() && !AUTOMATE.test(String(par).trim());
+const enLigne = r => /^client \(paiement par carte en ligne\)/i.test(r.par || '') || /\bStripe (?:pi|cs)_/.test(r.note || '');
+function validePar(signes, dem, facDe) {
+  if (signes.some(estRepris)) { const r = signes.filter(d => !(d.teamleader?.payeCents > 0)).flatMap(d => d.teamleader?.reglements || []).sort((a, b) => String(a.at).localeCompare(String(b.at)))[0]; return { qui: 'commercial', moyen: r?.moyen || '' }; }
+  const regs = signes.flatMap(d => (facDe.get(d.id) || []).flatMap(f => f.reglements?.length ? f.reglements : f.payee && f.moyen ? [{ moyen: f.moyen, at: f.payeeLe }] : []));
+  const quand = r => String(r.at || r.date || ''), r = regs.sort((a, b) => quand(a).localeCompare(quand(b)))[0];
+  const web = !!r && enLigne(r), direct = signes.some(d => d.commandeDirecte), moyen = !r ? '' : web ? (/klarna/i.test(r.note || '') ? 'Klarna, sur le site' : 'Carte bancaire, sur le site') : r.moyen || '';
+  if (!web && !direct) return { qui: 'commercial', moyen };
+  const limite = web ? quand(r) : signes.map(d => d.commandeDirecte?.at || '').filter(Boolean).sort()[0] || '';
+  const avant = at => !at || String(at) < limite, p = dem?.priseEnCharge;
+  const touche = signes.some(d => humain(d.creePar) || [...(d.envois || []), ...(d.relances || [])].some(e => !e.ia && humain(e.par) && avant(e.at)) || (humain(d.accordManuel?.par) && avant(d.accordManuel.at)))
+    || (p === true ? true : humain(p?.par) && avant(p.at)) || (dem?.historique || []).some(h => humain(h.par) && avant(h.at));
+  return { qui: touche ? 'commercial' : 'site', moyen };
+}
+
 const REGLE_REGLEMENT = '2026-12-24T07:38:00.000Z';
 const signeLe = (d, dem) => String(d.signature?.at || d.accordManuel?.at || (dem.historique || []).filter(h => h.statut === 'accord').pop()?.at || d.updatedAt || d.createdAt || '');
 /* ---------- la liste (fonction pure, testée) ---------- */
@@ -90,7 +109,7 @@ function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [
        Exceptions pour ne perdre aucun dossier : déjà réservée à la main, devis sans opportunité, reprise de Teamleader, signée avant la règle. */
     if (dem && !paye && !tl && !archive && !['reserve', 'termine'].includes(dem.statut) && signeLe(p, dem) >= REGLE_REGLEMENT) continue;
     const suivi = avancement(signes, { facDe, etatDe, bonDe, drDe, manques });
-    out.push({ id: cle, suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && suivi.bon.etat === 'fait' && suivi.deroule.etat === 'fait', devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
+    out.push({ id: cle, valide: validePar(signes, dem, facDe), suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && suivi.bon.etat === 'fait' && suivi.deroule.etat === 'fait', devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
       client: s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), societe: s(tl?.societe || dem?.contact?.societe, 80), type: s(e.type || de.type, 80), invites: be.invites || e.invites || de.invites || '',
       lieu: s([be.lieu || e.lieu, be.ville || e.ville || de.ville].filter((x, i, a) => x && a.indexOf(x) === i).join(', ')), commercial: nomDe(p.commercial) || nomDe(dem?.commercial),
       totalCents: total, payeCents: paye, resteCents: reste, attente, bon: !!b.id,

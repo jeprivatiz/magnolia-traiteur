@@ -35,6 +35,22 @@ test('premier règlement : la règle qui sépare Opps en cours et Opps validées
   assert.equal(vu({}, { demandeId: '' }), 1, 'devis sans opportunité : jamais perdu');
 });
 
+test('Validé par : le site si le client a payé seul en ligne, sinon le commercial', () => {
+  const l = [{ designation: 'X', qte: 1, puCents: 100000, tva: 10 }], ev = { date: '2027-03-01' }, paye = '2027-01-06T10:00:00.000Z', avant = '2027-01-05T10:00:00.000Z', apres = '2027-01-07T10:00:00.000Z';
+  const CB = { montantCents: 100, moyen: 'Carte bancaire', note: 'Stripe pi_1', par: 'Client (paiement par carte en ligne)', at: paye };
+  const v = ({ dem = {}, dv = {}, reg = CB } = {}) => { const x = O.lister({ auj: '2027-01-10', demandes: [{ id: 'o', statut: 'reserve', evenement: ev, historique: [{ at: avant, par: 'site' }, { at: avant, par: 'IA (envoi automatique)' }, { at: avant, par: 'client (en ligne)' }, { at: paye, par: CB.par }], ...dem }], devis: [{ id: 'v', demandeId: 'o', statut: 'accepte', lignes: l, creePar: 'IA', envois: [{ at: avant, par: 'IA', ia: true }], signature: { at: avant }, ...dv }], factures: reg ? [{ id: 'f', devisId: 'v', type: 'totale', lignes: l, reglements: [reg] }] : [] })[0]; return [x.valide.qui, x.valide.moyen]; };
+  const site = ['site', 'Carte bancaire, sur le site'], com = ['commercial', 'Carte bancaire, sur le site'];
+  assert.deepEqual(v(), site);
+  assert.deepEqual(v({ dem: { commercial: 'Romain GOUJON', priseEnCharge: { at: apres, par: 'Romain GOUJON' } }, dv: { commercial: { nom: 'Romain GOUJON' } } }), site, 'commercial attribué après le paiement');
+  assert.deepEqual(v({ dem: { priseEnCharge: { at: avant, par: 'Romain GOUJON' } } }), com, 'pris en charge avant');
+  assert.deepEqual(v({ dv: { creePar: 'Romain GOUJON' } }), com); assert.deepEqual(v({ dv: { envois: [{ at: avant, par: 'Romain GOUJON' }] } }), com);
+  assert.deepEqual(v({ reg: { ...CB, note: 'Klarna · plusieurs fois sans frais · Stripe pi_2' } }), ['site', 'Klarna, sur le site']);
+  assert.deepEqual(v({ reg: { montantCents: 100, moyen: 'Virement', par: 'Romain GOUJON', at: paye } }), ['commercial', 'Virement']);
+  assert.deepEqual(v({ reg: null }), ['commercial', ''], 'rien d’inventé sans règlement');
+  assert.deepEqual(v({ reg: null, dv: { creePar: 'Commande en ligne', envois: [], commandeDirecte: { at: avant, paiement: 'virement' } } }), ['site', ''], 'commande de plateaux passée seul en ligne');
+  assert.deepEqual(v({ reg: null, dv: { teamleader: { repris: true, numero: '1', payeCents: 500 } } }), ['commercial', '']);
+});
+
 test('fichier : prix HT passés en TTC au centime du total, erreurs de recopie refusées', () => {
   const r = O.lireFichier(fichier([affaire(), affaire({ numero: '90002', totalTtcCents: 120000 }), affaire({ numero: '90001' }), affaire({ numero: '90003', date: '' })]));
   assert.equal(r.affaires.length, 1); assert.equal(r.erreurs.length, 3); assert.match(r.erreurs[0], /ne font pas le total/);
