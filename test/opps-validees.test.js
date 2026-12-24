@@ -200,3 +200,44 @@ test('Opps validées : un commercial ne voit et ne touche que ses clients, l’a
     assert.deepEqual(await ids(taylor), ['v_b']);
   } finally { srv.close(); srv.closeAllConnections(); }
 });
+
+test('Chorus : signé suffit, visible après l’événement jusqu’au paiement, sans alerte rouge avant', () => {
+  const l = [{ designation: 'X', qte: 1, puCents: 100000, tva: 10 }];
+  const vu = (date, dem = {}, factures = []) => O.lister({ auj: '2027-03-10', demandes: [{ id: 'o', statut: 'accord', chorus: { at: 'x' }, evenement: { date }, ...dem }], devis: [{ id: 'v', demandeId: 'o', statut: 'accepte', lignes: l, signature: { at: '2027-01-05T10:00:00.000Z' } }], factures });
+  const paye = [{ id: 'f', devisId: 'v', type: 'totale', lignes: l, reglements: [{ montantCents: 100000, date: '2027-03-09' }] }];
+  assert.equal(vu('2027-04-01')[0].chorus, true); assert.equal(vu('2027-04-01', { chorus: null }).length, 0);
+  assert.deepEqual(vu('2027-01-15').map(x => [x.passe, x.resteCents]), [[true, 100000]]);
+  assert.equal(vu('2027-01-15', {}, paye).length, 0, 'payé après l’événement : terminé'); assert.equal(vu('2027-01-15', { cloture: { at: 'x' } }).length, 0);
+  assert.equal(vu('2027-01-15', { chorus: null, statut: 'reserve' }).length, 0);
+  const al = (date, chorus) => FAC.alertesPaiement([{ id: 'v', demandeId: 'o', statut: 'accepte', lignes: l, evenement: { date } }], [], [{ id: 'o', chorus }], '2027-03-10').length;
+  assert.deepEqual([al('2027-03-12', null), al('2027-03-12', { at: 'x' }), al('2027-03-01', { at: 'x' }), al('2027-02-01', { at: 'x' })], [1, 0, 0, 1]);
+  assert.equal(require('../server/archive-dates').aArchiver({ statut: 'accord', chorus: { at: 'x' }, evenement: { date: '2027-03-01' } }, '2027-03-10'), false);
+});
+
+test('Chorus : une seule case, posée sur l’opportunité et ses devis, sans rien envoyer', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-ch-')), partis = [];
+  const brevo = { live: false, async sendEmail(o) { partis.push(o); return {}; }, async sendSms(o) { partis.push(o); return {}; } };
+  const app = await require('../server/index').createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const S = app.locals.store, srv = app.listen(0), u0 = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, method = 'GET', body) => { const r = await fetch(u0 + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json() }; };
+  try {
+    await call('/api/auth/login', 'POST', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    const l = [{ designation: 'X', qte: 1, puCents: 100000, tva: 10 }], ev = { date: jour(10) }, sig = { at: new Date().toISOString() };
+    await S.set('demandes/o', { id: 'o', type: 'devis', statut: 'accord', contact: { nom: 'Mairie ESSAI' }, evenement: ev, historique: [] });
+    await S.set('devis/v', { id: 'v', demandeId: 'o', statut: 'accepte', lignes: l, evenement: ev, signature: sig, payeApres: { at: 'avant', par: 'Liam' } });
+    await S.set('devis/seul', { id: 'seul', clientNom: 'Lycée ESSAI', statut: 'accepte', lignes: l, evenement: ev, signature: sig });
+    const ici = async id => (await call('/api/admin/actions/opps-validees')).j.liste.find(x => x.id === id);
+    const vieux = (await call('/api/admin/demandes/o')).j;
+    assert.equal(await ici('o'), undefined);
+    assert.equal((await call('/api/admin/actions/chorus/o', 'POST', { on: true })).j.x.chorus, true);
+    assert.equal((await S.get('devis/v')).payeApres.moyen, 'chorus');
+    await call('/api/admin/demandes/o', 'PUT', vieux);
+    assert.ok((await ici('o')).chorus, 'un onglet resté ouvert ne décoche pas');
+    assert.equal((await call('/api/admin/prepa')).j.devis.find(d => d.devisId === 'v').paiement.apres, true);
+    assert.equal((await call('/api/admin/actions/chorus/o', 'POST', { on: false })).j.x, null);
+    assert.deepEqual((await S.get('devis/v')).payeApres, { at: 'avant', par: 'Liam' });
+    assert.equal((await call('/api/admin/actions/chorus/seul', 'POST', { on: true })).j.x.chorus, true); assert.equal((await ici('seul')).chorus, true);
+    assert.equal((await call('/api/admin/actions/chorus/rien', 'POST', { on: true })).status, 404);
+    assert.equal(partis.length, 0);
+  } finally { srv.close(); }
+});

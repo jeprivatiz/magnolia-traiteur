@@ -6341,7 +6341,7 @@ function nomPropre(v) {
     if (demandes.srcVoir) { demandes.srcVoir = false; requestAnimationFrame(() => $('.dcp-filtre')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); } /* sur iPhone la liste est loin sous les cases */
     brancherArchPli(document);
     brancherBarreRegles($('[data-rgzone]'), DMR, 'mg_rg_demandes', 'Filtrer les nouvelles opportunités par règles', () => DMR.fiches(), render);
-    $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input')) location.hash = tr.dataset.href; }));
+    $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m,label,input,[data-stop]')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; demandes.src = ''; DSEL.clear(); render(); }));
     $$('[data-tlf]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tlf; demandes.tl = demandes.tl === k ? '' : k; localStorage.setItem('mg_dem_tl', demandes.tl); DSEL.clear(); render(); }));
     /* « ✅ Déjà traité dans Teamleader » : une carte, plusieurs cartes cochées, ou annulation (Jean-Luc, 2026-12-15) */
@@ -6450,7 +6450,7 @@ function nomPropre(v) {
     if (d.id && d.id !== id) { history.replaceState(null, '', '#/demandes/' + d.id); } /* demande regroupée : on est sur l'opportunité gardée */
     cache.demande = d; cache.demandeDevis = dv;
     return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
-      ${origineTag(d)}${jointesHtml(d)}
+      ${origineTag(d)}${jointesHtml(d)}${d.type !== 'contact' ? chorusCase(d) : ''}
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite, d.provenance)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
         <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
@@ -6950,7 +6950,7 @@ function nomPropre(v) {
   }
   /* « Réserver » (Jean-Luc, 2026-11-27) : le cadre « Acompte reçu » s'ouvre sous la frise ; à la validation, le règlement va
      sur la facture du devis (créée au besoin, avec le reste dû) et la fiche quitte « En cours » pour « Réservé ». */
-  const MOYENS_RG = ['Chèque', 'Virement', 'Espèces', 'Carte bancaire', 'Lien de paiement', 'Chèques vacances / CESU', 'Autre'];
+  const MOYENS_RG = ['Chèque', 'Virement', 'Chorus Pro', 'Espèces', 'Carte bancaire', 'Lien de paiement', 'Chèques vacances / CESU', 'Autre'];
   function formReserver(o) {
     const ttc = o.montant || 0, ac = regleAcompte(ttc, o.main || o.d, cache.R?.tarifs);
     const today = new Date().toISOString().slice(0, 10);
@@ -7025,7 +7025,7 @@ function nomPropre(v) {
       ${finOppHtml(o.d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
-          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}
+          <div class="qs-nm">${tlOpp(o.d, o.main)}${esc(c.nom || '—')}${c.tel ? `<a class="qs-tel" href="tel:${esc(String(c.tel).replace(/[^\d+]/g, ''))}" title="Appeler ${esc(c.nom || 'le client')}">📞 ${esc(c.tel)}</a>` : ''}</div>${lieuxOppHtml(o.d, o.dv)}${badge(o)}${o.d.statut === 'accord' || o.d.chorus ? chorusCase(o.d) : ''}
           ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${!c.tel && c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
@@ -7618,7 +7618,7 @@ function nomPropre(v) {
       }
       if (t?.dataset.qopen) { location.hash = '#/demandes/' + t.dataset.qopen; return; }
       if (t) return;
-      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk') && !e.target.closest('.qs-tel')) location.hash = '#/demandes/' + card.dataset.open;
+      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('[data-stop]') && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk') && !e.target.closest('.qs-tel')) location.hash = '#/demandes/' + card.dataset.open;
     });
   };
 
@@ -8081,7 +8081,7 @@ function nomPropre(v) {
     return `<p class="sm">Réglé <b>${euros(tlPaye(t))}</b> sur ${euros(ttc)} · <b>reste ${euros(Math.max(0, ttc - tlPaye(t)))}</b></p>${l ? `<ul class="histo">${l}</ul>` : ''}<p class="muted sm">Dossier repris de Teamleader : un règlement noté ici ne crée pas de facture.</p>`;
   }
   const OV = { q: '', f: 'tout', d: null, sel: new Set() };
-  const OV_F = [['tout', 'Toutes'], ['reste', 'Reste à payer'], ['pret', '📦 Prêtes à archiver'], ['site', 'Du nouveau site'], ['tl', 'De Teamleader'], ['arch', 'Voir les archivées']];
+  const OV_F = [['tout', 'Toutes'], ['reste', 'Reste à payer'], ['chorus', '🏛 Chorus à encaisser'], ['pret', '📦 Prêtes à archiver'], ['site', 'Du nouveau site'], ['tl', 'De Teamleader'], ['arch', 'Voir les archivées']];
   const ovJours = (d, auj) => Math.round((Date.parse(d + 'T12:00Z') - Date.parse(auj + 'T12:00Z')) / 864e5);
   /* commercial choisi en haut (même mémoire que « Opps en cours ») ; le serveur n'envoie déjà à un commercial que ses clients (Jean-Luc, 2026-12-24) */
   const ovNoms = () => [...new Set(OV.d.liste.map(x => x.commercial).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -8093,7 +8093,9 @@ function nomPropre(v) {
     return `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-ovcom aria-label="Choisir le commercial"><option value="">Tous (${nb(() => true)})</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)} (${nb(x => x.commercial === n)})</option>`).join('')}${OV.d.tous ? `<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial (${sans})</option>` : ''}</select></label></div>
       ${OV.d.tous && sans && qui !== '—' ? `<p class="ov-sans">⚠ ${sans} client${sans > 1 ? 's' : ''} sans commercial : aucun commercial ne ${sans > 1 ? 'les' : 'le'} voit ici. <button type="button" class="lnk" data-ovsans>Voir</button></p>` : ''}`;
   }
-  const ovFiltre = x => ovCom(x) && (OV.f === 'arch') === !!x.archive && (['tout', 'arch'].includes(OV.f) || (OV.f === 'reste' ? x.resteCents > 0 : OV.f === 'pret' ? x.pret : OV.f === 'tl' ? !!x.teamleader : !x.teamleader))
+  /* Chorus (Jean-Luc, 2026-12-24) : le client paie après la prestation ; visible ici jusqu'à son paiement, en rouge au-delà de 30 jours */
+  const ovChorus = x => x.chorus && !x.attente && x.resteCents > 0, CHORUS_J = 30;
+  const ovFiltre = x => ovCom(x) && (OV.f === 'arch') === !!x.archive && (['tout', 'arch'].includes(OV.f) || (OV.f === 'reste' ? x.resteCents > 0 : OV.f === 'chorus' ? ovChorus(x) : OV.f === 'pret' ? x.pret : OV.f === 'tl' ? !!x.teamleader : !x.teamleader))
     && rechNorm(OV.q).split(/\s+/).filter(Boolean).every(m => rechNorm([x.client, x.societe, x.type, x.lieu, x.commercial, x.numeros.join(' ')].join(' ')).includes(m));
   /* cases Facture OK / Bon de commande / Déroulé client (Jean-Luc, 2026-12-24) : vide = pas commencé, orange = à faire (dans l'écran), vert coché = fait.
      Cochées toutes seules quand la facture ou le déroulé est parti du site, ou quand le bon est rempli. Un clic n'envoie jamais rien au client. */
@@ -8123,6 +8125,28 @@ function nomPropre(v) {
       toast(k === 'facture' ? (etat ? '✓ Facture notée faite et envoyée.' : 'Case décochée.') : etat === 'afaire' ? (k === 'bon' ? `✓ ${x.client} est dans Bon de commande, à réaliser.` : `✓ ${x.client} est dans Déroulé client, à envoyer.`) : etat ? `✓ ${OV_C[k].nom} noté comme fait.` : 'Case décochée.');
     } catch (err) { toast(err.message, true); }
   }
+  const poserChorus = (id, on) => api(`${A}/actions/chorus/${encodeURIComponent(id)}`, { method: 'POST', body: { on } });
+  async function ovChorusPoser(x) {
+    try {
+      const r = await poserChorus(x.id, !x.chorus);
+      OV.d.liste = r.x ? OV.d.liste.map(y => y.id === x.id ? r.x : y) : OV.d.liste.filter(y => y.id !== x.id); $('#ovL').innerHTML = ovListe();
+      toast(!x.chorus ? `✓ ${x.client} paie après, par Chorus. Le dossier reste ici jusqu’au paiement.` : r.x ? 'Chorus décoché.' : `Chorus décoché : sans règlement, ${x.client} revient dans Opps en cours.`);
+      chargerValidees();
+    } catch (err) { toast(err.message, true); }
+  }
+  /* même case sur la fiche et sur la carte d'un client signé (Opps en cours) */
+  const chorusCase = d => `<label class="chk ch-case" data-stop title="Le client paie par Chorus Pro, après la prestation"><input type="checkbox" data-chorus="${esc(d.id)}"${d.chorus ? ' checked' : ''}> <span>🏛 Paie par Chorus</span></label>`;
+  document.addEventListener('change', async e => {
+    const c = e.target.closest?.('[data-chorus]'); if (!c) return;
+    c.disabled = true;
+    try {
+      const r = await poserChorus(c.dataset.chorus, c.checked);
+      if (cache.demande?.id === c.dataset.chorus) cache.demande.chorus = c.checked ? { at: new Date().toISOString() } : undefined;
+      toast(!c.checked ? 'Chorus décoché.' : r.x ? '✓ Signé et payé après, par Chorus : le client passe dans Opps validées.' : '✓ Chorus noté : le client passera dans Opps validées dès sa signature.');
+      await chargerValidees(); if (/^#\/suivi/.test(location.hash)) render();
+    } catch (err) { c.checked = !c.checked; toast(err.message, true); }
+    c.disabled = false;
+  });
   async function ovArchiver(ids, oui) {
     const L = ids.map(i => OV.d.liste.find(x => x.id === i)).filter(Boolean), pas = L.filter(x => !x.pret);
     if (oui && pas.length && !confirm(`${pas.length > 1 ? 'Ces dossiers ne sont pas finis' : 'Ce dossier n’est pas fini'} :\n${pas.slice(0, 8).map(x => `• ${x.client} : ${[x.resteCents ? 'reste ' + euros(x.resteCents) + ' à payer' : '', x.suivi.bon.etat !== 'fait' ? 'bon de commande pas fait' : '', x.suivi.deroule.etat !== 'fait' ? 'déroulé pas fait' : ''].filter(Boolean).join(', ')}`).join('\n')}${pas.length > 8 ? '\n…' : ''}\n\nArchiver quand même ?`)) return;
@@ -8138,26 +8162,26 @@ function nomPropre(v) {
     return `<td class="ov-v" data-l="Validé par"><span class="pill ov-v-${site ? 'site' : 'com'}" title="${site ? 'Le client a commandé et validé seul, sans commercial avant' : 'Un commercial est intervenu avant la validation'}">${site ? '🌐 Site' : '👤 Commercial'}</span>${!site && x.commercial ? `<b>${esc(x.commercial)}</b>` : ''}${x.valide.moyen ? `<small>${esc(x.valide.moyen)}</small>` : ''}</td>`;
   }
   function ovLigne(x) {
-    const j = ovJours(x.date, OV.d.aujourdhui), urgent = x.resteCents > 0 && j <= 20 && !x.attente;
-    const quand = j < 0 ? 'passé' : j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`;
+    const j = ovJours(x.date, OV.d.aujourdhui), urgent = x.resteCents > 0 && !x.attente && (x.chorus ? j < -CHORUS_J : j <= 20);
+    const quand = j < 0 ? (ovChorus(x) ? `passé depuis ${-j} jour${j < -1 ? 's' : ''}` : 'passé') : j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`;
     const lien = x.demandeId ? '#/demandes/' + x.demandeId : '#/devis/' + x.devisId;
     const t = x.teamleader;
     return `<tr class="${urgent ? 'ov-urg' : ''}" data-ovl="${esc(lien)}" data-ovid="${esc(x.id)}">${x.attente ? '' : `<td class="ov-s"><label><input type="checkbox" data-ovsel${OV.sel.has(x.id) ? ' checked' : ''} aria-label="Cocher ${esc(x.client)}"></label></td>`}<td class="ov-dt"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${quand}</small></td>
       <td class="ov-cl"><a href="${esc(lien)}"><b>${esc(x.client)}</b></a>${x.societe && x.societe !== x.client ? `<small>${esc(x.societe)}</small>` : ''}<small>${[x.type, x.invites ? x.invites + ' pers.' : '', x.lieu].filter(Boolean).map(esc).join(' · ')}</small>
         <span class="ov-tags">${x.pret && !x.archive ? '<button type="button" class="ov-pret" data-ovarch1 title="Tout est payé, le bon de commande et le déroulé sont faits">📦 Prêt à archiver</button>' : ''}${x.archive ? `<span class="pill">📦 Archivée le ${esc(dateFr(x.archive.at, { day: 'numeric', month: 'short' }))}</span>` : ''}${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${!x.commercial ? '<span class="pill ov-jlb">Sans commercial</span>' : x.attente || x.valide.qui === 'site' ? `<span class="muted sm">👤 ${x.attente ? '' : 'Suivi par '}${esc(x.commercial)}</span>` : ''}</span>${t?.note ? `<small class="ov-note">📝 ${esc(t.note)}</small>` : ''}</td>${x.attente ? '' : ovValide(x)}
       <td class="n" data-l="Montant">${euros(x.totalCents)}</td><td class="n" data-l="${x.attente ? 'Reçu' : 'Payé'}">${x.payeCents ? euros(x.payeCents) : '<span class="muted">rien</span>'}</td>
-      <td class="n" data-l="Reste dû">${x.resteCents ? `<b${urgent ? ' class="ov-rouge"' : ''}>${euros(x.resteCents)}</b>` : '<span class="ov-ok">✓ Tout payé</span>'}${t && (x.attente || x.resteCents) ? `<button type="button" class="btn ghost sm ov-pay" data-ovpay="${esc(x.devisId)}">${x.attente ? 'Acompte reçu' : '+ Règlement'}</button>` : ''}</td>
-      ${x.attente ? '' : ovCase(x, 'facture') + ovCase(x, 'bon') + ovCase(x, 'deroule')}</tr>`;
+      <td class="n" data-l="Reste dû">${x.resteCents ? `<b${urgent ? ' class="ov-rouge"' : ''}>${euros(x.resteCents)}</b>` : '<span class="ov-ok">✓ Tout payé</span>'}${ovChorus(x) ? `<small class="ov-ch">${j < 0 ? 'À encaisser par Chorus' : 'Paiement après, par Chorus'}</small>` : ''}${t && (x.attente || x.resteCents) ? `<button type="button" class="btn ghost sm ov-pay" data-ovpay="${esc(x.devisId)}">${x.attente ? 'Acompte reçu' : '+ Règlement'}</button>` : ''}</td>
+      ${x.attente ? '' : `<td class="ov-c ov-cc" data-l="Chorus"><button type="button" role="checkbox" class="ov-ck ov-${x.chorus ? 'fait' : 'vide'}" data-ovchorus aria-checked="${x.chorus}" aria-label="${esc('Chorus : ' + x.client)}" title="Cochez si ce client paie par Chorus Pro, après la prestation">${x.chorus ? '✓' : ''}</button></td>` + ovCase(x, 'facture') + ovCase(x, 'bon') + ovCase(x, 'deroule')}</tr>`;
   }
-  const ovTable = (l, att) => `<div class="table ov-t${att ? '' : ' ov-suivi'}"><table><thead><tr>${att ? '' : '<th></th>'}<th>Date</th><th>Client</th>${att ? '' : '<th>Validé par</th>'}<th class="n">Montant TTC</th><th class="n">Payé</th><th class="n">Reste dû</th>${att ? '' : '<th class="ov-c">Facture OK</th><th class="ov-c">Bon de commande</th><th class="ov-c">Déroulé client</th>'}</tr></thead><tbody>${l.map(ovLigne).join('')}</tbody></table></div>`;
+  const ovTable = (l, att) => `<div class="table ov-t${att ? '' : ' ov-suivi'}"><table><thead><tr>${att ? '' : '<th></th>'}<th>Date</th><th>Client</th>${att ? '' : '<th>Validé par</th>'}<th class="n">Montant TTC</th><th class="n">Payé</th><th class="n">Reste dû</th>${att ? '' : '<th class="ov-c ov-cc">Chorus</th><th class="ov-c">Facture OK</th><th class="ov-c">Bon de commande</th><th class="ov-c">Déroulé client</th>'}</tr></thead><tbody>${l.map(ovLigne).join('')}</tbody></table></div>`;
   function ovBarre(S) {
     const n = S.filter(x => OV.sel.has(x.id)).length, arch = OV.f === 'arch';
     return `<div class="qs-selbar${n ? ' on' : ''}"><label class="qs-chk"><input type="checkbox" data-ovselall${n && n === S.length ? ' checked' : ''} aria-label="Tout cocher"></label><span>${n ? `<b>${n}</b> cochée${n > 1 ? 's' : ''}` : arch ? 'Cochez les opportunités à remettre dans la liste' : 'Cochez les opportunités à archiver (elles restent dans Bon de commande et au planning)'}</span>${n ? `<button type="button" class="btn sm" data-ovarch="${arch ? 0 : 1}">${arch ? '↩ Désarchiver' : '📦 Archiver'}${n > 1 ? ' les ' + n : ''}</button><button type="button" class="btn ghost sm" data-ovselnone>Tout décocher</button>` : ''}</div>`;
   }
   function ovListe() {
     const L = OV.d.liste.filter(ovFiltre), S = L.filter(x => !x.attente), W = L.filter(x => x.attente), som = (l, k) => l.reduce((t, x) => t + x[k], 0);
-    return `<div class="kpis qk ov-k"><div><b>${S.length}</b><span>${OV.f === 'arch' ? 'archivée' + (S.length > 1 ? 's' : '') : `signée${S.length > 1 ? 's' : ''} à venir`}</span></div><div><b>${eurosRond(som(S, 'totalCents'))}</b><span>montant TTC</span></div><div><b>${eurosRond(som(S, 'payeCents'))}</b><span>déjà payé</span></div><div><b>${eurosRond(som(S, 'resteCents'))}</b><span>reste dû</span></div></div>
-      ${S.length ? ovBarre(S) + ovTable(S) : `<div class="vide"><p>${OV.f === 'arch' ? 'Aucune opportunité archivée.' : OV.f === 'pret' ? 'Aucune opportunité prête à archiver : il faut que tout soit payé, le bon de commande fait et le déroulé fait.' : OV.d.liste.some(x => !x.attente) ? 'Aucune opportunité ne correspond à ces filtres.' : 'Aucune opportunité signée à venir pour l’instant.'}</p></div>`}
+    return `<div class="kpis qk ov-k"><div><b>${S.length}</b><span>${OV.f === 'arch' ? 'archivée' + (S.length > 1 ? 's' : '') : `signée${S.length > 1 ? 's' : ''}${S.some(x => x.passe) ? `, dont ${S.filter(x => x.passe).length} passée${S.filter(x => x.passe).length > 1 ? 's' : ''} à encaisser` : ' à venir'}`}</span></div><div><b>${eurosRond(som(S, 'totalCents'))}</b><span>montant TTC</span></div><div><b>${eurosRond(som(S, 'payeCents'))}</b><span>déjà payé</span></div><div><b>${eurosRond(som(S, 'resteCents'))}</b><span>reste dû</span></div>${S.some(ovChorus) ? `<div><b>${eurosRond(som(S.filter(ovChorus), 'resteCents'))}</b><span>🏛 dont Chorus à encaisser</span></div>` : ''}</div>
+      ${S.length ? ovBarre(S) + ovTable(S) : `<div class="vide"><p>${OV.f === 'arch' ? 'Aucune opportunité archivée.' : OV.f === 'chorus' ? 'Aucun paiement Chorus à encaisser. Cochez « Chorus » sur la ligne d’un client qui paie après la prestation.' : OV.f === 'pret' ? 'Aucune opportunité prête à archiver : il faut que tout soit payé, le bon de commande fait et le déroulé fait.' : OV.d.liste.some(x => !x.attente) ? 'Aucune opportunité ne correspond à ces filtres.' : 'Aucune opportunité signée à venir pour l’instant.'}</p></div>`}
       ${W.length ? `<h2 class="ov-h2">⏳ Presque signées : l’acompte est attendu <small class="muted">(${W.length} · ${eurosRond(som(W, 'totalCents'))})</small></h2><p class="muted sm">Dès que vous notez l’acompte, le dossier passe dans les opportunités signées.</p>${ovTable(W, true)}` : ''}`;
   }
   async function validees(id) {
@@ -8167,7 +8191,7 @@ function nomPropre(v) {
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     OV.sel.clear(); badgeValidees(OV.d);
     return page('Opps validées', peut('admin') ? '<a class="btn ghost" href="#/validees/reprise">⬇ Reprendre les dossiers de Teamleader</a>' : '', `
-      <p class="muted intro">Les opportunités signées avec un premier règlement reçu, dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.<br>Cases : <b class="ov-lg ov-cours">✓</b> à faire, <b class="ov-lg ov-fait">✓</b> fait. Cocher une case n’envoie rien au client.</p>
+      <p class="muted intro">Les opportunités signées avec un premier règlement reçu, dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.<br><b>Chorus</b> : à cocher si le client paie après la prestation par Chorus Pro. Il passe ici dès sa signature, reste visible jusqu’à son paiement, et devient rouge 30 jours après l’événement.<br>Cases : <b class="ov-lg ov-cours">✓</b> à faire, <b class="ov-lg ov-fait">✓</b> fait. Cocher une case n’envoie rien au client.</p>
       <div id="ovWho">${ovChoix()}</div>
       <div class="ov-bar"><input type="search" class="qs-search" data-ovq value="${esc(OV.q)}" placeholder="🔍 Client, lieu, événement…" aria-label="Chercher">${OV_F.map(([k, l]) => `<button type="button" class="qs-own-b${OV.f === k ? ' on' : ''}" data-ovf="${k}">${l}</button>`).join('')}</div>
       <div id="ovL">${ovListe()}</div>`);
@@ -8187,6 +8211,7 @@ function nomPropre(v) {
       if (e.target.closest('[data-ovselnone]')) { OV.sel.clear(); return maj(); }
       const ar = e.target.closest('[data-ovarch]'); if (ar) return ovArchiver([...OV.sel], ar.dataset.ovarch === '1');
       if (x && e.target.closest('[data-ovarch1]')) return ovArchiver([x.id], true);
+      if (x && e.target.closest('[data-ovchorus]')) return ovChorusPoser(x);
       const c = e.target.closest('[data-ovc]'); if (x && c) return ovClic(x, c.dataset.ovc);
       const df = e.target.closest('[data-ovfait]'); if (x && df) return ovPoser(x, df.dataset.ovfait, 'fait');
       if (e.target.closest('a, .ov-s, .ov-c, label, input')) return;
@@ -8201,7 +8226,7 @@ function nomPropre(v) {
   function ovPayer(x) {
     const auj = OV.d.aujourdhui, m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = `<form class="modal-in"><div class="bh"><h2>${x.attente ? 'Acompte reçu' : 'Noter un règlement'}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><p><b>${esc(x.client)}</b> · ${dateFr(x.date)} · reste dû ${euros(x.resteCents)}</p>
-      <div class="g2"><label>Montant reçu (€)<input name="m" inputmode="decimal" required value="${x.attente ? '' : fromCents(x.resteCents)}"></label><label>Date<input type="date" name="d" value="${auj}" max="${auj}"></label><label>Moyen<select name="mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(k => `<option>${k}</option>`).join('')}</select></label><label>Note<input name="n" placeholder="facultatif"></label></div>
+      <div class="g2"><label>Montant reçu (€)<input name="m" inputmode="decimal" required value="${x.attente ? '' : fromCents(x.resteCents)}"></label><label>Date<input type="date" name="d" value="${auj}" max="${auj}"></label><label>Moyen<select name="mo">${['Virement', 'Chorus Pro', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(k => `<option${k === 'Chorus Pro' && x.chorus ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Note<input name="n" placeholder="facultatif"></label></div>
       <p class="muted sm">Rien n’est envoyé au client et aucune facture n’est créée.</p><div class="row"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-x>Annuler</button></div></form>`;
     document.body.append(m);
     const f = m.querySelector('form'), fermer = () => m.remove();

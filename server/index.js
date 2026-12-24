@@ -3892,6 +3892,8 @@ ${texteAppel}`;
       if (p) return res.status(409).json({ error: `Cette demande a été regroupée dans l’opportunité ${p.ref || ''} (même client, même date) : rechargez la page.` });
       delete data.memeDate; if (before?.jointes) data.jointes = before.jointes; else delete data.jointes;
     }
+    /* case Chorus : seulement par sa route, un onglet resté ouvert ne la remet pas comme avant */
+    for (const [c, k] of [['demandes', 'chorus'], ['devis', 'payeApres']]) if (coll === c) { if (before?.[k]) data[k] = before[k]; else delete data[k]; }
     /* devis regroupé ou séparé pendant qu'un onglet était ouvert : son opportunité ne bouge pas */
     if (coll === 'devis' && before && (before.demandeOrigine || data.demandeOrigine)) { data.demandeId = before.demandeId; if (before.demandeOrigine) data.demandeOrigine = before.demandeOrigine; else delete data.demandeOrigine; }
     delete data._maj; delete data.canalAuto; if (coll === 'devis') { delete data.cli; delete data.relancesPlan; }
@@ -5372,7 +5374,7 @@ ${texteAppel}`;
     return { texte, a: cl.email, devis, envoi };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
-  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, multer,
+  const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, multer, voitDoc,
     /* Jean-Luc, 2026-12-24 : « je ne veux pas que le commercial voie les Opps validées des autres personnes » : seul l'administrateur voit tout,
        même si la case « Voir toutes les opportunités » est cochée pour un commercial */
     aMoi: async req => { if (req.ctx.droits?.admin) return () => true; const moi = await nomsDe(req, await store.get('site/reglages')); return x => moi.has(nomCle(x.commercial)); },
@@ -8168,6 +8170,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const d = await store.get('devis/' + req.params.id); if (!d) return res.status(404).json({ error: 'Commande introuvable.' });
     const on = !!req.body?.on;
     await store.set('devis/' + d.id, { ...d, payeApres: on ? { at: new Date().toISOString(), par: req.ctx.name || '' } : null });
+    /* « Annuler » vaut aussi pour la case Chorus : un seul réglage */
+    const dm = !on && d.demandeId ? await store.get('demandes/' + d.demandeId) : null;
+    if (dm?.chorus) { const { chorus: _c, ...x } = dm; await store.set('demandes/' + dm.id, x); }
     audit(req.ctx, on ? 'plateaux : paiement après la livraison' : 'plateaux : paiement après la livraison annulé', 'devis/' + d.id, d.numero || '');
     res.json({ ok: true });
   }));
@@ -8651,10 +8656,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
     const cautions = new Map((await store.list('prepasCaution')).map(x => [x.id, x.data || {}]));
     const facDe = new Map(), regDe = new Map(), payeeDe = new Set(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) { facDe.set(f.devisId, f.numero); const e = FAC.etat(f); regDe.set(f.devisId, (regDe.get(f.devisId) || 0) + (e.regleCents || 0)); if (e.payee && f.type !== 'acompte') payeeDe.add(f.devisId); }
+    const chorusDe = new Set(dem.map(x => x.data).filter(d => d?.chorus).map(d => d.id));
     /* « Payé » / « À régler » (Jean-Luc, 2026-12-03) : le paiement ne décide pas de l'arrivée dans la liste, il est seulement affiché */
     /* 4 états (Jean-Luc, 2026-12-08) : ✅ Payé · Acompte reçu + Solde à devoir · Aucun règlement (+ « payé après la livraison » si coché) */
     const paiementPrepa = d => {
-      const ttc = totaux(d).ttcCents, recu = (regDe.get(d.id) || 0) + FAC.payeRepris(d), reste = Math.max(0, ttc - recu), apres = !!d.payeApres;
+      const ttc = totaux(d).ttcCents, recu = (regDe.get(d.id) || 0) + FAC.payeRepris(d), reste = Math.max(0, ttc - recu), apres = !!d.payeApres || chorusDe.has(d.demandeId);
       if (d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0)) return { paye: true, etat: 'paye' };
       return recu > 0 ? { paye: false, etat: 'acompte', recuCents: recu, resteCents: reste, partiel: true, apres } : { paye: false, etat: 'aucun', recuCents: 0, resteCents: reste, partiel: false, apres };
     };
