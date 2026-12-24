@@ -192,7 +192,7 @@ function nomPropre(v) {
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'depenses', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'bons', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['boite', 'demandes', 'suivi', 'validees', 'devis', 'appel', 'factures', 'depenses', 'clients', 'recherche', 'statistiques', 'prepa', 'deroules', 'gplateaux', 'plateaux', 'promos', 'bons', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['agenda', 'Agenda'], /* juste après le Tableau de bord (Jean-Luc, 2026-12-15) */
@@ -203,6 +203,7 @@ function nomPropre(v) {
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
     ['demandes', 'Nouvelles opportunités'],
     ['suivi', 'Opps en cours'], /* raccourci pour laisser la place à la bulle rouge (Jean-Luc, 2026-12-19) */
+    ['validees', 'Opps validées'], /* signées, événement à venir, site + Teamleader (Jean-Luc, 2026-12-24) */
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
@@ -249,7 +250,7 @@ function nomPropre(v) {
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Dépenses, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Opportunités validées, Devis, Factures, Dépenses, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -304,7 +305,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -8011,6 +8012,124 @@ function nomPropre(v) {
       <p class="dv-rn"><span data-dvn>${dvRechActive() ? `<b>${n}</b> devis trouvé${n > 1 ? 's' : ''}` : `${list.length} devis`}</span>${horsFiltre ? ` · filtrés par ${[qui ? 'commercial' : '', DVP.d1 || DVP.d2 ? 'date de création' : ''].filter(Boolean).join(' et ')} <button type="button" class="lien" data-dvtous>Chercher dans tous les devis</button>` : ''}</p>
     </section>`;
   };
+  /* ---------- « Opps validées » (Jean-Luc, 2026-12-24, server/opps-validees.js) ----------
+     opportunités signées dont l'événement est à venir (site + Teamleader), triées par date, avec acompte et reste dû ;
+     dessous, celles qui attendent l'acompte. #/validees/reprise = reprise des dossiers signés de Teamleader (administrateur). */
+  const TL_SOC = { magnolia: 'Magnolia Traiteur', jlb: 'JLB Event' };
+  const tlPaye = t => (t.payeCents || 0) + (t.reglements || []).reduce((n, r) => n + (r.montantCents || 0), 0);
+  function tlRepriseBandeau(d) {
+    const t = d.teamleader;
+    return `<section class="box ov-tl"><p><b>Dossier repris de Teamleader</b> (n° ${esc(t.numero)})${t.devisJlb ? ' · devis fait au nom de <b>JLB Event</b>' : ''}. Aucun message automatique ne part pour ce dossier.</p>${t.note ? `<p class="sm">📝 ${esc(t.note)}</p>` : ''}${t.url ? `<p class="sm"><a href="${esc(t.url)}" target="_blank" rel="noopener">Ouvrir dans Teamleader ↗</a></p>` : ''}</section>`;
+  }
+  function tlReglements(t, ttc) {
+    const l = [t.payeCents ? `<li>${euros(t.payeCents)} · réglé avant la reprise${TL_SOC[t.encaissePar] ? ', encaissé par <b>' + TL_SOC[t.encaissePar] + '</b>' : ''}</li>` : '',
+      ...(t.reglements || []).map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}${r.note ? ' · ' + esc(r.note) : ''} <button type="button" class="lnk" data-tlrgx="${esc(r.id)}">retirer</button></li>`)].join('');
+    return `<p class="sm">Réglé <b>${euros(tlPaye(t))}</b> sur ${euros(ttc)} · <b>reste ${euros(Math.max(0, ttc - tlPaye(t)))}</b></p>${l ? `<ul class="histo">${l}</ul>` : ''}<p class="muted sm">Dossier repris de Teamleader : un règlement noté ici ne crée pas de facture.</p>`;
+  }
+  const OV = { q: '', f: 'tout', d: null };
+  const OV_F = [['tout', 'Toutes'], ['reste', 'Reste à payer'], ['site', 'Du nouveau site'], ['tl', 'De Teamleader']];
+  const ovJours = (d, auj) => Math.round((Date.parse(d + 'T12:00Z') - Date.parse(auj + 'T12:00Z')) / 864e5);
+  const ovFiltre = x => (OV.f === 'tout' || (OV.f === 'reste' ? x.resteCents > 0 : OV.f === 'tl' ? !!x.teamleader : !x.teamleader))
+    && rechNorm(OV.q).split(/\s+/).filter(Boolean).every(m => rechNorm([x.client, x.societe, x.type, x.lieu, x.commercial, x.numeros.join(' ')].join(' ')).includes(m));
+  function ovLigne(x) {
+    const j = ovJours(x.date, OV.d.aujourdhui), urgent = x.resteCents > 0 && j <= 20 && !x.attente;
+    const quand = j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`;
+    const lien = x.demandeId ? '#/demandes/' + x.demandeId : '#/devis/' + x.devisId;
+    const t = x.teamleader;
+    return `<tr class="${urgent ? 'ov-urg' : ''}" data-ovl="${esc(lien)}"><td class="ov-dt"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${quand}</small></td>
+      <td class="ov-cl"><a href="${esc(lien)}"><b>${esc(x.client)}</b></a>${x.societe && x.societe !== x.client ? `<small>${esc(x.societe)}</small>` : ''}<small>${[x.type, x.invites ? x.invites + ' pers.' : '', x.lieu].filter(Boolean).map(esc).join(' · ')}</small>
+        <span class="ov-tags">${t ? '<span class="pill">Teamleader</span>' : ''}${t?.encaissePar === 'jlb' ? '<span class="pill ov-jlb">Acompte encaissé par JLB Event</span>' : ''}${x.commercial ? `<span class="muted sm">👤 ${esc(x.commercial)}</span>` : ''}</span>${t?.note ? `<small class="ov-note">📝 ${esc(t.note)}</small>` : ''}</td>
+      <td class="n" data-l="Montant">${euros(x.totalCents)}</td><td class="n" data-l="${x.attente ? 'Reçu' : 'Payé'}">${x.payeCents ? euros(x.payeCents) : '<span class="muted">rien</span>'}</td>
+      <td class="n" data-l="Reste dû">${x.resteCents ? `<b${urgent ? ' class="ov-rouge"' : ''}>${euros(x.resteCents)}</b>` : '<span class="ov-ok">✓ Tout payé</span>'}</td>
+      <td class="ov-act">${t ? `<button type="button" class="btn ghost sm" data-ovpay="${esc(x.devisId)}">${x.attente ? 'Acompte reçu' : x.resteCents ? '+ Règlement' : ''}</button>` : ''}</td></tr>`;
+  }
+  const ovTable = l => `<div class="table ov-t"><table><thead><tr><th>Date</th><th>Client</th><th class="n">Montant TTC</th><th class="n">Payé</th><th class="n">Reste dû</th><th></th></tr></thead><tbody>${l.map(ovLigne).join('')}</tbody></table></div>`;
+  function ovListe() {
+    const L = OV.d.liste.filter(ovFiltre), S = L.filter(x => !x.attente), W = L.filter(x => x.attente), som = (l, k) => l.reduce((t, x) => t + x[k], 0);
+    return `<div class="kpis qk ov-k"><div><b>${S.length}</b><span>signée${S.length > 1 ? 's' : ''} à venir</span></div><div><b>${eurosRond(som(S, 'totalCents'))}</b><span>montant TTC</span></div><div><b>${eurosRond(som(S, 'payeCents'))}</b><span>déjà payé</span></div><div><b>${eurosRond(som(S, 'resteCents'))}</b><span>reste dû</span></div></div>
+      ${S.length ? ovTable(S) : `<div class="vide"><p>${OV.d.liste.some(x => !x.attente) ? 'Aucune opportunité ne correspond à ces filtres.' : 'Aucune opportunité signée à venir pour l’instant.'}</p></div>`}
+      ${W.length ? `<h2 class="ov-h2">⏳ Presque signées : l’acompte est attendu <small class="muted">(${W.length} · ${eurosRond(som(W, 'totalCents'))})</small></h2><p class="muted sm">Dès que vous notez l’acompte, le dossier passe dans les opportunités signées.</p>${ovTable(W)}` : ''}`;
+  }
+  async function validees(id) {
+    if (id === 'reprise') return peut('admin') ? ovReprise() : sansAcces();
+    OV.d = await api(A + '/actions/opps-validees');
+    return page('Opps validées', peut('admin') ? '<a class="btn ghost" href="#/validees/reprise">⬇ Reprendre les dossiers de Teamleader</a>' : '', `
+      <p class="muted intro">Toutes les opportunités signées dont l’événement est à venir, de la plus proche à la plus lointaine. En rouge : événement dans 20 jours ou moins et pas entièrement payé.</p>
+      <div class="ov-bar"><input type="search" class="qs-search" data-ovq value="${esc(OV.q)}" placeholder="🔍 Client, lieu, événement…" aria-label="Chercher">${OV_F.map(([k, l]) => `<button type="button" class="qs-own-b${OV.f === k ? ' on' : ''}" data-ovf="${k}">${l}</button>`).join('')}</div>
+      <div id="ovL">${ovListe()}</div>`);
+  }
+  validees.after = id => {
+    if (id === 'reprise') return ovReprise.after();
+    const maj = () => { $('#ovL').innerHTML = ovListe(); };
+    $('[data-ovq]').addEventListener('input', e => { OV.q = e.target.value; maj(); });
+    $$('[data-ovf]').forEach(b => b.addEventListener('click', () => { OV.f = b.dataset.ovf; $$('[data-ovf]').forEach(x => x.classList.toggle('on', x === b)); maj(); }));
+    $('#ovL').addEventListener('click', e => {
+      const b = e.target.closest('[data-ovpay]'); if (b) return ovPayer(OV.d.liste.find(x => x.devisId === b.dataset.ovpay));
+      if (e.target.closest('a')) return;
+      const tr = e.target.closest('[data-ovl]'); if (tr) location.hash = tr.dataset.ovl;
+    });
+  };
+  function ovPayer(x) {
+    const auj = OV.d.aujourdhui, m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<form class="modal-in"><div class="bh"><h2>${x.attente ? 'Acompte reçu' : 'Noter un règlement'}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><p><b>${esc(x.client)}</b> · ${dateFr(x.date)} · reste dû ${euros(x.resteCents)}</p>
+      <div class="g2"><label>Montant reçu (€)<input name="m" inputmode="decimal" required value="${x.attente ? '' : fromCents(x.resteCents)}"></label><label>Date<input type="date" name="d" value="${auj}" max="${auj}"></label><label>Moyen<select name="mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(k => `<option>${k}</option>`).join('')}</select></label><label>Note<input name="n" placeholder="facultatif"></label></div>
+      <p class="muted sm">Rien n’est envoyé au client et aucune facture n’est créée.</p><div class="row"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-x>Annuler</button></div></form>`;
+    document.body.append(m);
+    const f = m.querySelector('form'), fermer = () => m.remove();
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) fermer(); });
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+    f.elements.m.focus();
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const c = toCents(f.elements.m.value); if (!(c > 0)) return toast('Indiquez le montant reçu.', true);
+      const b = f.querySelector('.row .btn'); b.disabled = true;
+      try { await api(`${A}/actions/opps-validees/${encodeURIComponent(x.devisId)}/reglement`, { method: 'POST', body: { montantCents: c, date: f.elements.d.value, moyen: f.elements.mo.value, note: f.elements.n.value } }); fermer(); toast('Règlement enregistré.'); render(); }
+      catch (err) { b.disabled = false; toast(err.message, true); }
+    });
+  }
+  /* reprise des dossiers signés de Teamleader : fichier → aperçu → enregistrer, annulable */
+  const OVR = {};
+  async function ovReprise() {
+    const { lots } = await api(A + '/actions/opps-validees');
+    return page('Reprendre les dossiers de Teamleader', '<a class="btn ghost" href="#/validees">← Opps validées</a>', `
+      <p class="muted intro">Déposez le fichier préparé par Claude. Vous voyez d’abord la liste, puis vous enregistrez. <b>Aucun message ne part aux clients</b>, aucune facture n’est créée, et tout peut être annulé.</p>
+      <section class="box imp-step"><h2><span class="imp-n">1</span> Choisissez le fichier</h2><label class="imp-drop" id="ovDrop"><input type="file" id="ovFile" accept=".json,application/json" hidden><b>📄 Cliquez ici ou glissez le fichier « reprise-teamleader »</b><small>le fichier joint dans la conversation avec Claude</small></label><p class="imp-err" id="ovErr" hidden></p></section>
+      <div id="ovSuite"></div>
+      ${lots.length ? `<section class="box"><h2>Reprises déjà faites</h2><ul class="histo">${lots.map(l => `<li>${dateH(l.at)} · ${esc(l.par || '')} · <b>${l.signees || 0}</b> signée(s), <b>${l.attente || 0}</b> en attente d’acompte · ${esc(l.statut)}${l.statut === 'annulé' ? '' : ` <button type="button" class="btn ghost sm" data-ovannul="${esc(l.id)}">↶ Annuler cette reprise</button>`}</li>`).join('')}</ul></section>` : ''}`);
+  }
+  function ovApercu(r) {
+    const N = r.lignes.filter(x => x.etat === 'nouveau'), som = k => N.reduce((t, x) => t + x[k], 0), etat = x => x.etat === 'deja' ? '<span class="muted">déjà repris</span>' : x.etat === 'signe' ? `<span class="muted">déjà signé sur le site (${esc(x.autres.map(a => a.numero).join(', '))})</span>` : x.attente ? '<span class="pill">attend l’acompte</span>' : '<span class="ov-ok">✓ signé</span>';
+    return `<section class="box imp-step"><h2><span class="imp-n">2</span> Vérifiez la liste</h2>
+      <div class="kpis qk"><div><b>${N.filter(x => !x.attente).length}</b><span>signés</span></div><div><b>${N.filter(x => x.attente).length}</b><span>en attente d’acompte</span></div><div><b>${euros(som('totalCents'))}</b><span>montant TTC</span></div><div><b>${euros(som('payeCents'))}</b><span>déjà payé</span></div></div>
+      ${r.erreurs.length ? `<div class="err"><b>${r.erreurs.length} dossier(s) illisible(s), non repris :</b><ul>${r.erreurs.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+      <div class="table ov-t"><table><thead><tr><th>Date</th><th>Client</th><th class="n">Montant TTC</th><th class="n">Payé</th><th>État</th></tr></thead><tbody>${r.lignes.map(x => `<tr><td class="ov-dt"><b>${dateFr(x.date)}</b></td><td class="ov-cl"><b>${esc(x.client)}</b><small>${esc([x.societe, x.type].filter(Boolean).join(' · '))}</small><small>${x.clientConnu ? 'fiche client retrouvée' : 'nouvelle fiche client'}${x.sansMail ? ' · pas d’e-mail' : ''}</small>${x.etat === 'nouveau' && x.autres.length ? `<small class="ov-note">⚠ Autre devis du site pour cette date : ${esc(x.autres.map(a => `${a.numero} (${DSTAT[a.statut] || a.statut})`).join(', '))}</small>` : ''}</td><td class="n" data-l="Montant">${euros(x.totalCents)}</td><td class="n" data-l="Payé">${x.payeCents ? euros(x.payeCents) : 'rien'}${x.encaissePar === 'jlb' ? '<small>JLB Event</small>' : ''}</td><td data-l="État">${etat(x)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="row">${N.length ? `<button type="button" class="btn" data-ovgo>✓ Enregistrer les ${N.length} dossiers</button><span class="muted sm">Rien n’est envoyé aux clients.</span>` : '<p class="ok">Tous ces dossiers sont déjà sur le site.</p>'}</div></section>`;
+  }
+  ovReprise.after = () => {
+    const err = m => { const e = $('#ovErr'); e.textContent = m || ''; e.hidden = !m; };
+    const envoyer = async file => {
+      err(''); if (!file) return;
+      const fd = new FormData(); fd.append('fichier', file);
+      try { OVR.r = await api(A + '/actions/reprise-teamleader/fichier', { method: 'POST', form: fd }); } catch (e) { $('#ovSuite').innerHTML = ''; return err(e.message); }
+      $('#ovSuite').innerHTML = ovApercu(OVR.r); $('#ovSuite').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('[data-ovgo]')?.addEventListener('click', async e => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Enregistrement…';
+        try { const r = await api(A + '/actions/reprise-teamleader/enregistrer', { method: 'POST', body: { tok: OVR.r.tok } }); toast(`${r.signees} dossier(s) signé(s) et ${r.attente} en attente enregistrés. Rien n’a été envoyé.`); location.hash = '#/validees'; }
+        catch (x) { toast(x.message, true); b.disabled = false; b.textContent = 'Réessayer'; }
+      });
+    };
+    const drop = $('#ovDrop');
+    $('#ovFile').addEventListener('change', e => { envoyer(e.target.files[0]); e.target.value = ''; });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); envoyer(e.dataTransfer.files[0]); });
+    $$('[data-ovannul]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Annuler cette reprise ?\n\nLes dossiers et les fiches clients qu’elle a créés sont retirés, sauf ceux déjà utilisés (règlement noté, facture, bon de commande ou déroulé).')) return;
+      b.disabled = true;
+      try { const r = await api(`${A}/actions/reprise-teamleader/${encodeURIComponent(b.dataset.ovannul)}/annuler`, { method: 'POST', body: {} }); toast(`${r.retires} dossier(s) retiré(s).${r.gardes.length ? ' Gardés car déjà utilisés : ' + r.gardes.join(', ') : ''}`); render(); }
+      catch (x) { b.disabled = false; toast(x.message, true); }
+    }));
+  };
+
   async function devis(id) {
     if (id === 'nouveau') { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: {} }); location.replace('#/devis/' + r.id + (/[?&]anciens=1/.test(location.hash) ? '?anciens=1' : '')); return ''; }
     if (id) return devisEdit(id);
@@ -8030,7 +8149,7 @@ function nomPropre(v) {
     const filtre = `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-dvcom aria-label="Choisir le commercial"><option value=""${!qui ? ' selected' : ''}>Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial</option></select></label></div>
       <div class="dv-who dv-per"><span class="qs-olab">Date de création</span><span class="qs-dates">du <input type="date" data-dvd="d1" value="${esc(DVP.d1)}" aria-label="Créés à partir du"> au <input type="date" data-dvd="d2" value="${esc(DVP.d2)}" aria-label="Créés jusqu’au"></span>${rac.map(([k, l]) => `<button type="button" class="qs-own-b${choisi && choisi[0] === k ? ' on' : ''}" data-dvp="${k}">${l}</button>`).join('')}</div>
       ${dvRecherche(tous, list, qui)}
-      ${dvTotaux(list.filter(dvTrouve), qui)}`;
+      ${dvTotaux(list.filter(d => dvTrouve(d) && !d.teamleader?.repris), qui)}`;
     DVL = list;
     if (tous.length && !list.length) return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', filtre + `<div class="vide"><p>Aucun devis${DVP.d1 || DVP.d2 ? ' créé sur cette période' : ''}${qui ? ' pour ce commercial' : ''}.</p></div>`);
     return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', list.length ? `${filtre}${peut('effacerDevis') ? `<div class="row sel-bar"><button type="button" class="btn ghost sm" data-toutb>☑ Tout cocher</button><button type="button" class="btn danger sm" data-effacer disabled>🗑 Effacer</button><span class="muted sm" data-nbsel>Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).</span></div>` : ''}<div class="table dvl"><table><thead><tr><th class="ck">${peut('effacerDevis') ? '<label class="ck-tout" title="Cocher tous les devis effaçables de la liste"><input type="checkbox" data-tout aria-label="Tout cocher"><span>Tout</span></label>' : ''}</th><th>N°</th><th class="dv-cree-h">Date de création</th><th>Client</th><th>Nature de l’événement</th><th>Date</th><th class="n">Personnes</th><th>Commercial</th><th class="n">Montants 🔒</th><th>Statut</th><th>Vu par le client</th></tr></thead><tbody>
@@ -8416,6 +8535,7 @@ function nomPropre(v) {
       ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
       ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}</p>` : ''}
+      ${d.teamleader?.repris ? tlRepriseBandeau(d) : ''}
       <form id="dv" class="${lock ? 'lock' : ''}">
       <div class="cols">
         <section class="box"><h2>Client</h2><label class="dv-clq">Chercher dans tous les clients <small>(dont le fichier importé)</small><input type="search" data-dvclq placeholder="🔍 Nom, téléphone, e-mail, ville…" autocomplete="off"></label><label>Client<select name="clientId"><option value="">— Choisir —</option>${clientsL.sort((a, b) => (a.nom || '').localeCompare(b.nom || '')).map(c => `<option value="${c.id}"${c.id === d.clientId ? ' selected' : ''}>${esc(c.nom)} · ${esc(c.email)}</option>`).join('')}</select></label><label class="src-lab">🧭 Origine du contact <small>(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d))}</label><p class="muted sm"><a href="#/clients/nouveau">+ Nouveau client</a>${d.clientId ? ` · <a href="#/clients/${esc(d.clientId)}">Fiche client</a>` : ''}</p>${(() => { const autres = (cache.tousDevis || []).filter(x => x.clientId && x.clientId === d.clientId && x.id !== d.id); if (!autres.length) return ''; const li = x => `<li><a href="#/devis/${x.id}">${esc(x.numero)}</a> · ${euros(tot(x).ttc)} <span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`; const tri = autres.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))); const reste = tri.slice(3); return `<p class="sm"><b>Autres devis de ce client</b>${tri.length > 3 ? ` <small class="muted">(${tri.length})</small>` : ''}</p><ul class="histo">${tri.slice(0, 3).map(li).join('')}</ul>${reste.length ? `<details class="dv-autres"><summary><span class="ouvrir">Voir tous les devis (${tri.length})</span><span class="fermer">Masquer</span></summary><ul class="histo">${reste.map(li).join('')}</ul></details>` : ''}`; })()}${d.copieDe ? `<p class="muted sm">Copie du devis ${esc(d.copieDe)}.</p>` : ''}${d.inspireDe ? `<p class="muted sm">📂 Préparé à partir de l’ancien devis ${esc(d.inspireDe)}.</p>` : ''}</section>
@@ -8465,13 +8585,14 @@ function nomPropre(v) {
           </details></section>
         <section class="box"><h2>Relancer</h2><select id="mod">${modeles.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select><button class="btn ghost" data-relance ${d.statut !== 'envoye' ? 'disabled' : ''}>Envoyer la relance</button>${(d.relances || []).length ? `<ul class="histo">${d.relances.map(r => `<li>${dateH(r.at)} · ${esc(r.modele)}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>💶 Règlements du client</h2>${signe ? (() => {
-            const fx = facsDv.find(x => x.type === 'totale' && !x.annuleeParAvoir);
-            const ttc = tot(d).ttc, reste = fx ? fx.etat.resteCents : ttc;
+            const tlR = d.teamleader?.repris ? d.teamleader : null;
+            const fx = facsDv.find(x => (x.type === 'totale' || (tlR && x.type === 'solde')) && !x.annuleeParAvoir);
+            const ttc = tot(d).ttc, reste = fx ? fx.etat.resteCents : Math.max(0, ttc - (tlR ? tlPaye(tlR) : 0));
             const ac = regleAcompte(ttc, d, cache.R?.tarifs);
-            const prop = fx ? reste : ac.cents;
+            const prop = fx || tlR ? reste : ac.cents;
             const today = new Date().toISOString().slice(0, 10);
-            return `${fx ? `<p class="sm"><a href="#/factures/${fx.id}"><b>Facture ${esc(fx.numero)}</b></a> ${pillF(fx)} · réglé ${euros(fx.etat.regleCents)} · <b>reste ${euros(reste)}</b></p>${(fx.reglements || []).length ? `<ul class="histo">${fx.reglements.map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}</li>`).join('')}</ul>` : ''}` : `<p class="muted sm">Le premier règlement crée la facture dans <a href="#/factures">Factures</a> (à envoyer au client). ${ac.total ? 'Totalité attendue' : 'Acompte de ' + ac.pct + ' % attendu'} : <b>${euros(ac.cents)}</b>.</p>`}
-            ${fx && !reste ? '<p class="ok sm">✓ Devis entièrement réglé.</p>' : `<div class="g2 dv-rg"><label>Montant reçu (€)<input id="rg-m" inputmode="decimal" value="${fromCents(prop)}"></label><label>Date<input type="date" id="rg-d" value="${today}" max="${today}"></label><label>Moyen<select id="rg-mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(m => `<option>${m}</option>`).join('')}</select></label><label>Note<input id="rg-n" placeholder="facultatif"></label></div><button class="btn" type="button" data-rgdv>+ Enregistrer le règlement</button>`}
+            return `${fx ? `<p class="sm"><a href="#/factures/${fx.id}"><b>Facture ${esc(fx.numero)}</b></a> ${pillF(fx)} · réglé ${euros(fx.etat.regleCents)} · <b>reste ${euros(reste)}</b></p>${(fx.reglements || []).length ? `<ul class="histo">${fx.reglements.map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}</li>`).join('')}</ul>` : ''}` : tlR ? tlReglements(tlR, ttc) : `<p class="muted sm">Le premier règlement crée la facture dans <a href="#/factures">Factures</a> (à envoyer au client). ${ac.total ? 'Totalité attendue' : 'Acompte de ' + ac.pct + ' % attendu'} : <b>${euros(ac.cents)}</b>.</p>`}
+            ${(fx || tlR) && !reste ? '<p class="ok sm">✓ Devis entièrement réglé.</p>' : `<div class="g2 dv-rg"><label>Montant reçu (€)<input id="rg-m" inputmode="decimal" value="${fromCents(prop)}"></label><label>Date<input type="date" id="rg-d" value="${today}" max="${today}"></label><label>Moyen<select id="rg-mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(m => `<option>${m}</option>`).join('')}</select></label><label>Note<input id="rg-n" placeholder="facultatif"></label></div><button class="btn" type="button" data-rgdv>+ Enregistrer le règlement</button>`}
             <details class="fa-avoir"><summary>Autres factures (acompte seul, solde)</summary><div class="row"><button class="btn ghost sm" data-fac="acompte">Facture d’acompte</button><button class="btn ghost sm" data-fac="solde">Facture de solde</button><button class="btn ghost sm" data-fac="totale">Facture totale</button></div>${facsDv.filter(x => x !== fx).map(x => `<p class="sm"><a href="#/factures/${x.id}">${esc(x.numero)}</a> ${pillF(x)}</p>`).join('')}</details>`; })() : '<p class="muted">Possible dès que le client a signé.</p>'}</section>
       </div>
       ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" data-bp-ferme="1" hidden></section>'}`);
@@ -9046,9 +9167,13 @@ function nomPropre(v) {
       const montantCents = toCents($('#rg-m').value);
       if (!montantCents || montantCents <= 0) return toast('Indiquez le montant reçu.', true);
       const btn = ev.currentTarget; btn.disabled = true;
-      try { const r = await api(`${A}/actions/reglement-devis/${id}`, { method: 'POST', body: { montantCents, date: $('#rg-d').value, moyen: $('#rg-mo').value, note: $('#rg-n').value } }); toast(`Règlement enregistré${r.cree ? ` : facture ${r.numero} créée, à envoyer au client` : ` sur la facture ${r.numero}`}.`); location.hash = '#/factures/' + r.id; }
+      try { const r = await api(`${A}/actions/reglement-devis/${id}`, { method: 'POST', body: { montantCents, date: $('#rg-d').value, moyen: $('#rg-mo').value, note: $('#rg-n').value } }); if (r.sansFacture) { toast('Règlement enregistré.'); return render(); } toast(`Règlement enregistré${r.cree ? ` : facture ${r.numero} créée, à envoyer au client` : ` sur la facture ${r.numero}`}.`); location.hash = '#/factures/' + r.id; }
       catch (err) { btn.disabled = false; toast(err.message, true); }
     });
+    $$('[data-tlrgx]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Retirer ce règlement ? (à faire seulement en cas d’erreur de saisie)')) return;
+      try { await api(`${A}/actions/opps-validees/${id}/reglement-retirer`, { method: 'POST', body: { rid: b.dataset.tlrgx } }); toast('Règlement retiré.'); render(); } catch (err) { toast(err.message, true); }
+    }));
     $$('[data-fac]').forEach(b => b.addEventListener('click', async () => { try { const r = await api(`${A}/actions/facture-depuis-devis/${id}`, { method: 'POST', body: { type: b.dataset.fac } }); toast('Facture créée.'); location.hash = '#/factures/' + r.id; } catch (err) { toast(err.message, true); } }));
   };
 
