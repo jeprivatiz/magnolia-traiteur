@@ -142,3 +142,10 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
   - Cassolettes en cuivre, bœuf mijoté et gratin : https://www.pexels.com/photo/32710323/
   - Mini cassolettes et verrines au plateau : https://www.pexels.com/photo/33791930/
   - Portions individuelles au plateau (logo du tablier coupé au recadrage) : https://www.pexels.com/photo/5531638/
+
+## Plats et sauces afro-antillais (`/saveurs-du-monde`, 2026-12-25, licence Pexels, copies dans public/site/c/plats-afro-antillais/)
+  - Poisson braisé : https://www.pexels.com/photo/38268399/, https://www.pexels.com/photo/20067063/, https://www.pexels.com/photo/5863611/
+  - Crevettes antillaises : https://www.pexels.com/photo/36734943/, https://www.pexels.com/photo/20378738/, https://www.pexels.com/photo/36630842/
+  - Sauce chien (sauce aux herbes et piment proche) : https://www.pexels.com/photo/8279861/, https://www.pexels.com/photo/8279851/
+  - Sauce arachide (recadrée) : https://www.pexels.com/photo/37101626/
+  - Riz djondjon (riz noir, faute de photo libre du plat haïtien) : https://www.pexels.com/photo/1204228/
