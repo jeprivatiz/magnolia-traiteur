@@ -370,11 +370,13 @@ function chronoTicket(t) {
    « On ne sait pas ce qu'il y a sans ouvrir » : nom du client, téléphone à appeler, contenu de sa demande, devis faits
    (montant, envoyé ou non) avec l'œil qui ouvre le devis TEL QU'ENVOYÉ (copie figée du dernier envoi).
    Pour nos propres alertes (« Interne », expéditeur Magnolia Traiteur), le client est celui de l'opportunité reliée, jamais Magnolia. */
+/* dernier envoi du devis fait par quelqu'un de l'équipe, vraiment parti par e-mail (ni essai, ni envoi automatique, ni raté) */
+const envoiEquipe = env => env.filter(e => e && e.at && !e.ia && !e.essai && !e.renvoi && !e.echec && (e.canaux || []).includes('email')).map(e => e.at).sort().pop() || '';
 const resumeDevis = (d, factures = new Set()) => {
   const env = d.envois || [];
   let n = -1; for (let i = env.length - 1; i >= 0; i--) if (env[i]?.version) { n = i; break; }
   let ttc = 0; try { ttc = require('./devis').totaux(d).ttcCents; } catch (_) { /* devis abîmé : montant inconnu */ }
-  return { id: d.id, numero: d.numero || '', ttcCents: ttc, statut: d.statut || '', facture: factures.has(d.id), envoye: !!(env.length || d.envoyeLe), envoyeLe: (env[env.length - 1] || {}).at || d.envoyeLe || '', envoi: n,
+  return { id: d.id, numero: d.numero || '', ttcCents: ttc, statut: d.statut || '', facture: factures.has(d.id), envoye: !!(env.length || d.envoyeLe), envoyeLe: (env[env.length - 1] || {}).at || d.envoyeLe || '', envoi: n, reponduLe: envoiEquipe(env),
     lieu: d.evenement?.lieu || '', genre: genreDevis(d) };
 };
 /* « Lieu » (privatisation seule), « Traiteur », « Lieu + traiteur » : pour lire d'un coup d'œil les 2 devis séparés des portails */
@@ -716,6 +718,18 @@ function routes(app, A, deps) {
       return poser(x => ({ ...x, suspens: true, raison: 'Le client a écrit : à vérifier avant d’archiver' }));
     return poser(x => archiver(x, copie ? ARCHIVE_COPIE : ARCHIVE_RIEN));
   }
+  /* Jean-Luc, 2026-12-25 : « on lui a envoyé un nouveau devis, pourquoi est-ce toujours dans la boîte mail ? » : le devis envoyé au client APRÈS son dernier
+     message vaut réponse, son e-mail quitte « À traiter ». Un message arrivé après l'envoi, une remise « à traiter » faite à la main ou une réponse à renvoyer restent visibles. */
+  async function devisVautReponse(t, devisL) {
+    if (t.archive || t.enCours || t.aRenvoyer || !A_REPONDRE.includes(t.categorie) || t.statut === 'attente' && !t.suspens) return t;
+    const der = (t.messages || []).filter(m => m.sens === 'entrant').pop(), recu = der ? [der.at, der.recuLe].filter(Boolean).sort().pop() : '';
+    const dv = recu && devisL.filter(d => d.reponduLe > recu).sort((a, b) => a.reponduLe.localeCompare(b.reponduLe)).pop();
+    if (!dv || /^(Marqué « à traiter »|Sorti des archives|Rouvert) par /.test(t.raison || '')) return t;
+    const le = new Date(dv.reponduLe).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), now = new Date().toISOString();
+    const n = (t.messages || []).length;
+    return (await retoucher(t.id, x => x.archive || x.enCours || (x.messages || []).length !== n ? x : { ...x, archive: true, archiveAuto: now, statut: 'attente', suspens: false, raison: '', nonLu: false,
+      messages: [...x.messages, { id: rid(6), at: now, sens: 'systeme', texte: `📨 Devis ${dv.numero} envoyé au client le ${le} : e-mail archivé tout seul, il revient dans « À traiter » si le client répond.` }] })) || t;
+  }
   async function suiviOpportunite(t, I) {
     if (!t || t.supprime || t.enCours) return t;
     const nb = (t.messages || []).filter(m => m.sens !== 'systeme').length;
@@ -732,6 +746,7 @@ function routes(app, A, deps) {
     if (id && seulDemande && ['interne', 'devis'].includes(t.categorie) && !t.archive && !t.archiveAuto && !t.enCours)
       t = (await retoucher(t.id, x => ({ ...x, archive: true, archiveAuto: new Date().toISOString(), nonLu: false,
         messages: [...(x.messages || []), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: x.categorie === 'interne' ? ARCHIVE_INTERNE : ARCHIVE_OPP }] }))) || t;
+    t = await devisVautReponse(t, id ? I.parDem.get(id) || [] : []);
     t = await ranger(t, I, id ? I.dem.get(id) : null);
     const d = id ? await store.get('demandes/' + id) : null; /* toujours la version du moment (l'index peut avoir 5 s) */
     const qui = d && d.priseEnCharge && !d.classee ? equipier(d.commercial) : '';

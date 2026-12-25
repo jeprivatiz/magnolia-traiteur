@@ -4640,6 +4640,8 @@ ${texteAppel}`;
     const debut = rmp ? rmp.texte + '\n\n' : '';
     return `${debut}Merci pour votre demande${portail ? ' reçue par ' + portail : ''} concernant « ${lieu.nom} »${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. ${indicatif ? `Vous trouverez ci-dessous notre devis pour la location du lieu (${euros(t1)} TTC). Nous y joignons, simplement à titre indicatif, un devis traiteur complémentaire (${euros(t2)} TTC), au cas où vous auriez besoin d’un traiteur : il est facultatif et ajustable.` : `Vous trouverez ci-dessous nos deux devis : la location du lieu (${euros(t1)} TTC) et notre proposition traiteur (${euros(t2)} TTC).`} Ils sont indépendants : vous pouvez les consulter et les signer en ligne séparément.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.`;
   }
+  /* e-mail refusé par Brevo : l'envoi est noté comme raté, il ne vaut pas réponse au client (Boîte mail) */
+  const pasParti = r => r && (r.error || r.skipped) ? { echec: true } : {};
   async function envoyerDevisGroupe(liste, { canaux = ['email'], message = '', par = '', signature, ia = false, essaiA = '', ctx = null } = {}) {
     liste = await Promise.all(liste.map(oppDuDevis));
     const cl0 = await store.get('clients/' + liste[0].clientId);
@@ -4652,7 +4654,7 @@ ${texteAppel}`;
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: liste[0].demandeId, content: m.sms });
     const now = new Date().toISOString(), qui = ia ? 'IA' : par;
     for (const d of liste) {
-      const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: qui, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
+      const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: qui, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}), ...pasParti(parti) }, st);
       await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), ev] });
       if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
       if (ctx) audit(ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
@@ -4679,7 +4681,7 @@ ${texteAppel}`;
     const parti = courrier && await brevo.sendEmail(courrier);
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
-    const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
+    const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}), ...pasParti(parti) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
     if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
     return { lien, ttcCents: t.ttcCents, courrier, parti };
@@ -4785,7 +4787,7 @@ ${texteAppel}`;
     if (canaux.includes('sms')) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     const paiementDemande = { ...p, at: now, par: req.ctx.name || '' };
-    const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi({ ...d, paiementDemande }, { at: now, canaux, par: req.ctx.name, paiement: paiementDemande }, st);
+    const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi({ ...d, paiementDemande }, { at: now, canaux, par: req.ctx.name, paiement: paiementDemande, ...pasParti(parti) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, paiementDemande, envois: [...(d.envois || []), ev] });
     if (d.demandeId && d.statut !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
     audit(req.ctx, 'devis renvoyé avec paiement', 'devis/' + d.id, `${d.numero} · ${PAY.resume(p)}`);
