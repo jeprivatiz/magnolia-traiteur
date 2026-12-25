@@ -13395,7 +13395,7 @@ function nomPropre(v) {
         <p class="muted sm">Ce nom s’affiche sous la vignette, sert à retrouver l’image avec la recherche, et décrit la photo à Google sur le site (texte alternatif). Vous pouvez le dicter avec le micro 🎤.</p>
         <div class="row"><button class="btn">Enregistrer le nom</button><button type="button" class="btn ghost" data-msuiv>Enregistrer et image suivante →</button></div>
         <p class="mf-ok" data-mok hidden>✓ Nom enregistré</p>
-        <div class="mf-fichier"><span class="muted sm">Fichier : ${esc(nomFichier(x.url))}</span><a class="btn ghost sm" href="${esc(x.url)}" target="_blank">Ouvrir en grand ↗</a><button type="button" class="btn ghost sm" data-mcopie>Copier l’adresse</button></div>
+        <div class="mf-fichier"><span class="muted sm">Fichier : ${esc(nomFichier(x.url))}</span>${x.source ? `<span class="muted sm">Source : <a href="${esc(/^https:/.test(x.source.page) ? x.source.page : '#')}" target="_blank" rel="noopener">${esc([x.source.banque, x.source.auteur].filter(Boolean).join(' · '))}</a> (${esc(x.source.licence)})</span>` : ''}<a class="btn ghost sm" href="${esc(x.url)}" target="_blank">Ouvrir en grand ↗</a><button type="button" class="btn ghost sm" data-mcopie>Copier l’adresse</button></div>
         <button type="button" class="btn danger" data-msup1>🗑 Supprimer cette ${video ? 'vidéo' : 'image'}</button></form></div></div>`;
     document.body.appendChild(dlg);
     const inp = $('[name=nom]', dlg);

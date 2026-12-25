@@ -2872,7 +2872,8 @@ async function createApp(opts = {}) {
   app.locals.gmail = GMAIL;
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
-  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  const PHOTOS_BARBARA = require('./barbara-photos').creer({ store, cle: String(env.PEXELS_API_KEY || '').trim(), fetchFn: opts.fetchPhotos || globalThis.fetch, uploadDir, siteDir: path.join(PUBLIC, 'site'), log });
+  const BARBARA = require('./barbara').createBarbara({ photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
@@ -7266,14 +7267,14 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* photos et vidéos : envoyées depuis le back-office, rangées hors du dossier de l'application */
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 150 * 1024 * 1024 } });
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/webm': 'webm', 'application/pdf': 'pdf' };
-  async function rangerMedia(ctx, { nom: origine, type, octets }) {
+  async function rangerMedia(ctx, { nom: origine, type, octets, source }) {
     const ext = EXT[type]; if (!ext) return { code: 415, corps: { error: 'Format non pris en charge (JPG, PNG, WebP, MP4, MOV, PDF).' } };
     const nom = slugify(path.parse(origine || 'photo').name).slice(0, 40) + '-' + rid(5).toLowerCase().replace(/[^a-z0-9]/g, '') + '.' + ext;
     /* place libre vérifiée avant d'écrire : un envoi ne doit jamais prendre la place dont la base a besoin (2026-12-10) */
     const pl = DISQUE.place(uploadDir);
     if (pl && pl.libre < octets.length + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); return { code: 507, corps: { error: DISQUE.MSG_PLEIN, disquePlein: true } }; }
     try { fs.writeFileSync(path.join(uploadDir, nom), octets); } catch (e) { try { fs.unlinkSync(path.join(uploadDir, nom)); } catch { /* */ } throw e; }
-    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type, octets: octets.length, at: new Date().toISOString(), par: ctx.name });
+    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type, octets: octets.length, at: new Date().toISOString(), par: ctx.name, ...(source ? { source } : {}) });
     audit(ctx, 'fichier envoyé', '/media/' + nom);
     return { url: '/media/' + nom };
   }
@@ -7287,6 +7288,16 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const d = DOCS.lire(req.ctx.uid, String(req.body?.docId || ''));
     if (!d || d.genre !== 'image' || !d.bloc) return res.status(404).json({ error: 'La photo n’est plus disponible : renvoyez-la avec 📎.' });
     const r = await rangerMedia(req.ctx, { nom: String(req.body?.titre || d.nom), type: d.bloc.media, octets: Buffer.from(d.bloc.data, 'base64') });
+    res.status(r.code || 200).json(r.code ? r.corps : { ok: true, url: r.url });
+  }));
+  /* photo trouvée par Barbara (Jean-Luc, 2026-12-25) → médiathèque avec sa source et son nom : server/barbara-photos.js */
+  A.post('/barbara/photo-web', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const titre = String(req.body?.titre || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const r = await PHOTOS_BARBARA.copier(String(req.body?.ref || ''), async f => {
+      const x = await rangerMedia(req.ctx, { nom: titre || 'photo', ...f });
+      if (x.url && titre) { const M = await mediasReg(); M.noms[x.url] = titre; await store.set('site/medias', M); cat.invalidate(); }
+      return x;
+    });
     res.status(r.code || 200).json(r.code ? r.corps : { ok: true, url: r.url });
   }));
   /* Outils › Espace disque (2026-12-10) : ce qui occupe le volume du serveur et nettoyage sans perte */
@@ -7309,7 +7320,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
   A.get('/actions/videos-accueil', (req, res) => res.json(Object.fromEntries(Object.entries(views.VIDEOS_ACCUEIL).filter(([, n]) => fs.existsSync(path.join(ROOT, 'public', 'site', 'v', 'accueil', n + '.mp4'))).map(([k, n]) => [k, `/site/v/accueil/${n}.mp4`]))));
   A.get('/actions/medias', wrap(async (req, res) => {
-    const envoyes = (await store.list('_assets')).map(d => ({ url: '/media/' + d.data.nom, type: d.data.type, at: d.data.at, ...(d.data.infos ? { infos: d.data.infos, client: d.data.prestation?.client || '', ville: [d.data.prestation?.cp, d.data.prestation?.ville].filter(Boolean).join(' ') } : {}) }));
+    const envoyes = (await store.list('_assets')).map(d => ({ url: '/media/' + d.data.nom, type: d.data.type, at: d.data.at, ...(d.data.source ? { source: d.data.source } : {}), ...(d.data.infos ? { infos: d.data.infos, client: d.data.prestation?.client || '', ville: [d.data.prestation?.cp, d.data.prestation?.ville].filter(Boolean).join(' ') } : {}) }));
     const site = [];
     const walk = (dir, base) => { try { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p, base + '/' + e.name); else if (/\.(webp|jpe?g|png|mp4)$/i.test(e.name)) site.push({ url: base + '/' + e.name, type: /mp4$/i.test(e.name) ? 'video/mp4' : 'image' }); } } catch { /* */ } };
     walk(path.join(PUBLIC, 'site'), '/site');

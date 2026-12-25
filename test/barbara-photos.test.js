@@ -1,0 +1,94 @@
+'use strict';
+/* Barbara trouve les photos des produits (Jean-Luc 2026-12-25) : elle voit les images, la carte les montre, rien n'est copié avant le oui,
+   source gardée, jamais de doublon, fiche existante complétée. IA et banques d'images simulées. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const JPG = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, n)]);
+const pex = id => ({ id, url: 'https://www.pexels.com/photo/' + id + '/', photographer: 'Auteur ' + id, alt: 'Chicken curry ' + id, src: { original: `https://images.pexels.com/photos/${id}/p.jpeg`, medium: `https://images.pexels.com/photos/${id}/p.jpeg?h=350` } });
+const rep = (corps, status = 200) => new Response(Buffer.isBuffer(corps) ? corps : JSON.stringify(corps), { status });
+
+async function lancer(env, fetchPhotos) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const T = { scenario: null, dir };
+  T.app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', ...env }, iaChat: async ({ messages }) => T.scenario(messages), fetchPhotos, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  T.srv = T.app.listen(0); const base = 'http://127.0.0.1:' + T.srv.address().port; const jar = { c: '' };
+  T.call = async (u, { method = 'GET', body } = {}, j = jar) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie: j.c }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) j.c = sc.split(';')[0]; const t = await r.text(); let x; try { x = JSON.parse(t); } catch { x = t; } return { status: r.status, j: x }; };
+  /* l'IA simulée appelle ces outils l'un après l'autre ; T.vus = ce que chaque outil lui a rendu */
+  T.parle = async (outils, j) => {
+    let n = 0; T.vus = [];
+    T.scenario = msgs => { if (n) T.vus.push(msgs[msgs.length - 1].content[0].content); const o = outils[n++]; return o ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't' + n, name: o[0], input: o[1] }] } : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Très bien.' }] }; };
+    const r = await T.call('/api/admin/barbara', { method: 'POST', body: { message: 'Photos' } }, j); assert.equal(r.status, 200, JSON.stringify(r.j)); return r.j;
+  };
+  assert.equal((await T.call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+  return T;
+}
+
+test('Pexels : recherche vue par l’IA, carte, copie au oui, fiche existante', async () => {
+  const appels = [];
+  const T = await lancer({ PEXELS_API_KEY: 'cle-essai' }, async (url, o) => {
+    appels.push(url);
+    if (url.startsWith('https://api.pexels.com/')) assert.equal(o.headers.Authorization, 'cle-essai'); else assert.equal(o.headers.Authorization, undefined, 'la clé ne part que chez Pexels');
+    if (url.includes('/v1/search')) return rep({ photos: /page=2/.test(url) ? [pex(5)] : [pex(1), pex(2), pex(3), pex(4), { ...pex(9), src: { original: 'https://ailleurs.test/x.jpg', medium: 'https://ailleurs.test/x.jpg' } }] });
+    const m = /\/v1\/photos\/(\d+)/.exec(url); if (m) return m[1] === '404' ? rep({}, 404) : rep(pex(+m[1]));
+    return /photos\/4\//.test(url) ? rep(Buffer.from('<html>pas une image</html>')) : rep(JPG(7));
+  });
+  try {
+    const S = T.app.locals.store, fiche = { nom: 'Colombo de poulet Zed', rubrique: 'buffet antillais', prixTTC: 12.5, unite: 'portion' };
+    /* sans photo : l'outil réclame la recherche, puis la carte refaite remplace la première */
+    let r = await T.parle([['proposer_nouveau_produit', { produits: [fiche] }], ['chercher_photos', { produit: fiche.nom, recherches: ['chicken colombo', 'chicken curry'] }], ['proposer_nouveau_produit', { produits: [{ ...fiche, statut: 'visible', photosTrouvees: ['pexels:2', 'pexels:1', 'pexels:3', 'pexels:77'] }] }]]);
+    assert.deepEqual(JSON.parse(T.vus[0]).photosAChercher, [fiche.nom]);
+    const vus = T.vus[1]; assert.equal(vus.filter(b => b.type === 'image').length, 3, 'les images sont montrées, celle illisible et celle d’un autre site écartées');
+    assert.equal(vus.find(b => b.type === 'image').source.media_type, 'image/jpeg'); assert.equal(vus[1].text, 'pexels:1');
+    assert.equal(r.propositions.length, 1); const l = r.propositions[0].produits[0];
+    assert.deepEqual(l.photos.map(p => p.ref), ['pexels:2', 'pexels:1', 'pexels:3']); assert.equal(l.fiche.statut, 'visible'); assert.equal(l.photos[0].auteur, 'Auteur 2');
+    assert.equal((await S.list('_assets')).length, 0, 'rien n’est copié avant le oui');
+    /* question suivante : les photos retenues restent ; « autres photos » = d'autres */
+    r = await T.parle([['proposer_nouveau_produit', { produits: [{ ...fiche, prixTTC: 13 }] }]]); assert.equal(r.propositions[0].produits[0].photos.length, 3);
+    r = await T.parle([['chercher_photos', { produit: fiche.nom, recherches: ['chicken colombo'], autres: true }]]); assert.deepEqual(JSON.parse(T.vus[0][0].text).photos.map(p => p.ref), ['pexels:5']);
+
+    /* oui : copie avec la source et le nom, une seule fois */
+    const c = await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref: 'pexels:2', titre: fiche.nom } });
+    assert.equal(c.status, 200, JSON.stringify(c.j)); assert.match(c.j.url, /^\/media\/colombo-de-poulet-zed-.*\.jpg$/); assert.ok(appels.some(u => /photos\/2\/p\.jpeg\?.*w=1600/.test(u)));
+    assert.equal((await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref: 'pexels:2', titre: 'x' } })).j.url, c.j.url);
+    const A = (await S.list('_assets')).map(d => d.data); assert.equal(A.length, 1); assert.equal(A[0].source.banque, 'Pexels'); assert.equal(A[0].source.page, 'https://www.pexels.com/photo/2/');
+    assert.equal((await S.get('site/medias')).noms[c.j.url], fiche.nom);
+    assert.equal((await T.call('/api/admin/actions/medias')).j.envoyes[0].source.auteur, 'Auteur 2');
+    for (const [ref, code] of [['https://ailleurs.test/x.jpg', 400], ['media:/media/../db.json', 404], ['pexels:404', 502], ['pexels:4', 415]]) assert.equal((await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref, titre: 'x' } })).status, code, ref);
+
+    /* fiche existante sans photo ; la photo déjà dans la médiathèque est proposée d'abord */
+    const p = (await S.list('produits')).map(d => ({ id: d.id, ...d.data })).find(x => x.titre && !x.fusionneDans); await S.set('produits/' + p.id, { ...(await S.get('produits/' + p.id)), titre: fiche.nom, photos: [] });
+    T.app.locals.cat?.invalidate?.();
+    r = await T.parle([['chercher_photos', { produit: fiche.nom, recherches: ['chicken curry'] }], ['proposer_photos_produit', { produitId: p.id, photosTrouvees: ['media:' + c.j.url, 'pexels:1'] }]]);
+    assert.equal(JSON.parse(T.vus[0][0].text).photos[0].banque, 'Magnolia');
+    const q = r.propositions[0]; assert.equal(q.type, 'photos_produit'); assert.equal(q.enPremier, true); assert.equal(q.photos[0].src, c.j.url); assert.equal(q.photos.length, 2);
+    r = await T.parle([['proposer_photos_produit', { produitId: p.id, photosTrouvees: ['pexels:99'] }]]); assert.equal(r.propositions.length, 0); assert.match(T.vus[0], /chercher_photos/);
+
+    /* sans le droit « Gérer les produits » : rien */
+    assert.equal((await T.call('/api/admin/actions/equipe', { method: 'POST', body: { email: 'paul@magnolia.test', prenom: 'Test', nomFamille: 'ESSAI', password: 'mot-de-passe-3-essai', droits: { diffusion: true } } })).status, 200);
+    const paul = { c: '' }; await T.call('/api/auth/login', { method: 'POST', body: { email: 'paul@magnolia.test', password: 'mot-de-passe-3-essai' } }, paul);
+    await T.parle([['chercher_photos', { produit: 'x', recherches: ['y'] }]], paul); assert.match(T.vus[0], /Gérer les produits/);
+    assert.equal((await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref: 'pexels:1' } }, paul)).status, 403);
+  } finally { T.srv.close(); }
+});
+
+test('sans clé : Openverse, domaine public seulement ; panne dite clairement', async () => {
+  const id = '11111111-2222-3333-4444-555555555555'; let panne = 0;
+  const T = await lancer({}, async url => {
+    assert.ok(url.startsWith('https://api.openverse.org/')); if (panne) return rep({}, panne);
+    if (url.includes('/thumb/')) return rep(JPG(3));
+    const o = { id, license: 'cc0', title: 'Accras', creator: 'Zed', foreign_landing_url: 'https://exemple.test/1' };
+    if (url.includes('?')) { assert.match(url, /license=cc0%2Cpdm/); return rep({ results: [o, { ...o, id: id.replace('1', '9'), license: 'by' }] }); }
+    return rep(o);
+  });
+  try {
+    await T.parle([['chercher_photos', { produit: 'Accras Zed', recherches: ['accras'] }]]);
+    assert.deepEqual(JSON.parse(T.vus[0][0].text).photos.map(p => p.ref), ['openverse:' + id]);
+    assert.equal((await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref: 'openverse:' + id, titre: 'Accras Zed' } })).status, 200);
+    for (const [code, dit] of [[500, /ne répond pas/], [429, /PEXELS_API_KEY/]]) { panne = code; await T.parle([['chercher_photos', { produit: 'Autre', recherches: ['other', 'again'] }]]); assert.match(T.vus[0], dit); }
+  } finally { T.srv.close(); }
+});
