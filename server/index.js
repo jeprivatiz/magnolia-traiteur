@@ -115,12 +115,20 @@ async function createApp(opts = {}) {
   /* produits supprimés au back-office (Jean-Luc 2026-11-25) : une pierre tombale _produitsSupprimes/<id> empêche qu'une
      reprise de démarrage, une tâche de fond ou un vieil onglet du back-office ne recrée la fiche */
   const produitsSupprimes = new Set((await store.list('_produitsSupprimes')).map(d => d.id));
+  /* fiches des lignes d'un devis (une fiche est rangée sous son slug) */
+  const trouverFiche = async lignes => {
+    const m = new Map();
+    for (const l of lignes) if (l?.produit && !m.has(l.produit) && !/^lieu-/.test(l.produit)) m.set(l.produit, await store.get('produits/' + l.produit));
+    return slug => m.get(slug);
+  };
   if (!store._gardeSupprimes) {
     const setBrut = store.set.bind(store);
     store.set = async (p, data) => {
       if (typeof p === 'string' && p.startsWith('produits/') && produitsSupprimes.has(p.slice(9))) return;
       /* règle Jean-Luc (2026-12-09) : le lieu de réception toujours en haut du devis (IA, automatique ou à la main) ; jamais sur un devis signé */
       if (typeof p === 'string' && p.startsWith('devis/') && data && Array.isArray(data.lignes) && devisModifiable(data)) { const l2 = SECTIONS.lieuEnTete(data.lignes); if (l2 !== data.lignes) data = { ...data, lignes: l2 }; }
+      /* règle Jean-Luc (2026-12-25) : le personnel toujours dans sa rubrique « Personnel », sur tout devis en préparation (IA, automatique, à la main) */
+      if (typeof p === 'string' && p.startsWith('devis/') && data?.statut === 'brouillon' && Array.isArray(data.lignes)) { const l3 = SECTIONS.personnelEnRubrique(data.lignes, await trouverFiche(data.lignes)); if (l3 !== data.lignes) data = { ...data, lignes: l3 }; }
       return setBrut(p, data);
     };
     store._gardeSupprimes = true;
@@ -132,6 +140,13 @@ async function createApp(opts = {}) {
     for (const { id, data: d } of await store.list('devis')) if (d && Array.isArray(d.lignes) && devisModifiable(d) && SECTIONS.lieuEnTete(d.lignes) !== d.lignes) { await store.set('devis/' + id, d); n++; }
     await store.set('_migr/lieuEnTete', { at: new Date().toISOString(), n });
     if (n) log.info?.(`Lieu remonté en haut de ${n} devis.`);
+  }
+  /* reprise unique (Jean-Luc, 2026-12-25) : rubrique « Personnel » créée sur les devis encore en préparation */
+  if (!(await store.get('_migr/rubriquePersonnel'))) {
+    let n = 0;
+    for (const { id, data: d } of await store.list('devis')) if (d?.statut === 'brouillon' && Array.isArray(d.lignes) && SECTIONS.personnelEnRubrique(d.lignes, await trouverFiche(d.lignes)) !== d.lignes) { await store.set('devis/' + id, d); n++; }
+    await store.set('_migr/rubriquePersonnel', { at: new Date().toISOString(), n });
+    if (n) log.info?.(`Rubrique « Personnel » créée sur ${n} devis en préparation.`);
   }
   await importerAvisAncienSite(store, { log });
   await initSousRubriques(store, { log });
@@ -3908,6 +3923,7 @@ ${texteAppel}`;
         if (v.erreur) return res.status(403).json({ error: v.erreur });
         data.lignes = verrouPersonnel(before, v.lignes, cDev, cDev.reglages?.tarifs || {});
       }
+      if (Array.isArray(data.lignes) && devisModifiable(data)) data.lignes = SECTIONS.personnelEnRubrique(data.lignes, slug => cDev.bySlug.get(slug)); /* rubrique « Personnel » (Jean-Luc 2026-12-25) */
       if (Array.isArray(data.lignes)) data.tl = SECTIONS.typeDevis(data, slug => cDev.bySlug.get(slug), cDev.lieux); /* T / L / T + L, recalculé à chaque enregistrement */
       const err = controleMarge(data);
       if (err.length) return res.status(400).json({ error: 'Marge négative bloquée : ' + err.join(' ') });

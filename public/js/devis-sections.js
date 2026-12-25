@@ -28,13 +28,17 @@
   const norm = t => String(t || '').replace(/\*\*/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const PAR_TITRE = Object.fromEntries(SECTIONS.map(([k, t]) => [norm(t), k]));
   /* anciens noms acceptés comme la même section */
-  Object.assign(PAR_TITRE, { 'buffet': 'buffet', 'cocktail': 'buffet', 'buffets': 'buffet', 'boissons': 'alcool', 'softs': 'softs', 'soft': 'softs', 'option': 'options', 'lieu': 'lieu', 'observations': 'observation' });
+  Object.assign(PAR_TITRE, { 'buffet': 'buffet', 'cocktail': 'buffet', 'buffets': 'buffet', 'boissons': 'alcool', 'softs': 'softs', 'soft': 'softs', 'option': 'options', 'lieu': 'lieu', 'observations': 'observation',
+    'personnel de service': 'personnel', 'personnel de reception': 'personnel', 'le personnel': 'personnel' });
   const titreDe = k => (SECTIONS.find(s => s[0] === k) || SECTIONS[SECTIONS.length - 1])[1];
   /* clé de section d'un titre déjà présent dans le devis (null = titre écrit à la main) */
   const cleTitre = l => (l && l.note) ? null : PAR_TITRE[norm(l && l.designation)] || null;
   /* « Observation » sans prix (Jean-Luc, 2026-12-08) : { type: 'titre', note: true, designation } — rangée comme une ligne, jamais comme un titre */
   const estNote = l => !!(l && l.type === 'titre' && l.note);
   const estTitre = l => !!(l && l.type === 'titre' && !l.note);
+
+  /* ligne libre (sans fiche du catalogue) qui commence par un métier : « 2 serveurs », « Maître d'hôtel »… */
+  const METIER = /^(\d+ (x )?)?(personnels?|personnes? de service|equipe de service|serveu(r|se)s?|barm[ae]n|barmans|barmaids?|maitres? d hotel|hotes?|hotesses?|chefs? de rang|regisseurs?|cuisiniers?|cuisinieres?|commis de|plongeurs?|agents? de securite|vigiles?|voituriers?|animateurs?|animatrices?|grilladins?|pizzaiolos?|ecaillers?|heures? supplementaires?)\b/;
 
   /* section d'une ligne ; trouver(slug) renvoie la fiche du catalogue (ou rien) */
   function sectionDe(l, trouver) {
@@ -46,6 +50,7 @@
     if (/^lieu-/.test(slug)) return 'lieu';
     const p = slug && trouver ? trouver(slug) : null;
     if (p) {
+      if ((p.autresRubriques || []).includes('personnel')) return 'personnel'; /* même règle que estPersonnel (server/devis.js) */
       if (p.rubrique === 'boissons') {
         const r = p.rangement || '';
         if (r === 'accessoires' || /tire bouchon|gobelet|glacon|verre/.test(norm(p.titre))) return 'options';
@@ -56,6 +61,7 @@
       if (RUBRIQUES[p.rubrique]) return RUBRIQUES[p.rubrique];
       for (const a of p.autresRubriques || []) if (RUBRIQUES[a]) return RUBRIQUES[a];
     }
+    if (!slug && METIER.test(norm(l.designation))) return 'personnel';
     if (/^pack\b|vaisselle|nappage|mobilier/.test(norm(l.designation))) return 'options';
     return 'observation';
   }
@@ -128,6 +134,32 @@
     return JSON.stringify(out) === JSON.stringify(L) ? lignes : out;
   }
 
+  /* règle Jean-Luc (2026-12-25) : dès qu'un devis contient du personnel, il a sa rubrique « Personnel » ; jamais dans Options
+     ni dans une autre section. Un devis sans aucun titre est rangé en entier. Renvoie le même tableau si rien ne change. */
+  function personnelEnRubrique(lignes, trouver) {
+    const L = lignes || [];
+    const estP = l => sectionDe(l, trouver) === 'personnel' && !l.supplement;
+    if (!L.some(estP)) return lignes || L;
+    if (!L.some(estTitre)) return ranger(L, trouver);
+    const reste = [], bloc = [], vides = new Set();
+    let titre = null;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (estTitre(l)) titre = l;
+      if (estTitre(l) || !estP(l) || (titre && cleTitre(titre) === 'personnel')) { reste.push(l); continue; }
+      bloc.push(l); if (titre) vides.add(titre);
+      while (L[i + 1] && L[i + 1].supplement) bloc.push(L[++i]); /* un supplément suit la ligne qu'il complète */
+    }
+    if (!bloc.length) return lignes;
+    /* les observations de la fin du devis restent à la fin */
+    const fin = [];
+    while (reste.length && estNote(reste[reste.length - 1])) fin.unshift(reste.pop());
+    /* titre resté vide parce que son personnel est parti : retiré */
+    let out = reste.filter((l, i) => !(vides.has(l) && (!reste[i + 1] || estTitre(reste[i + 1]))));
+    for (const l of bloc) out = inserer(out, l, 'personnel');
+    return [...out, ...fin];
+  }
+
   /* Pastille T / L / T + L (Jean-Luc, 2026-12-15) : calculée d'après les lignes, jamais tapée.
      L = un lieu de réception (ligne lieu-<slug>, ligne qui porte le nom d'un de nos lieux, « privatisation » / « location de salle »,
          ou lieu de l'événement qui est l'un de nos lieux).
@@ -159,5 +191,5 @@
     return T && L ? 'TL' : T ? 'T' : L ? 'L' : '';
   }
 
-  return { typeDevis, lieuEnTete, estLieu, SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
+  return { typeDevis, personnelEnRubrique, lieuEnTete, estLieu, SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
 });
