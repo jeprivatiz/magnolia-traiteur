@@ -176,10 +176,11 @@ async function rubriquesDuDevis(store) {
   return fait;
 }
 
-/* Suite du même jour : les deux sauces à 70 (« 135 c'est beaucoup trop ») et le riz djondjon à 75. Une fois, en brouillon, lignes restées à 135. */
+/* Suite du même jour : les deux sauces à 70 (« 135 c'est beaucoup trop ») et le riz djondjon à 75. Une fois, en brouillon, lignes restées à 135.
+   (2e passage : un écran ouvert avait réenregistré les sauces à 135 juste après le premier, _migr/platsAfroDevis4.) */
 const QUANTITES_2 = { 'riz-djondjon-200-g': 75, 'sauce-chien-50-g': 70, 'sauce-arachide-100-g': 70 };
 async function quantitesFinales(store) {
-  if (await store.get('_migr/platsAfroDevis4')) return false;
+  if (await store.get('_migr/platsAfroDevis5')) return false;
   const now = new Date().toISOString(), changes = [];
   const trouve = (await store.list('devis')).find(x => x.data?.numero === NUMERO && !['facture', 'avoir'].includes(x.data.type));
   if (trouve?.data.statut === 'brouillon') {
@@ -190,7 +191,7 @@ async function quantitesFinales(store) {
     });
     if (changes.length) await store.set('devis/' + trouve.id, { ...trouve.data, lignes, updatedAt: now });
   }
-  await store.set('_migr/platsAfroDevis4', { at: now, changes, statut: trouve?.data.statut || 'introuvable' });
+  await store.set('_migr/platsAfroDevis5', { at: now, changes, statut: trouve?.data.statut || 'introuvable' });
   return changes.length > 0;
 }
 
