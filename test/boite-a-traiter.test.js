@@ -104,3 +104,62 @@ test('boîte mail : la liste = le compteur, rangement automatique, passage en op
     assert.equal((await st.list('_outbox')).length, nbOut, 'rien envoyé');
   } finally { srv.close(); }
 });
+
+test('client répondu + propriétaire = opportunité en cours tout seul ; jamais de réponse à l\'adresse d\'un autre', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const app = await createApp({ env, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const st = app.locals.store, srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port + '/api/admin';
+  let cookie = '', n = 700;
+  const call = async (u, body, form) => {
+    const h = { 'x-mg': '1', cookie }; if (!form) h['content-type'] = 'application/json';
+    const fd = form && new FormData(); if (form) for (const [k, v] of Object.entries(form)) fd.set(k, v);
+    const r = await fetch(/^http/.test(u) ? u : base + u, { method: body || form ? 'POST' : 'GET', headers: h, body: form ? fd : body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, j: await r.json().catch(() => null) };
+  };
+  const t = (id, o, ...messages) => st.set('tickets/' + id, { id, numero: ++n, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), statut: 'nouveau', sujet: id, suspens: true, nonLu: true, de: messages[0].de, clientEmail: messages[0].de.email, ia: { analyse: { client: {} } }, ...o, messages });
+  const lire = id => st.get('tickets/' + id), nbOpp = async () => (await st.list('demandes')).length;
+  const rep = (id, a, o = {}) => call('/boite/' + id + '/message', null, { type: 'reponse', a, sujet: 'RE', texte: 'Bonjour, avec plaisir.', ...o });
+  try {
+    await call('http://127.0.0.1:' + srv.address().port + '/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    await st.set('_users/u_com', { email: 'com@magnolia.test', name: 'Camille TESTEUR', role: 'collab' });
+    await st.set('demandes/dB', { id: 'dB', ref: 'R-B', type: 'devis', statut: 'demande', contact: { nom: 'Bob MODELE', email: 'bob@exemple.test' }, evenement: {}, lignes: [], createdAt: new Date().toISOString() });
+    await t('ada', { categorie: 'reponse', clientNom: 'Ada MODELE' }, ent('ada@exemple.test', 'Peut-on organiser une dégustation ?'));
+    await t('fourn', { categorie: 'fournisseur' }, ent('fourn@exemple.test', 'Notre catalogue'));
+
+    let avant = await nbOpp();
+    assert.equal((await call('/boite/ada')).j.destinataire, 'ada@exemple.test');
+    let r = await rep('ada', 'bob@exemple.test');
+    assert.equal(r.status, 409); assert.equal(r.j.autreAdresse, true);
+    assert.equal((await lire('ada')).messages.length, 1, 'rien n\'est parti'); assert.equal(await nbOpp(), avant);
+
+    /* bonne adresse, propriétaire choisi en même temps : une opportunité à son nom, une seule */
+    r = await rep('ada', 'ada@exemple.test', { responsable: 'Camille TESTEUR' });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.equal(r.j.passe?.cree, true, JSON.stringify(r.j.passe));
+    const d = await st.get('demandes/' + r.j.passe.demandeId);
+    assert.equal(d.contact.email, 'ada@exemple.test'); assert.equal(d.commercial, 'Camille TESTEUR'); assert.ok(d.priseEnCharge);
+    await rep('ada', 'ada@exemple.test'); await call('/boite/ada/action', { quoi: 'responsable', valeur: 'Camille TESTEUR' });
+    assert.equal(await nbOpp(), avant + 1, 'pas de doublon');
+
+    /* un fournisseur ne devient jamais une opportunité ; un propriétaire sans réponse non plus */
+    r = await rep('fourn', 'fourn@exemple.test', { responsable: 'Camille TESTEUR' }); assert.equal(r.status, 200); assert.ok(!r.j.passe);
+    await t('cleo', { categorie: 'question' }, ent('cleo@exemple.test', 'Bonjour ?'));
+    r = await call('/boite/cleo/action', { quoi: 'responsable', valeur: 'Camille TESTEUR' }); assert.ok(!r.j.passe);
+    assert.equal(await nbOpp(), avant + 1);
+    /* confirmé à la main : ça part */
+    r = await rep('cleo', 'secretariat@exemple.test', { confirme: '1' }); assert.equal(r.status, 200); assert.ok(r.j.passe);
+    avant = await nbOpp();
+
+    /* reprise : réponse déjà partie chez Bob → revient à traiter, texte gardé, pas reliée au dossier de Bob, rien d'envoyé */
+    await t('dan', { categorie: 'reponse', statut: 'attente', suspens: false, archive: true, responsable: 'Camille TESTEUR', clientNom: 'Dan MODELE' }, ent('dan@exemple.test', 'Je valide'), { id: 's1', at: new Date().toISOString(), sens: 'sortant', type: 'reponse', a: ['bob@exemple.test'], texte: 'Texte pour Dan', messageId: '<x1@test>' });
+    const out = (await st.list('_outbox')).length;
+    assert.deepEqual(await app.locals.boite.reprendreMauvaisesAdresses(), [(await lire('dan')).numero]);
+    assert.deepEqual((await call('/boite?seg=suspens')).j.liste.map(x => x.id), ['dan']);
+    r = (await call('/boite/dan')).j;
+    assert.equal(r.aRenvoyer.texte, 'Texte pour Dan'); assert.equal(r.destinataire, 'dan@exemple.test'); assert.notEqual(r.opp?.id, 'dB'); assert.equal(r.repondu, false);
+    assert.equal((await st.list('_outbox')).length, out); assert.equal(await nbOpp(), avant);
+    r = await rep('dan', 'dan@exemple.test'); assert.equal(r.j.passe?.cree, true); assert.equal((await lire('dan')).aRenvoyer, null);
+  } finally { srv.close(); }
+});

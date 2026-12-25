@@ -227,8 +227,10 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(tp.categorie, 'prospection'); assert.equal(tp.suspens, false);
     const st = (await call('/api/admin/boite/stats')).j;
     assert.deepEqual(st.portails.map(p => [p.portail, p.recus, p.envoyes]).sort(), [['1001 salles', 1, 1], ['ABC salles', 1, 0]]);
+    app.locals.boite.oublierIndex(); /* la demande de Léa est dans « Nouvelles opportunités » : son e-mail s'archive tout seul dès que l'index est relu */
     const cpt = (await call('/api/admin/boite/compte')).j;
-    assert.equal(cpt.suspens, 1);
+    assert.equal(cpt.suspens, 0);
+    assert.ok((await call('/api/admin/boite?seg=archives')).j.liste.some(x => x.sujet === 'Demande de devis' && x.fiche?.oppId));
 
     /* 7) réglages : boîtes branchées */
     const rg = await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false, boites: [{ adresse: 'ia.contact.magnolia@gmail.com', nom: 'Essai' }, { adresse: 'devis@magnoliatraiteur.fr', nom: 'Devis' }] } });
