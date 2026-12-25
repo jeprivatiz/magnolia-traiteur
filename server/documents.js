@@ -201,9 +201,9 @@ function createDocuments({ dir, log = console }) {
 
 /* blocs à joindre au message pour Claude : PDF / image tels quels, le reste en texte */
 function blocsPourIa(docs) {
-  const blocs = [];
+  const blocs = []; let nImg = 0;
   for (const d of docs) {
-    const tete = `[Document joint par la personne : « ${d.nom} » (${d.genre}${d.apercu ? ', ' + d.apercu : ''})]`;
+    const tete = `[Document joint par la personne : « ${d.nom} » (${d.genre === 'image' && d.bloc ? 'image n° ' + ++nImg : d.genre}${d.apercu ? ', ' + d.apercu : ''})]`;
     if (d.bloc && d.genre === 'pdf') blocs.push({ type: 'text', text: tete }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.bloc.data }, title: d.nom.slice(0, 200) });
     else if (d.bloc && IMAGES[d.bloc.media]) blocs.push({ type: 'text', text: tete }, { type: 'image', source: { type: 'base64', media_type: d.bloc.media, data: d.bloc.data } });
     else blocs.push({ type: 'text', text: tete + '\n' + (d.texte || '') + '\n[Fin du document « ' + d.nom + ' »]' });
