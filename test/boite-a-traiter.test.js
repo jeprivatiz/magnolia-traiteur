@@ -152,6 +152,26 @@ test('client répondu + propriétaire = opportunité en cours tout seul ; jamais
     r = await rep('cleo', 'secretariat@exemple.test', { confirme: '1' }); assert.equal(r.status, 200); assert.ok(r.j.passe);
     avant = await nbOpp();
 
+    /* devis envoyé par l'équipe après le message du client = réponse ; avant, automatique, d'essai ou raté = reste à traiter */
+    const H = h => new Date(Date.now() - h * 36e5).toISOString(), dv = (k, ...envois) => st.set('devis/v' + k, { id: 'v' + k, numero: 'D-' + k, demandeId: 'd' + k, statut: 'envoye', envoyeLe: H(9), evenement: {}, lignes: [], envois });
+    const E = (h, o = {}) => ({ at: H(h), canaux: ['email'], par: 'Camille TESTEUR', ...o });
+    for (const [k, ...envois] of [['ok', E(9), E(1)], ['avant', E(9)], ['auto', E(1, { ia: true })], ['essai', E(1, { essai: 'x@exemple.test' })], ['rate', E(1, { echec: true })]]) {
+      await st.set('demandes/d' + k, { id: 'd' + k, ref: 'R-' + k, type: 'devis', statut: 'devis_envoye', contact: { nom: k, email: k + '@exemple.test' }, evenement: {}, lignes: [], createdAt: H(20) });
+      await dv(k, ...envois);
+      await t('dv' + k, { categorie: 'reponse', statut: 'en_cours', oppId: 'd' + k }, ent(k + '@exemple.test', 'Pouvez-vous refaire le devis ?', { at: H(5) }));
+    }
+    app.locals.boite.oublierIndex();
+    let S = (await call('/boite?seg=suspens&par=100')).j.liste.map(x => x.id);
+    assert.deepEqual(['dvok', 'dvavant', 'dvauto', 'dvessai', 'dvrate'].filter(x => S.includes(x)), ['dvavant', 'dvauto', 'dvessai', 'dvrate']);
+    let k = await lire('dvok'); assert.ok(k.archive); assert.equal(k.statut, 'attente'); assert.match(k.messages.at(-1).texte, /Devis D-ok envoyé/);
+    /* remis à traiter à la main : il y reste ; le client réécrit après l'envoi : visible */
+    await call('/boite/dvok/action', { quoi: 'desarchiver' });
+    assert.ok((await call('/boite?seg=suspens&par=100')).j.liste.some(x => x.id === 'dvok'));
+    k = await lire('dvok'); await st.set('tickets/dvok', { ...k, raison: 'Le client a répondu : réponse à faire', messages: [...k.messages, ent('ok@exemple.test', 'Et le gluten ?')] });
+    assert.ok((await call('/boite?seg=suspens&par=100')).j.liste.some(x => x.id === 'dvok'));
+    for (const x of ['ok', 'avant', 'auto', 'essai', 'rate']) await call('/boite/dv' + x + '/action', { quoi: 'archiver' });
+    avant = await nbOpp();
+
     /* reprise : réponse déjà partie chez Bob → revient à traiter, texte gardé, pas reliée au dossier de Bob, rien d'envoyé */
     await t('dan', { categorie: 'reponse', statut: 'attente', suspens: false, archive: true, responsable: 'Camille TESTEUR', clientNom: 'Dan MODELE' }, ent('dan@exemple.test', 'Je valide'), { id: 's1', at: new Date().toISOString(), sens: 'sortant', type: 'reponse', a: ['bob@exemple.test'], texte: 'Texte pour Dan', messageId: '<x1@test>' });
     const out = (await st.list('_outbox')).length;
