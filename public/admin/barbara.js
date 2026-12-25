@@ -104,10 +104,10 @@
   }
 
   /* photos trouvées ou jointes, sur la carte (Jean-Luc, 2026-12-25) : à cocher, ★ = photo de présentation ; q = n° du produit sur la carte */
-  function photosHtml(L, k, q, no, premiere) {
+  function photosHtml(L, k, q, no, premiere, ecart) {
     if (!(L || []).length) return '';
     var une = premiere ? L.filter(function (x) { return !x.non; })[0] : null;
-    return '<div class="bb-ph">' + L.map(function (x, j) {
+    return (ecart ? '<p class="bb-ecart">⚠ Photos les plus proches trouvées, pas exactement le plat : ' + esc(ecart) + '</p>' : '') + '<div class="bb-ph">' + L.map(function (x, j) {
       var id = k + '-' + q + '-' + j, src = x.vignette || x.src;
       return '<figure' + (x.non ? ' class="non"' : x === une ? ' class="une"' : '') + '><label>' + (src ? '<img src="' + esc(src) + '" alt="' + esc(x.nom || '') + '" loading="lazy">' : '<span class="bb-ph-pj">📎 ' + esc(x.nom || 'Photo jointe') + '</span>')
         + '<input type="checkbox" data-bbph="' + id + '" aria-label="Garder cette photo"' + (x.non ? '' : ' checked') + no + '></label><figcaption>' + (x === une ? '<b>★ Présentation</b>' : x.non ? 'Retirée' : premiere && !no ? '<button type="button" data-bb-star="' + id + '">☆ Mettre en premier</button>' : 'Galerie')
@@ -148,11 +148,11 @@
           + '<label>Nom<input data-bbnp="' + i + '" data-c="titre" value="' + esc(f.titre) + '"' + no + '></label>'
           + (p.droitPrix ? '<div class="bb-g2"><label>Prix de vente TTC (€)<input data-bbnp="' + i + '" data-c="prix" inputmode="decimal" placeholder="à compléter" value="' + esc(eur(f.prixCents)) + '"' + no + '></label><label>Prix d’achat HT (€)<input data-bbnp="' + i + '" data-c="achat" inputmode="decimal" placeholder="à compléter" value="' + esc(eur(l.achatHtCents)) + '"' + no + '></label></div>' : '')
           + (l.details || []).map(function (d) { return '<p class="bb-chg"><small>' + esc(d[0]) + '</small> <b>' + esc(d[1]) + '</b></p>'; }).join('')
-          + photosHtml(l.photos, mi + '-' + pi, i, no, true)
+          + photosHtml(l.photos, mi + '-' + pi, i, no, true, l.ecart)
           + '<p class="bb-mini">' + (f.statut === 'visible' ? '🌐 En ligne sur le site dès votre oui.' : '🙈 Masqué du site.' + (l.photos.length ? '' : ' Photo à ajouter.')) + '</p></li>';
       }).join('') + '</ul><p class="bb-mini">' + (plus ? 'Décochez ce qu’il ne faut pas créer. ' : '') + 'Rien n’est créé avant votre oui.</p>';
     }
-    if (p.type === 'photos_produit') corps = photosHtml(p.photos, mi + '-' + pi, 0, dis, p.enPremier) + '<p class="bb-mini">' + (p.deja ? 'La fiche a déjà ' + p.deja + ' photo' + (p.deja > 1 ? 's' : '') + ' : elles restent' + (p.enPremier ? ', après celles-ci. ' : ' en premier. ') : '') + 'Décochez celles que vous ne voulez pas. Rien n’est ajouté avant votre oui.</p>';
+    if (p.type === 'photos_produit') corps = photosHtml(p.photos, mi + '-' + pi, 0, dis, p.enPremier, p.ecart) + '<p class="bb-mini">' + (p.deja ? 'La fiche a déjà ' + p.deja + ' photo' + (p.deja > 1 ? 's' : '') + ' : elles restent' + (p.enPremier ? ', après celles-ci. ' : ' en premier. ') : '') + 'Décochez celles que vous ne voulez pas. Rien n’est ajouté avant votre oui.</p>';
     if (p.type === 'planning') corps = '<ul class="bb-imp bb-lx">' + (p.lignes || []).map(function (l, i) { return '<li><label><input type="checkbox" data-bbpn="' + i + '"' + (l.non ? '' : ' checked') + dis + '> <b>' + ({ ajouter: '➕ ', supprimer: '🗑 ' }[l.action] || '') + esc(l.titre) + '</b> <small>' + esc(String(l.date || '').split('-').reverse().join('/')) + '</small></label>' + (l.action === 'supprimer' ? '<p class="bb-chg"><b>Effacé du planning</b></p>' : '') + (l.changements || []).map(function (c) { return '<p class="bb-chg"><small>' + esc(c.label) + '</small> ' + (c.avant ? '<s>' + esc(c.avant) + '</s> → ' : '') + '<b>' + esc(c.apres) + '</b></p>'; }).join('') + '</li>'; }).join('') + '</ul><p class="bb-mini">' + ((p.lignes || []).length > 1 ? 'Décochez ce qu’il ne faut pas changer. ' : '') + 'Le planning est commun à toute l’équipe.</p>';
     if (p.type === 'plateaux') corps = '<ul class="bb-imp bb-lx">' + (p.plateaux || []).map(function (l, i) { return '<li><label><input type="checkbox" data-bbpl="' + i + '"' + (l.non ? '' : ' checked') + dis + '> <b>' + esc(l.nom) + '</b></label>' + (l.changements || []).map(function (c) { return '<p class="bb-chg"><small>' + esc(c.label) + '</small> ' + (c.avant ? '<s>' + esc(c.avant) + '</s> → ' : '') + '<b>' + esc(c.apres) + '</b></p>'; }).join('') + '</li>'; }).join('') + '</ul><p class="bb-mini">' + ((p.plateaux || []).length > 1 ? 'Décochez les plateaux à ne pas changer. ' : '') + 'Rien n’est enregistré avant votre oui.</p>';
     if (p.type === 'lieux') corps = '<ul class="bb-imp bb-lx">' + (p.lieux || []).map(function (l, i) { return '<li><label><input type="checkbox" data-bbl="' + i + '"' + (l.non ? '' : ' checked') + dis + '> <b>' + esc(l.nom) + '</b></label>' + (l.changements || []).map(function (c) { return '<p class="bb-chg"><small>' + esc(c.label) + '</small> ' + (c.avant ? '<s>' + esc(c.avant) + '</s> → ' : '') + '<b>' + esc(c.apres) + '</b></p>'; }).join('') + '</li>'; }).join('') + '</ul><p class="bb-mini">' + ((p.lieux || []).length > 1 ? 'Décochez les lieux à ne pas changer. ' : '') + 'Rien n’est enregistré avant votre oui.</p>';

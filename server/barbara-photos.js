@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ATTENTE = 8000, ATTENTE_COPIE = 25000;
-const MAX_VUES = 8, MAX_PHOTOS = 6;
+const MAX_VUES = 12, MAX_RECHERCHES = 6, MAX_PHOTOS = 6;
 const MAX_VIGNETTE = 1.5e6, MAX_COPIE = 12e6;
 const GARDE = 6 * 3600e3; /* photos trouvées gardées en tête entre deux questions */
 const REF = /^(pexels:\d{1,12}|openverse:[0-9a-f-]{36}|media:\/(media|site)\/[^?#<>"]+)$/;
@@ -38,7 +38,7 @@ const OUTILS = [
       type: 'object',
       properties: {
         produit: { type: 'string', description: 'nom du produit, exactement comme sur sa fiche' },
-        recherches: { type: 'array', items: { type: 'string' }, description: '1 à 3 recherches courtes EN ANGLAIS, de la plus précise à la plus large, qui restent le même plat (« caribbean chicken colombo curry », « chicken curry stew bowl »). Seulement des mots de cuisine ou d’objet, jamais un nom de client.' },
+        recherches: { type: 'array', items: { type: 'string' }, description: '4 à 6 recherches EN ANGLAIS de 1 à 3 mots chacune (la banque veut TOUS les mots : plus c’est long, moins elle trouve), du plat exact au plus large : le plat, ses autres noms anglais, le même plat sans un ingrédient, puis sa famille. Coquillettes au jambon : « macaroni ham », « elbow macaroni », « mac and cheese », « macaroni », « creamy pasta ». Accras de morue : « cod fritters », « fish fritters », « fritters », « fried appetizer ». Seulement des mots de cuisine ou d’objet, jamais un nom de client.' },
         autres: { type: 'boolean', description: 'true si la personne veut voir d’autres photos que celles déjà trouvées' },
       },
       required: ['produit', 'recherches'],
@@ -52,6 +52,7 @@ const OUTILS = [
       properties: {
         produitId: { type: 'string', description: 'donné par produit ou liste_produits' },
         photosTrouvees: { type: 'array', items: { type: 'string' }, description: 'ref données par chercher_photos, la meilleure en premier' },
+        photosEcart: { type: 'string', description: 'À REMPLIR si une photo choisie ne montre pas exactement le plat : ce qu’elle montre et ce qui diffère, en une phrase courte (« Macaronis au fromage, sans jambon »). Affiché sur la carte.' },
         imagesJointes: { type: 'array', items: { type: 'number' }, description: 'numéros des images jointes avec 📎 (« image n° 1 »…) à ajouter' },
         enPremier: { type: 'boolean', description: 'true seulement si la personne veut changer la photo de présentation' },
       },
@@ -128,7 +129,7 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
       une: async id => dePexels(await demander('https://api.pexels.com/v1/photos/' + id, { entetes: { Authorization: cle } })),
     },
     openverse: {
-      chercher: async (q, page) => ((await demander(OV + '?' + new URLSearchParams({ q, license: 'cc0,pdm', category: 'photograph', size: 'medium,large', page_size: '12', page: String(page) }))).results || []).map(deOpenverse),
+      chercher: async (q, page) => ((await demander(OV + '?' + new URLSearchParams({ q, license: 'cc0,pdm', category: 'photograph', size: 'medium,large', page_size: '20', page: String(page) }))).results || []).map(deOpenverse),
       une: async id => deOpenverse(await demander(OV + id + '/')),
     },
   };
@@ -145,14 +146,27 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
       .slice(0, 3).map(([u, nom]) => ({ ref: 'media:' + u, banque: 'Magnolia', licence: '', auteur: '', page: '', description: str(nom), vignette: u, grande: u }));
   }
 
+  /* une photo de chaque recherche à tour de rôle : une recherche précise mais hors sujet (soirée, équipe…) ne prend plus toute la place.
+     Le titre parle du plat = avant les autres ; une même série de photos (même titre aux chiffres près) = 2 au plus, les suivantes à la fin. */
+  function meler(R, Q) {
+    const files = R.map((L, i) => { const M = mots(Q[i]), dit = p => M.some(m => net(p.description).includes(m)); return [...L.filter(p => p && dit(p)), ...L.filter(p => p && !dit(p))]; });
+    const vu = new Set(), series = new Map(), out = [], reste = [];
+    while (files.some(f => f.length)) for (const f of files) while (f.length) {
+      const p = f.shift(), s = p.auteur + '|' + net(p.description).replace(/\d+/g, '').trim(), n = series.get(s) || 0;
+      if (vu.has(p.ref)) continue;
+      vu.add(p.ref); if (n >= 2) { reste.push(p); continue; }
+      series.set(s, n + 1); out.push(p); break;
+    }
+    return [...out, ...reste];
+  }
   const pris = (L, n) => { const vu = new Set(); return L.filter(p => p && !vu.has(p.ref) && vu.add(p.ref)).slice(0, n); };
   const clePlat = (uid, produit) => uid + '|' + mots(produit).join(' ');
 
   /* photos + images à montrer à l'IA */
   async function chercher(uid, input) {
     nettoyer();
-    const produit = str(input.produit, 160), Q = (Array.isArray(input.recherches) ? input.recherches : []).map(q => str(q, 80)).filter(Boolean).slice(0, 3);
-    if (!produit || !Q.length) return { erreur: 'Donne le nom du produit et une à trois recherches en anglais.' };
+    const produit = str(input.produit, 160), Q = (Array.isArray(input.recherches) ? input.recherches : []).map(q => str(q, 80)).filter(Boolean).slice(0, MAX_RECHERCHES);
+    if (!produit || !Q.length) return { erreur: 'Donne le nom du produit et 4 à 6 recherches courtes en anglais, de la plus précise à la plus large.' };
     const k = clePlat(uid, produit), avant = plats.get(k), deja = new Set(input.autres ? avant?.montrees || [] : []), page = input.autres ? (avant?.page || 1) + 1 : 1;
     const nomBanque = cle ? 'pexels' : 'openverse', pannes = [];
     const une = q => BANQUES[nomBanque].chercher(q, page).catch(e => { pannes.push(e); log.error?.('[barbara photos]', nomBanque, e.message); return []; });
@@ -161,8 +175,7 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
     if (cle || await jetonOpenverse().catch(() => '')) R = await Promise.all(Q.map(une));
     /* sans compte, Openverse n'accepte que 10 recherches par jour : la suivante seulement si la première n'a presque rien donné */
     else for (const q of Q) { R.push(await une(q)); if (pannes.length || R.flat().filter(Boolean).length >= 3) break; }
-    /* la recherche précise d'abord ; les plus larges complètent */
-    let L = pris([...chez, ...R.flat()], 60).filter(p => !deja.has(p.ref)).slice(0, MAX_VUES + 2);
+    let L = pris([...chez, ...meler(R, Q)], 120).filter(p => !deja.has(p.ref)).slice(0, MAX_VUES + 2);
     const avecImage = await Promise.all(L.map(async p => {
       try {
         const f = p.banque === 'Magnolia' ? fichier(p.vignette) : '';
@@ -174,14 +187,14 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
     L = avecImage.filter(Boolean).slice(0, MAX_VUES);
     if (!L.length) return {
       erreur: !pannes.length ? 'Aucune photo trouvée.' : 'La banque d’images ne répond pas : ' + (!cle && pannes.some(e => e.status === 429) ? 'sans compte confirmé, elle n’accepte que 10 recherches par jour. Pour lever cette limite, le propriétaire va dans « 🔒 Mon espace (IA, Barbara) », cadre « Banque de photos de Barbara », et clique sur le lien reçu par e-mail.' : cle && pannes.some(e => [401, 403].includes(e.status)) ? 'la clé PEXELS_API_KEY de Railway est refusée.' : 'réessaie dans une minute.'),
-      info: 'Dis-le simplement : la fiche peut être créée sans photo, ou la personne peut envoyer les siennes avec 📎. N’essaie qu’une seule autre recherche, avec des mots plus simples.',
+      info: 'Dis-le simplement : la fiche peut être créée sans photo, ou la personne peut envoyer les siennes avec 📎. Avant de le dire, refais UNE recherche avec d’autres mots, plus simples et plus larges (l’ingrédient principal, la famille du plat).',
     };
     const at = Date.now();
     for (const { p } of L) vues.set(p.ref, { ...p, at });
     plats.set(k, { at, page, montrees: [...(avant?.montrees || []), ...L.map(x => x.p.ref)], choisies: input.autres ? avant?.choisies || [] : [] });
     return {
       produit, photos: L.map(({ p }) => ({ ref: p.ref, banque: p.banque, description: p.description, auteur: p.auteur })),
-      info: 'Les images suivent, chacune après sa ref. REGARDE-les et garde 3 ou 4 photos différentes (au moins 2), la plus belle et la plus fidèle en premier. ÉCARTE toute photo qui ne montre pas ce plat ou ce produit, qui a un texte, un logo, une marque ou un filigrane, qui semble faite par une IA, qui est floue ou peu appétissante. Mieux vaut 1 photo juste, ou aucune, qu’une photo d’un autre plat : dans ce cas dis-le.',
+      info: 'Les images suivent, chacune après sa ref. REGARDE-les et garde jusqu’à 4 photos différentes, la plus belle et la plus fidèle en premier. ÉCARTE toujours une photo avec un texte, un logo, une marque ou un filigrane, qui semble faite par une IA, floue ou peu appétissante, ou sans rapport avec le plat. Si aucune ne montre exactement le plat, NE RÉPONDS PAS « je n’ai rien trouvé » : propose les 1 à 4 PLUS PROCHES (même famille de plat, même allure), remplis photosEcart, et dis à la personne ce que chaque photo montre et ce qui diffère : c’est elle qui choisit. N’affirme jamais qu’une photo proche est le plat exact. Si même les plus proches trompent le client (autre viande, autre plat), refais UNE recherche avec d’autres mots ; ensuite seulement, dis ce que tu as vu et propose d’envoyer une photo avec 📎.',
       _blocs: L.flatMap(({ p, bloc }) => [{ type: 'text', text: p.ref }, bloc]),
     };
   }
@@ -217,6 +230,8 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
   }
   /* essai en lecture seule depuis le diagnostic : ce que la vraie banque répond, avec le compte du site */
   async function essai(q, licences) {
+    /* « plat|recherche|recherche » : exactement ce que Barbara reçoit, sans les images */
+    if (q.includes('|')) { const [produit, ...recherches] = q.split('|'); const { _blocs: B, info, ...r } = await chercher('_essai', { produit, recherches }); return { ...r, images: (B || []).filter(b => b.type === 'image').length }; }
     const j = await demander(OV + '?' + new URLSearchParams({ q, license: licences || 'cc0,pdm', category: 'photograph', size: 'medium,large', page_size: '20' }));
     return { compte: (await etatBanque()).etat, total: j.result_count, photos: (j.results || []).map(p => ({ id: p.id, titre: str(p.title, 80), licence: p.license, source: p.source, l: p.width })) };
   }

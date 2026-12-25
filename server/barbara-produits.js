@@ -33,6 +33,7 @@ const PRODUIT = {
   regime: { type: 'string', enum: ['vegetarien', 'vegan'], description: 'seulement si c’est dit' },
   photos: { type: 'array', items: { type: 'number' }, description: 'numéros des images jointes (« image n° 1 »…) qui sont la photo de CE produit' },
   photosTrouvees: { type: 'array', items: { type: 'string' }, description: 'ref données par chercher_photos pour CE produit, la photo de présentation en premier, puis la galerie (3 ou 4 en tout)' },
+  photosEcart: { type: 'string', description: 'À REMPLIR si une photo choisie ne montre pas exactement le plat : ce qu’elle montre et ce qui diffère, en une phrase courte (« Macaronis au fromage, sans jambon »). Affiché sur la carte.' },
   statut: { type: 'string', enum: ['masque', 'visible'], description: 'visible SEULEMENT si la personne demande de le mettre en ligne ; sinon masque' },
   memeNomAccepte: { type: 'boolean', description: 'true seulement si la personne veut une autre fiche alors que ce nom existe déjà' },
 };
@@ -92,9 +93,10 @@ function preparer({ input, rubriques, produits, images = [], trouvees = () => []
     if (il.length) manque.push({ produit: qui, manque: il.map(x => x[1]), ...(!R && choix.length > 1 ? { rubriquesPossibles: choix.slice(0, 8).map(nomRub) } : {}) });
     const vus = new Set(), photos = (Array.isArray(m.photos) ? m.photos : []).map(n => images[+n - 1]).filter(d => d && !vus.has(d.id) && vus.add(d.id)).map(d => ({ docId: d.id, nom: d.nom }));
     if (titre) photos.push(...trouvees(titre, m.photosTrouvees)); /* photos trouvées par Barbara (server/barbara-photos.js) */
+    const ecart = photos.length ? str(m.photosEcart, 200) : '';
     const min = +m.min >= 1 ? Math.round(+m.min) : ['pièce', 'portion'].includes(unite) ? 5 : unite === 'personne' ? 10 : 1;
-    const enLigne = m.statut === 'visible' && prix != null && photos.length > 0;
-    if (m.statut === 'visible' && !enLigne) notes.push(`« ${qui} » sera créé MASQUÉ : il manque ${[prix == null ? 'le prix' : '', photos.length ? '' : 'la photo'].filter(Boolean).join(' et ')} pour le mettre en ligne.`);
+    const enLigne = m.statut === 'visible' && prix != null && photos.length > 0 && !ecart;
+    if (m.statut === 'visible' && !enLigne) notes.push(ecart && prix != null ? `« ${qui} » sera créé MASQUÉ : les photos ne montrent pas exactement le plat, à valider sur la fiche avant de la mettre en ligne.` : `« ${qui} » sera créé MASQUÉ : il manque ${[prix == null ? 'le prix' : '', photos.length ? '' : 'la photo'].filter(Boolean).join(' et ')} pour le mettre en ligne.`);
     if (!droitPrix && [m.prixTTC, m.prixVenteHT, m.prixAchatHT].some(v => cents(v) != null)) notes.push(`Prix de « ${qui} » non repris : cette personne n’a pas le droit « Modifier les prix ».`);
     const accroche = str(m.accroche, 400);
     const sections = (Array.isArray(m.composition) ? m.composition : []).map(s => ({ titre: str(s?.titre, 120), items: (Array.isArray(s?.elements) ? s.elements : []).map(e => str(e, 200)).filter(Boolean).slice(0, 60), paragraphes: [], note: null, apres: null })).filter(s => s.items.length).slice(0, 12);
@@ -108,7 +110,7 @@ function preparer({ input, rubriques, produits, images = [], trouvees = () => []
     if (titre) connus.set(cle(titre), { titre, prixCents: prix, statut: fiche.statut });
     const section = (RANGEMENTS.find(([k]) => k === rangementDe(fiche)) || [])[1] || '';
     lignes.push({
-      fiche, photos, achatHtCents: achatHt, manque: il, rubriqueNom: R ? nomRub(R) : '',
+      fiche, photos, ecart, achatHtCents: achatHt, manque: il, rubriqueNom: R ? nomRub(R) : '',
       /* ce qui restera à compléter sur la fiche (mêmes points que le contrôle « Modification prix et produit ») */
       aCompleter: [photos.length ? '' : 'photo', prix == null ? 'prix de vente' : '', achatHt == null ? 'prix d’achat' : ''].filter(Boolean),
       details: [

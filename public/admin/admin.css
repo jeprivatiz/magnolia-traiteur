@@ -5998,6 +5998,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-prop .bb-attend { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #fdf0d2; color: #6b4a08; font-weight: 600; line-height: 1.35; }
 .bb-prop a.bb-fiche { display: block; margin-top: 8px; padding: 11px 14px; border-radius: 10px; background: #203b35; color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 /* photos trouvées par Barbara, sur la carte */
+.bb-ecart { margin: 6px 0; padding: 7px 10px; border-left: 4px solid #b8923a; border-radius: 6px; background: #fbf1d9; color: #1f2a24; font-size: .85rem; }
 .bb-ph { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 6px 0; }
 .bb-ph figure { margin: 0; min-width: 0; border: 2px solid #d9cfb8; border-radius: 10px; overflow: hidden; background: #fff; }
 .bb-ph figure.une { border-color: #b8923a; }
