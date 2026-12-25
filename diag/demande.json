@@ -1,0 +1,8 @@
+{
+ "nonce": "my2qkfhb72fd9dc0",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsg14OAp7vXtrB5z8Cp0m\nkhqx/ZoYcWgWMyedwdTjpx67HaCIfrx0SU6x35l+5Htc+85ShE/uwExI7KDMV5Y1\nu3TET/3J1A6hCaI5uzS7+1OjmZAWAuomooX2+W77QcMn16hFzmNbCGE83deH95ql\nhM7y3KlDmUlejIQ7/oEiyjtCpSxvcf/aoMe9RfL/qcqaDiaZEcpb3OsUTmy0mFNw\nr2ksncG4polHpQOu/ihtYH/6zc1fE+Q2/v29WfsFCu/PVA5S8ZUxvIC4NnKi2YAj\nzFL3Adoy/+ND4K5bQ94fToSrtvOLKRoN4TtidW9+zitY6nMX7ZX4pQwFQjaKzUtV\n1Oor9DJotlBJd00bV/lZyylc45lavQUVc/Ut4dvJrrYFVjcQlFe4lPn2u8NX3dBD\nm0039KXqEJ/UBO5QQr1VTtnGURQNeks9G9D5zBtBgAzw3uwuffFR8cCrb21ZhKyg\n9k9gA+rB15/yeKaAPFu46p1YDntPWkXrhFqC6RSqWRwZWAZk11Ce0nMIawxMooLI\nHbvojXqdZucAI8nXMCSmNtmUkWacgi+KoOaEbpi9WRVxqoQ+wfpS6ehRoRekQAsi\nWal7bTaGqctd9V3tFWUSzvdtrj9VFMqUAtMjXa67Mihpt/ZTgFFCQpTp5OkoB+Th\nCxAAdvnWApKqk1Dl2SMdMy8CAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:produits?n=2000&champs=slug,titre,rubrique,autresRubriques,unite,statut",
+  "cherche:devis:personnel"
+ ]
+}
