@@ -11282,6 +11282,7 @@ function nomPropre(v) {
       else if (e.target.closest('[data-lgok]')) { lgLire(); const b = e.target.closest('[data-lgok]'); b.disabled = true; try { const r = await api(A + '/lieux-groupes', { method: 'POST', body: { groupes: LG.g } }); LG.g = r.groupes; lgDessine(); toast('Regroupements enregistrés : en ligne tout de suite.'); } catch (er) { toast(er.message, true); } b.disabled = false; }
     });
   }
+  addEventListener('mg-produits', () => { cache.produits = null; }); /* produits ajoutés par Barbara */
   async function catalogue() {
     const [rubs, prods, lieuxL, vidsAcc] = await Promise.all([api(A + '/rubriques'), api(A + '/produits'), api(A + '/lieux').catch(() => []), api(A + '/actions/videos-accueil').catch(() => ({}))]);
     /* la rubrique « Lieux de réception » ne contient pas de produits : ses fiches sont dans le menu Lieux (compteur = lieux visibles, comme sur le site) */

@@ -7266,17 +7266,28 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* photos et vidéos : envoyées depuis le back-office, rangées hors du dossier de l'application */
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 150 * 1024 * 1024 } });
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/webm': 'webm', 'application/pdf': 'pdf' };
-  A.post('/actions/upload', sameSite, (req, res, next) => upload.single('fichier')(req, res, err => err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Fichier trop lourd (150 Mo maximum).' : 'Envoi impossible.' }) : next()), wrap(async (req, res) => {
-    const f = req.file; if (!f) return res.status(400).json({ error: 'Aucun fichier.' });
-    const ext = EXT[f.mimetype]; if (!ext) return res.status(415).json({ error: 'Format non pris en charge (JPG, PNG, WebP, MP4, MOV, PDF).' });
-    const nom = slugify(path.parse(f.originalname || 'photo').name).slice(0, 40) + '-' + rid(5).toLowerCase().replace(/[^a-z0-9]/g, '') + '.' + ext;
+  async function rangerMedia(ctx, { nom: origine, type, octets }) {
+    const ext = EXT[type]; if (!ext) return { code: 415, corps: { error: 'Format non pris en charge (JPG, PNG, WebP, MP4, MOV, PDF).' } };
+    const nom = slugify(path.parse(origine || 'photo').name).slice(0, 40) + '-' + rid(5).toLowerCase().replace(/[^a-z0-9]/g, '') + '.' + ext;
     /* place libre vérifiée avant d'écrire : un envoi ne doit jamais prendre la place dont la base a besoin (2026-12-10) */
     const pl = DISQUE.place(uploadDir);
-    if (pl && pl.libre < f.size + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); return res.status(507).json({ error: DISQUE.MSG_PLEIN, disquePlein: true }); }
-    try { fs.writeFileSync(path.join(uploadDir, nom), f.buffer); } catch (e) { try { fs.unlinkSync(path.join(uploadDir, nom)); } catch { /* */ } throw e; }
-    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type: f.mimetype, octets: f.size, at: new Date().toISOString(), par: req.ctx.name });
-    audit(req.ctx, 'fichier envoyé', '/media/' + nom);
-    res.json({ ok: true, url: '/media/' + nom });
+    if (pl && pl.libre < octets.length + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); return { code: 507, corps: { error: DISQUE.MSG_PLEIN, disquePlein: true } }; }
+    try { fs.writeFileSync(path.join(uploadDir, nom), octets); } catch (e) { try { fs.unlinkSync(path.join(uploadDir, nom)); } catch { /* */ } throw e; }
+    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type, octets: octets.length, at: new Date().toISOString(), par: ctx.name });
+    audit(ctx, 'fichier envoyé', '/media/' + nom);
+    return { url: '/media/' + nom };
+  }
+  A.post('/actions/upload', sameSite, (req, res, next) => upload.single('fichier')(req, res, err => err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Fichier trop lourd (150 Mo maximum).' : 'Envoi impossible.' }) : next()), wrap(async (req, res) => {
+    const f = req.file; if (!f) return res.status(400).json({ error: 'Aucun fichier.' });
+    const r = await rangerMedia(req.ctx, { nom: f.originalname, type: f.mimetype, octets: f.buffer });
+    res.status(r.code || 200).json(r.code ? r.corps : { ok: true, url: r.url });
+  }));
+  /* photo envoyée à Barbara (📎) → médiathèque, pour la fiche d'un nouveau produit (Jean-Luc, 2026-12-25) */
+  A.post('/barbara/photo-produit', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const d = DOCS.lire(req.ctx.uid, String(req.body?.docId || ''));
+    if (!d || d.genre !== 'image' || !d.bloc) return res.status(404).json({ error: 'La photo n’est plus disponible : renvoyez-la avec 📎.' });
+    const r = await rangerMedia(req.ctx, { nom: String(req.body?.titre || d.nom), type: d.bloc.media, octets: Buffer.from(d.bloc.data, 'base64') });
+    res.status(r.code || 200).json(r.code ? r.corps : { ok: true, url: r.url });
   }));
   /* Outils › Espace disque (2026-12-10) : ce qui occupe le volume du serveur et nettoyage sans perte */
   const dossiersDisque = () => {
