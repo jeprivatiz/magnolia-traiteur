@@ -1,9 +1,0 @@
-{
- "nonce": "my2t7jaoceb2999f",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAvbzTLGeZZXTSc4ob3lbp\nIzc9POfmPR9fmDJ7PN/j3mbktzbF2i75sgkOWGskNiwTRzjo6T+mS7hO0X19XzhU\nliejAaWG+YQjDMzWQAiv2mb8id3FgzZa2Wbq8FWVPz4k3/ZK/yf6iGyB4UsQJsiQ\nDMZoR81sNk2wBGGzA60vBz1Gj4XbuJUx1FSUjY+CMZkq5YiRxxZhQftnlq2cQuwr\nVnJkJ67h51O/zSOMWl28jwV5jqhePJ9Q1A1jwjOj221lI575MQH3v2JKHOO8a8H1\nHOZH7kuKM54PCJvavUl4y91ajsb86hf7kNNcbu3snCoTof1DzlHxRlKRv2LMRnjk\ngm2SicZU2HkYp3cLnj7uT4TvtWFxlddZLunIJQfS3egko/wzgt44IwEo3AI9uQKp\ngW+a2X4Pjb0N7voesoDcduWHpEowUYAZx/SAuPAs/USuuyQgy/iLwmVHWMOsCAjk\nZUBtv8OTimuitBm9xYFgOJkqhFjwb9jcUgychYRMOy5sHt9vYJDd2M5oQldeNoWQ\nW7uJF0rcT9bJQ6R3MHcHwspa+BQWB2dYNAmKHCDgMwGcUa5v2eNwbFZPirUpouF9\nqgCbmfy+1/4+x15cdWziSD2rq78OpDqzJycGyaYscx38UOXGeamwZ0pKyT+tgJMV\ng+9s5Z3lZpAKO1Qldxa2ftcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:_barbaraConv/u_JpVrvxTfNN__?n=4&champs=titre,maj",
-  "cherche:_barbaraConv/u_JpVrvxTfNN__:oquil",
-  "cherche:_barbaraConv/u_JpVrvxTfNN__:oquil"
- ]
-}
