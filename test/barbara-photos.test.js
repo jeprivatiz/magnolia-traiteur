@@ -117,3 +117,21 @@ test('compte Openverse créé du back-office : inscription, e-mail à confirmer,
     assert.equal((await banque(null, paul)).status, 403); assert.equal((await banque({ email: 'zed@zed.test' }, paul)).status, 403);
   } finally { T.srv.close(); }
 });
+
+test('recherche élargie : photos de chaque recherche mêlées, séries limitées, photos proches annoncées et fiche masquée', async () => {
+  const id = n => '11111111-2222-3333-4444-' + String(n).padStart(12, '0'), im = (n, title, creator) => ({ id: id(n), license: 'cc0', title, creator });
+  const T = await lancer({}, async url => {
+    if (url.includes('/thumb/')) return rep(JPG(3));
+    if (url.includes('/auth_tokens/token/')) return rep({ access_token: 'j', expires_in: 36000 });
+    const q = new URL(url).searchParams.get('q');
+    return rep({ results: q === 'macaroni ham' ? Array.from({ length: 15 }, (_, i) => im(i + 1, 'DSC_' + (3500 + i), 'Armée')) : q === 'macaroni' ? [im(50, 'Vieille gravure', 'A'), im(51, 'Macaroni gratin', 'B')] : [] });
+  });
+  try {
+    await T.app.locals.store.set('_secret/openverse', { client_id: 'a', client_secret: 'b' });
+    const nom = 'Coquillettes Zed', carte = { nom, rubrique: 'buffet antillais', prixTTC: 8, unite: 'portion', statut: 'visible', photosTrouvees: ['openverse:' + id(51)], photosEcart: 'Macaronis au fromage, sans jambon' };
+    const r = await T.parle([['chercher_photos', { produit: nom, recherches: ['macaroni ham', 'elbow macaroni', 'mac and cheese', 'macaroni'] }], ['proposer_nouveau_produit', { produits: [carte] }]]);
+    assert.deepEqual(JSON.parse(T.vus[0][0].text).photos.slice(0, 4).map(p => p.ref), [1, 51, 2, 50].map(n => 'openverse:' + id(n)));
+    const l = r.propositions[0].produits[0]; assert.equal(l.ecart, carte.photosEcart); assert.equal(l.fiche.statut, 'masque', 'jamais en ligne d’office avec des photos d’un plat proche');
+    assert.match(JSON.stringify(JSON.parse(T.vus[1]).aDire), /ne montrent pas exactement/);
+  } finally { T.srv.close(); }
+});
