@@ -4435,8 +4435,42 @@ function nomPropre(v) {
   /* Une grande carte par e-mail, sur le modèle d'« Opps validées » (Jean-Luc, 2026-12-24 : « c'est pas terrible ») : bande de couleur =
      quoi faire, qui et ce qu'il demande à gauche, les repères toujours au même endroit à droite, 5 boutons alignés en bas.
      Rouge = un client attend une réponse ; jaune = à vérifier, sans client derrière (newsletter, fournisseur, avis automatique…). */
+  /* devis d'une opportunité avec, devant chacun, une case pour effacer ceux faits en trop (Jean-Luc, 2026-12-25) : carte de la Boîte mail,
+     e-mail ouvert, fiche de l'opportunité. Un devis signé ou facturé n'a pas de case. */
+  const dvEffacable = d => peut('effacerDevis') && d.statut !== 'accepte' && !d.facture;
+  const dvCase = d => dvEffacable(d) ? `<label class="dvx-c" data-stop title="Cocher pour effacer ce devis"><input type="checkbox" data-dvx="${esc(d.id)}" data-num="${esc(d.numero)}" data-parti="${d.envoye ? 1 : ''}" aria-label="Cocher le devis ${esc(d.numero)}"></label>` : '<span class="dvx-c" title="Devis signé ou facturé : il ne peut pas être effacé">🔒</span>';
+  const dvBarre = L => { const n = L.filter(dvEffacable).length; return n ? `<div class="dvx-b" data-stop>${n > 1 ? '<label><input type="checkbox" data-dvxtout> Tout cocher</label>' : ''}<button type="button" class="btn danger sm" data-dvxdel hidden></button></div>` : ''; };
+  const dvJour = x => new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + new Date(x).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const dvLignes = L => !L.length ? '' : `<div class="dvx" data-dvxz>${L.map(d => `<div class="dvx-l">${peut('effacerDevis') ? dvCase(d) : ''}<a class="bxc-dv${d.envoye ? ' ok' : ''}" data-stop ${d.envoye ? `href="${A}/devis/${esc(d.id)}/apercu${d.envoi >= 0 ? '?envoi=' + d.envoi : ''}" target="_blank" rel="noopener" title="Voir le devis tel qu’il a été envoyé au client"` : `href="#/devis/${esc(d.id)}" title="Devis pas encore envoyé : l’ouvrir pour le finir"`}><i aria-hidden="true">${d.envoye ? '👁' : '✏️'}</i><span><b>${esc(d.numero)}${d.genre ? ' · ' + esc(d.genre) : ''}</b><small>${d.statut === 'accepte' ? '✍ signé' : d.envoye ? 'envoyé' + (d.envoyeLe ? ' le ' + esc(dvJour(d.envoyeLe)) : ' au client') : 'pas encore envoyé'}</small></span>${d.ttcCents ? `<b class="bxc-ttc">${euros(d.ttcCents)} <small>TTC</small></b>` : ''}</a></div>`).join('')}${dvBarre(L)}</div>`;
+  /* fini() = redessiner l'écran après l'effacement */
+  function dvxBind(fini) {
+    $$('[data-dvxz]').forEach(z => {
+      const C = $$('[data-dvx]', z), tout = $('[data-dvxtout]', z), b = $('[data-dvxdel]', z); if (!b) return;
+      const maj = () => { const n = C.filter(c => c.checked).length; b.hidden = !n; b.textContent = n > 1 ? `🗑 Effacer les ${n} devis cochés` : '🗑 Effacer le devis coché'; if (tout) { tout.checked = n === C.length; tout.indeterminate = n > 0 && n < C.length; } };
+      C.forEach(c => c.addEventListener('change', maj));
+      tout?.addEventListener('change', () => { C.forEach(c => { c.checked = tout.checked; }); maj(); });
+      b.addEventListener('click', async () => {
+        const L = C.filter(c => c.checked), p = L.filter(c => c.dataset.parti).length, s = L.length > 1;
+        if (!L.length || !(await confirmer(`<h2>Effacer ${s ? `ces ${L.length} devis` : 'ce devis'} ?</h2><p><b>${L.map(c => esc(c.dataset.num)).join(', ')}</b></p>${p ? `<p><b>Attention : ${p > 1 ? `${p} de ces devis ont déjà été envoyés au client, leurs liens ne fonctionneront plus.` : `${s ? 'un de ces devis' : 'ce devis'} a déjà été envoyé au client, son lien ne fonctionnera plus.`}</b></p>` : ''}<p class="muted sm">L’opportunité du client et son e-mail ne bougent pas.</p>`, s ? `🗑 Effacer ${L.length} devis` : '🗑 Effacer ce devis'))) return;
+        b.disabled = true; b.textContent = '⏳ Effacement…';
+        let ok = 0; const ko = [];
+        for (const c of L) { try { await api(`${A}/devis/${encodeURIComponent(c.dataset.dvx)}`, { method: 'DELETE' }); ok++; } catch (e) { ko.push(e.message); } }
+        if (cache.tousDevis) cache.tousDevis = null;
+        toast([ok ? `${ok} devis effacé${ok > 1 ? 's' : ''}.` : '', ...ko].filter(Boolean).join(' '), !!ko.length);
+        await fini();
+      });
+    });
+  }
+  /* création d'un devis : le bouton le dit tout de suite et ne se clique qu'une fois (Jean-Luc, 2026-12-25) */
+  async function creerDevis(b, faire) {
+    if (!b || b.dataset.occupe) return;
+    const avant = b.innerHTML; b.dataset.occupe = '1'; b.disabled = true; b.textContent = '⏳ Devis en cours de création…';
+    try { await faire(); } catch (e) { toast(e.message, true); } finally { delete b.dataset.occupe; b.disabled = false; b.innerHTML = avant; }
+  }
+  const PREPA_HTML = '<div class="bx-prepa" role="status"><span class="bx-prepa-r" aria-hidden="true"></span><div><b>Votre devis est en cours de création…</b><small>L’IA lit la demande et choisit les prestations : en général moins d’une minute. Il s’affiche ici tout seul, inutile de recliquer.</small></div></div>';
   function bxEtat(t, S) {
     const f = t.fiche || {};
+    if (t.prepa) return ['disc', 'Devis en cours de création', '✨ l’IA le prépare…'];
     if (t.enCours) return ['disc', 'Nouvel e-mail', '✨ lecture par l’IA…'];
     if (t.archive) return ['gris', t.categorie === 'spam' ? 'Indésirable' : 'Archivé', ''];
     if (t.suspens) {
@@ -4459,8 +4493,8 @@ function nomPropre(v) {
     const chrono = t.chrono?.depuis ? chronoHtml(t.chrono.depuis, '', '', 'Temps écoulé depuis l’arrivée de l’e-mail : il s’arrête dès qu’on y répond, qu’on le clôture ou que le devis part') : t.chrono?.a ? chronoFige(t.chrono.de, t.chrono.a, 'Traité en').replace('⏱ ', '✓ ⏱ ') : '';
     const ligne = (lib, val) => val ? `<div><dt>${lib}</dt><dd>${val}</dd></div>` : '';
     const btn = (ok, tag, attr, ico, lib, titre, cls = '') => ok ? `<${tag} class="occ-b${cls}" ${attr} title="${esc(titre)}"><i aria-hidden="true">${ico}</i>${lib}</${tag}>` : `<span class="occ-b off" title="${esc(titre)}"><i aria-hidden="true">${ico}</i>${lib}</span>`;
-    const devis = (f.devis || []).map(d => `<a class="bxc-dv${d.envoye ? ' ok' : ''}" data-stop ${d.envoye ? `href="${A}/devis/${esc(d.id)}/apercu${d.envoi >= 0 ? '?envoi=' + d.envoi : ''}" target="_blank" rel="noopener" title="Voir le devis tel qu’il a été envoyé au client"` : `href="#/devis/${esc(d.id)}" title="Devis pas encore envoyé : l’ouvrir pour le finir"`}><i aria-hidden="true">${d.envoye ? '👁' : '✏️'}</i><span><b>${esc(d.numero)}${d.genre ? ' · ' + esc(d.genre) : ''}</b><small>${d.statut === 'signe' ? '✍ signé' : d.envoye ? 'envoyé' + (d.envoyeLe ? ' le ' + esc(jour(d.envoyeLe)) : ' au client') : 'pas encore envoyé'}</small></span>${d.ttcCents ? `<b class="bxc-ttc">${euros(d.ttcCents)} <small>TTC</small></b>` : ''}</a>`).join('')
-      || (t.devis ? `<p class="bxc-dv"><i aria-hidden="true">${t.devis.envoye ? '✅' : '📝'}</i><span><b>Devis ${esc(t.devis.numero || '')}</b><small>${t.devis.envoye ? (t.devis.essai ? 'essai envoyé à ' + esc(t.devis.essai) + ', pas au client' : 'envoyé par l’IA') : 'à finir'}</small></span></p>` : '');
+    const devis = dvLignes(f.devis || [])
+      || (t.devis && !f.oppId ? `<p class="bxc-dv"><i aria-hidden="true">${t.devis.envoye ? '✅' : '📝'}</i><span><b>Devis ${esc(t.devis.numero || '')}</b><small>${t.devis.envoye ? (t.devis.essai ? 'essai envoyé à ' + esc(t.devis.essai) + ', pas au client' : 'envoyé par l’IA') : 'à finir'}</small></span></p>` : '');
     return `<article class="occ bxc occ-${ton}" data-bx="${esc(t.id)}">
       <header class="ovc-h"><p>${t.nonLu ? '<span class="bxc-nl">Non lu</span>' : ''}<b>${esc(etat)}</b>${sous ? `<span class="ovc-q">${esc(sous)}</span>` : ''}${chrono}</p><label class="ovc-sel" data-stop title="Cocher pour archiver, confier…"><input type="checkbox" data-bxsel="${esc(t.id)}"${BX.sel.has(t.id) ? ' checked' : ''} aria-label="Cocher l’e-mail de ${esc(nom)}"></label></header>
       <div class="occ-i"><h3><a href="${lien}">${esc(nom)}</a></h3>
@@ -4636,8 +4670,7 @@ function nomPropre(v) {
       toast(`${ok} devis envoyé${ok > 1 ? 's' : ''} aux clients.${choix.copie ? ` ${cop} copie${cop > 1 ? 's' : ''} pour vous.` : ''}${ko.length ? ' Pas envoyés : ' + ko.join(' ; ') : ''}`, !!ko.length); bxNonRecus();
     });
     $$('[data-bxnrdevis]', z).forEach(b => b.addEventListener('click', async () => {
-      b.disabled = true; b.textContent = '✨ L’IA prépare le devis…';
-      try { await api(A + `/boite/${b.dataset.bxnrdevis}/action`, { method: 'POST', body: { quoi: 'devis' } }); toast('Devis préparé par l’IA : voir le résultat ci-dessous.'); bxNonRecus(); } catch (e) { toast(e.message, true); b.disabled = false; }
+      await creerDevis(b, async () => { await api(A + `/boite/${b.dataset.bxnrdevis}/action`, { method: 'POST', body: { quoi: 'devis' } }); toast('Devis préparé par l’IA : voir le résultat ci-dessous.'); await bxNonRecus(); });
     }));
   }
   boite.after = id => {
@@ -4668,6 +4701,7 @@ function nomPropre(v) {
     /* actions rapides de la ligne (Jean-Luc 2026-12-17) : clôturer / archiver sans ouvrir */
     $$('[data-bxun]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(A + '/boite/lot', { method: 'POST', body: { ids: [b.dataset.id], quoi: b.dataset.bxun, valeur: b.dataset.v } }); toast(b.dataset.bxun === 'archiver' ? 'E-mail archivé.' : 'E-mail remis dans « À traiter ».'); go(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
     $$('[data-bxopp]').forEach(b => b.addEventListener('click', () => bxEnCours(b, b.dataset.bxopp, go)));
+    dvxBind(() => render());
     $('[data-bxessai]')?.addEventListener('change', async e => { try { await api(A + '/boite/reglages', { method: 'POST', body: { essai: e.target.checked } }); toast(e.target.checked ? 'Mode essai activé : les devis automatiques vous sont envoyés, pas aux clients.' : 'Mode essai désactivé : les devis automatiques partent aux vrais clients.'); render(); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
     $('[data-bxpbok]')?.addEventListener('click', async () => { try { await api(A + '/boite/reglages', { method: 'POST', body: { petitBudget: { actif: $('[data-bxpbactif]').checked, seuilEur: String($('[data-bxpbseuil]').value).replace(/[^\d]/g, ''), texte: $('[data-bxpbtexte]').value } } }); toast('Règle « petit budget » enregistrée.'); render(); } catch (err) { toast(err.message, true); } });
     $('[data-bxauto]')?.addEventListener('change', async e => { try { await api(A + '/boite/reglages', { method: 'POST', body: { auto: e.target.checked } }); toast(e.target.checked ? 'Réponse automatique activée : les demandes de devis complètes partent toutes seules.' : 'Réponse automatique désactivée : l’IA prépare les devis en brouillon, l’équipe les envoie.'); render(); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
@@ -4784,7 +4818,8 @@ function nomPropre(v) {
     const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
     const cl = t.client;
     return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `${t.supprime ? `<div class="bx-supp">🗑 Ticket supprimé par <b>${esc(t.supprimePar || '?')}</b>${t.supprimeLe ? ' le ' + esc(dateH(t.supprimeLe)) : ''}. L’équipe ne le voit plus ; vous le consultez depuis Équipe & activité › Supprimés. <a class="btn ghost sm" href="#/equipe/supprimes">← Retour aux supprimés</a></div>` : ''}${t.teamleader ? `<div class="bx-tlb">✅ <b>Déjà traité dans Teamleader</b> : classé par ${esc(t.teamleader.par || '?')} le ${esc(dateH(t.teamleader.at))}. Rien n’a été envoyé au client depuis ici.${t.teamleader.lot ? ' <small>(classement du jour de la bascule)</small>' : ''} <button type="button" class="btn ghost sm" data-bxtlx>↺ Annuler</button></div>` : ''}
-      <div class="bx-acts row"><button class="btn sm bx-vu" data-bxvu title="Voir exactement ce qui est parti au client (devis, e-mail, SMS)">👁 Voir l’e-mail envoyé au client</button><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button>${t.supprime ? '' : t.opp?.enCours ? `<a class="btn ghost sm" href="#/demandes/${esc(t.opp.id)}" title="Suivie par ${esc(t.opp.commercial || 'l’équipe')}">✓ Déjà en opportunité en cours</a>` : `<button class="btn${t.repondu ? '' : ' ghost'} sm" data-bxopp1 title="Ce client passe dans « Opportunités en cours », l’e-mail est archivé, rien n’est envoyé">➡ Passer en opportunité en cours</button>`}<button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
+      <div data-bxprepa>${t.prepa ? PREPA_HTML : cache.bxPret === t.id && t.devisDoc ? `<div class="bx-prepa ok" role="status"><i aria-hidden="true">✅</i><div><b>Devis ${esc(t.devisDoc.numero || '')} créé</b><small>${t.devisDoc.statut === 'brouillon' ? 'C’est un brouillon : relisez-le avant de l’envoyer au client.' : 'Il est prêt.'}</small></div><a class="btn sm" href="#/devis/${esc(t.devisDoc.id)}">Ouvrir le devis</a></div>` : ''}</div>
+      <div class="bx-acts row"><button class="btn sm bx-vu" data-bxvu title="Voir exactement ce qui est parti au client (devis, e-mail, SMS)">👁 Voir l’e-mail envoyé au client</button><button class="btn or sm" data-bxdevis${t.prepa ? ' disabled' : ''} title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button>${t.supprime ? '' : t.opp?.enCours ? `<a class="btn ghost sm" href="#/demandes/${esc(t.opp.id)}" title="Suivie par ${esc(t.opp.commercial || 'l’équipe')}">✓ Déjà en opportunité en cours</a>` : `<button class="btn${t.repondu ? '' : ' ghost'} sm" data-bxopp1 title="Ce client passe dans « Opportunités en cours », l’e-mail est archivé, rien n’est envoyé">➡ Passer en opportunité en cours</button>`}<button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
         ${t.teamleader || !tlActif(t.config) ? '' : '<button class="btn ghost sm bx-tl" data-bxtl1 title="Ce client a déjà eu sa réponse dans Teamleader : on clôture ici, rien n’est envoyé">✅ Déjà traité dans Teamleader</button>'}
         ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : t.archive ? '' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
         ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">↩ Remettre à traiter</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
@@ -4796,11 +4831,11 @@ function nomPropre(v) {
           <label>Catégorie<select data-bxa-sel="categorie">${Object.entries(K).map(([k, v]) => `<option value="${k}"${k === t.categorie ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
           <label>Boîte de réception<input value="${esc(t.boite || '')}" disabled></label></div>
           <p class="bx-cl"><b>Client :</b> ${cl ? `<a href="#/clients/${esc(cl.id)}">${esc(cl.nom)}</a>${cl.societe ? ' · ' + esc(cl.societe) : ''} · ${esc(cl.email || '')}${cl.tel ? ` · <a href="tel:${esc(cl.tel)}">${esc(cl.tel)}</a>` : ''} <button type="button" class="lnk sm" data-bxcl>Changer</button>` : `<span class="muted">aucune fiche reliée</span> <button type="button" class="btn ghost sm" data-bxcl>🔗 Relier à une fiche client</button>`}${t.portail ? ` · 🏛 <b>${esc(t.portail)}</b>` : ''}</p><div data-bxclz></div></section>
-        <section class="box bx-ia"><h2>✨ Ce qu’en dit l’IA</h2>${t.enCours ? '<p class="muted">✨ L’IA lit cet e-mail…</p>' : ''}${t.ia?.resume ? `<p>${esc(t.ia.resume)}</p>` : t.ia?.sansIa ? '<p class="muted sm">L’IA n’est pas activée (clé ANTHROPIC_API_KEY).</p>' : ''}${t.ia?.erreur ? `<p class="err sm">${esc(t.ia.erreur)}</p>` : ''}
+        <section class="box bx-ia"><h2>✨ Ce qu’en dit l’IA</h2>${t.enCours && !t.prepa ? '<p class="muted">✨ L’IA lit cet e-mail…</p>' : ''}${t.ia?.resume ? `<p>${esc(t.ia.resume)}</p>` : t.ia?.sansIa ? '<p class="muted sm">L’IA n’est pas activée (clé ANTHROPIC_API_KEY).</p>' : ''}${t.ia?.erreur ? `<p class="err sm">${esc(t.ia.erreur)}</p>` : ''}
           ${an.lieu || an.evenement?.date || an.evenement?.invites ? `<p class="sm">${[an.evenement?.type, an.evenement?.date && dateFr(an.evenement.date), an.evenement?.invites && an.evenement.invites + ' invités', an.lieu && '📍 ' + an.lieu, an.prestations && '🍽 ' + an.prestations].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
           ${dv ? `<p class="${dv.envoye ? 'bx-ok' : 'bx-ko'}">${dv.envoye ? `✅ Devis <b>${esc(dv.numero)}</b> (${esc(dv.ttc || '')}) envoyé par l’IA à ${esc(dv.a || '')}` : `📝 ${dv.devisId ? `Devis <b>${esc(dv.numero || '')}</b> préparé en brouillon` : 'Pas de devis'} : ${esc((dv.raisons || []).join(' ; '))}`}</p>` : ''}
           <p class="row">${t.devisDoc ? `<a class="btn sm" href="#/devis/${esc(t.devisDoc.id)}">📄 Ouvrir le devis ${esc(t.devisDoc.numero)}</a><a class="btn ghost sm" href="/devis/${esc(t.devisDoc.token)}" target="_blank" rel="noopener">👁 Voir ce que voit le client</a>` : ''}${t.demande ? `<a class="btn ghost sm" href="#/demandes/${esc(t.demande.id)}">📥 Demande ${esc(t.demande.ref || '')}</a>` : ''}
-          ${!dv && !t.demandeId ? '<button class="btn ghost sm" data-bxa="devis">✨ Construire le devis avec l’IA</button>' : ''}<button class="btn ghost sm" data-bxa="reanalyser">✨ Relire avec l’IA</button>${/^(1001|abc) salles$/i.test(String(t.portail || an.portail || '').trim()) ? '<button class="btn ghost sm" data-bxpb>💶 Voir l’e-mail « petit budget »</button>' : ''}</p></section></div>
+          ${!dv && !t.demandeId ? `<button class="btn ghost sm" data-bxa="devis"${t.enCours ? ' disabled' : ''}>${t.prepa ? '⏳ Devis en cours de création…' : '✨ Construire le devis avec l’IA'}</button>` : ''}<button class="btn ghost sm" data-bxa="reanalyser"${t.enCours ? ' disabled' : ''}>✨ Relire avec l’IA</button>${/^(1001|abc) salles$/i.test(String(t.portail || an.portail || '').trim()) ? '<button class="btn ghost sm" data-bxpb>💶 Voir l’e-mail « petit budget »</button>' : ''}</p>${(t.devisListe || []).length > 1 ? `<h3 class="dvx-t">Les ${t.devisListe.length} devis de ce client</h3>${dvLignes(t.devisListe)}` : ''}</section></div>
       <section class="box bx-act"><h2>Activité</h2>
         <form class="bx-comp" data-type="${cache.bxc.type}"><div class="bx-tabs">${Object.entries(BX_TYPES).map(([k, v]) => `<button type="button" class="bx-tab${k === cache.bxc.type ? ' on' : ''}" data-bxtab="${k}">${v[0]}</button>`).join('')}</div>
           <div class="bx-env"><div class="g2"><label>À<input name="a" value="${esc(cache.bxc.a ?? '')}" placeholder="adresse e-mail (plusieurs : séparées par une virgule)"></label><label>Cc<input name="cc" value="${esc(cache.bxc.cc ?? '')}" placeholder="facultatif"></label></div><label>Objet<input name="sujet" value="${esc(cache.bxc.sujet ?? '')}"></label></div>
@@ -4818,15 +4853,28 @@ function nomPropre(v) {
     if (id === 'reglages') return boiteReglages.after();
     const t = cache.bxt; bxCompteur();
     const redess = async v => { cache.bxt = v; $('.content').innerHTML = await boiteTicket(id); boiteTicket.after(id); plisPartout(); };
-    const agir = async (quoi, valeur) => {
+    dvxBind(async () => redess(await api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg))));
+    const agir = async (quoi, valeur, bouton) => {
       if (quoi === 'supprimer' && !confirm('Supprimer ce ticket ? Il disparaît de la boîte (rien n’est envoyé au client).')) return;
       if (quoi === 'spam' && !confirm('Classer cet e-mail en indésirable et l’archiver ?')) return;
-      const b = document.activeElement; if (b?.tagName === 'BUTTON') { b.disabled = true; if (['devis', 'reanalyser'].includes(quoi)) b.textContent = '✨ L’IA travaille…'; }
-      try { const r = await api(A + `/boite/${id}/action`, { method: 'POST', body: { quoi, valeur } }); if (r.supprime || quoi === 'archiver' || quoi === 'spam' || quoi === 'nonlu') { toast(quoi === 'nonlu' ? 'Marqué non lu.' : 'Fait.'); location.hash = '#/boite'; return; } toast('Enregistré.'); redess(r); }
-      catch (e) { toast(e.message, true); if (b) b.disabled = false; }
+      /* le bouton cliqué est donné par le clic : Safari ne met pas le focus sur les boutons, document.activeElement n'y trouvait rien
+         (aucun message, bouton toujours cliquable : 6 devis pour un même client le 2026-12-25) */
+      const b = bouton || (document.activeElement?.tagName === 'BUTTON' ? document.activeElement : null), lib = b?.innerHTML;
+      const ia = quoi === 'devis' || quoi === 'reanalyser', B = ia ? $$('[data-bxa=devis], [data-bxa=reanalyser], [data-bxdevis]') : [];
+      if (b?.disabled && !b.dataset.occupe) return;
+      if (b) b.disabled = true; B.forEach(x => { x.disabled = true; });
+      if (ia && b) b.textContent = quoi === 'devis' ? '⏳ Devis en cours de création…' : '⏳ L’IA relit l’e-mail…';
+      if (quoi === 'devis') { cache.bxPret = id; const z = $('[data-bxprepa]'); z.innerHTML = PREPA_HTML; z.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      try { const r = await api(A + `/boite/${id}/action`, { method: 'POST', body: { quoi, valeur } }); if (r.supprime || quoi === 'archiver' || quoi === 'spam' || quoi === 'nonlu') { toast(quoi === 'nonlu' ? 'Marqué non lu.' : 'Fait.'); location.hash = '#/boite'; return; }
+        if (quoi === 'devis') { if (!r.devisDoc) toast('Pas de devis créé : ' + ((r.ia?.devis?.raisons || []).join(' ; ') || 'l’IA n’a rien pu préparer') + '.', true); else toast(`Devis ${r.devisDoc.numero} créé.`); if (location.hash !== '#/boite/' + id) return; } else toast('Enregistré.');
+        redess(r); }
+      catch (e) {
+        toast(e.message, true); if (b) { b.disabled = false; b.innerHTML = lib; } B.forEach(x => { x.disabled = false; });
+        if (quoi === 'devis') { $('[data-bxprepa]')?.replaceChildren(); if (location.hash === '#/boite/' + id) render(); } /* déjà en cours : l'écran repart de l'état réel */
+      }
     };
     $('[data-bxopp1]')?.addEventListener('click', e => bxEnCours(e.currentTarget, id, r => { location.hash = '#/demandes/' + r.demandeId; }));
-    $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
+    $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v, b)));
     $('[data-bxtl1]')?.addEventListener('click', async e => { e.target.disabled = true; try { const r = await api(A + '/teamleader/classer', { method: 'POST', body: { tickets: [id] } }); toast(`Classé « déjà traité dans Teamleader »${r.demandes ? ', opportunité classée aussi' : ''}. Rien n’a été envoyé au client.`); location.hash = '#/boite'; } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     $('[data-bxtlx]')?.addEventListener('click', async e => { e.target.disabled = true; try { await api(A + '/teamleader/annuler', { method: 'POST', body: { tickets: [id] } }); toast('Annulé : le ticket revient comme avant.'); redess(await api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg))); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     /* « 💶 Voir l'e-mail petit budget » (Jean-Luc 2026-12-15) : l'e-mail que la règle enverrait à ce client, rien n'est envoyé */
@@ -4870,13 +4918,12 @@ function nomPropre(v) {
     });
     /* « Faire le devis » (Jean-Luc 2026-12-09) : devis déjà préparé → on l'ouvre ; client connu → devis vierge à son nom ; sinon l'IA le construit depuis l'e-mail */
     $('[data-bxdevis]')?.addEventListener('click', async e => {
-      if (t.devisDoc) { location.hash = '#/devis/' + t.devisDoc.id; return; }
-      e.target.disabled = true;
-      try {
-        if (t.opp) { const r = await api(A + '/actions/devis-depuis-demande/' + t.opp.id, { method: 'POST' }); location.hash = '#/devis/' + r.id; return; } /* relié à l'opportunité : elle avance quand le devis part */
-        if (t.clientId) { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: t.clientId } }); location.hash = '#/devis/' + r.id; return; }
-        await agir('devis');
-      } catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+      const b = e.currentTarget; if (t.devisDoc) { location.hash = '#/devis/' + t.devisDoc.id; return; }
+      if (!t.opp && !t.clientId) return agir('devis', undefined, b);
+      await creerDevis(b, async () => { /* relié à l'opportunité : elle avance quand le devis part */
+        const r = t.opp ? await api(A + '/actions/devis-depuis-demande/' + t.opp.id, { method: 'POST' }) : await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: t.clientId } });
+        location.hash = '#/devis/' + r.id;
+      });
     });
     $$('[data-bxa-sel]').forEach(s => s.addEventListener('change', () => agir(s.dataset.bxaSel, s.value)));
     $('[data-bxprint]').addEventListener('click', () => print());
@@ -6431,8 +6478,8 @@ function nomPropre(v) {
     });
     $$('[data-recu]').forEach(b => b.addEventListener('click', () => voirRecu(b.dataset.recu)));
     $$('[data-prendre]').forEach(b => b.addEventListener('click', async () => { try { await api(`${A}/actions/prendre-demande/${b.dataset.prendre}`, { method: 'POST' }); toast('Client pris en charge : il est maintenant dans vos Opportunités en cours.'); cache.nouvelles = null; render(); } catch (err) { toast(err.message, true); } }));
-    $$('[data-mk]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mk}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; }));
-    $$('[data-mkanc]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mkanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; }));
+    $$('[data-mk]').forEach(b => b.addEventListener('click', () => creerDevis(b, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mk}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; })));
+    $$('[data-mkanc]').forEach(b => b.addEventListener('click', () => creerDevis(b, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mkanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; })));
     $$('[data-classer]').forEach(b => b.addEventListener('click', async () => { const d = await api(`${A}/demandes/${b.dataset.classer}`); await api(`${A}/demandes/${d.id}`, { method: 'PUT', body: { ...d, classee: true } }); toast('Demande classée : elle reste visible dans « Déjà traitées ».'); render(); }));
   };
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les vrais e-mails (même html) et SMS partis vers le client
@@ -6509,19 +6556,20 @@ function nomPropre(v) {
       ${d.type !== 'contact' ? '<section class="box" id="opDep"><h2>💸 Dépenses de cette opportunité</h2><div data-depz><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.message ? `<section class="box"><h2>Message du client</h2><p class="pre">${esc(d.message)}</p></section>` : ''}
       ${(d.lignes || []).length ? `<section class="box"><h2>Sélection du client</h2><div class="table"><table><thead><tr><th>Prestation</th><th>Choix</th><th class="n">Qté</th><th class="n">Estimé</th></tr></thead><tbody>${d.lignes.map(l => `<tr><td><b>${titreHtml(l.titre)}</b>${l.variante ? `<small>${esc(l.variante)}</small>` : ''}</td><td>${esc(l.resume)}${l.personnel ? `<small>+ personnel ${l.personnel.nb} × ${l.personnel.heures} h</small>` : ''}${l.pack ? `<small>+ pack ${esc(l.pack.id)}</small>` : ''}${l.note ? `<small>Note : ${esc(l.note)}</small>` : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.surDevis ? 'sur devis' : euros(l.totalCents)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total estimé (livraison comprise)</td><td class="n">${euros(d.totalEstimeCents)}</td></tr></tbody></table></div></section>` : ''}
-      <section class="box"><h2>Devis liés</h2>${dv.length ? `<ul class="list">${dv.map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>` : '<p class="muted">Pas encore de devis : « Créer le devis » reprend toutes les lignes de la sélection, avec le personnel, les packs et la livraison.</p>'}</section>
+      <section class="box"><h2>Devis liés</h2>${dv.length ? `<div data-dvxz><ul class="list">${dv.map(x => `<li><span class="dvx-n">${peut('effacerDevis') ? dvCase({ ...x, envoye: x.statut !== 'brouillon' }) : ''}<a href="#/devis/${x.id}"><b>${esc(x.numero)}</b></a></span><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>${dvBarre(dv)}</div>` : '<p class="muted">Pas encore de devis : « Créer le devis » reprend toutes les lignes de la sélection, avec le personnel, les packs et la livraison.</p>'}</section>
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
   demande.after = id => {
     id = cache.demande?.id || id;
+    dvxBind(() => render());
     if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') });
       /* bouton « 💸 Dépenses » d'une carte : ce cadre-là s'ouvre ; l'adresse est nettoyée pour que la fiche soit fermée au retour */
       if (q.has('depenses')) { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opDep > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); } }
     $('[data-dmsrc]')?.addEventListener('change', async e => { const v = e.target.value; if (v === NOUV_SRC) return; try { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, canal: v } }); cache.demande.canal = v; toast(v ? `Source enregistrée : ${v}.` : 'Source retirée.'); } catch (err) { toast(err.message, true); } });
     $('[data-statut]')?.addEventListener('change', async e => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, statut: e.target.value } }); toast('Statut mis à jour.'); render(); });
     $('[data-savenotes]')?.addEventListener('click', async () => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, notes: $('[data-notes]').value } }); toast('Note enregistrée.'); });
-    $('[data-mkdevis]')?.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; });
-    $('[data-mkdevisanc]')?.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; });
+    $('[data-mkdevis]')?.addEventListener('click', e => creerDevis(e.currentTarget, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; }));
+    $('[data-mkdevisanc]')?.addEventListener('click', e => creerDevis(e.currentTarget, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; }));
     $('[data-modevt]')?.addEventListener('click', () => modifierEvenement(cache.demande, cache.demandeDevis || []));
     $$('[data-fin]').forEach(b => b.addEventListener('click', () => ouvrirFin(cache.demande, b.dataset.fin, () => render())));
     $('[data-finrouvrir]')?.addEventListener('click', () => rouvrirOpp(cache.demande, () => render()));
@@ -7647,8 +7695,8 @@ function nomPropre(v) {
         } catch (err) { toast(err.message, true); }
         t.disabled = false; t.textContent = lab; return;
       }
-      if (t?.dataset.qanc) { const r = await api(`${A}/actions/devis-depuis-demande/${t.dataset.qanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; return; }
-      if (t?.dataset.qdevis) { const x = o(t.dataset.qdevis); if (x?.main) { location.hash = '#/devis/' + x.main.id; return; } const r = await api(`${A}/actions/devis-depuis-demande/${t.dataset.qdevis}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; return; }
+      if (t?.dataset.qanc) return creerDevis(t, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${t.dataset.qanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; });
+      if (t?.dataset.qdevis) { const x = o(t.dataset.qdevis); if (x?.main) { location.hash = '#/devis/' + x.main.id; return; } return creerDevis(t, async () => { const r = await api(`${A}/actions/devis-depuis-demande/${t.dataset.qdevis}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; }); }
       if (t?.dataset.rsvx != null) { SV.rsv = null; return suiviDessin(); }
       if (t?.dataset.rsvsans) { SV.rsv = null; return majDemande(t.dataset.rsvsans, d => ({ ...d, statut: 'reserve' }), 'Étape : ' + STATUTS.reserve); }
       if (t?.dataset.refx != null) { SV.refus = null; return suiviDessin(); }
@@ -8003,11 +8051,11 @@ function nomPropre(v) {
         return;
       }
       if (e.target.closest('#aqMake')) {
-        occupe('#aqMake', true, '<span class="muted">Création du devis…</span>');
+        occupe('#aqMake', true, ''); m.querySelector('#aqMake').textContent = '⏳ Devis en cours de création…';
         try {
           const r = await api(A + '/actions/commande-ia', { method: 'POST', body: { fiche: st.f, km: st.km, canal: st.canal || '', texte: st.texte, base: st.base?.numero || '', articles: st.art.filter(a => a.on).map(a => ({ slug: a.slug, qte: a.qte, note: a.note })) } });
           m.remove(); toast('✨ Devis préparé avec l’IA : vérifiez les lignes et le message, enregistrez, puis envoyez.'); location.hash = '#/devis/' + r.devisId;
-        } catch (err) { occupe('#aqMake', false, `<span class="err">${esc(err.message)}</span>`); }
+        } catch (err) { m.querySelector('#aqMake').textContent = 'Préparer le devis'; occupe('#aqMake', false, `<span class="err">${esc(err.message)}</span>`); }
       }
     });
     draw(); document.body.append(m); m.querySelector('#aqTexte')?.focus();
@@ -11156,9 +11204,9 @@ function nomPropre(v) {
         else { const cur = await api(A + '/clients/' + id); await api(`${A}/clients/${id}`, { method: 'PUT', body: { ...cur, ...f } }); toast('Fiche enregistrée.'); if (/[?&]edit=1/.test(location.hash)) location.hash = '#/clients/' + id; else render(); }
       } catch (err) { toast(err.message, true); }
     });
-    $('[data-newdv]')?.addEventListener('click', async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id; });
+    $('[data-newdv]')?.addEventListener('click', e => creerDevis(e.currentTarget, async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id; }));
     $$('[data-hcdvdel]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const x = (cache.hist?.devis || []).find(v => v.id === b.dataset.hcdvdel); if (x) effacerUnDevis(x, ''); }));
-    $('[data-newdvanc]')?.addEventListener('click', async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id + '?anciens=1'; });
+    $('[data-newdvanc]')?.addEventListener('click', e => creerDevis(e.currentTarget, async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id + '?anciens=1'; }));
     /* Société : propose les entreprises déjà enregistrées pendant la frappe */
     const soc = $('[data-soc]');
     soc?.addEventListener('input', () => { clearTimeout(soc._t); const v = soc.value.trim(); if (v.length < 2) return; soc._t = setTimeout(async () => { try { const r = await api(`${A}/entreprises?par=8&q=${encodeURIComponent(v)}`); $('#entL').innerHTML = r.items.map(e => `<option value="${esc(e.nom)}">${esc([e.ville, e.nbContacts ? e.nbContacts + ' contact' + (e.nbContacts > 1 ? 's' : '') : ''].filter(Boolean).join(' · '))}</option>`).join(''); } catch { /* */ } }, 200); });
