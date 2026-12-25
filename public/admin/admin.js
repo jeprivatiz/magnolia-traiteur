@@ -1400,7 +1400,7 @@ function nomPropre(v) {
       if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
     };
   }
-  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms, IAC.av] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: false })), api(A + '/barbara/sortie-sms').catch(() => ({})), api(A + '/barbara-avatar').catch(() => null)]); IAC.sante = await api(A + '/barbara/sante').catch(() => null); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms, IAC.av, IAC.ph] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: false })), api(A + '/barbara/sortie-sms').catch(() => ({})), api(A + '/barbara-avatar').catch(() => null), api(A + '/barbara-banque-photos').catch(() => null)]); IAC.sante = await api(A + '/barbara/sante').catch(() => null); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
   /* Barbara en vidéo : visage réaliste Simli + voix ElevenLabs (Jean-Luc, 2026-12-12, server/avatar.js). Les clés se mettent dans Railway, jamais ici. */
   const AV_ID_FORM = `<form data-av-id style="margin-top:.5em"><label class="sm">Ou collez le <b>Voice ID</b> d’une voix (ElevenLabs › Voices › My Voices › ⋯ › Copy voice ID) : <input name="id" placeholder="ex. 21m00Tcm4TlvDq8ikWAM" style="width:16em;border:1.5px solid #b9a77f;border-radius:8px;padding:.35em .6em;background:#fffdf7" autocomplete="off"></label> <button class="btn sm">Prendre cette voix</button></form>`;
   /* 🩺 Santé de Barbara (2026-12-13, toute l'équipe l'utilise) : ce qui va, ce qui coince, crédits Simli / ElevenLabs.
@@ -1439,6 +1439,19 @@ function nomPropre(v) {
       <p><button class="btn sm ghost" data-av-essai>🔊 Essayer la voix de Barbara</button></p></section>`;
   }
   /* pause automatique de Barbara par personne (Jean-Luc 2026-12-15) : jours + heure de début + heure de fin, heure de Paris */
+  /* banque de photos de Barbara : compte Openverse gratuit, sans clé à copier (Jean-Luc, 2026-12-25) */
+  function banquePhotosHtml() {
+    const p = IAC.ph; if (!p) return '';
+    const form = b => `<form class="iac-sms" data-iac-photos><label>Votre adresse e-mail <input name="email" type="email" required value="${esc(p.email || '')}"></label> <button class="btn sm or">${b}</button></form>`;
+    const txt = {
+      ok: '<p>✅ <b>Branchée.</b> Barbara cherche des photos libres de droits sur Openverse.</p>',
+      pexels: '<p>✅ <b>Branchée</b> sur Pexels.</p>',
+      a_confirmer: `<p>📧 <b>Dernière étape :</b> ouvrez l’e-mail d’Openverse envoyé à <b>${esc(p.email)}</b> (regardez aussi dans les indésirables), cliquez sur son lien, puis revenez ici.</p><p><button type="button" class="btn sm or" data-iac-photos-ok>J’ai cliqué, vérifier</button></p><details><summary>Je n’ai rien reçu</summary>${form('Recommencer')}</details>`,
+      injoignable: `<p>⚠️ Openverse ne répond pas pour le moment.</p><p><button type="button" class="btn sm ghost" data-iac-photos-ok>Vérifier à nouveau</button></p><details><summary>Refaire l’inscription</summary>${form('Recommencer')}</details>`,
+      sans_compte: `<p>Barbara ne peut faire que 10 recherches de photos par jour. Pour qu’elle en fasse bien plus, créez le compte gratuit : un clic ici, puis un clic dans l’e-mail reçu. Openverse (le moteur de photos libres de WordPress) reçoit seulement votre adresse e-mail et une phrase qui dit à quoi servent les photos.</p>${form('📷 Créer le compte gratuit')}`,
+    }[p.etat] || '';
+    return `<div class="iac-ph" id="banque-photos"><h3>📷 Banque de photos de Barbara</h3>${txt}</div>`;
+  }
   const IAC_HEURES = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
   const iacHeureTxt = h => { const [H, M] = h.split(':'); return +H + ' h' + (M !== '00' ? ' ' + M : ''); };
   const iacHorEtat = r => r.horaireTxt ? esc(r.horaireTxt) + '. Barbara revient toute seule.' + (r.enPause ? ` <b class="iac-hor-on">En pause en ce moment, revient à ${esc(r.enPause)}.</b>` : '') : '';
@@ -1469,6 +1482,7 @@ function nomPropre(v) {
     const acces = `<section class="box iac-acces"><h2>👩‍💼 Barbara pour l’équipe</h2><p class="muted sm">Activez ou coupez Barbara pour chaque personne. Coupée : plus de portrait, plus de point du matin, elle ne répond plus à cette personne. Vous seul voyez ce réglage.</p>
         <p class="iac-vite"><b>Vitesse de Barbara :</b> <label><input type="radio" name="bbvite" value="2" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair !== false ? ' checked' : ''}> 🚀 Fiable et accélérée <small>(recommandé : même Barbara qui vérifie tout, en vitesse rapide d’Anthropic ; ses réponses coûtent 2 fois plus)</small></label> <label><input type="radio" name="bbvite" value="0" data-iac-vite${IAC.vite?.rapide !== true && IAC.vite?.eclair === false ? ' checked' : ''}> 🧠 Fiable, vitesse normale <small>(moins cher, plus lente)</small></label> <label><input type="radio" name="bbvite" value="1" data-iac-vite${IAC.vite?.rapide === true ? ' checked' : ''}> ⚡ Rapide <small>(le moins cher, mais se trompe plus souvent)</small></label></p>
         <form class="iac-sms" data-iac-sms><label>📱 Portable prévenu quand quelqu’un d’autre que vous sort un produit du stock avec Barbara <input name="tel" type="tel" inputmode="tel" value="${esc(IAC.sms?.tel || '')}" placeholder="${esc(IAC.sms?.defaut || '06 …')}"></label> <button class="btn sm">Enregistrer</button>${!IAC.sms?.tel && IAC.sms?.defaut ? '<small class="muted"> Vide = le portable de votre compte.</small>' : ''}</form>
+        ${banquePhotosHtml()}
         <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label>${u.moi ? '<p class="iac-hor moi">🌙 Votre Barbara reste toujours ouverte.</p>' : iacHoraire(u)}</li>`).join('')}</ul></section>`;
     return page('Dépenses IA &amp; Barbara', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
       <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
@@ -1518,6 +1532,8 @@ function nomPropre(v) {
         zone.querySelector('[data-av-garder]').addEventListener('click', async () => { const o = zone.querySelector('select').selectedOptions[0]; try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { voixId: o.value, voixNom: o.dataset.nom } })) }; toast('Voix de Barbara : ' + o.dataset.nom); avRedessine(); } catch (err) { toast(err.message, true); } });
       } catch (err) { zone.innerHTML = '<span class="err">La liste des voix ne vient pas : ' + esc(err.message) + '</span>'; }
     });
+    $$('[data-iac-photos]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; try { IAC.ph = await api(A + '/barbara-banque-photos', { method: 'POST', body: { email: f.email.value.trim() } }); toast('Compte créé : cliquez maintenant sur le lien reçu par e-mail.'); avRedessine(); } catch (err) { b.disabled = false; toast(err.message, true); } }));
+    $('[data-iac-photos-ok]')?.addEventListener('click', async e => { e.target.disabled = true; try { IAC.ph = await api(A + '/barbara-banque-photos'); toast(IAC.ph.etat === 'ok' ? 'C’est branché : Barbara peut chercher des photos.' : IAC.ph.etat === 'a_confirmer' ? 'Openverse n’a pas encore vu le clic sur le lien.' : 'Openverse ne répond pas.', IAC.ph.etat !== 'ok'); } catch (err) { toast(err.message, true); } avRedessine(); });
     $('[data-iac-sms]')?.addEventListener('submit', async e => { e.preventDefault(); try { const r = await api(A + '/barbara-sortie-sms', { method: 'POST', body: { tel: e.target.tel.value } }); IAC.sms = { ...(IAC.sms || {}), tel: r.tel }; toast(r.tel ? 'Numéro enregistré.' : 'Ce sera le portable de votre compte.'); } catch (err) { toast(err.message, true); } });
     $$('[data-iac-vite]').forEach(c => c.addEventListener('change', async () => { try { const r = await api(A + '/barbara-vitesse', { method: 'POST', body: { rapide: c.value === '1', eclair: c.value === '2' } }); IAC.vite = r; toast(r.rapide ? 'Barbara en mode rapide.' : r.eclair ? 'Barbara en mode fiable et accéléré.' : 'Barbara en mode fiable, vitesse normale.'); } catch (err) { toast(err.message, true); } }));
     $$('[data-iac-bb]').forEach(c => c.addEventListener('change', async () => {
