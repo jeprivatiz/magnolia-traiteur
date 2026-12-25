@@ -46,6 +46,19 @@ test('devis déjà envoyé : jamais modifié ; fiche déjà remplie : jamais ré
   assert.equal(s.m.get('produits/sauce-chien-50-g').prixCents, 999);
 });
 
+test('quantités : accompagnements et sauces à 135, plats à 70, quantité retapée gardée, jamais après l’envoi', async () => {
+  const s = faux({ 'devis/v1': devis(), ['produits/' + M.BOUCANE]: BOUCANE });
+  await M.creerPlatsAfroAntillais(s); await M.ajouterAuDevis(s);
+  s.m.get('devis/v1').lignes.find(l => l.produit === 'sauce-chien-50-g').qte = 100;
+  assert.equal(await M.quantitesDuDevis(s), true);
+  const q = Object.fromEntries(s.m.get('devis/v1').lignes.filter(l => l.produit).map(l => [l.produit, l.qte]));
+  assert.deepEqual(q, { 'poulet-yassa-300-g': 70, 'poisson-braise-300-g': 70, 'riz-blanc': 135, 'riz-djondjon-200-g': 135, [M.BOUCANE]: 70, 'crevettes-antillaises-250-g': 70, 'sauce-chien-50-g': 100, 'sauce-arachide-100-g': 135 });
+  assert.equal(await M.quantitesDuDevis(s), false);
+  const e = faux({ 'devis/v1': devis('envoye') });
+  assert.equal(await M.quantitesDuDevis(e), false);
+  assert.equal(e.m.get('devis/v1').lignes.find(l => l.produit === 'riz-blanc').qte, 70);
+});
+
 test('en ligne : les 5 fiches s’ouvrent avec leur prix, sans prix d’achat', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');

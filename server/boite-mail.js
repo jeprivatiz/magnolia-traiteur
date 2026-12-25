@@ -407,7 +407,7 @@ function ficheTicket(t, d, devisL, nous) {
   return fiche.nom || fiche.tel || fiche.demande || fiche.devis.length ? fiche : null;
 }
 /* le client a eu sa réponse : e-mail envoyé d'ici après son dernier message, ou devis parti (« ➡ Passer en opportunité en cours » passe au vert) */
-const repondu = t => { const M = t.messages || [], k = M.map(m => m.sens).lastIndexOf('entrant'); return t.statut === 'attente' || M.slice(k + 1).some(m => m.sens === 'sortant' && !m.test) || !!(t.ia?.devis?.envoye && !t.ia.devis.essai); };
+const repondu = t => { const M = t.messages || [], k = M.map(m => m.sens).lastIndexOf('entrant'); return t.statut === 'attente' || M.slice(k + 1).some(m => m.sens === 'sortant' && !m.test && !m.mauvaiseAdresse) || !!(t.ia?.devis?.envoye && !t.ia.devis.essai); };
 /* « ✨ Construire le devis avec l'IA » demandé et pas encore fini (Jean-Luc, 2026-12-25 : 6 devis créés en cliquant plusieurs fois).
    Au-delà de 5 min (site redémarré pendant la création), on considère que c'est interrompu : on peut redemander. */
 const PREPA_MAX = 5 * 60e3;
@@ -649,9 +649,10 @@ function routes(app, A, deps) {
     for (const x of nu.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) dates.add(x[2] + '-' + x[3]);
     for (const x of nu.matchAll(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.]\d{2,4})?\b/g)) if (+x[1] <= 31 && +x[2] >= 1 && +x[2] <= 12) dates.add(p2(x[2]) + '-' + p2(x[1]));
     for (const x of nu.matchAll(new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS_FR.join('|')})`, 'g'))) dates.add(p2(MOIS_FR.indexOf(x[2]) + 1) + '-' + p2(x[1]));
+    /* les destinataires de nos réponses ne comptent pas quand le client est connu : une réponse partie à la mauvaise adresse reliait l'e-mail au dossier d'un autre (2026-12-25) */
     /* nos alertes « Interne » : l'e-mail du client est écrit dans le texte, pas dans l'en-tête */
-    const mails = new Set([...(t.categorie === 'interne' ? mailsDe(M.map(m => texteMail(m)).join('\n')) : []), t.clientEmail, t.de?.email, ...M.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
-    return { v: 2, n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
+    const mails = new Set([...(t.categorie === 'interne' ? mailsDe(M.map(m => texteMail(m)).join('\n')) : []), t.clientEmail, t.de?.email, ...M.filter(m => m.sens !== 'sortant' || !t.clientEmail && m.type !== 'transfert').flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || [])])].map(lower).filter(e => /@/.test(e)));
+    return { v: 3, n: M.length, ids: tous_(/#\/demandes\/([\w-]{1,40})/g), dvIds: tous_(/#\/devis\/([\w-]{1,40})/g), tokens: tous_(/(?<!#)\/devis\/([\w-]{8,80})/g),
       nums: tous_(/\b(D-\d{4}-\d{2,6})\b/g), refs: tous_(/\b(R-\d{4}-\d{2,6})\b/g), mails: [...mails].slice(0, 30), dates: [...dates].slice(0, 40) };
   }
   /* tout ce qu'il faut pour relier les tickets aux opportunités, préparé une fois par lecture de la liste */
@@ -718,7 +719,7 @@ function routes(app, A, deps) {
   async function suiviOpportunite(t, I) {
     if (!t || t.supprime || t.enCours) return t;
     const nb = (t.messages || []).filter(m => m.sens !== 'systeme').length;
-    if (t.oppRefs?.n !== nb || t.oppRefs.v !== 2) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
+    if (t.oppRefs?.n !== nb || t.oppRefs.v !== 3) { const r = refsDe(t); t = (await retoucher(t.id, x => ({ ...x, oppRefs: r }))) || { ...t, oppRefs: r }; }
     const id = oppDe(t, t.oppRefs, I);
     if (id !== (t.oppId || '')) t = (await retoucher(t.id, x => ({ ...x, oppId: id }))) || t;
     /* copie de NOTRE alerte équipe (« Interne ») reliée à une opportunité : la demande est déjà dans « Nouvelles opportunités »,
@@ -854,6 +855,16 @@ function routes(app, A, deps) {
     res.json(r);
   }));
 
+  /* à qui répondre : le client, jamais le collègue dont l'e-mail est arrivé en copie */
+  async function destinataire(t, cl) {
+    const I = await indexOpp(), nous = e => !e || I.nous.has(lower(e)) || I.equipe.has(lower(e));
+    const recus = [...(t.messages || [])].reverse().filter(m => m.sens === 'entrant'), der = recus.find(m => !copieEquipe(m, I.equipe, I.nous));
+    const copie = !der && recus[0], expeCopie = lower(copie?.de?.email);
+    if (cl?.email && !nous(cl.email)) return cl.email;
+    if (!nous(t.clientEmail) && lower(t.clientEmail) !== expeCopie) return t.clientEmail;
+    if (der) return der.replyTo || der.de?.email || '';
+    return (copie?.a || []).find(e => !nous(e)) || '';
+  }
   async function vue(t, req) {
     const L = (await tous()).filter(SEGMENTS[SEGMENTS[req.query.seg] ? req.query.seg : 'actifs']).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const i = L.findIndex(x => x.id === t.id);
@@ -866,7 +877,7 @@ function routes(app, A, deps) {
     const dv = (t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null) || (t.ia?.devis?.devisId && reste ? await store.get('devis/' + reste.id) : null);
     return { ...t, messages: (t.messages || []).map(m => ({ ...m, html: m.html ? true : false })), prec: i > 0 ? L[i - 1].id : null, suiv: i >= 0 && i < L.length - 1 ? L[i + 1].id : null,
       prepa: devisEnPrepa(t), devisListe,
-      client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, repondu: repondu(t), opp: opp ? { id: opp.id, ref: opp.ref || '', enCours: !!(opp.priseEnCharge && !opp.classee && !opp.archive), commercial: opp.commercial || '' } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
+      client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, repondu: repondu(t), destinataire: await destinataire(t, cl), opp: opp ? { id: opp.id, ref: opp.ref || '', enCours: !!(opp.priseEnCharge && !opp.classee && !opp.archive), commercial: opp.commercial || '' } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
       devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token, lien: SITE ? String(SITE).replace(/\/$/, '') + '/devis/' + dv.token : '', evenement: { type: dv.evenement?.type || '', date: dv.evenement?.date || '', invites: dv.evenement?.invites || '' }, ttcCents: require('./devis').totaux(dv).ttcCents } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
   }
   A.get('/boite/:id', wrap(async (req, res) => {
@@ -960,35 +971,76 @@ function routes(app, A, deps) {
   A.post('/boite/lot', sameSite, json, wrap(async (req, res) => {
     const L = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(idOk).slice(0, 500);
     let n = 0;
-    for (const id of L) { const t = await lireT(id); if (!t) continue; await ecrireT(await agir(t, str(req.body.quoi, 20), req.body.valeur, req.ctx)); n++; }
+    for (const id of L) { const t = await lireT(id); if (!t) continue; await ecrireT(await agir(t, str(req.body.quoi, 20), req.body.valeur, req.ctx)); if (req.body.quoi === 'responsable') await versOppAuto(id, req.ctx); n++; }
     audit(req.ctx, 'boîte mail : action groupée', COL, `${req.body?.quoi} × ${n}`);
     res.json({ ok: true, n });
   }));
+  /* toutes les adresses qui font partie de cet échange (reçues, ou de la fiche client) */
+  async function adressesDe(t) {
+    const cl = t.clientId ? await store.get('clients/' + t.clientId) : null, E = (t.messages || []).filter(m => m.sens === 'entrant');
+    return new Set([t.clientEmail, cl?.email, t.de?.email, t.ia?.analyse?.client?.email, ...E.flatMap(m => [m.de?.email, m.replyTo, ...(m.a || []), ...(m.cc || []), ...mailsDe(texteMail(m))])].map(lower).filter(Boolean));
+  }
+  /* reprise unique (2026-12-25) : réponses parties à l'adresse du client ouvert juste avant. L'e-mail revient dans « À traiter », le texte déjà écrit est prêt
+     à renvoyer à la bonne adresse ; rien n'est envoyé d'ici. Si l'autre client répond, sa réponse n'arrive plus dans ce dossier. */
+  async function reprendreMauvaisesAdresses() {
+    const faits = [];
+    for (const t of (await store.list(COL)).map(x => x.data)) {
+      if (!t || t.supprime) continue;
+      const k = (t.messages || []).map(m => m.sens).lastIndexOf('entrant'), rep = (t.messages || []).slice(k + 1).filter(m => m.sens === 'sortant' && m.type === 'reponse' && !m.test);
+      const connus = rep.length ? await adressesDe(t) : null;
+      if (!rep.length || rep.some(m => (m.a || []).some(x => connus.has(lower(x))))) continue;
+      const m = rep[rep.length - 1], le = new Date(m.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const nom = t.clientNom || 'ce client', raison = `Votre réponse du ${le} est partie par erreur à une autre adresse (${(m.a || []).join(', ')}) : ${nom} n’a rien reçu. Le texte est prêt à renvoyer.`;
+      await retoucher(t.id, x => ({ ...x, archive: false, classeMain: '', suspens: true, raison, ...(x.statut === 'attente' || x.statut === 'cloture' ? { statut: 'en_cours' } : {}), aRenvoyer: { texte: m.texte || '' },
+        messages: [...x.messages.map(y => rep.some(z => z.id === y.id) ? { ...y, mauvaiseAdresse: true } : y), { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: '⚠ ' + raison }] }));
+      for (const z of rep) if (z.messageId) await store.delete('_boitemid/' + sha(String(z.messageId).toLowerCase()));
+      faits.push(t.numero);
+    }
+    return faits;
+  }
   /* « ➡ Passer en opportunité en cours » (Jean-Luc, 2026-12-24) : une fois le client répondu, son e-mail devient (ou rejoint) une opportunité suivie
      par un commercial. Jamais de doublon : l'opportunité du client est retrouvée d'abord ; aucune → on demande avant de la créer. Rien n'est envoyé. */
-  A.post('/boite/:id/en-cours', sameSite, json, wrap(async (req, res) => {
-    let t = idOk(req.params.id) && await lireT(req.params.id);
-    if (!t || t.supprime) return res.status(404).json({ error: 'Ticket introuvable.' });
-    if (t.enCours) return res.status(409).json({ error: 'L’IA lit encore cet e-mail : réessayez dans quelques secondes.' });
+  async function versOpp(id, ctx, { creer = false } = {}) {
     indexCache = null;
-    const I = await indexOpp();
-    t = await suiviOpportunite(t, I);
+    const I = await indexOpp(), t = await suiviOpportunite(await lireT(id), I);
     const d = t.oppId ? I.dem.get(t.oppId) : null, fiche = ficheTicket(t, d, [], I.nous) || {};
-    const der = [...(t.messages || [])].reverse().find(m => m.sens === 'entrant') || {};
-    const nom = fiche.nom || (t.categorie === 'interne' ? '' : t.clientNom || der.de?.nom) || '', email = fiche.email || (t.categorie === 'interne' || I.nous.has(der.de?.email) || noReply(der.de?.email) ? '' : der.de?.email) || '';
+    /* le dernier message du CLIENT, pas la copie d'un e-mail de l'équipe */
+    const recus = [...(t.messages || [])].reverse().filter(m => m.sens === 'entrant'), der = recus.find(m => !copieEquipe(m, I.equipe, I.nous)) || recus[0] || {};
+    const interne = t.categorie === 'interne', copie = copieEquipe(der, I.equipe, I.nous);
+    const nom = fiche.nom || (interne || copie ? '' : t.clientNom || der.de?.nom) || '', email = fiche.email || (interne || copie || I.nous.has(der.de?.email) || noReply(der.de?.email) ? '' : der.de?.email) || '';
     const an = t.ia?.analyse || {};
-    const r = await deps.passerEnCours({ oppId: t.oppId || '', clientId: t.clientId || '', qui: equipier(t.responsable), creer: req.body?.creer === true, ctx: req.ctx, canal: t.portail || 'E-mail', ticketId: t.id,
+    const r = await deps.passerEnCours({ oppId: t.oppId || '', clientId: t.clientId || '', qui: equipier(t.responsable), creer, ctx, canal: t.portail || 'E-mail', ticketId: t.id,
       fiche: { ...ficheDe(an), email }, nom, dates: t.oppRefs?.dates || [], texte: texteMail(der), resume: t.ia?.resume || '' });
-    if (r.erreur) return res.status(409).json({ error: r.erreur, demandeId: r.demandeId || '' });
-    if (r.aCreer) return res.json({ aCreer: true, nom: nom || email, date: an.evenement?.date || '', invites: +an.evenement?.invites || 0, type: an.evenement?.type || '' });
-    const now = new Date().toISOString(), par = req.ctx.name || 'équipe';
+    if (r.erreur) return r;
+    if (r.aCreer) return { aCreer: true, nom: nom || email, date: an.evenement?.date || '', invites: +an.evenement?.invites || 0, type: an.evenement?.type || '' };
+    const now = new Date().toISOString(), par = ctx.name || 'équipe';
     await retoucher(t.id, x => ({ ...x, demandeId: r.demandeId, oppId: r.demandeId, ...(r.clientId && !x.clientId ? { clientId: r.clientId, clientNom: r.clientNom || x.clientNom || '' } : {}), responsable: r.commercial || x.responsable || '', suiviOpp: r.commercial || x.suiviOpp || '',
       archive: true, archiveAuto: now, classeMain: now, suspens: false, raison: '', nonLu: false,
       messages: [...(x.messages || []), { id: rid(6), at: now, sens: 'systeme', par, texte: `➡ ${par} a passé ce client en « Opportunités en cours »${r.ref ? ' (' + r.ref + ')' : ''} : e-mail archivé, il revient dans « À traiter » si le client répond.` }] }));
     indexCache = null;
-    audit(req.ctx, 'boîte mail : passé en opportunité en cours', COL + '/' + t.id, r.ref || '');
-    res.json({ ok: true, ...r });
+    audit(ctx, 'boîte mail : passé en opportunité en cours', COL + '/' + t.id, r.ref || '');
+    return { ok: true, nom: d?.contact?.nom || nom || r.clientNom || '', ...r };
+  }
+  A.post('/boite/:id/en-cours', sameSite, json, wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t || t.supprime) return res.status(404).json({ error: 'Ticket introuvable.' });
+    if (t.enCours) return res.status(409).json({ error: 'L’IA lit encore cet e-mail : réessayez dans quelques secondes.' });
+    const r = await versOpp(t.id, req.ctx, { creer: req.body?.creer === true });
+    if (r.erreur) return res.status(409).json({ error: r.erreur, demandeId: r.demandeId || '' });
+    res.json(r);
   }));
+  /* Client à qui on a répondu et qui a un propriétaire → « Opportunités en cours » tout seul (Jean-Luc, 2026-12-25 : « je ne la retrouve plus »).
+     Seulement les e-mails de clients (devis, réponse, question, commande), jamais un fournisseur, une pub ou une alerte. Un souci ici n'empêche jamais la réponse. */
+  async function versOppAuto(id, ctx) {
+    try {
+      const t = await lireT(id);
+      if (!t || t.supprime || t.enCours || !equipier(t.responsable) || !A_REPONDRE.includes(t.categorie)) return null;
+      const M = t.messages || [], k = M.map(m => m.sens).lastIndexOf('entrant');
+      if (!M.slice(k + 1).some(m => m.sens === 'sortant' && m.type === 'reponse' && !m.mauvaiseAdresse)) return null;
+      const r = await versOpp(id, ctx, { creer: true });
+      return r.ok ? r : null;
+    } catch (e) { log.error?.('[boîte mail] passage en opportunité', e); return null; }
+  }
   const enTravail = new Set(); /* tickets dont l'IA s'occupe en ce moment : un 2e clic n'en relance pas une autre */
   A.post('/boite/:id/action', sameSite, json, wrap(async (req, res) => {
     const t = idOk(req.params.id) && await lireT(req.params.id);
@@ -1014,7 +1066,8 @@ function routes(app, A, deps) {
     const n = await agir(t, quoi, req.body?.valeur, req.ctx);
     if (quoi === 'supprimer') { await store.set(COL + '/' + t.id, n); audit(req.ctx, 'boîte mail : ticket supprimé', COL + '/' + t.id, String(t.numero)); return res.json({ ok: true, supprime: true }); }
     await ecrireT(n);
-    res.json(await vue(await lireT(t.id), req));
+    const passe = quoi === 'responsable' ? await versOppAuto(t.id, req.ctx) : null;
+    res.json({ ...(await vue(await lireT(t.id), req)), ...(passe ? { passe } : {}) });
   }));
 
   /* note interne, réponse au client, ou transfert (Teamleader : NOTE INTERNE / RÉPONSE PUBLIQUE / TIERS) */
@@ -1030,6 +1083,11 @@ function routes(app, A, deps) {
     if (type !== 'note' && (!a.length || !a.every(isEmail))) return res.status(400).json({ error: type === 'transfert' ? 'Indiquez l’adresse à qui transférer.' : 'Indiquez l’adresse du client.' });
     if (cc.some(x => !isEmail(x))) return res.status(400).json({ error: 'Une adresse en copie n’est pas valide.' });
     if (!texte && type !== 'transfert') return res.status(400).json({ error: 'Écrivez votre message.' });
+    /* dernier filet (2026-12-25 : deux réponses parties chez un autre client) : une réponse à une adresse absente de cet échange est refusée tant qu'on ne confirme pas */
+    if (type === 'reponse' && b.confirme !== '1') {
+      const connus = await adressesDe(t), autres = a.filter(x => !connus.has(x));
+      if (autres.length) return res.status(409).json({ error: `L’adresse ${autres.join(', ')} n’apparaît pas dans cet échange${t.clientNom ? ' avec ' + t.clientNom : ''}. Rien n’est parti.`, autreAdresse: true });
+    }
     const pj = (req.files || []).map(f => sauverPj(t.id, f.originalname, f.buffer, f.mimetype));
     /* pièces jointes du ticket à joindre (transfert : toutes celles de l'e-mail transféré par défaut) */
     const reprises = [].concat(b.pjTicket || []).map(String).map(f => (t.messages || []).flatMap(m => m.pj || []).find(x => x.fichier === f)).filter(x => x && !x.manquante);
@@ -1049,13 +1107,14 @@ function routes(app, A, deps) {
       await store.set('_boitemid/' + sha(String(msg.messageId).toLowerCase()), { ticketId: t.id });
     }
     let n = { ...t, messages: [...t.messages, msg], nonLu: false };
-    if (type === 'reponse') n = { ...n, suspens: false, raison: '', statut: STATUTS[b.statut] ? b.statut : 'attente', clientEmail: t.clientEmail || a[0] };
+    if (type === 'reponse') n = { ...n, aRenvoyer: null, suspens: false, raison: '', statut: STATUTS[b.statut] ? b.statut : 'attente', clientEmail: t.clientEmail || a[0] };
     else if (STATUTS[b.statut]) n.statut = b.statut;
     if (b.responsable !== undefined && str(b.responsable, 80) !== (t.responsable || '')) n = await agir(n, 'responsable', b.responsable, req.ctx);
     if (!n.responsable && type === 'reponse') n.responsable = par;
     await ecrireT(n);
     audit(req.ctx, type === 'note' ? 'boîte mail : note interne' : type === 'reponse' ? 'boîte mail : réponse au client' : 'boîte mail : e-mail transféré', COL + '/' + t.id, `${t.numero}${a.length ? ' → ' + a.join(', ') : ''}`);
-    res.json({ ...(await vue(await lireT(t.id), req)), test: !!msg.test });
+    const passe = type === 'reponse' ? await versOppAuto(t.id, req.ctx) : null;
+    res.json({ ...(await vue(await lireT(t.id), req)), test: !!msg.test, ...(passe ? { passe } : {}) });
   }));
   /* ✨ l'IA propose le texte de la réponse (rien n'est envoyé) */
   A.post('/boite/:id/ia-reponse', sameSite, json, wrap(async (req, res) => {
@@ -1086,7 +1145,7 @@ function routes(app, A, deps) {
     res.json(await vue(await lireT(t.id), req));
   }));
 
-  return { recevoir, traiter, config, oublierIndex: () => { indexCache = null; }, prenomDe, nomPropre, sources };
+  return { reprendreMauvaisesAdresses, recevoir, traiter, config, oublierIndex: () => { indexCache = null; }, prenomDe, nomPropre, sources };
 }
 
 module.exports = { attendSuite, copieEquipe, avisAuto, ARCHIVE_RIEN, ARCHIVE_COPIE, sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };

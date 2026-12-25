@@ -7405,3 +7405,4 @@ span.dvx-c { cursor: default; }
 .bx-prepa-r { flex: none; width: 26px; height: 26px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: bxprepa 1s linear infinite; }
 @keyframes bxprepa { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .bx-prepa-r { animation-duration: 4s; } }
+.qs-rel-mg{background:#eef4f0;border:1px solid #b9d3c4;color:#1f4d3a;border-radius:8px;padding:8px 10px}
