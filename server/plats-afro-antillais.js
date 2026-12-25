@@ -120,4 +120,24 @@ async function ajouterAuDevis(store) {
   return ajoutes.length > 0;
 }
 
-module.exports = { PRODUITS, NUMERO, PARTS, BOUCANE, fiche, creerPlatsAfroAntillais, ajouterAuDevis };
+/* « Pour les autres, 135 portions, parce que tout le monde en prendra » (Jean-Luc, 2026-12-25) : accompagnements et sauces de ce devis,
+   une seule fois, seulement en brouillon et seulement les lignes restées à 70 (une quantité retapée à la main est gardée) */
+const PARTS_TOUS = 135;
+const POUR_TOUS = new Set(['alloco-300g-pers', 'riz-blanc', 'riz-djondjon-200-g', 'sauce-chien-50-g', 'sauce-arachide-100-g']);
+async function quantitesDuDevis(store) {
+  if (await store.get('_migr/platsAfroDevis2')) return false;
+  const now = new Date().toISOString(), changes = [];
+  const trouve = (await store.list('devis')).find(x => x.data?.numero === NUMERO && !['facture', 'avoir'].includes(x.data.type));
+  if (trouve?.data.statut === 'brouillon') {
+    const lignes = (trouve.data.lignes || []).map(l => {
+      if (!POUR_TOUS.has(l.produit) || Number(l.qte) !== PARTS) return l;
+      changes.push(l.produit);
+      return { ...l, qte: PARTS_TOUS };
+    });
+    if (changes.length) await store.set('devis/' + trouve.id, { ...trouve.data, lignes, updatedAt: now });
+  }
+  await store.set('_migr/platsAfroDevis2', { at: now, changes, statut: trouve?.data.statut || 'introuvable' });
+  return changes.length > 0;
+}
+
+module.exports = { PRODUITS, NUMERO, PARTS, PARTS_TOUS, BOUCANE, fiche, creerPlatsAfroAntillais, ajouterAuDevis, quantitesDuDevis };
