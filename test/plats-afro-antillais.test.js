@@ -73,6 +73,10 @@ test('rubriques Plats / Accompagnements / Sauces, Personnel à part, plats à 40
   const range = SEC.ranger(L, slug => ({ rubrique: { bain: 'indispensables', 'maitre-d-hotel': 'personnel' }[slug] || 'saveurs-du-monde' }));
   assert.deepEqual(range.map(l => l.type === 'titre' ? '# ' + l.designation : `${l.qte} ${l.produit || l.designation}`), vu);
   assert.equal(await M.rubriquesDuDevis(s), false);
+  assert.equal(await M.quantitesFinales(s), true);
+  const q = Object.fromEntries(s.m.get('devis/v1').lignes.map(l => [l.produit, l.qte]));
+  assert.deepEqual([q['riz-djondjon-200-g'], q['riz-blanc'], q['sauce-chien-50-g'], q['sauce-arachide-100-g']], [75, 75, 70, 70]);
+  assert.equal(await M.quantitesFinales(s), false);
 });
 
 test('en ligne : les 5 fiches s’ouvrent avec leur prix, sans prix d’achat', async () => {
