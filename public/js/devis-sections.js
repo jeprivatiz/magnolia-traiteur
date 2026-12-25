@@ -78,6 +78,10 @@
   /* devis sans aucun titre mais avec des lignes : à ranger avant d'ajouter */
   const aRanger = lignes => (lignes || []).some(l => !estTitre(l)) && !(lignes || []).some(estTitre);
 
+  /* rubriques « Plats », « Accompagnements », « Sauces » (Jean-Luc, 2026-12-25) : posées à la main dans un devis, elles gardent
+     leurs lignes de nourriture et restent à la place de « Buffet & cocktail » quand on range */
+  const DETAIL_BUFFET = new Set(['plats', 'accompagnements', 'sauces']);
+
   /* range toutes les lignes en sections. Les titres connus sont refaits ; un titre écrit à la main garde ses lignes
      sans section (lignes libres), placé juste avant « Observation ». Un supplément suit la ligne qu'il complète. */
   function ranger(lignes, trouver) {
@@ -92,14 +96,15 @@
         perso = { titre: l, lignes: [] }; persos.push(perso); continue;
       }
       let k = l.supplement ? derniere : sectionDe(l, trouver);
-      if (k === 'observation' && perso) { perso.lignes.push(l); continue; }
+      if (perso && (k === 'observation' || (k === 'buffet' && DETAIL_BUFFET.has(norm(perso.titre.designation))))) { perso.lignes.push(l); continue; }
       groupes.get(k).push(l); derniere = k;
     }
     const out = [];
     for (const [k, t] of SECTIONS) {
-      if (k === 'observation') for (const g of persos) out.push(g.titre, ...g.lignes);
+      if (k === 'observation') for (const g of persos) if (!DETAIL_BUFFET.has(norm(g.titre.designation))) out.push(g.titre, ...g.lignes);
       const G = groupes.get(k);
       if (G.length) out.push({ type: 'titre', designation: t }, ...G);
+      if (k === 'buffet') for (const g of persos) if (DETAIL_BUFFET.has(norm(g.titre.designation))) out.push(g.titre, ...g.lignes);
     }
     return out;
   }

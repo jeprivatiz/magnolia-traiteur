@@ -8,6 +8,8 @@
    - Fiches créées une fois (_migr/platsAfroAntillais1) ; une fiche déjà là avec un prix n'est jamais réécrite.
    - Ajout unique au devis D-2026-0326 (_migr/platsAfroDevis1), seulement s'il est encore en brouillon ; rien n'est envoyé. */
 
+const SEC = require('../public/js/devis-sections.js');
+
 const MIN = 5, TVA = 10;
 const P = '/site/c/plats-afro-antillais/';
 const NUMERO = 'D-2026-0326', PARTS = 70; /* même quantité que les autres plats de ce devis */
@@ -140,4 +142,38 @@ async function quantitesDuDevis(store) {
   return changes.length > 0;
 }
 
-module.exports = { PRODUITS, NUMERO, PARTS, PARTS_TOUS, BOUCANE, fiche, creerPlatsAfroAntillais, ajouterAuDevis, quantitesDuDevis };
+/* Rubriques « Plats », « Accompagnements », « Sauces » à la place de « Buffet & cocktail », personnel sorti d'« Options »
+   vers « Personnel », et quantités de Jean-Luc (2026-12-25) : 40 de chaque plat, alloco et riz blanc à 75. Une fois, en brouillon ;
+   une quantité retapée à la main est gardée. */
+const QUANTITES = {
+  'thiebou-dien-300-g': [PARTS, 40], 'poulet-yassa-300-g': [PARTS, 40], 'poisson-braise-300-g': [PARTS, 40], [BOUCANE]: [PARTS, 40], 'crevettes-antillaises-250-g': [PARTS, 40],
+  'alloco-300g-pers': [PARTS_TOUS, 75], 'riz-blanc': [PARTS_TOUS, 75],
+};
+const requantifier = l => { const q = QUANTITES[l.produit]; return q && Number(l.qte) === q[0] ? { ...l, qte: q[1] } : l; };
+const estPersonnel = l => l.type !== 'titre' && !!(l.personnel || /^(personnel|serveu|ma[iî]tre d.h[oô]tel)/i.test(String(l.designation || '')));
+const personnelAPart = lignes => lignes.filter(estPersonnel).reduce((L, l) => SEC.inserer(L, l, 'personnel'), lignes.filter(l => !estPersonnel(l)));
+const ACCOMPAGNEMENTS = new Set(['alloco-300g-pers', 'riz-blanc', 'riz-djondjon-200-g']);
+const SAUCES = new Set(['sauce-chien-50-g', 'sauce-arachide-100-g', 'piment-fort-pot-de-90-grammes']);
+function enRubriques(lignes) {
+  const i = lignes.findIndex(l => SEC.estTitre(l) && SEC.cleTitre(l) === 'buffet');
+  if (i < 0) return lignes;
+  let j = i + 1; while (j < lignes.length && !SEC.estTitre(lignes[j])) j++;
+  const G = { Plats: [], Accompagnements: [], Sauces: [] };
+  for (const l of lignes.slice(i + 1, j)) G[ACCOMPAGNEMENTS.has(l.produit) ? 'Accompagnements' : SAUCES.has(l.produit) ? 'Sauces' : 'Plats'].push(l);
+  const bloc = Object.entries(G).flatMap(([designation, L]) => L.length ? [{ type: 'titre', designation }, ...L] : []);
+  return [...lignes.slice(0, i), ...bloc, ...lignes.slice(j)];
+}
+async function rubriquesDuDevis(store) {
+  if (await store.get('_migr/platsAfroDevis3')) return false;
+  const now = new Date().toISOString();
+  const trouve = (await store.list('devis')).find(x => x.data?.numero === NUMERO && !['facture', 'avoir'].includes(x.data.type));
+  const fait = trouve?.data.statut === 'brouillon';
+  if (fait) {
+    const lignes = personnelAPart(enRubriques(trouve.data.lignes || [])).map(requantifier);
+    await store.set('devis/' + trouve.id, { ...trouve.data, lignes, updatedAt: now });
+  }
+  await store.set('_migr/platsAfroDevis3', { at: now, fait, statut: trouve?.data.statut || 'introuvable' });
+  return fait;
+}
+
+module.exports = { enRubriques, rubriquesDuDevis, PRODUITS, NUMERO, PARTS, PARTS_TOUS, BOUCANE, fiche, creerPlatsAfroAntillais, ajouterAuDevis, quantitesDuDevis };

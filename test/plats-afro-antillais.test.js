@@ -59,6 +59,22 @@ test('quantités : accompagnements et sauces à 135, plats à 70, quantité reta
   assert.equal(e.m.get('devis/v1').lignes.find(l => l.produit === 'riz-blanc').qte, 70);
 });
 
+test('rubriques Plats / Accompagnements / Sauces, Personnel à part, plats à 40, et le bouton « Ranger » ne les défait pas', async () => {
+  const SEC = require('../public/js/devis-sections.js');
+  const s = faux({ 'devis/v1': devis(), ['produits/' + M.BOUCANE]: BOUCANE });
+  s.m.get('devis/v1').lignes.push({ designation: 'Bain-marie', produit: 'bain', qte: 8, puCents: 2900 }, { designation: 'Personnel de service', personnel: true, qte: 24, puCents: 4188 }, { designation: 'Maître d’hôtel', produit: 'maitre-d-hotel', qte: 4, puCents: 6000 });
+  await M.creerPlatsAfroAntillais(s); await M.ajouterAuDevis(s); await M.quantitesDuDevis(s);
+  assert.equal(await M.rubriquesDuDevis(s), true);
+  const L = s.m.get('devis/v1').lignes;
+  const vu = L.map(l => l.type === 'titre' ? '# ' + l.designation : `${l.qte} ${l.produit || l.designation}`);
+  const nourriture = ['# Plats', '40 poulet-yassa-300-g', '40 poisson-braise-300-g', '40 ' + M.BOUCANE, '40 crevettes-antillaises-250-g',
+    '# Accompagnements', '75 riz-blanc', '135 riz-djondjon-200-g', '# Sauces', '135 sauce-chien-50-g', '135 sauce-arachide-100-g'];
+  assert.deepEqual(vu, [...nourriture, '# Personnel', '24 Personnel de service', '4 maitre-d-hotel', '# Options', '8 bain']);
+  const range = SEC.ranger(L, slug => ({ rubrique: { bain: 'indispensables', 'maitre-d-hotel': 'personnel' }[slug] || 'saveurs-du-monde' }));
+  assert.deepEqual(range.map(l => l.type === 'titre' ? '# ' + l.designation : `${l.qte} ${l.produit || l.designation}`), vu);
+  assert.equal(await M.rubriquesDuDevis(s), false);
+});
+
 test('en ligne : les 5 fiches s’ouvrent avec leur prix, sans prix d’achat', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
