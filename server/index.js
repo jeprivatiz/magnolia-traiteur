@@ -5567,7 +5567,7 @@ ${texteAppel}`;
     const cl = await store.get('clients/' + d.clientId), vars = varsRelance(d, cl);
     const mods = (await store.list('modeles')).map(x => x.data).filter(m => m && m.id !== 'merci');
     const ordre = m => ({ 'relance-j3': 1, 'relance-j7': 2, 'relance-derniere': 3, 'sms-relance': 9 }[m.id] || (m.canal === 'sms' ? 8 : 5));
-    res.json({ email: cl?.email || '', tel: cl?.tel || '', relances: (d.relances || []).length, modeles: mods.sort((a, b) => ordre(a) - ordre(b)).map(m => ({ id: m.id, nom: m.nom, canal: m.canal, sujet: remplirR(m.sujet || '', vars), texte: remplirR(m.texte || '', vars) })) });
+    res.json({ email: cl?.email || '', tel: cl?.tel || '', relances: (d.relances || []).length, offreFaite: await magnumEnCours(d), modeles: await modelesAvecMagnum(d, mods.sort((a, b) => ordre(a) - ordre(b)), vars) });
   }));
   /* ✨ l'IA réécrit la relance (consigne facultative : « plus court », « proposer un appel »…) */
   A.post('/ia/relance', sameSite, json, wrap(async (req, res) => {
@@ -5598,11 +5598,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const cl = await store.get('clients/' + d.clientId);
     const vars = varsRelance(d, cl);
     /* texte relu / modifié dans le cadre « Relancer » du Suivi client : il remplace celui du modèle */
-    const texte = remplirR(s(req.body?.texte, 5000) || m.texte, vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, vars);
+    let texte = remplirR(s(req.body?.texte, 5000) || m.texte, vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, vars);
+    /* Relance 3 à la main : magnum offert comme pour l'envoi automatique (Jean-Luc, 2026-12-25) */
+    const mg = m.canal === 'sms' || !cl?.email ? null : await preparerMagnumMain(d, m, texte, sujet, s(req.body?.offreJusqua, 40));
+    if (mg) ({ texte, sujet } = mg);
     if (m.canal === 'sms') { if (!cl?.tel) return res.status(400).json({ error: 'Pas de portable sur la fiche du client.' }); await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: texte }); }
-    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); const R = (await cat.get()).reglages; await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }); }
+    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); const R = (await cat.get()).reglages; await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien, apres: mg?.apres || '' }), text: texte }); }
     const now = new Date().toISOString();
-    await store.set('devis/' + d.id, { ...d, derniereRelance: now, relances: [...(d.relances || []), { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name }] });
+    await store.set('devis/' + d.id, { ...(mg ? devisAvecMagnum(d, mg, now, req.ctx.name) : d), derniereRelance: now, relances: [...(d.relances || []), { at: now, modele: m.nom + (mg ? ' + dernière offre : magnum offert' : ''), canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name }] });
     if (d.demandeId) await relanceStatut(d.demandeId, req.ctx.name);
     audit(req.ctx, 'relance envoyée', 'devis/' + d.id, m.nom);
     res.json({ ok: true });
@@ -5706,17 +5709,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
         const fin = jusquaFr(jusqua);
         const para = plusieurs
           ? `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez ${offerts.length > 1 ? 'l’un de vos devis' : `votre devis ${offerts[0].d.numero}`} d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande (un magnum par client).\nIl est déjà ajouté : il vous suffit d’accepter en ligne.`
-          : `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez votre devis d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne.`;
-        /* ordre : « Sans nouvelles… » → offre « Avant de classer votre dossier… » → « Sans réponse d'ici le …, nous classerons votre dossier » */
-        let classe = '';
-        texte = texte.replace(/^[ \t]*Nous classons donc votre dossier\.[ \t]*(.*(?:\n• .*)*)$/m, (_, suite) => { classe = `Sans réponse de votre part d’ici le ${fin}, nous classerons votre dossier.${suite ? ' ' + suite : ''}`; return ''; });
-        const parts = texte.split(/\n{2,}/);
-        const iSans = parts.findIndex(x => /^Sans nouvelles/i.test(x.trim()));
-        parts.splice(iSans >= 1 ? iSans + 1 : Math.max(1, parts.length - 1), 0, para, ...(classe ? [classe] : []));
-        texte = parts.join('\n\n');
-        sujet = /nous classons votre dossier/i.test(sujet) ? sujet.replace(/nous classons votre dossier/i, `un magnum de champagne offert si vous signez sous ${of.dureeH} h`) : `Dernière offre : un magnum de champagne offert pendant ${of.dureeH} h · ` + sujet;
-        const ph = photoMagnum(c);
-        if (ph) apresTexte = `<p style="margin:6px 0 16px;text-align:center"><img src="${esc(/^https?:/.test(ph.src) ? ph.src : SITE + ph.src)}" alt="${esc(ph.alt)}" width="420" style="max-width:100%;height:auto;border-radius:8px"></p>`;
+          : paraMagnum(fin);
+        ({ texte, sujet } = texteAvecMagnum(texte, sujet, { fin, dureeH: of.dureeH, para }));
+        apresTexte = photoMagnumHtml(c);
       }
       const nomCom = x => (typeof x?.commercial === 'string' ? x.commercial : x?.commercial?.nom) || '';
       const sig = lot.map(x => nomCom(x.d) || nomCom(x.dm)).find(Boolean) || undefined;
@@ -5743,6 +5738,63 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     return { envoyees: out.length, liste: out, finies };
   }
   app.locals.tourRelancesDevis = tourRelancesDevis;
+  /* ---------- magnum de la Relance 3, commun à l'envoi automatique et à l'envoi à la main (Jean-Luc, 2026-12-25 : « Magnum aussi à la main ») ---------- */
+  const paraMagnum = fin => `🍾 Avant de classer votre dossier, une dernière attention : si vous acceptez votre devis d’ici le ${fin}, nous vous offrons un magnum de champagne André Diligent (1,5 L), notre champagne de récoltant, livré avec votre commande.\nIl est déjà ajouté à votre devis : il vous suffit de l’accepter en ligne.`;
+  /* ordre : « Sans nouvelles… » → offre « Avant de classer votre dossier… » → « Sans réponse d'ici le …, nous classerons votre dossier » */
+  function texteAvecMagnum(texte, sujet, { fin, dureeH, para }) {
+    let classe = '';
+    texte = texte.replace(/^[ \t]*Nous classons donc votre dossier\.[ \t]*(.*(?:\n• .*)*)$/m, (_, suite) => { classe = `Sans réponse de votre part d’ici le ${fin}, nous classerons votre dossier.${suite ? ' ' + suite : ''}`; return ''; });
+    const parts = texte.split(/\n{2,}/);
+    const iSans = parts.findIndex(x => /^Sans nouvelles/i.test(x.trim()));
+    parts.splice(iSans >= 1 ? iSans + 1 : Math.max(1, parts.length - 1), 0, para, ...(classe ? [classe] : []));
+    texte = parts.join('\n\n');
+    sujet = /nous classons votre dossier/i.test(sujet) ? sujet.replace(/nous classons votre dossier/i, `un magnum de champagne offert si vous signez sous ${dureeH} h`) : `Dernière offre : un magnum de champagne offert pendant ${dureeH} h · ` + sujet;
+    return { texte, sujet };
+  }
+  function photoMagnumHtml(c) {
+    const ph = photoMagnum(c);
+    return ph ? `<p style="margin:6px 0 16px;text-align:center"><img src="${esc(/^https?:/.test(ph.src) ? ph.src : SITE + ph.src)}" alt="${esc(ph.alt)}" width="420" style="max-width:100%;height:auto;border-radius:8px"></p>` : '';
+  }
+  /* magnum déjà offert à ce client (ce devis ou un autre, offre encore en cours) : { numero, jusqua, fin } ou null */
+  async function magnumEnCours(d) {
+    if (!d) return null;
+    const l = d.offreDerniere?.magnum ? [d] : (await store.list('devis')).map(x => x.data).filter(x => x && x.clientId && x.clientId === d.clientId && x.offreDerniere?.magnum);
+    const x = l.find(y => !y.offreDerniere.finie && !y.offreDerniere.retiree);
+    return x ? { numero: x.numero, jusqua: x.offreDerniere.jusqua, fin: jusquaFr(x.offreDerniere.jusqua) } : null;
+  }
+  /* relance 3 envoyée à la main : magnum offert comme pour l'envoi automatique, si le réglage de la dernière offre est « magnum »,
+     une seule fois par devis et par client. { of, c } ou null */
+  async function offreMagnumMain(d, modele) {
+    if (!d || modele?.id !== 'relance-derniere' || modele.canal === 'sms' || d.statut !== 'envoye' || d.offreDerniere) return null;
+    if (await magnumEnCours(d)) return null;
+    const c = await cat.get(), of = RDA.calculOffre(d, { bySlug: c.bySlug, conf: await rdaConf(), marge: require('./devis').marge });
+    return of.magnum ? { of, c } : null;
+  }
+  /* modèles de la fenêtre « Relancer » : la Relance 3 arrive déjà avec le magnum et sa date de fin, comme l'e-mail automatique */
+  async function modelesAvecMagnum(d, mods, vars) {
+    const out = [];
+    for (const m of mods) {
+      const x = { id: m.id, nom: m.nom, canal: m.canal, sujet: remplirR(m.sujet || '', vars), texte: remplirR(m.texte || '', vars) };
+      const om = await offreMagnumMain(d, m);
+      if (om) {
+        const jusqua = new Date(Date.now() + om.of.dureeH * 36e5).toISOString(), fin = jusquaFr(jusqua);
+        Object.assign(x, texteAvecMagnum(x.texte, x.sujet, { fin, dureeH: om.of.dureeH, para: paraMagnum(fin) }), { offre: { magnum: true, jusqua, fin, dureeH: om.of.dureeH } });
+      }
+      out.push(x);
+    }
+    return out;
+  }
+  /* à l'envoi (ou à l'aperçu) : texte, objet, photo et date de fin du magnum ; la date vue dans la fenêtre est gardée (offreJusqua) */
+  async function preparerMagnumMain(d, m, texte, sujet, offreJusqua) {
+    const om = await offreMagnumMain(d, m);
+    if (!om) return null;
+    const now = Date.now(), dj = Date.parse(offreJusqua || '');
+    const jusqua = !isNaN(dj) && dj > now && dj <= now + (om.of.dureeH + 2) * 36e5 ? new Date(dj).toISOString() : new Date(now + om.of.dureeH * 36e5).toISOString(), fin = jusquaFr(jusqua);
+    const r = /magnum/i.test(texte) ? { texte, sujet } : texteAvecMagnum(texte, sujet, { fin, dureeH: om.of.dureeH, para: paraMagnum(fin) });
+    return { ...r, of: om.of, jusqua, fin, apres: photoMagnumHtml(om.c) };
+  }
+  /* le magnum est noté sur le devis : ligne cadeau 0 €, fin de l'offre (finOffres la retire et classe la fiche en « Refusé » sans signature) */
+  const devisAvecMagnum = (d, mg, at, par) => ({ ...d, lignes: [...(d.lignes || []), ...RDA.lignesOffre(mg.of, mg.fin)], offreDerniere: { magnum: true, at, jusqua: mg.jusqua, main: par } });
   /* photo du magnum : celle de la fiche « champagne André Diligent » dont le nom contient « magnum », sinon sa première photo */
   function photoMagnum(c) {
     const p = c.bySlug?.get('champagne-andre-diligent') || (c.produits || []).find(x => /andr[ée] diligent/i.test(x.titre || ''));
@@ -5793,7 +5845,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const mods = c.devis ? (await store.list('modeles')).map(x => x.data).filter(m => m && m.id !== 'merci').sort((a, b) => ordre(a) - ordre(b)) : MODELES_SANS_DEVIS;
     const nb = (c.devis?.relances || []).length + (c.dem.relancesNotees || []).filter(r => r.modele).length;
     res.json({ email: c.cl.email || '', tel: c.cl.tel || '', relances: nb, devis: c.devis ? { id: c.devis.id, numero: c.devis.numero } : null, ref: c.dem.ref || '',
-      modeles: mods.map(m => ({ id: m.id, nom: m.nom, canal: m.canal, sujet: remplirR(m.sujet || '', c.vars), texte: remplirR(m.texte || '', c.vars) })) });
+      offreFaite: c.devis ? await magnumEnCours(c.devis) : null, modeles: await modelesAvecMagnum(c.devis, mods, c.vars) });
   }));
   A.post('/actions/relancer-demande/:id', sameSite, json, wrap(async (req, res) => {
     const c = await cibleRelance(req.params.id);
@@ -5801,9 +5853,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const id = s(req.body?.modele, 60);
     const m = c.devis ? await store.get('modeles/' + id) : MODELES_SANS_DEVIS.find(x => x.id === id);
     if (!m) return res.status(404).json({ error: 'Modèle introuvable.' });
-    const texte = remplirR(s(req.body?.texte, 5000) || m.texte, c.vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, c.vars);
+    let texte = remplirR(s(req.body?.texte, 5000) || m.texte, c.vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, c.vars);
+    /* Relance 3 à la main : magnum offert comme pour l'envoi automatique (Jean-Luc, 2026-12-25), aussi dans l'aperçu et l'essai */
+    const mg = c.devis && m.canal !== 'sms' ? await preparerMagnumMain(await store.get('devis/' + c.devis.id), m, texte, sujet, s(req.body?.offreJusqua, 40)) : null;
+    if (mg) ({ texte, sujet } = mg);
     /* même html pour l'envoi, l'aperçu et l'essai : l'aperçu est exactement le vrai e-mail */
-    const R = (await cat.get()).reglages, html = m.canal === 'sms' ? '' : MRL.emailHtml({ texte, R, siteUrl: SITE, lien: c.devis ? c.vars.lien : '' });
+    const R = (await cat.get()).reglages, html = m.canal === 'sms' ? '' : MRL.emailHtml({ texte, R, siteUrl: SITE, lien: c.devis ? c.vars.lien : '', apres: mg?.apres || '' });
     if (req.body?.apercu) return res.json({ apercu: true, html: await signer(html, { signature: req.ctx }), sujet, texte });
     if (req.body?.essai) {
       if (m.canal === 'sms') return res.status(400).json({ error: 'L’essai ne concerne que les e-mails.' });
@@ -5817,7 +5872,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const now = new Date().toISOString(), trace = { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name };
     if (c.devis) {
       const d = await store.get('devis/' + c.devis.id);
-      await store.set('devis/' + d.id, { ...d, derniereRelance: now, relances: [...(d.relances || []), trace] });
+      if (mg) trace.modele += ' + dernière offre : magnum offert';
+      await store.set('devis/' + d.id, { ...(mg ? devisAvecMagnum(d, mg, now, req.ctx.name) : d), derniereRelance: now, relances: [...(d.relances || []), trace] });
     } else {
       const dm = await store.get('demandes/' + c.dem.id);
       await store.set('demandes/' + dm.id, priseDe({ ...dm, relancesNotees: [...(dm.relancesNotees || []), { ...trace, how: m.canal === 'sms' ? 'SMS' : 'e-mail' }] }, req.ctx.name, 'relance'));
@@ -5828,6 +5884,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const dm = await store.get('demandes/' + c.dem.id), dv = c.devis ? await store.get('devis/' + c.devis.id) : null;
     const apres = x => !dm.reactiveeLe || String(x.at) > dm.reactiveeLe;
     const n = (dv?.relances || []).filter(apres).length + (dm.relancesNotees || []).filter(r => r.modele && apres(r)).length;
+    /* avec le magnum : « Refusé » seulement à la fin de l'offre, sans signature (finOffres), comme pour l'envoi automatique */
+    if (mg) return res.json({ ok: true, relances: n, magnum: { fin: mg.fin } });
     if (n >= NB_RELANCES && ['demande', 'devis_envoye', 'relance'].includes(dm.statut)) {
       const motif = `Sans réponse après ${NB_RELANCES} relances`, at = new Date().toISOString();
       await store.set('demandes/' + dm.id, { ...dm, statut: 'refuse', motifRefus: motif, historique: [...(dm.historique || []), { at, statut: 'refuse', par: req.ctx.name, motif }] });
