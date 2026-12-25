@@ -370,11 +370,11 @@ function chronoTicket(t) {
    « On ne sait pas ce qu'il y a sans ouvrir » : nom du client, téléphone à appeler, contenu de sa demande, devis faits
    (montant, envoyé ou non) avec l'œil qui ouvre le devis TEL QU'ENVOYÉ (copie figée du dernier envoi).
    Pour nos propres alertes (« Interne », expéditeur Magnolia Traiteur), le client est celui de l'opportunité reliée, jamais Magnolia. */
-const resumeDevis = d => {
+const resumeDevis = (d, factures = new Set()) => {
   const env = d.envois || [];
   let n = -1; for (let i = env.length - 1; i >= 0; i--) if (env[i]?.version) { n = i; break; }
   let ttc = 0; try { ttc = require('./devis').totaux(d).ttcCents; } catch (_) { /* devis abîmé : montant inconnu */ }
-  return { id: d.id, numero: d.numero || '', ttcCents: ttc, statut: d.statut || '', envoye: !!(env.length || d.envoyeLe), envoyeLe: (env[env.length - 1] || {}).at || d.envoyeLe || '', envoi: n,
+  return { id: d.id, numero: d.numero || '', ttcCents: ttc, statut: d.statut || '', facture: factures.has(d.id), envoye: !!(env.length || d.envoyeLe), envoyeLe: (env[env.length - 1] || {}).at || d.envoyeLe || '', envoi: n,
     lieu: d.evenement?.lieu || '', genre: genreDevis(d) };
 };
 /* « Lieu » (privatisation seule), « Traiteur », « Lieu + traiteur » : pour lire d'un coup d'œil les 2 devis séparés des portails */
@@ -403,18 +403,23 @@ function ficheTicket(t, d, devisL, nous) {
   if (demande.length > 420) demande = demande.slice(0, 417).replace(/\s+\S*$/, '') + '…';
   const lieu = an.lieu || (devisL || []).map(x => x.lieu).find(Boolean) || '';
   const fiche = { nom: str(nom, 120), tel: str(tel, 40), email: str(email, 200), demande, oppId: d?.id || '', ref: d?.ref || '', enCours: !!(d?.priseEnCharge && !d.classee && !d.archive), commercial: d?.commercial || '',
-    type: str(ev.type, 60), date: str(ev.date, 10), invites: +ev.invites || 0, lieu: str(lieu, 120), prestations: str(an.prestations, 200), devis: (devisL || []).slice(0, 4) };
+    type: str(ev.type, 60), date: str(ev.date, 10), invites: +ev.invites || 0, lieu: str(lieu, 120), prestations: str(an.prestations, 200), devis: (devisL || []).slice(0, 20) };
   return fiche.nom || fiche.tel || fiche.demande || fiche.devis.length ? fiche : null;
 }
 /* le client a eu sa réponse : e-mail envoyé d'ici après son dernier message, ou devis parti (« ➡ Passer en opportunité en cours » passe au vert) */
 const repondu = t => { const M = t.messages || [], k = M.map(m => m.sens).lastIndexOf('entrant'); return t.statut === 'attente' || M.slice(k + 1).some(m => m.sens === 'sortant' && !m.test) || !!(t.ia?.devis?.envoye && !t.ia.devis.essai); };
+/* « ✨ Construire le devis avec l'IA » demandé et pas encore fini (Jean-Luc, 2026-12-25 : 6 devis créés en cliquant plusieurs fois).
+   Au-delà de 5 min (site redémarré pendant la création), on considère que c'est interrompu : on peut redemander. */
+const PREPA_MAX = 5 * 60e3;
+const recent = at => !!at && Date.now() - Date.parse(at) < PREPA_MAX;
+const devisEnPrepa = t => !!t.enCours && recent(t.devisDemandeLe);
 const ligneListe = t => ({
   chrono: chronoTicket(t),
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
   boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive, teamleader: t.teamleader ? { par: t.teamleader.par, at: t.teamleader.at } : null,
   resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '', ...(t.ia.devis.essai ? { essai: t.ia.devis.essai } : {}) } : null,
   repondu: repondu(t),
-  nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours,
+  nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours, prepa: devisEnPrepa(t),
 });
 
 function routes(app, A, deps) {
@@ -668,8 +673,8 @@ function routes(app, A, deps) {
     }
     const equipe = new Set((await store.list('_users')).map(x => x.data).filter(Boolean).flatMap(u => [lower(u.email), cleQui(u.name)]).filter(Boolean));
     /* devis de chaque opportunité, pour la fiche de la liste (Jean-Luc 2026-12-17 : 👁 le devis envoyé au client) */
-    const parDem = new Map();
-    for (const d of dvs) { if (!parDem.has(d.demandeId)) parDem.set(d.demandeId, []); parDem.get(d.demandeId).push(resumeDevis(d)); }
+    const parDem = new Map(), factures = new Set((await store.list('factures')).map(x => x.data?.devisId).filter(Boolean));
+    for (const d of dvs) { if (!parDem.has(d.demandeId)) parDem.set(d.demandeId, []); parDem.get(d.demandeId).push(resumeDevis(d, factures)); }
     for (const l of parDem.values()) l.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
     return { nous, equipe, dem, parNum, parTok, parId, parMail, parDem, parRef };
   }
@@ -855,8 +860,12 @@ function routes(app, A, deps) {
     const cl = t.clientId ? await store.get('clients/' + t.clientId) : null;
     const dem = t.demandeId ? await store.get('demandes/' + t.demandeId) : null;
     const opp = t.oppId || t.demandeId ? await store.get('demandes/' + (t.oppId || t.demandeId)) : null;
-    const dv = t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null;
+    const devisListe = opp ? (await indexOpp()).parDem.get(opp.id) || [] : [];
+    /* devis préparé effacé depuis : le plus récent de ceux qui restent pour cette opportunité */
+    const reste = devisListe[devisListe.length - 1];
+    const dv = (t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null) || (t.ia?.devis?.devisId && reste ? await store.get('devis/' + reste.id) : null);
     return { ...t, messages: (t.messages || []).map(m => ({ ...m, html: m.html ? true : false })), prec: i > 0 ? L[i - 1].id : null, suiv: i >= 0 && i < L.length - 1 ? L[i + 1].id : null,
+      prepa: devisEnPrepa(t), devisListe,
       client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, repondu: repondu(t), opp: opp ? { id: opp.id, ref: opp.ref || '', enCours: !!(opp.priseEnCharge && !opp.classee && !opp.archive), commercial: opp.commercial || '' } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
       devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token, lien: SITE ? String(SITE).replace(/\/$/, '') + '/devis/' + dv.token : '', evenement: { type: dv.evenement?.type || '', date: dv.evenement?.date || '', invites: dv.evenement?.invites || '' }, ttcCents: require('./devis').totaux(dv).ttcCents } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
   }
@@ -980,6 +989,7 @@ function routes(app, A, deps) {
     audit(req.ctx, 'boîte mail : passé en opportunité en cours', COL + '/' + t.id, r.ref || '');
     res.json({ ok: true, ...r });
   }));
+  const enTravail = new Set(); /* tickets dont l'IA s'occupe en ce moment : un 2e clic n'en relance pas une autre */
   A.post('/boite/:id/action', sameSite, json, wrap(async (req, res) => {
     const t = idOk(req.params.id) && await lireT(req.params.id);
     if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
@@ -987,8 +997,17 @@ function routes(app, A, deps) {
     if (quoi === 'reanalyser' || quoi === 'devis') {
       if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas activée (variable ANTHROPIC_API_KEY dans Railway).' });
       if (quoi === 'devis' && (t.ia?.devis?.devisId || t.demandeId)) return res.status(409).json({ error: 'Un devis a déjà été préparé pour ce ticket.' });
-      await ecrireT({ ...t, enCours: true });
-      await traiter(t.id, null, { forcerDevis: quoi === 'devis' });
+      if (enTravail.has(t.id) || (t.enCours && recent(t.updatedAt))) return res.status(409).json({ error: devisEnPrepa(t) || quoi === 'devis' ? 'Le devis est déjà en cours de création : patientez quelques secondes, il s’affiche tout seul.' : 'L’IA lit déjà cet e-mail : patientez quelques secondes.', enCours: true });
+      enTravail.add(t.id);
+      try {
+        const t = await lireT(req.params.id); /* relu une fois la place prise : le clic précédent vient peut-être de finir */
+        if (quoi === 'devis' && (t.ia?.devis?.devisId || t.demandeId)) return res.status(409).json({ error: 'Un devis a déjà été préparé pour ce ticket.' });
+        await ecrireT({ ...t, enCours: true, devisDemandeLe: quoi === 'devis' ? new Date().toISOString() : '' });
+        await traiter(t.id, null, { forcerDevis: quoi === 'devis' });
+      } finally {
+        enTravail.delete(t.id); indexCache = null;
+        await retoucher(t.id, x => ({ ...x, enCours: false, devisDemandeLe: '' }));
+      }
       audit(req.ctx, quoi === 'devis' ? 'boîte mail : devis demandé à l’IA' : 'boîte mail : nouvelle analyse IA', COL + '/' + t.id, String(t.numero));
       return res.json(await vue(await lireT(t.id), req));
     }
@@ -1067,7 +1086,7 @@ function routes(app, A, deps) {
     res.json(await vue(await lireT(t.id), req));
   }));
 
-  return { recevoir, traiter, config, prenomDe, nomPropre, sources };
+  return { recevoir, traiter, config, oublierIndex: () => { indexCache = null; }, prenomDe, nomPropre, sources };
 }
 
 module.exports = { attendSuite, copieEquipe, avisAuto, ARCHIVE_RIEN, ARCHIVE_COPIE, sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };

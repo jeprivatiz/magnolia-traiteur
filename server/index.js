@@ -4047,6 +4047,7 @@ ${texteAppel}`;
       return res.status(400).json({ error: `L’opportunité ${before.ref || ''} a des dépenses notées : elle ne peut pas être effacée.` });
     if (before) await store.set('_corbeille/' + coll + '-' + id + '-' + Date.now(), { path: coll + '/' + id, data: before, par: req.ctx.name, at: new Date().toISOString() });
     await store.delete(coll + '/' + id);
+    if (coll === 'devis' || coll === 'demandes') app.locals.boite?.oublierIndex(); /* la Boîte mail ne montre plus le devis effacé */
     cat.invalidate();
     audit(req.ctx, 'suppression (corbeille)', coll + '/' + id);
     res.json({ ok: true });
