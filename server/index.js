@@ -3973,6 +3973,7 @@ ${texteAppel}`;
     }
     if (coll === 'demandes' && before) {
       if (before.priseEnCharge && !data.priseEnCharge) data.priseEnCharge = before.priseEnCharge;
+      if (before.attributionLot) data.attributionLot = before.attributionLot; else delete data.attributionLot; /* posé seulement par « 👤 Attribuer » (plusieurs cochées) */
       const bouge = (data.statut && data.statut !== before.statut) || (data.commercial || '') !== (before.commercial || '') || (data.notes || '') !== (before.notes || '') || (data.relancesNotees || []).length !== (before.relancesNotees || []).length;
       if (bouge) data = priseDe(data, data.commercial && data.commercial !== before.commercial ? data.commercial : (req.ctx.name || req.ctx.email), data.commercial !== before.commercial ? 'attribution' : 'suivi');
     }
@@ -5578,6 +5579,33 @@ ${texteAppel}`;
     for (const { id, data: v } of await store.list('devis')) if (v?.demandeId === d.id && !v.commercial) await store.set('devis/' + id, { ...v, commercial: qui });
     audit(req.ctx, 'demande prise en charge', 'demandes/' + d.id, d.ref || '');
     res.json({ ok: true, commercial: d.commercial || qui });
+  }));
+
+  /* « 👤 Attribuer » les nouvelles opportunités cochées au commercial choisi (Jean-Luc, 2026-12-25) : même effet que
+     « Je prends ce client », mais au nom du commercial choisi. Une opportunité déjà suivie par quelqu'un n'est jamais reprise.
+     Rien n'est envoyé au client, et `attributionLot` garde les relances automatiques en marche (relances-devis-auto.js). */
+  A.post('/actions/attribuer-demandes', sameSite, json, wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(x => /^[A-Za-z0-9_-]{1,120}$/.test(x)))].slice(0, 2000);
+    if (!ids.length) return res.status(400).json({ error: 'Aucune opportunité cochée.' });
+    const cle = nomCle(s(req.body?.commercial, 80));
+    const noms = [...(await store.list('_users')).map(x => x.data).filter(u => u && !u.disabled).map(u => u.name), ...((await cat.get()).reglages?.alertes?.personnes || []).map(x => x?.nom)];
+    const nom = cle && String(noms.find(n => nomCle(n) === cle) || '').trim();
+    if (!nom) return res.status(400).json({ error: 'Choisissez un commercial de l’équipe.' });
+    const qui = req.ctx.name || req.ctx.email || '', at = new Date().toISOString(), com = await commercialDuDevis({ commercial: { nom } });
+    const faits = new Set(), refus = [];
+    for (const id of ids) {
+      const d = await store.get('demandes/' + id);
+      if (!d || !(await voitDoc(req, 'demandes', id))) { refus.push('opportunité introuvable'); continue; }
+      const client = d.contact?.nom || d.ref || 'Client';
+      if (d.type === 'contact') { refus.push(`${client} : simple message, pas une opportunité`); continue; }
+      if (d.classee || d.archive || d.teamleader) { refus.push(`${client} : déjà traitée`); continue; }
+      if (d.priseEnCharge && equipier(d.commercial)) { refus.push(`${client} : déjà suivie par ${d.commercial}`); continue; }
+      await store.set('demandes/' + id, { ...d, commercial: nom, priseEnCharge: { at, par: qui, quoi: 'attribution groupée' }, ...(equipier(d.commercial) ? {} : { attributionLot: { at, par: qui } }) });
+      faits.add(id);
+    }
+    if (faits.size) for (const { id, data: v } of await store.list('devis')) if (v && faits.has(v.demandeId) && !v.commercial) await store.set('devis/' + id, { ...v, commercial: com });
+    if (faits.size) audit(req.ctx, 'opportunités attribuées à ' + nom, 'demandes', faits.size + ' fiche' + (faits.size > 1 ? 's' : ''));
+    res.json({ ok: true, n: faits.size, commercial: nom, refus });
   }));
 
   /* nom du client pour « Bonjour {prenom} » : jamais un nom fabriqué à partir de l'adresse e-mail (« Tarabernard75 ») */

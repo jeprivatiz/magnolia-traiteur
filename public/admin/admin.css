@@ -6726,6 +6726,7 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dcp-filtre{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#1f3d2e;color:#fff;border-radius:10px;padding:10px 14px;margin:10px 0}
 .dcp-filtre .btn{margin-left:auto;background:#c9a24a;border-color:#c9a24a;color:#1f3d2e}
 .dcp-filtre{scroll-margin-top:90px}
+.da-attr{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
 .da-lot .da-eff:not(:disabled){color:#a33;border-color:#e2b4b4}
 .dcp-ca{font-weight:600;color:#1f3d2e;margin-top:2px;white-space:nowrap}
 .dcp-mg{font-weight:700;color:#1d7a3a;white-space:nowrap}.dcp-mgt{color:#1d7a3a}.dcp-t.on .dcp-mg{color:#9be3ad!important}

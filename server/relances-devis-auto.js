@@ -9,6 +9,8 @@
  * automatiques s'arrêtent pour ce devis (voir actionApresEnvoi) : c'est le commercial qui suit le client.
  * SANS COMMERCIAL (Jean-Luc, 2026-12-24) : tant qu'aucun nom de commercial n'est sur l'opportunité, une fiche ouverte, modifiée,
  * une note… n'arrêtent rien : la relance part. Il faut un nom pour que l'action de l'équipe compte (voir nomCommercial).
+ * ATTRIBUTION GROUPÉE (Jean-Luc, 2026-12-25) : attribuer d'un coup plusieurs opportunités sans commercial n'arrête rien ; ce que
+ * l'équipe avait fait AVANT (quand il n'y avait pas de nom) ne compte toujours pas, seule une action APRÈS compte (`attributionLot`).
  * Le client qui répond (commentaire, « Rappelez-moi », e-mail reçu dans la boîte) arrête toujours les relances.
  * UN CLIENT = UNE SEULE RELANCE PAR ÉTAPE (Jean-Luc, 2026-12-24) : tous ses devis en attente sont dans le même e-mail, et un
  * second devis ne redéclenche pas une étape déjà reçue (voir groupes). Client = même adresse e-mail, même sur deux fiches.
@@ -100,19 +102,23 @@ function actionApresEnvoi(d, dem, client, { clientEcrit = 0 } = {}) {
   if ((client?.journal || []).some(j => /^client\b/i.test(j?.par || '') && apres(j.at))) return 'le client a modifié ses coordonnées';
   /* 2. personne sur l'opportunité : l'action de l'équipe n'arrête rien. Seule exception : un devis modifié et pas renvoyé,
         car le lien de la relance montrerait au client une version qu'on ne lui a jamais envoyée */
-  if (!nomCommercial(d, dem)) return Date.parse(d.modifieLe || '') > dernierEnvoi(d) + 2 * 6e4 ? 'devis modifié, pas encore renvoyé au client' : '';
-  /* 3. un commercial suit l'opportunité : c'est lui qui s'occupe du client */
-  if ((d.relances || []).some(r => r && !r.auto && apres(r.at))) return 'relance faite à la main';
-  if ((d.envois || []).some(x => x && !x.essai && !x.ia && !estIa(x.par) && apres(x.at))) return 'devis renvoyé';
-  if (apres(d.modifieLe)) return 'devis modifié';
+  const nonRenvoye = Date.parse(d.modifieLe || '') > dernierEnvoi(d) + 2 * 6e4 ? 'devis modifié, pas encore renvoyé au client' : '';
+  if (!nomCommercial(d, dem)) return nonRenvoye;
+  const lot = Date.parse(dem?.attributionLot?.at || '') || 0;
+  if (lot && nonRenvoye) return nonRenvoye;
+  /* 3. un commercial suit l'opportunité : c'est lui qui s'occupe du client (attribution groupée : à partir de ce moment-là) */
+  const suivi = at => apres(at) && Date.parse(at) > lot;
+  if ((d.relances || []).some(r => r && !r.auto && suivi(r.at))) return 'relance faite à la main';
+  if ((d.envois || []).some(x => x && !x.essai && !x.ia && !estIa(x.par) && suivi(x.at))) return 'devis renvoyé';
+  if (suivi(d.modifieLe)) return 'devis modifié';
   if (dem) {
-    if ((dem.relancesNotees || []).some(r => r && apres(r.at))) return 'relance notée sur l’opportunité';
-    if ((dem.historique || []).some(h => h && !estIa(h.par) && apres(h.at))) return 'étape de l’opportunité changée';
-    if (apres(dem.modifieLe)) return 'opportunité modifiée';
+    if ((dem.relancesNotees || []).some(r => r && suivi(r.at))) return 'relance notée sur l’opportunité';
+    if ((dem.historique || []).some(h => h && !estIa(h.par) && suivi(h.at))) return 'étape de l’opportunité changée';
+    if (suivi(dem.modifieLe)) return 'opportunité modifiée';
   }
   if (client) {
-    if ((client.journal || []).some(j => j && !estIa(j.par) && apres(j.at))) return 'note, appel ou rendez-vous sur la fiche client';
-    if (apres(client.modifieLe)) return 'fiche client modifiée';
+    if ((client.journal || []).some(j => j && !estIa(j.par) && suivi(j.at))) return 'note, appel ou rendez-vous sur la fiche client';
+    if (suivi(client.modifieLe)) return 'fiche client modifiée';
   }
   return '';
 }
