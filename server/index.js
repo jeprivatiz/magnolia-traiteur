@@ -5366,6 +5366,17 @@ ${texteAppel}`;
     const faits = await BOITE.reprendreMauvaisesAdresses().catch(e => { console.error('[demarrage] réponses à la mauvaise adresse', e); return null; });
     if (faits) { await store.set('_migr/reponsesMauvaiseAdresse1', { at: new Date().toISOString(), faits }); console.log(`[demarrage] réponses parties à la mauvaise adresse, à renvoyer : ${faits.join(', ') || 'aucune'}`); }
   }
+  /* reprise unique (2026-12-25, choix de Jean-Luc) : 2 clients déjà répondus depuis la Boîte mail, restés dans « Nouvelles opportunités » → « Opps en cours » à son nom. Rien n'est envoyé. */
+  if (!(await store.get('_migr/repondusEnCours1'))) {
+    const faits = [];
+    for (const oppId of ['d_IP2EbHIAnL8', 'd__2z0UPL6a5c']) {
+      const d = await store.get('demandes/' + oppId);
+      if (!d || d.priseEnCharge && d.commercial) continue;
+      const r = await passerEnCours({ oppId, qui: 'Liam Bernard', ctx: { name: 'Liam Bernard' }, fiche: {}, dates: [] }).catch(e => ({ erreur: e.message }));
+      faits.push(`${d.ref} : ${r.erreur || 'Opps en cours, ' + r.commercial}`);
+    }
+    await store.set('_migr/repondusEnCours1', { at: new Date().toISOString(), faits });
+  }
   /* reprise unique (2026-12-24) : opportunités prises en charge restées « Devis à envoyer » alors que leur devis, fait depuis la fiche client, est déjà parti */
   if (!(await store.get('_migr/devisSansOpportunite1'))) {
     const faits = [];
