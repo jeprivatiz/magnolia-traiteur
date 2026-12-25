@@ -7075,7 +7075,9 @@ function nomPropre(v) {
       ${sms ? '' : `<label>Objet<input name="sujet" value="${esc(m.sujet)}"></label>`}
       <label>Message <small class="muted">(modifiable, ou dictez avec le micro 🎤)</small><textarea name="texte" rows="${sms ? 3 : 9}">${esc(m.texte)}</textarea></label>
       <div class="qs-rel-ia"><input name="consigne" placeholder="Consigne pour l’IA (facultatif) : plus court, proposer un appel…" aria-label="Consigne pour l’IA"><button class="btn ghost" type="button" data-relia>✨ Réécrire avec l’IA</button></div>
-      ${(o.nRel || 0) + 1 >= NB_RELANCES && ['demande', 'devis_envoye', 'relance'].includes(o.d.statut) ? `<p class="sm qs-rel-der">⚠ C’est la dernière relance : une fois envoyée, la fiche passe en <b>Refusé</b> (« Sans réponse après ${NB_RELANCES} relances »). Si le client revient, bouton « ↺ Réactiver la fiche ».</p>` : ''}
+      ${m.offre ? `<p class="sm qs-rel-mg">🍾 Cette relance offre le <b>magnum de champagne</b>, comme la relance automatique : il est ajouté au devis, valable jusqu’au ${esc(m.offre.fin)}. Sans signature d’ici là, la fiche passera en <b>Refusé</b> toute seule.</p>`
+        : D.offreFaite && m.id === 'relance-derniere' ? `<p class="sm qs-rel-der">🍾 Le magnum a déjà été offert à ce client (devis ${esc(D.offreFaite.numero)}), jusqu’au ${esc(D.offreFaite.fin)}. Inutile de renvoyer cette relance : elle partirait sans le magnum.</p>`
+        : (o.nRel || 0) + 1 >= NB_RELANCES && ['demande', 'devis_envoye', 'relance'].includes(o.d.statut) ? `<p class="sm qs-rel-der">⚠ C’est la dernière relance : une fois envoyée, la fiche passe en <b>Refusé</b> (« Sans réponse après ${NB_RELANCES} relances »). Si le client revient, bouton « ↺ Réactiver la fiche ».</p>` : ''}
       <div class="row"><button class="btn" type="submit"${dest ? '' : ' disabled'}>📨 Envoyer la relance</button><button class="btn ghost" type="button" data-relvoir>👁 ${sms ? 'Voir le SMS' : 'Voir le mail'}</button><button class="btn ghost" type="button" data-relx>Annuler</button></div>
     </form>`;
   }
@@ -7628,8 +7630,9 @@ function nomPropre(v) {
         const x = (cache.opps || []).find(y => y.d.id === g.dataset.relform), b = g.querySelector('[type=submit]');
         b.disabled = true; b.textContent = 'Envoi…';
         try {
-          var r = await api(`${A}/actions/relancer-demande/${x.d.id}`, { method: 'POST', body: { modele: g.modele.value, sujet: g.sujet?.value || '', texte: g.texte.value } });
-          SV.rel = null; const fin = r?.refuse; await majDemande(x.d.id, d => d, fin ? `✓ Dernière relance envoyée : la fiche passe en Refusé (sans réponse après ${NB_RELANCES} relances).` : '✓ Relance envoyée à ' + (x.d.contact?.nom || 'au client') + '.');
+          const mo = SV.rel?.data?.modeles?.find(y => y.id === g.modele.value);
+          var r = await api(`${A}/actions/relancer-demande/${x.d.id}`, { method: 'POST', body: { modele: g.modele.value, sujet: g.sujet?.value || '', texte: g.texte.value, offreJusqua: mo?.offre?.jusqua || '' } });
+          SV.rel = null; const fin = r?.refuse; await majDemande(x.d.id, d => d, r?.magnum ? `✓ Dernière relance envoyée avec le magnum offert, jusqu’au ${r.magnum.fin}.` : fin ? `✓ Dernière relance envoyée : la fiche passe en Refusé (sans réponse après ${NB_RELANCES} relances).` : '✓ Relance envoyée à ' + (x.d.contact?.nom || 'au client') + '.');
         } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = '📨 Envoyer la relance'; }
         return;
       }
@@ -7668,12 +7671,12 @@ function nomPropre(v) {
         const f = t.closest('form'), D = SV.rel.data, m = D.modeles.find(y => y.id === f.modele.value), sms = m.canal === 'sms';
         const corps = esc(f.texte.value).replace(/\n/g, '<br>');
         /* e-mail : le serveur fabrique le MÊME html que celui envoyé au client (logo, en-tête, bouton, pied) */
-        const corpsMail = { modele: f.modele.value, sujet: f.sujet?.value || '', texte: f.texte.value };
+        const corpsMail = { modele: f.modele.value, sujet: f.sujet?.value || '', texte: f.texte.value, offreJusqua: m.offre?.jusqua || '' };
         let vrai = null;
         if (!sms) { try { vrai = await api(`${A}/actions/relancer-demande/${f.dataset.relform}`, { method: 'POST', body: { ...corpsMail, apercu: true } }); } catch (err) { return toast(err.message, true); } }
         const md = document.createElement('div'); md.className = 'modal';
         md.innerHTML = `<div class="modal-in apm"><div class="bh"><h2>${sms ? 'Le SMS tel que le client le recevra' : 'Le mail tel que le client le recevra'}</h2><button class="x" data-close aria-label="Fermer">×</button></div>
-          <p class="sm"><b>De :</b> Magnolia Traiteur${sms ? '' : ' &lt;' + esc(cache.R?.email || 'infos@magnoliatraiteur.fr') + '&gt;'}<br><b>À :</b> ${esc(sms ? D.tel : D.email) || '—'}${sms ? '' : `<br><b>Objet :</b> ${esc(f.sujet.value)}`}</p>
+          <p class="sm"><b>De :</b> Magnolia Traiteur${sms ? '' : ' &lt;' + esc(cache.R?.email || 'infos@magnoliatraiteur.fr') + '&gt;'}<br><b>À :</b> ${esc(sms ? D.tel : D.email) || '—'}${sms ? '' : `<br><b>Objet :</b> ${esc(vrai?.sujet || f.sujet.value)}`}</p>
           ${sms ? `<div class="apm-sms"><div>${corps}</div></div>` : '<iframe class="apm-f" sandbox title="Aperçu du mail"></iframe>'}
           <div class="row"><button class="btn" type="button" data-envoyer>📨 Envoyer la relance</button>${sms ? '' : `<button class="btn ghost" type="button" data-essai title="Recevoir ce mail sur votre propre adresse, pour le voir dans votre messagerie">✉️ M’envoyer un essai</button>`}<button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
         document.body.append(md);
