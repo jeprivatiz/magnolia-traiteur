@@ -1,9 +1,0 @@
-{
- "nonce": "my2ppo54cf83f875",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsVcSlynOe7OOnaF8WIYA\nPZ6cUK/RWTSOszljhdOp6QGYHde5eoWvTFtF4lTUfH0o1lCDBOl8gB8WhxcCtY7S\nTdUohRhgqH/bPugLnxSxx4rWFkjE8WJftY66mj+amWPrq7zhN0SG7SkrNI+DwKLz\nEX+duNv9W8CkrZi/tC9gKVwDxeNJwxbnrgeQW96wT4PicSUEY1FHlaQfsf9ynW0Y\n8AP6CGP7sWvl+FJV5YNCXl3zJNu+PNm39L/igJVjCoNE/7/L73Hs6Tpj7jUGWiMr\nVOtsiQokKTl/e21Wo9iu8W5MrBBwYiITOugTGhSw+Mc7Q+1lYizh1ErHu4BVWGME\nwOFql0cKfb8ADKZf6HB5mIHSdr929o4kxpfiNOCwyUnteEQSo41ji0xIVsBTGGIR\nELi8Nyv4LL6Yy2F0UksoUmRBsuNlonLOBG1CnUtOPyitK3h/uP9C+UMVMh1NYfmQ\nx1OQksiSPWaBkTjtpmrC2+ovyfxlVCNNrou37brJAIXqcA1MwHdaNi+5mw09R0yr\nHe9L0C2qaQCfXk9ZYC8mFPBBPfIXGS87Vcq+tDz7DxZF5zleOxjvQVwKWyZHVgiG\nhdft8sNmOzUIo5XHBKTwXWT3zPKNsK/ZwgBll3143N3q22gD1N0JLKDwA4ybLVBD\nYDHA33z+NU09mX/WNcJB1I8CAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:devis?n=14&champs=numero,clientNom,demandeId,clientId,statut,creePar,createdAt,iaDraft,titre,compteRendu.par,compteRendu.at,compteRendu.texte,copieDe,ticketId,updatedAt",
-  "cherche:tickets:rim[ée]on",
-  "cherche:demandes:Prim"
- ]
-}
