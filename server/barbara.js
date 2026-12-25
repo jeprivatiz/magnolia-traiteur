@@ -20,7 +20,7 @@ const ici = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Par
 const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
 const net = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const STATUT_DEM = { demande: 'nouvelle demande', devis_envoye: 'devis envoyé', relance: 'relancé', discussion: 'en discussion', accord: 'accord du client', reserve: 'réservé (acompte reçu)', refuse: 'refusé', termine: 'terminé' };
-const typeAg = x => x.type === 'evenement' ? 'prestation' : x.type === 'anniversaire' ? 'anniversaire' : x.type === 'visio' ? 'visio' : x.type === 'appel' ? 'appel' : 'rendez-vous';
+const typeAg = x => x.type === 'evenement' || x.type === 'devisSigne' ? 'prestation' : x.type === 'anniversaire' ? 'anniversaire' : x.type === 'visio' ? 'visio' : x.type === 'appel' ? 'appel' : 'rendez-vous';
 const STATUT_DEVIS = { brouillon: 'brouillon', envoye: 'envoyé, en attente de signature', accepte: 'signé', refuse: 'refusé', annule: 'annulé' };
 
 /* régimes et allergies (Jean-Luc 2026-12-23) : mêmes cases pour lire une composition et pour adapter un menu */
@@ -1206,7 +1206,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         l.sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
         const typeDe = x => { const g = MC.genreDe(x); return g === 'retrait' && MC.estCC(x) ? 'cc' : g; };
         actions.montrer = { lien: '#/planning/' + du.slice(0, 7), libelle: 'Le planning des prestations' };
-        return { nombre: l.length, lignes: l.slice(0, 80).map(x => ({ planningId: x.id, date: x.date, heure: x.heure || '', heureFin: x.heureFin || '', type: PMo.TYPES[typeDe(x)] || typeDe(x), typeChoisiALaMain: !!x.genreChoisi, titre: PMo.titreDe(x), notes: str(PMo.notesDe(x), 200), lieu: x.lieu || '', livreur: x.livreur?.nom ? x.livreur.nom + (x.livreur.tel ? ' · ' + x.livreur.tel : '') : 'inconnu', equipe: (x.personnelBon || []).map(p => (p.role ? p.role + ' ' : '') + p.nom).join(', ') || (x.participants || []).join(', '), devisSigne: !!x.devisId })) };
+        return { nombre: l.length, lignes: l.slice(0, 80).map(x => ({ planningId: x.id, date: x.date, heure: x.heure || '', heureFin: x.heureFin || '', type: PMo.TYPES[typeDe(x)] || typeDe(x), typeChoisiALaMain: !!x.genreChoisi, titre: PMo.titreDe(x), notes: str([PMo.notesDe(x), x.dossier && !x.devisId ? x.dossier.lignes.map(l => l.lab + ' : ' + l.texte).join(' · ') : ''].filter(Boolean).join(' · '), 600), lieu: x.lieu || '', livreur: x.livreur?.nom ? x.livreur.nom + (x.livreur.tel ? ' · ' + x.livreur.tel : '') : 'inconnu', equipe: (x.personnelBon || []).map(p => (p.role ? p.role + ' ' : '') + p.nom).join(', ') || (x.participants || []).join(', '), devisSigne: !!x.devisId })) };
       }
       case 'proposer_modif_planning': {
         const PMo = require('./planning-modifs'), M = (Array.isArray(input.modifs) ? input.modifs : [input]).slice(0, 40);

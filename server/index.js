@@ -3955,6 +3955,9 @@ ${texteAppel}`;
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
       for (const k of ['complementaire', 'devisPrincipal', 'complements']) if (before?.[k]) data[k] = before[k]; else delete data[k]; /* petites péniches en complément : posé à la création par l'IA */
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
+      /* date de chaque correction de l'événement : la plus récente se lit dans l'agenda (server/planning-signes.js) */
+      if (before) data.evenementMaj = require('./planning-signes').noterMaj(before.evenement, data.evenement, before.evenementMaj); else delete data.evenementMaj;
+      if (data.evenementMaj && !Object.keys(data.evenementMaj).length) delete data.evenementMaj;
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
     /* « Clôturer » / « Annuler » (2026-12-23) : posés seulement par leurs boutons, retirés dès qu'on change d'étape */
@@ -4001,6 +4004,7 @@ ${texteAppel}`;
     if (coll === 'clients') nomsClient(data, before);
     if (coll === 'clients' && 'naissance' in data) data.naissance = dateNaissance(data.naissance);
     if (coll === 'clients') ficheClientNette(data, before);
+    if (coll === 'clients' && before) { if (stable(data.livraison || null) !== stable(before.livraison || null)) data.livraisonLe = new Date().toISOString(); else if (before.livraisonLe) data.livraisonLe = before.livraisonLe; else delete data.livraisonLe; } /* accès livreurs corrigés : repris dans l'agenda des opportunités signées */
     if (coll === 'clients') { /* caution du compte : jamais perdue par une fiche ouverte avant ; montant en centimes */
       if (data.compte && typeof data.compte === 'object') { const cc = Math.max(0, Math.round(+data.compte.cautionCents || 0)); data.compte = { ...(before?.compte || {}), ...data.compte, cautionCents: cc, cheque: String(data.compte.cheque || '').slice(0, 40), banque: String(data.compte.banque || '').slice(0, 60) }; if (cc && cc < CPT.CAUTION_MIN_CENTS) return res.status(400).json({ error: `La caution est d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}.` }); }
       else if (before?.compte) data.compte = before.compte;
@@ -6487,7 +6491,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
     const commune = champs.includes('cp') || champs.includes('ville');
     const T = (await cat.get()).reglages?.tarifs || {};
-    const modifs = { at: now, par, champs, texte: phrases.join(' · ') };
+    const modifs = { at: now, par, champs, avant: Object.fromEntries(champs.map(k => [k, ev0[k] ?? ''])), texte: phrases.join(' · ') };
     let x = { ...d, evenement: { ...(d.evenement || {}), ...Object.fromEntries(champs.map(k => [k, nv[k]])) }, modifsEvenement: [...(d.modifsEvenement || []), modifs] };
     if (commune && d.livraison && km) {
       const hz = LIVR.horsZone(nv.cp ?? x.evenement.cp), sous = d.sousTotalCents || 0, kmC = hz ? 0 : LIVR.kmCents(T, sous), cents = km * kmC;
@@ -6739,22 +6743,32 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
 
   A.get('/actions/agenda', wrap(async (req, res) => {
     const [dem, rdv, vis] = await Promise.all([store.list('demandes'), store.list('rdv'), visibles(req)]);
+    const rdvs = rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id, ...(r.updatedAt ? { majLigne: new Date(r.updatedAt).toISOString() } : {}) })); /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
+    /* opportunités signées : la prestation est dans le Planning dès la signature (Jean-Luc, 2026-12-14), une seule case par dossier, réunie avec la
+       ligne reprise de Teamleader quand elle existe, et complétée par ce qu'on ajoute au dossier (2026-12-25) : server/planning-signes.js */
+    let lignes = rdvs, enCase = new Set();
+    try {
+      const PSI = require('./planning-signes'), [dv, bons, fa] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures')]), bySlugS = (await cat.get()).bySlug;
+      const devis = dv.filter(x => !vis || vis.devis.has(x.data?.id || x.id)), demandes = dem.filter(d => !vis || vis.demandes.has(d.data?.id || d.id));
+      const cids = [...new Set([...devis.filter(x => x.data?.statut === 'accepte'), ...demandes.filter(x => ['accord', 'reserve', 'termine'].includes(x.data?.statut))].map(x => x.data.clientId).filter(Boolean))];
+      const clients = new Map((await Promise.all(cids.map(async id => [id, await store.get('clients/' + id)]))).filter(x => x[1]));
+      const signes = PSI.prestationsSignees({ devis, bons, demandes, factures: fa, clients, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } });
+      enCase = new Set(signes.map(x => x.demandeId).filter(Boolean));
+      lignes = PSI.fusionner(signes, rdvs);
+    } catch (e) { console.error('[planning] opportunités signées', e.message); }
     const items = [
-      ...dem.map(d => d.data).filter(d => !vis || vis.demandes.has(d.id)).filter(d => d.evenement?.date && d.type !== 'contact' && d.statut !== 'refuse').map(d => ({ id: d.id, type: 'evenement', date: d.evenement.date, titre: `${d.contact?.nom || ''} · ${d.evenement.type || ''}`, detail: `${d.evenement.invites || ''} pers. · ${d.evenement.ville || ''} · ${d.evenement.horaire || ''}`, statut: d.statut, commercial: d.commercial || '', lien: '#/demandes/' + d.id })),
-      ...rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id })), /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
-      /* devis signés : la prestation apparaît dans le Planning dès la signature (Jean-Luc, 2026-12-14), server/planning-signes.js */
-      ...await (async () => { try { const [dv, bons, fa] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures')]), bySlugS = (await cat.get()).bySlug;
-        /* dossier repris de Teamleader : pas de deuxième case si l'import de l'agenda l'a déjà mis au planning */
-        const rdvs = rdv.map(r => r.data), aMontrer = x => !FAC.estRepris(x.data) || !OPV.dejaAuPlanning(`${x.data.clientNom} ${x.data.teamleader.societe || ''}`, x.data.evenement?.date, rdvs);
-        return require('./planning-signes').prestationsSignees({ devis: dv.filter(x => (!vis || vis.devis.has(x.data?.id || x.id)) && aMontrer(x)), bons, demandes: dem, factures: fa, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } }); } catch (e) { console.error('[planning] devis signés', e.message); return []; } })(),
+      /* une opportunité signée est déjà dans le Planning : pas de deuxième case « événement client » */
+      ...dem.map(d => d.data).filter(d => !vis || vis.demandes.has(d.id)).filter(d => d.evenement?.date && d.type !== 'contact' && d.statut !== 'refuse' && !enCase.has(d.id)).map(d => ({ id: d.id, type: 'evenement', date: d.evenement.date, titre: `${d.contact?.nom || ''} · ${d.evenement.type || ''}`, detail: `${d.evenement.invites || ''} pers. · ${d.evenement.ville || ''} · ${d.evenement.horaire || ''}`, statut: d.statut, commercial: d.commercial || '', lien: '#/demandes/' + d.id })),
+      ...lignes,
       ...(await anniversaires(400)).map(a => ({ id: 'anniv-' + a.id, type: 'anniversaire', date: a.date, titre: '🎂 ' + a.nom, detail: `Anniversaire (${a.age} ans)`, statut: 'anniv', lien: '#/clients/' + a.id })),
     ];
     /* livreur de chaque ligne du Planning (Jean-Luc, 2026-12-14) : celui tapé dans le Planning, sinon le 1er livreur du bon de commande */
+    const cles = it => [it.id, ...(it.ids || [])];
     const livs = new Map((await store.list('planningLivreurs')).map(x => [x.id, x.data]));
-    for (const it of items) { const l = livs.get(it.id); if (l?.nom) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
+    for (const it of items) { const l = cles(it).map(k => livs.get(k)).find(y => y?.nom); if (l) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
     /* type (donc couleur) choisi à la main pour un événement (Jean-Luc, 2026-12-14) : il passe avant le titre */
     const typs = new Map((await store.list('planningTypes')).map(x => [x.id, x.data]));
-    for (const it of items) { const t = typs.get(it.id); if (t?.type) it.genreChoisi = t.type; }
+    for (const it of items) { const y = cles(it).map(k => typs.get(k)).find(z => z?.type); if (y) it.genreChoisi = y.type; for (const k of ['ids', 'anciennes', 'majLigne', 'societe']) delete it[k]; }
     res.json(items.sort((a, b) => String(a.date).localeCompare(String(b.date))));
   }));
   /* couleurs du Planning (livraison, récupération, prestation, Click & Collect, tâche), communes à toute l'équipe (Jean-Luc, 2026-12-14) */
@@ -6790,7 +6804,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
         audit(req.ctx, 'ligne ajoutée au planning', 'planning/' + nid, c.date + ' ' + c.titre); faits.push(nid); continue;
       }
       if (!/^[\w-]+$/.test(id)) { erreurs.push('ligne inconnue'); continue; }
-      const signe = id.startsWith('devis-'), r = signe ? null : await store.get('rdv/' + id);
+      const signe = /^(devis|opp)-/.test(id), r = signe ? null : await store.get('rdv/' + id);
       if (!signe && (!r || !PM.estPlanning(r))) { erreurs.push(`${id} : pas dans le planning des prestations`); continue; }
       if (action === 'supprimer') {
         if (signe) { erreurs.push('un devis signé ne s’efface pas du planning : il faut changer le devis'); continue; }
@@ -8927,6 +8941,10 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!x) return res.status(404).json({ error: 'Devis introuvable.' });
     const avant = (await store.get('prepas/' + req.params.id)) || {};
     const bon = { ...PREP.nettoyer({ ...req.body, devisId: req.params.id }, { id: req.params.id, devisId: req.params.id, creePar: req.ctx.name || '', ...avant }, x.bySlug), updatedAt: new Date().toISOString(), majPar: req.ctx.name || '' };
+    { /* premier enregistrement : comparé au bon proposé, pour ne dater que ce qui a vraiment été changé */
+      const ref = avant.id ? avant : PREP.bonDepuis(x), maj = require('./planning-signes').noterMaj(ref.evenement, bon.evenement, avant.evenementMaj);
+      if (String(ref.acces || '') !== String(bon.acces || '')) maj.acces = { at: bon.updatedAt, avant: '' };
+      if (Object.keys(maj).length) bon.evenementMaj = maj; }
     await store.set('prepas/' + req.params.id, bon); await store.delete('prepasRetires/' + req.params.id);
     audit(req.ctx, avant.id ? 'bon de préparation modifié' : 'bon de préparation créé', 'prepas/' + req.params.id, `${x.devis.numero || ''} · ${bon.client.nom}`);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
