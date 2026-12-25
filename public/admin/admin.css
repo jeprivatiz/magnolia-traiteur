@@ -5993,6 +5993,21 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-np .bb-chg, .bb-np .bb-mini { margin: 0; padding: 0; line-height: 1.35; }
 .bb-prop .bb-np label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
 .bb-np input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; }
+.bb-prop .bb-attend { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #fdf0d2; color: #6b4a08; font-weight: 600; line-height: 1.35; }
+.bb-prop a.bb-fiche { display: block; margin-top: 8px; padding: 11px 14px; border-radius: 10px; background: #203b35; color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+/* photos trouvées par Barbara, sur la carte */
+.bb-ph { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 6px 0; }
+.bb-ph figure { margin: 0; min-width: 0; border: 2px solid #d9cfb8; border-radius: 10px; overflow: hidden; background: #fff; }
+.bb-ph figure.une { border-color: #b8923a; }
+.bb-prop .bb-ph label, .bb-prop .bb-np .bb-ph label:has(> input[type=checkbox]) { display: block; position: relative; margin: 0; cursor: pointer; }
+.bb-ph img, .bb-ph-pj { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #efe9db; }
+.bb-ph-pj { display: grid; place-items: center; padding: 6px; font-size: .78rem; text-align: center; overflow-wrap: anywhere; color: #1f2a24; }
+.bb-prop .bb-ph input[type=checkbox] { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; margin: 0; }
+.bb-ph .non img, .bb-ph .non .bb-ph-pj { opacity: .35; filter: grayscale(1); }
+.bb-ph figcaption { display: grid; gap: 2px; padding: 5px 7px 7px; font-size: .76rem; line-height: 1.3; color: #1f2a24; }
+.bb-ph figcaption b { color: #8a6a1f; }
+.bb-ph figcaption button { padding: 4px 0; border: 0; background: none; color: #1e6b3c; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.bb-ph figcaption a, .bb-ph figcaption small { color: #6b6252; font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* lien vers le brouillon de blog du reportage photo (2026-12-12) */
 .pp-blog { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 12px 0 6px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--or) 12%, var(--carte, #fff)); border: 1.5px solid color-mix(in srgb, var(--or) 45%, var(--ligne)); }
 .pp-blog span { flex: 1 1 260px; }

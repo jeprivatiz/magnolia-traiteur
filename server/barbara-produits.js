@@ -32,6 +32,7 @@ const PRODUIT = {
   allergenes: { type: 'array', items: { type: 'string', enum: ALLERGENES }, description: 'seulement ceux qui sont dits ou écrits dans le document' },
   regime: { type: 'string', enum: ['vegetarien', 'vegan'], description: 'seulement si c’est dit' },
   photos: { type: 'array', items: { type: 'number' }, description: 'numéros des images jointes (« image n° 1 »…) qui sont la photo de CE produit' },
+  photosTrouvees: { type: 'array', items: { type: 'string' }, description: 'ref données par chercher_photos pour CE produit, la photo de présentation en premier, puis la galerie (3 ou 4 en tout)' },
   statut: { type: 'string', enum: ['masque', 'visible'], description: 'visible SEULEMENT si la personne demande de le mettre en ligne ; sinon masque' },
   memeNomAccepte: { type: 'boolean', description: 'true seulement si la personne veut une autre fiche alors que ce nom existe déjà' },
 };
@@ -66,7 +67,7 @@ function trouverSection(dit) {
 }
 
 /* entrée : ce que dit l'IA ; sortie : { erreur } | { aDemander… } | { produits (fiches prêtes à enregistrer), deja } */
-function preparer({ input, rubriques, produits, images = [], droitPrix = false }) {
+function preparer({ input, rubriques, produits, images = [], trouvees = () => [], droitPrix = false }) {
   const M = (Array.isArray(input.produits) ? input.produits : []).filter(p => p && typeof p === 'object');
   if (!M.length) M.push({});
   if (M.length > MAX) return { erreur: `Trop de produits d’un coup (${M.length}) : ${MAX} au maximum par carte. Prépare les ${MAX} premiers, puis propose la suite après le oui.` };
@@ -90,6 +91,7 @@ function preparer({ input, rubriques, produits, images = [], droitPrix = false }
     if (!unite) il.push(['unite', 'Vendu par (personne, pièce, portion…)']);
     if (il.length) manque.push({ produit: qui, manque: il.map(x => x[1]), ...(!R && choix.length > 1 ? { rubriquesPossibles: choix.slice(0, 8).map(nomRub) } : {}) });
     const vus = new Set(), photos = (Array.isArray(m.photos) ? m.photos : []).map(n => images[+n - 1]).filter(d => d && !vus.has(d.id) && vus.add(d.id)).map(d => ({ docId: d.id, nom: d.nom }));
+    if (titre) photos.push(...trouvees(titre, m.photosTrouvees)); /* photos trouvées par Barbara (server/barbara-photos.js) */
     const min = +m.min >= 1 ? Math.round(+m.min) : ['pièce', 'portion'].includes(unite) ? 5 : unite === 'personne' ? 10 : 1;
     const enLigne = m.statut === 'visible' && prix != null && photos.length > 0;
     if (m.statut === 'visible' && !enLigne) notes.push(`« ${qui} » sera créé MASQUÉ : il manque ${[prix == null ? 'le prix' : '', photos.length ? '' : 'la photo'].filter(Boolean).join(' et ')} pour le mettre en ligne.`);
@@ -112,7 +114,7 @@ function preparer({ input, rubriques, produits, images = [], droitPrix = false }
       details: [
         ['Rubrique', (R ? nomRub(R) : '') + (R && section ? ' (' + section + ')' : '')], ['Vendu par', unite ? unite + (min > 1 ? ', minimum ' + min : '') : ''], ['TVA', String(tva).replace('.', ',') + ' %'],
         ['Contenu', fiche.contenuPortion], ['Présentation', accroche], ['Composition', sections.map(s => s.titre + ' : ' + s.items.join(', ')).join(' · ')], ['Allergènes (à vérifier en cuisine)', allergenes.join(', ')],
-        ['Régime', { vegetarien: 'végétarien', vegan: 'végan' }[fiche.regime] || ''], ['Fournisseur (interne)', fournisseur], ['Photo', photos.map(p => p.nom).join(', ')],
+        ['Régime', { vegetarien: 'végétarien', vegan: 'végan' }[fiche.regime] || ''], ['Fournisseur (interne)', fournisseur], ['Photo', photos.filter(p => p.docId).map(p => p.nom).join(', ')],
       ].filter(d => d[1]),
     });
   }
