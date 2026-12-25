@@ -1,0 +1,65 @@
+'use strict';
+/* Poisson braisé, riz djondjon, crevettes, sauce chien, sauce arachide + ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const M = require('../server/plats-afro-antillais');
+
+const silence = { log() {}, warn() {}, error() {}, info() {} };
+const envDe = dir => ({ DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' });
+const faux = docs => { const m = new Map(Object.entries(docs)); return { m, get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); }, list: async c => [...m].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k.slice(c.length + 1), data })) }; };
+const devis = (statut = 'brouillon') => ({ numero: M.NUMERO, statut, lignes: [
+  { type: 'titre', designation: 'Buffet & cocktail' }, { produit: 'poulet-yassa-300-g', designation: 'Poulet yassa', qte: 70, puCents: 1690 },
+  { produit: 'riz-blanc', designation: 'Riz blanc', qte: 70, puCents: 290 }, { type: 'titre', designation: 'Options' }] });
+const BOUCANE = { slug: M.BOUCANE, titre: 'Cuisse de poulet boucané', prixCents: 990, coutCents: 440, unite: 'portion', tva: 10 };
+
+test('fiches : prix, achat sous la vente, photos présentes, textes SEO à la bonne longueur', () => {
+  assert.equal(M.PRODUITS.length, 5);
+  for (const x of M.PRODUITS) {
+    const f = M.fiche(x, 'n');
+    assert.ok(f.coutCents < f.prixCents && f.min === 5, f.slug);
+    assert.ok(f.seoTitre.length <= 60 && f.seoDescription.length <= 160, f.slug);
+    for (const p of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', p.src)), p.src);
+  }
+  assert.ok(M.fiche(M.PRODUITS.find(x => /arachide/.test(x.slug)), 'n').allergenes.includes('Arachides'));
+});
+
+test('devis en brouillon : les 6 lignes ajoutées une seule fois, au bon endroit', async () => {
+  const s = faux({ 'devis/v1': devis(), ['produits/' + M.BOUCANE]: BOUCANE });
+  await M.creerPlatsAfroAntillais(s);
+  assert.equal(await M.ajouterAuDevis(s), true);
+  const L = s.m.get('devis/v1').lignes;
+  assert.deepEqual(L.map(l => l.produit || l.designation), ['Buffet & cocktail', 'poulet-yassa-300-g', 'poisson-braise-300-g', 'riz-blanc', 'riz-djondjon-200-g', M.BOUCANE, 'crevettes-antillaises-250-g', 'sauce-chien-50-g', 'sauce-arachide-100-g', 'Options']);
+  assert.ok(L.filter(l => l.produit).every(l => l.qte === 70 && l.puCents > 0));
+  assert.equal(s.m.get('devis/v1').statut, 'brouillon');
+  assert.equal(await M.ajouterAuDevis(s), false);
+  assert.equal(s.m.get('devis/v1').lignes.length, L.length);
+});
+
+test('devis déjà envoyé : jamais modifié ; fiche déjà remplie : jamais réécrite', async () => {
+  const s = faux({ 'devis/v1': devis('envoye'), 'produits/sauce-chien-50-g': { slug: 'sauce-chien-50-g', prixCents: 999 } });
+  await M.creerPlatsAfroAntillais(s);
+  assert.equal(await M.ajouterAuDevis(s), false);
+  assert.equal(s.m.get('devis/v1').lignes.length, 4);
+  assert.equal(s.m.get('produits/sauce-chien-50-g').prixCents, 999);
+});
+
+test('en ligne : les 5 fiches s’ouvrent avec leur prix, sans prix d’achat', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    for (const x of M.PRODUITS) {
+      const liste = await (await fetch(`${base}/saveurs-du-monde/${x.sous}`)).text();
+      const url = liste.match(new RegExp(`href="([^"]*/${x.slug})"`))?.[1];
+      assert.ok(url, x.slug + ' absent de sa page');
+      const r = await fetch(base + url), h = await r.text();
+      assert.equal(r.status, 200);
+      assert.ok(h.includes((x.prixCents / 100).toFixed(2).replace('.', ',')), x.slug);
+      assert.doesNotMatch(h, /coutCents/);
+    }
+  } finally { srv.close(); }
+});
