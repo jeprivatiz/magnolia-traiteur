@@ -144,3 +144,48 @@ test('dernière relance : magnum André Diligent offert avec sa photo, retiré �
     assert.equal((await store.get('demandes/m1')).statut, 'refuse');
   } finally { srv.close(); remettre(); }
 });
+
+test('relance 3 envoyée à la main : magnum offert comme l’automatique, une seule fois (Jean-Luc, 2026-12-25)', async () => {
+  const remettre = stripeFaux({});
+  const { app, srv, call, mails, store } = await demarrer();
+  try {
+    const now = Date.now(), iso2 = t => new Date(t).toISOString();
+    const rel = [1, 2].map(i => ({ at: iso2(now - (i === 1 ? 6 : 3.5) * J), modele: 'Relance ' + i, auto: true, par: 'IA' }));
+    const d = { id: 'd1', numero: 'D-1', token: 't1', statut: 'envoye', clientId: 'c1', demandeId: 'm1', createdAt: iso2(now - 8 * J), envoyeLe: iso2(now - 8 * J), envois: [{ at: iso2(now - 8 * J) }], relances: rel, evenement: { type: 'Mariage', date: iso2(now + 20 * J).slice(0, 10) }, lignes: [{ designation: 'x', qte: 10, puCents: 2000, tva: 10 }] };
+    await store.set('clients/c1', { id: 'c1', nom: 'Edith DAN', email: 'edith@example.test' });
+    await store.set('demandes/m1', { id: 'm1', statut: 'relance', clientId: 'c1', contact: { nom: 'Edith DAN' }, historique: [] });
+    await store.set('devis/d1', d);
+    /* la fenêtre arrive avec le magnum déjà dans le texte */
+    const g = (await call('/api/admin/actions/relance-modeles-demande/m1')).j;
+    const m3 = g.modeles.find(x => x.id === 'relance-derniere');
+    assert.ok(m3.offre?.jusqua, 'offre annoncée'); assert.equal(g.offreFaite, null);
+    assert.match(m3.texte, /Avant de classer votre dossier, une dernière attention/);
+    assert.match(m3.sujet, /un magnum de champagne offert si vous signez sous 72 h/);
+    assert.equal(g.modeles.find(x => x.id === 'relance-j3').offre, undefined, 'seulement la relance 3');
+    /* aperçu = vrai e-mail, photo comprise, rien d'enregistré */
+    const ap = (await call('/api/admin/actions/relancer-demande/m1', { method: 'POST', body: { modele: 'relance-derniere', sujet: m3.sujet, texte: m3.texte, offreJusqua: m3.offre.jusqua, apercu: true } })).j;
+    assert.match(ap.html, /<img src="[^"]*(andre-diligent|magnum)[^"]*"/i);
+    assert.equal((await store.get('devis/d1')).offreDerniere, undefined);
+    /* envoi : ligne cadeau, fin de l'offre = celle vue dans la fenêtre, pas « Refusé » tout de suite */
+    const r = (await call('/api/admin/actions/relancer-demande/m1', { method: 'POST', body: { modele: 'relance-derniere', sujet: m3.sujet, texte: m3.texte, offreJusqua: m3.offre.jusqua } })).j;
+    assert.ok(r.magnum); assert.notEqual(r.refuse, true);
+    const d2 = await store.get('devis/d1');
+    assert.equal(d2.lignes.filter(l => l.derniereOffre && l.cadeau).length, 1);
+    assert.equal(d2.offreDerniere.jusqua, m3.offre.jusqua); assert.ok(d2.offreDerniere.main, 'qui l’a offert');
+    assert.match(d2.relances.at(-1).modele, /magnum offert/);
+    assert.match(mails.at(-1).html, /<img src="[^"]*(andre-diligent|magnum)/i);
+    assert.equal((await store.get('demandes/m1')).statut, 'relance');
+    /* texte effacé par le commercial : le magnum est remis par le serveur */
+    await store.set('devis/d3', { ...d, id: 'd3', numero: 'D-3', clientId: 'c3', demandeId: 'm3' });
+    await store.set('clients/c3', { id: 'c3', nom: 'Paul MARTIN', email: 'paul@example.test' });
+    assert.equal((await call('/api/admin/actions/relancer/d3', { method: 'POST', body: { modele: 'relance-derniere' } })).status, 200);
+    assert.match(mails.at(-1).text, /magnum de champagne André Diligent/); assert.match(mails.at(-1).subject, /magnum/);
+    /* déjà offert : la fenêtre le dit et n'en propose pas un second */
+    const g2 = (await call('/api/admin/actions/relance-modeles-demande/m1')).j;
+    assert.equal(g2.offreFaite.numero, 'D-1'); assert.equal(g2.modeles.find(x => x.id === 'relance-derniere').offre, undefined);
+    /* fin des 72 h sans signature : magnum retiré, « Refusé » */
+    await app.locals.tourRelancesDevis(now + 73 * H, { forcer: true });
+    assert.equal((await store.get('devis/d1')).lignes.filter(l => l.derniereOffre).length, 0);
+    assert.equal((await store.get('demandes/m1')).statut, 'refuse');
+  } finally { srv.close(); remettre(); }
+});
