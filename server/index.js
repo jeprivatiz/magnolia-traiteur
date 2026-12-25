@@ -144,7 +144,7 @@ async function createApp(opts = {}) {
   /* reprise unique (Jean-Luc, 2026-12-25) : rubrique « Personnel » créée sur les devis encore en préparation */
   if (!(await store.get('_migr/rubriquePersonnel'))) {
     let n = 0;
-    for (const { id, data: d } of await store.list('devis')) if (d?.statut === 'brouillon' && Array.isArray(d.lignes) && SECTIONS.personnelEnRubrique(d.lignes, await trouverFiche(d.lignes)) !== d.lignes) { await store.set('devis/' + id, d); n++; }
+    for (const { id, data: d } of await store.list('devis')) if (d?.statut === 'brouillon' && d.numero !== 'D-2026-0326' /* repris à part, avec ses rubriques écrites à la main */ && Array.isArray(d.lignes) && SECTIONS.personnelEnRubrique(d.lignes, await trouverFiche(d.lignes)) !== d.lignes) { await store.set('devis/' + id, d); n++; }
     await store.set('_migr/rubriquePersonnel', { at: new Date().toISOString(), n });
     if (n) log.info?.(`Rubrique « Personnel » créée sur ${n} devis en préparation.`);
   }
