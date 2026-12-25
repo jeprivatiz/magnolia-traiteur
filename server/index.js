@@ -5362,6 +5362,10 @@ ${texteAppel}`;
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal), passerEnCours,
     priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
   app.locals.boite = BOITE;
+  if (!(await store.get('_migr/reponsesMauvaiseAdresse1'))) {
+    const faits = await BOITE.reprendreMauvaisesAdresses().catch(e => { console.error('[demarrage] réponses à la mauvaise adresse', e); return null; });
+    if (faits) { await store.set('_migr/reponsesMauvaiseAdresse1', { at: new Date().toISOString(), faits }); console.log(`[demarrage] réponses parties à la mauvaise adresse, à renvoyer : ${faits.join(', ') || 'aucune'}`); }
+  }
   /* reprise unique (2026-12-24) : opportunités prises en charge restées « Devis à envoyer » alors que leur devis, fait depuis la fiche client, est déjà parti */
   if (!(await store.get('_migr/devisSansOpportunite1'))) {
     const faits = [];

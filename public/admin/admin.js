@@ -4800,7 +4800,7 @@ function nomPropre(v) {
     if (id === 'reglages') return boiteReglages();
     const [t, noms, mods] = await Promise.all([api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg)), bxEquipe(), cache.modeles ? cache.modeles : api(A + '/modeles').catch(() => [])]);
     cache.bxt = t; cache.modeles = mods;
-    if (!cache.bxc) cache.bxc = { type: 'reponse' };
+    if (cache.bxc?.id !== id) cache.bxc = { type: 'reponse', id, ...(t.aRenvoyer?.texte ? { texte: t.aRenvoyer.texte } : {}) }; /* un autre e-mail = une réponse neuve : l'adresse, l'objet et le texte du client précédent restaient dans les cases (2026-12-25) */
     const S = t.statuts, K = t.categories, an = t.ia?.analyse || {}, dv = t.ia?.devis;
     const nomsR = [...new Set([...noms, t.responsable].filter(Boolean))];
     const ini = n => String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
@@ -4808,7 +4808,7 @@ function nomPropre(v) {
     const msgHtml = m => {
       if (m.sens === 'systeme') return `<div class="bx-sys">${/^\p{Extended_Pictographic}/u.test(m.texte || '') ? '' : 'ℹ '}${esc(m.texte)} <small>${esc(dateH(m.at))}</small>${m.devis ? ` <a class="lnk sm" href="#/devis/${esc(m.devis.id)}">Ouvrir le devis ${esc(m.devis.numero || '')}</a>${m.devis.lien ? ` · <a class="lnk sm" href="${esc(m.devis.lien)}" target="_blank" rel="noopener">Voir ce que voit le client</a>` : ''}` : ''}</div>`;
       const qui = m.sens === 'entrant' ? (m.de?.nom || m.de?.email) : m.par;
-      const tag = m.sens === 'entrant' ? '<span class="pill" style="--c:var(--bleu)">Reçu</span>' : m.sens === 'note' ? '<span class="pill" style="--c:var(--orange)">Note interne</span>' : m.type === 'transfert' ? '<span class="pill" style="--c:var(--violet)">Transféré</span>' : '<span class="pill" style="--c:var(--vert-ok)">Réponse envoyée</span>';
+      const tag = m.sens === 'entrant' ? '<span class="pill" style="--c:var(--bleu)">Reçu</span>' : m.sens === 'note' ? '<span class="pill" style="--c:var(--orange)">Note interne</span>' : m.type === 'transfert' ? '<span class="pill" style="--c:var(--violet)">Transféré</span>' : '<span class="pill" style="--c:var(--vert-ok)">Réponse envoyée</span>' + (m.mauvaiseAdresse ? ' <span class="pill" style="--c:var(--rouge)">⚠ partie à la mauvaise adresse</span>' : '');
       const corps = m.sens === 'entrant' ? (m.texte || '') : (m.texte || '');
       return `<article class="bx-msg bx-${m.sens}"><span class="bx-av">${esc(ini(qui))}</span><div class="bx-mb"><header><b>${esc(qui || '')}</b> ${tag}${m.test ? ' <span class="pill">mode essai : non envoyé</span>' : ''}<span class="bx-at">${esc(dateH(m.at))}</span></header>
         ${m.sens === 'entrant' ? `<p class="bx-meta">De : ${esc(m.de?.email || '')}${(m.a || []).length ? ' · À : ' + esc(m.a.join(', ')) : ''}${(m.cc || []).length ? ' · Cc : ' + esc(m.cc.join(', ')) : ''}${m.sujet && m.sujet !== t.sujet ? '<br>Objet : ' + esc(m.sujet) : ''}${m.par ? ' · ajouté à la main par ' + esc(m.par) : ''}</p>` : m.sens === 'sortant' ? `<p class="bx-meta">À : ${esc((m.a || []).join(', '))}${(m.cc || []).length ? ' · Cc : ' + esc(m.cc.join(', ')) : ''}${m.sujet ? '<br>Objet : ' + esc(m.sujet) : ''}</p>` : ''}
@@ -4854,6 +4854,8 @@ function nomPropre(v) {
     const t = cache.bxt; bxCompteur();
     const redess = async v => { cache.bxt = v; $('.content').innerHTML = await boiteTicket(id); boiteTicket.after(id); plisPartout(); };
     dvxBind(async () => redess(await api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg))));
+    /* client répondu + propriétaire : il est passé tout seul dans « Opportunités en cours », on dit où le retrouver */
+    const passeEnCours = r => { if (r.passe) confirmer(`<h2>✅ ${esc(r.passe.nom || 'Ce client')} est dans « Opps en cours »</h2><p>Suivi par <b>${esc(r.passe.commercial || 'l’équipe')}</b>${r.passe.ref ? ', opportunité ' + esc(r.passe.ref) : ''}. L’e-mail est rangé dans « Archivés » ; il revient dans « À traiter » si le client répond.</p>`, 'Ouvrir l’opportunité', 'Rester ici').then(ok => { if (ok) location.hash = '#/demandes/' + r.passe.demandeId; }); };
     const agir = async (quoi, valeur, bouton) => {
       if (quoi === 'supprimer' && !confirm('Supprimer ce ticket ? Il disparaît de la boîte (rien n’est envoyé au client).')) return;
       if (quoi === 'spam' && !confirm('Classer cet e-mail en indésirable et l’archiver ?')) return;
@@ -4867,7 +4869,7 @@ function nomPropre(v) {
       if (quoi === 'devis') { cache.bxPret = id; const z = $('[data-bxprepa]'); z.innerHTML = PREPA_HTML; z.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
       try { const r = await api(A + `/boite/${id}/action`, { method: 'POST', body: { quoi, valeur } }); if (r.supprime || quoi === 'archiver' || quoi === 'spam' || quoi === 'nonlu') { toast(quoi === 'nonlu' ? 'Marqué non lu.' : 'Fait.'); location.hash = '#/boite'; return; }
         if (quoi === 'devis') { if (!r.devisDoc) toast('Pas de devis créé : ' + ((r.ia?.devis?.raisons || []).join(' ; ') || 'l’IA n’a rien pu préparer') + '.', true); else toast(`Devis ${r.devisDoc.numero} créé.`); if (location.hash !== '#/boite/' + id) return; } else toast('Enregistré.');
-        redess(r); }
+        redess(r); passeEnCours(r); }
       catch (e) {
         toast(e.message, true); if (b) { b.disabled = false; b.innerHTML = lib; } B.forEach(x => { x.disabled = false; });
         if (quoi === 'devis') { $('[data-bxprepa]')?.replaceChildren(); if (location.hash === '#/boite/' + id) render(); } /* déjà en cours : l'écran repart de l'état réel */
@@ -4930,11 +4932,11 @@ function nomPropre(v) {
     const orig = mid => (t.messages || []).find(m => m.id === mid) || [...(t.messages || [])].reverse().find(m => m.sens === 'entrant') || {};
     const sansPref = s => String(s || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '');
     const preparer = (type, mid, tous) => {
-      const m = orig(mid), dest = t.client?.email || t.clientEmail || m.replyTo || m.de?.email || '';
-      cache.bxc = { type, mid: m.id, texte: $('.bx-comp [name=texte]')?.value || '', a: type === 'reponse' ? dest : type === 'transfert' ? '' : '', cc: tous ? [...(m.a || []), ...(m.cc || [])].filter(x => x && x !== dest && !(cache.bxt.config?.boites || []).some(b => b.adresse === x)).join(', ') : '', sujet: (type === 'transfert' ? 'TR : ' : 'RE : ') + sansPref(m.sujet || t.sujet) };
+      const m = orig(mid), dest = t.destinataire || '';
+      cache.bxc = { id, type, mid: m.id, texte: $('.bx-comp [name=texte]')?.value || '', a: type === 'reponse' ? dest : type === 'transfert' ? '' : '', cc: tous ? [...(m.a || []), ...(m.cc || [])].filter(x => x && x !== dest && !(cache.bxt.config?.boites || []).some(b => b.adresse === x)).join(', ') : '', sujet: (type === 'transfert' ? 'TR : ' : 'RE : ') + sansPref(m.sujet || t.sujet) };
       redess(t).then(() => { const c = $('.bx-comp'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); (type === 'transfert' ? $('[name=a]', c) : $('[name=texte]', c)).focus(); });
     };
-    if (cache.bxc.a === undefined) { const m = orig(); cache.bxc = { ...cache.bxc, type: cache.bxc.type || 'reponse', a: t.client?.email || t.clientEmail || m.replyTo || m.de?.email || '', sujet: 'RE : ' + sansPref(m.sujet || t.sujet), mid: m.id }; $('.bx-comp [name=a]').value = cache.bxc.a; $('.bx-comp [name=sujet]').value = cache.bxc.sujet; }
+    if (cache.bxc.a === undefined) { const m = orig(); cache.bxc = { ...cache.bxc, type: cache.bxc.type || 'reponse', a: t.destinataire || '', sujet: 'RE : ' + sansPref(m.sujet || t.sujet), mid: m.id }; $('.bx-comp [name=a]').value = cache.bxc.a; $('.bx-comp [name=sujet]').value = cache.bxc.sujet; }
     $$('[data-bxgo]').forEach(b => b.addEventListener('click', () => preparer(b.dataset.bxgo)));
     $$('[data-bxrep]').forEach(b => b.addEventListener('click', () => preparer('reponse', b.dataset.bxrep)));
     $$('[data-bxrepall]').forEach(b => b.addEventListener('click', () => preparer('reponse', b.dataset.bxrepall, true)));
@@ -4961,9 +4963,10 @@ function nomPropre(v) {
     $('.bx-comp').addEventListener('submit', async e => {
       e.preventDefault(); const f = e.target, b = $('[data-bxsend]', f), fd = new FormData(f);
       fd.set('type', cache.bxc.type); if (cache.bxc.type === 'transfert') fd.set('citer', '1');
-      if (cache.bxc.type !== 'note' && !confirm(cache.bxc.type === 'reponse' ? `Envoyer cette réponse à ${fd.get('a')} ?` : `Transférer cet e-mail à ${fd.get('a')} ?`)) return;
+      if (cache.bxc.type !== 'note' && !confirm(cache.bxc.type === 'reponse' ? `Envoyer cette réponse à ${[t.clientNom, fd.get('a')].filter(Boolean).join(' : ')} ?` : `Transférer cet e-mail à ${fd.get('a')} ?`)) return;
       b.disabled = true;
-      try { const r = await api(A + `/boite/${id}/message`, { method: 'POST', form: fd }); toast(cache.bxc.type === 'note' ? 'Note enregistrée.' : r.test ? 'Enregistré (mode essai : Brevo non branché, rien n’est parti).' : cache.bxc.type === 'reponse' ? 'Réponse envoyée au client.' : 'E-mail transféré.'); cache.bxc = { type: cache.bxc.type === 'note' ? 'note' : 'reponse' }; redess(r); }
+      const partir = () => api(A + `/boite/${id}/message`, { method: 'POST', form: fd });
+      try { const r = await partir().catch(async err => { if (!/n’apparaît pas dans cet échange/.test(err.message) || !await confirmer(`<h2>⚠ Est-ce la bonne adresse ?</h2><p>${esc(err.message)}</p>`, 'Oui, envoyer quand même', 'Non, corriger')) throw err; fd.set('confirme', '1'); return partir(); }); toast(cache.bxc.type === 'note' ? 'Note enregistrée.' : r.test ? 'Enregistré (mode essai : Brevo non branché, rien n’est parti).' : cache.bxc.type === 'reponse' ? 'Réponse envoyée au client.' : 'E-mail transféré.'); cache.bxc = { id, type: cache.bxc.type === 'note' ? 'note' : 'reponse' }; redess(r); passeEnCours(r); }
       catch (err) { toast(err.message, true); b.disabled = false; }
     });
     const tache = async body => { try { redess(await api(A + `/boite/${id}/tache`, { method: 'POST', body })); } catch (e) { toast(e.message, true); } };
