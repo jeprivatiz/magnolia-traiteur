@@ -1650,7 +1650,7 @@ async function createApp(opts = {}) {
   /* Lecture seule des données pour Claude (Jean-Luc, 2026-12-17) : appelée par le workflow GitHub diagnostic.yml (jeton OIDC
      de GitHub vérifié, réponse chiffrée, aucune écriture). Coupure dans Outils. Voir server/diagnostic.js. */
   const diagTries = limiter(30, 10 * 60e3);
-  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo })));
+  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo, photos: (q, licences) => app.locals.photosBarbara.essai(q, licences) })));
   /* ---------- fichiers statiques ---------- */
   app.get('/sante', wrap(async (req, res) => {
     const c = await cat.get();
@@ -2873,6 +2873,7 @@ async function createApp(opts = {}) {
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const PHOTOS_BARBARA = require('./barbara-photos').creer({ store, cle: String(env.PEXELS_API_KEY || '').trim(), fetchFn: opts.fetchPhotos || globalThis.fetch, uploadDir, siteDir: path.join(PUBLIC, 'site'), log });
+  app.locals.photosBarbara = PHOTOS_BARBARA;
   const BARBARA = require('./barbara').createBarbara({ photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
@@ -9477,6 +9478,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
+  try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
   try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
   /* Plats et sauces afro-antillais, puis ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
   try { const PAA = require('./plats-afro-antillais'); if (await PAA.creerPlatsAfroAntillais(store)) cat.invalidate?.(); await PAA.ajouterAuDevis(store); await PAA.quantitesDuDevis(store); await PAA.rubriquesDuDevis(store); await PAA.quantitesFinales(store); } catch (e) { console.error('[demarrage] plats afro-antillais', e); }

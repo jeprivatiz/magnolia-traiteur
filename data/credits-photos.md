@@ -149,3 +149,9 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
   - Sauce chien (sauce aux herbes et piment proche) : https://www.pexels.com/photo/8279861/, https://www.pexels.com/photo/8279851/
   - Sauce arachide (recadrée) : https://www.pexels.com/photo/37101626/
   - Riz djondjon (riz noir, faute de photo libre du plat haïtien) : https://www.pexels.com/photo/1204228/
+
+## Coquillettes jambon (2026-12-25)
+Photos Pexels regardées avant usage (vraies photos, sans texte ni logo), licence Pexels, copiées dans public/site/c/coquillettes-jambon/ :
+- coquillettes-bol.webp : https://www.pexels.com/photo/close-up-shot-of-a-tasty-casserole-12916865/
+- coquillettes-gros-plan.webp : https://www.pexels.com/photo/cheese-and-meat-in-box-12916866/
+- coquillettes-assiette.webp : https://www.pexels.com/photo/overhead-shot-of-a-plate-of-mac-and-cheese-9397238/

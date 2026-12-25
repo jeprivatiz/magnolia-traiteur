@@ -215,7 +215,12 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
       return { code: 502, corps: { error: 'Une photo n’a pas pu être récupérée (' + (e.name === 'TimeoutError' ? 'trop long' : e.message) + ') : réessayez, ou décochez-la.' } };
     }
   }
-  return { chercher, choisies, dejaCherche, copier, etatBanque, inscrire };
+  /* essai en lecture seule depuis le diagnostic : ce que la vraie banque répond, avec le compte du site */
+  async function essai(q, licences) {
+    const j = await demander(OV + '?' + new URLSearchParams({ q, license: licences || 'cc0,pdm', category: 'photograph', size: 'medium,large', page_size: '20' }));
+    return { compte: (await etatBanque()).etat, total: j.result_count, photos: (j.results || []).map(p => ({ id: p.id, titre: str(p.title, 80), licence: p.license, source: p.source, l: p.width })) };
+  }
+  return { essai, chercher, choisies, dejaCherche, copier, etatBanque, inscrire };
 }
 
 module.exports = { OUTILS, MAX_PHOTOS, creer, typeImage };
