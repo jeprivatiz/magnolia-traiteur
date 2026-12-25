@@ -1,8 +1,0 @@
-{
- "nonce": "my2r7r4h1f9c5799",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAp6rKSuP6tPX6mvN9OErI\n8DDufMz07RoS/G7YF8zimiE7S5Mf0/ih4m0J8uEkM4iYU9ahYGYVtkqTjthhPh8t\n4c2Uj4eCAisT0vBSbngUjV1Vv95/cC02f8qNZOctVmJCROSUsuHIdl/c/itsqx8N\nw0FHsAakCu5hy748c2qU4tlrUs2O4C/GMcTyRTayjRmDFolHHfI1GD6+VpGpmit/\nopNFcqHA+6TH9vN9M2JeHQfAtr4sJe5b+a/KnAhtV70/78ZZ1fofC/n88OpLPZs+\nT320QRTwrVjOhnmk2NsZRsUmClEff4Vi+h7UKsnfWD8Gk9lKX+pjl2qnGo5FafbP\nWLF17qBys9aG9E8scAiEMYeXUiifLzOkUOIZWEzHPZz0OCl/XczPn2j1LgXWCfHx\nmbWg5djKTr1I7N9sa/k+sdAbL8fCWZJlG2Xc7LxyA81Tlfpy6y/f5FcFjBH1nEub\nxXeNcNQN5rbW1eaGbFbXaDfoWWuMmaeBkIVBwdxrYS6JmIquo/NW5u2atikDB6yd\njHQlQ8Ldsh34o0AMFoDd/a5Ohm5Zmoti4Dcshey0yVL4d9RYUX+lFbx3mxjcZB74\naB1Lxl6VPmIYdO2wTkOL0O+whrCHN9Iv0ZBloMV+Jyw3AVlREpTO+rTNA+rStIfM\n8Ur5OB4Zryz8b+D2z4h46HkCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "doc:devis/v_r-wurb4aYlc",
-  "doc:_migr/platsAfroDevis4"
- ]
-}
