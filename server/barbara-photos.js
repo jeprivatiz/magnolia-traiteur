@@ -1,8 +1,9 @@
 'use strict';
 /* Barbara cherche elle-même les photos des produits (Jean-Luc, 2026-12-25 : « que Barbara soit capable d'aller récupérer au moins
    2 ou 3 photos pour les mettre dans la galerie du produit et en présentation du produit »).
-   Où : 1) la médiathèque de Magnolia (photos nommées) ; 2) Pexels si PEXELS_API_KEY est dans Railway ; 3) sinon Openverse, sans clé,
-   limité aux photos du domaine public (CC0 / PDM) : aucune mention d'auteur obligatoire sur le site.
+   Où : 1) la médiathèque de Magnolia (photos nommées) ; 2) Pexels si PEXELS_API_KEY est dans Railway (Pexels ne donne plus de clé depuis
+   fin 2026) ; 3) sinon Openverse, limité aux photos du domaine public (CC0 / PDM) : aucune mention d'auteur obligatoire sur le site.
+   Openverse sans compte = 10 recherches par jour ; le compte gratuit se crée d'un bouton dans Mon espace (inscrire), clé gardée dans _secret.
    Barbara VOIT les vignettes (blocs image) et ne garde que celles qui montrent vraiment le plat ; rien n'est copié avant le oui.
    Au oui, la photo est redemandée à la banque par son numéro (jamais une adresse venue du navigateur), copiée dans la médiathèque
    et sa source (banque, auteur, licence, page) est gardée dans _assets. */
@@ -64,7 +65,43 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
   const vues = new Map(), plats = new Map();
   const nettoyer = () => { const t = Date.now() - GARDE; for (const M of [vues, plats]) for (const [k, v] of M) if (v.at < t) M.delete(k); };
 
+  /* ---------- compte Openverse (inscription : https://api.openverse.org/v1/#tag/auth) ---------- */
+  const OV_API = 'https://api.openverse.org/v1/', COMPTE = '_secret/openverse';
+  let jeton = null;
+  async function jetonOpenverse() {
+    if (jeton && jeton.fin > Date.now()) return jeton.v;
+    const c = await store.get(COMPTE); if (!c?.client_id) return '';
+    const r = await fetchFn(OV_API + 'auth_tokens/token/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: c.client_id, client_secret: c.client_secret }).toString(), signal: AbortSignal.timeout(ATTENTE) });
+    const j = r.ok ? await r.json() : null;
+    if (!j?.access_token) { log.error?.('[barbara photos] jeton Openverse refusé', r.status); return ''; }
+    jeton = { v: j.access_token, fin: Date.now() + Math.max(60, (+j.expires_in || 3600) - 300) * 1000 };
+    return jeton.v;
+  }
+  /* pexels | sans_compte | a_confirmer (lien reçu par e-mail pas encore cliqué) | ok | injoignable */
+  async function etatBanque() {
+    if (cle) return { etat: 'pexels' };
+    const c = await store.get(COMPTE); if (!c?.client_id) return { etat: 'sans_compte' };
+    try {
+      const v = await jetonOpenverse(); if (!v) return { etat: 'injoignable', email: c.email };
+      /* ?t= : cette adresse est gardée en cache par leur serveur */
+      const r = await fetchFn(OV_API + 'rate_limit/?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + v }, signal: AbortSignal.timeout(ATTENTE) });
+      if (!r.ok) throw new Error('Réponse ' + r.status);
+      return { etat: (await r.json()).verified === true ? 'ok' : 'a_confirmer', email: c.email };
+    } catch (e) { log.error?.('[barbara photos] état Openverse', e.message); return { etat: 'injoignable', email: c.email }; }
+  }
+  async function inscrire(email) {
+    let r, j = null;
+    try {
+      r = await fetchFn(OV_API + 'auth_tokens/register/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Catering catalogue photos ' + Date.now().toString(36), description: 'A caterer looks for public domain (CC0/PDM) food photos to illustrate the dishes of its own website. A few searches a day, started by a person.', email }), signal: AbortSignal.timeout(15000) });
+      j = await r.json().catch(() => null);
+    } catch { return { code: 502, corps: { error: 'Openverse ne répond pas : réessayez dans quelques minutes.' } }; }
+    if (!r.ok || !j?.client_id || !j.client_secret) { log.error?.('[barbara photos] inscription Openverse', r.status); return { code: 502, corps: { error: r.status === 400 ? 'Openverse refuse cette adresse e-mail.' : 'Openverse a refusé l’inscription (réponse ' + r.status + ') : réessayez plus tard.' } }; }
+    await store.set(COMPTE, { client_id: j.client_id, client_secret: j.client_secret, email, at: new Date().toISOString() }); jeton = null;
+    return { etat: 'a_confirmer', email };
+  }
+
   async function demander(url, { type = 'json', entetes = {}, max = MAX_VIGNETTE, attente = ATTENTE } = {}) {
+    if (url.startsWith(OV_API)) { const v = await jetonOpenverse().catch(() => ''); if (v) entetes = { ...entetes, Authorization: 'Bearer ' + v }; }
     const r = await fetchFn(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PhotoSearch/1.0)', ...entetes }, signal: AbortSignal.timeout(attente) });
     if (!r.ok) throw Object.assign(new Error('Réponse ' + r.status), { status: r.status });
     if (type === 'json') return r.json();
@@ -121,8 +158,8 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
     const une = q => BANQUES[nomBanque].chercher(q, page).catch(e => { pannes.push(e); log.error?.('[barbara photos]', nomBanque, e.message); return []; });
     const chez = input.autres ? [] : await deMagnolia(produit).catch(() => []);
     let R = [];
-    if (cle) R = await Promise.all(Q.map(une));
-    /* sans clé, Openverse n'accepte que 10 recherches par jour : la suivante seulement si la première n'a presque rien donné */
+    if (cle || await jetonOpenverse().catch(() => '')) R = await Promise.all(Q.map(une));
+    /* sans compte, Openverse n'accepte que 10 recherches par jour : la suivante seulement si la première n'a presque rien donné */
     else for (const q of Q) { R.push(await une(q)); if (pannes.length || R.flat().filter(Boolean).length >= 3) break; }
     /* la recherche précise d'abord ; les plus larges complètent */
     let L = pris([...chez, ...R.flat()], 60).filter(p => !deja.has(p.ref)).slice(0, MAX_VUES + 2);
@@ -136,7 +173,7 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
     }));
     L = avecImage.filter(Boolean).slice(0, MAX_VUES);
     if (!L.length) return {
-      erreur: !pannes.length ? 'Aucune photo trouvée.' : 'La banque d’images ne répond pas : ' + (!cle && pannes.some(e => e.status === 429) ? 'sans clé, elle n’accepte que quelques recherches par jour. Il faut la clé gratuite PEXELS_API_KEY dans Railway pour en faire autant qu’on veut.' : cle && pannes.some(e => [401, 403].includes(e.status)) ? 'la clé PEXELS_API_KEY de Railway est refusée.' : 'réessaie dans une minute.'),
+      erreur: !pannes.length ? 'Aucune photo trouvée.' : 'La banque d’images ne répond pas : ' + (!cle && pannes.some(e => e.status === 429) ? 'sans compte confirmé, elle n’accepte que 10 recherches par jour. Pour lever cette limite, le propriétaire va dans « 🔒 Mon espace (IA, Barbara) », cadre « Banque de photos de Barbara », et clique sur le lien reçu par e-mail.' : cle && pannes.some(e => [401, 403].includes(e.status)) ? 'la clé PEXELS_API_KEY de Railway est refusée.' : 'réessaie dans une minute.'),
       info: 'Dis-le simplement : la fiche peut être créée sans photo, ou la personne peut envoyer les siennes avec 📎. N’essaie qu’une seule autre recherche, avec des mots plus simples.',
     };
     const at = Date.now();
@@ -178,7 +215,7 @@ function creer({ store, cle = '', fetchFn = globalThis.fetch, uploadDir, siteDir
       return { code: 502, corps: { error: 'Une photo n’a pas pu être récupérée (' + (e.name === 'TimeoutError' ? 'trop long' : e.message) + ') : réessayez, ou décochez-la.' } };
     }
   }
-  return { chercher, choisies, dejaCherche, copier };
+  return { chercher, choisies, dejaCherche, copier, etatBanque, inscrire };
 }
 
 module.exports = { OUTILS, MAX_PHOTOS, creer, typeImage };

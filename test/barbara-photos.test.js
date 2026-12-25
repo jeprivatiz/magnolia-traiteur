@@ -89,6 +89,31 @@ test('sans clé : Openverse, domaine public seulement ; panne dite clairement', 
     await T.parle([['chercher_photos', { produit: 'Accras Zed', recherches: ['accras'] }]]);
     assert.deepEqual(JSON.parse(T.vus[0][0].text).photos.map(p => p.ref), ['openverse:' + id]);
     assert.equal((await T.call('/api/admin/barbara/photo-web', { method: 'POST', body: { ref: 'openverse:' + id, titre: 'Accras Zed' } })).status, 200);
-    for (const [code, dit] of [[500, /ne répond pas/], [429, /PEXELS_API_KEY/]]) { panne = code; await T.parle([['chercher_photos', { produit: 'Autre', recherches: ['other', 'again'] }]]); assert.match(T.vus[0], dit); }
+    for (const [code, dit] of [[500, /ne répond pas/], [429, /Banque de photos de Barbara/]]) { panne = code; await T.parle([['chercher_photos', { produit: 'Autre', recherches: ['other', 'again'] }]]); assert.match(T.vus[0], dit); }
+  } finally { T.srv.close(); }
+});
+
+test('compte Openverse créé du back-office : inscription, e-mail à confirmer, jeton, réservé au propriétaire', async () => {
+  let verifie = false, jetons = 0; const recu = [];
+  const T = await lancer({}, async (url, o = {}) => {
+    recu.push([url, o]);
+    if (url.endsWith('/auth_tokens/register/')) { const b = JSON.parse(o.body); return b.email === 'refus@zed.test' ? rep({}, 400) : rep({ client_id: 'id-1', client_secret: 'secret-1', name: b.name }, 201); }
+    if (url.endsWith('/auth_tokens/token/')) { jetons++; assert.match(o.body, /client_secret=secret-1/); return rep({ access_token: 'jeton-1', expires_in: 36000 }); }
+    assert.equal(o.headers.Authorization, 'Bearer jeton-1');
+    if (url.includes('/rate_limit/')) return rep({ verified: verifie, rate_limit_model: 'standard' });
+    return url.includes('/thumb/') ? rep(JPG(3)) : rep({ results: [{ id: '11111111-2222-3333-4444-555555555555', license: 'pdm', title: 'Accras' }] });
+  });
+  const banque = (body, j) => T.call('/api/admin/barbara-banque-photos', body ? { method: 'POST', body } : {}, j);
+  try {
+    assert.equal((await banque()).j.etat, 'sans_compte');
+    assert.equal((await banque({ email: 'pas-un-email' })).status, 400); assert.equal((await banque({ email: 'refus@zed.test' })).status, 502); assert.equal((await banque()).j.etat, 'sans_compte');
+    const r = await banque({ email: 'zed@zed.test' }); assert.equal(r.j.etat, 'a_confirmer'); assert.doesNotMatch(JSON.stringify(r.j), /secret-1|id-1/);
+    assert.doesNotMatch(recu.find(x => x[0].endsWith('/register/'))[1].body, /magnolia/i);
+    assert.equal((await banque()).j.etat, 'a_confirmer'); verifie = true; assert.equal((await banque()).j.etat, 'ok');
+    await T.parle([['chercher_photos', { produit: 'Accras Zed', recherches: ['accras', 'fritters'] }]]);
+    assert.equal(JSON.parse(T.vus[0][0].text).photos.length, 1); assert.equal(recu.filter(x => x[0].includes('images/?')).length, 2); assert.equal(jetons, 1, 'le jeton est gardé');
+    assert.equal((await T.call('/api/admin/actions/equipe', { method: 'POST', body: { email: 'paul@magnolia.test', prenom: 'Test', nomFamille: 'ESSAI', password: 'mot-de-passe-3-essai', droits: { admin: true } } })).status, 200);
+    const paul = { c: '' }; await T.call('/api/auth/login', { method: 'POST', body: { email: 'paul@magnolia.test', password: 'mot-de-passe-3-essai' } }, paul);
+    assert.equal((await banque(null, paul)).status, 403); assert.equal((await banque({ email: 'zed@zed.test' }, paul)).status, 403);
   } finally { T.srv.close(); }
 });

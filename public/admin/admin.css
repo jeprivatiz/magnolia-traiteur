@@ -5993,6 +5993,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-np .bb-chg, .bb-np .bb-mini { margin: 0; padding: 0; line-height: 1.35; }
 .bb-prop .bb-np label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
 .bb-np input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; }
+.iac-ph { margin: 14px 0; padding: 12px 14px; border: 1px solid #d9cfb8; border-radius: 12px; background: #fffaf0; }
+.iac-ph h3 { margin: 0 0 6px; font-size: 1.05rem; } .iac-ph p { margin: 6px 0; } .iac-ph .iac-sms input { width: 18em; max-width: 100%; } .iac-ph summary { cursor: pointer; }
 .bb-prop .bb-attend { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #fdf0d2; color: #6b4a08; font-weight: 600; line-height: 1.35; }
 .bb-prop a.bb-fiche { display: block; margin-top: 8px; padding: 11px 14px; border-radius: 10px; background: #203b35; color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 /* photos trouvées par Barbara, sur la carte */

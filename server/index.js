@@ -2927,6 +2927,20 @@ async function createApp(opts = {}) {
   }));
   /* éclair (2026-12-13, Jean-Luc : « beaucoup trop de latence ») : le mode fiable passe par défaut en vitesse rapide d'Anthropic (même Opus, prix ×2) ;
      eclair: false le remet en vitesse normale */
+  /* banque de photos de Barbara (Jean-Luc, 2026-12-25, Pexels ne donne plus de clé) : compte Openverse gratuit, créé par SON clic avec SON e-mail */
+  A.get('/barbara-banque-photos', wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    res.set('Cache-Control', 'no-store').json(await PHOTOS_BARBARA.etatBanque());
+  }));
+  A.post('/barbara-banque-photos', sameSite, json, wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const email = String(req.body?.email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Adresse e-mail incomplète.' });
+    const r = await PHOTOS_BARBARA.inscrire(email);
+    if (r.code) return res.status(r.code).json(r.corps);
+    audit(req.ctx, 'Barbara : inscription à la banque de photos Openverse', '_secret/openverse');
+    res.json(r);
+  }));
   A.get('/barbara/vitesse', wrap(async (req, res) => { const R = (await store.get('_barbaraReglages')) || {}; res.json({ rapide: R.rapide2 === true, eclair: R.rapide2 !== true && R.eclair !== false }); }));
   A.post('/barbara-vitesse', sameSite, json, wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
