@@ -23,6 +23,9 @@ test('origine de la visite : Google Ads reconnu, champs nettoyés', () => {
   assert.equal(P({ referent: 'www.google.fr' }), 'Google (naturel)');
   assert.equal(P({ referent: 'www.google.fr', clic: 'google' }), 'Google Ads');
   assert.equal(P({ referent: 'magnoliatraiteur.fr' }), 'Ancien site Magnolia');
+  /* case « Publicité Instagram » des opportunités par source (Jean-Luc, 2026-12-26) : lien donné pour ses publicités, et visite depuis le profil */
+  assert.equal(P({ utm_source: 'instagram', utm_medium: 'pub', clic: 'meta' }), 'Instagram (pub)');
+  assert.equal(P({ referent: 'l.instagram.com', clic: 'meta' }), 'Instagram');
   assert.equal(P({ entree: '/' }), 'Direct');
   assert.equal(P({ clic: 'pirate' }), 'Direct');
   assert.equal(SRC.provenance(null), '');
