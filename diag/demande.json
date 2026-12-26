@@ -1,9 +1,0 @@
-{
- "nonce": "my43853m37f72388",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqQVZAEk4A0i+diy79SVb\ns9fo0n24S+Ye9B1HQU89PXhsBUBt5116E52ubxAhT2wYak6X2VgOaQpGBpCnQBcj\nP3+hGpMYroxHGhF6eR9BvgBChyMXfoYzXeVGkWnB3wmSgEaxUufh6nscqjPMqMWC\nqhddZNFj2qjoYxDEmnymBcVaAT0sMfH0HBQqd+Iq606n1zN7boweLO0869c8RWCR\nRAMboH+9v+IcNeZSvHHTN58jc7cl5jM+0p7kG9CWHSTJ876COyh0kH8jbBacQLeT\nQ14ZxSDhRGN4aQE4CYKXVjOOVRt5Rb+plj3fnghV3YaoHRTRDyGVEF06QKVwriFZ\nZIOXtOhDSrctXCrmMnARVAB5rNeH0m6Nsf7CI31hb/tJxPWud0WrL2VyAj3vV2iS\n7JcMqUh8JZuFOIGJyg+UkgRcPDiCl7eeGOKocVb2+LVJ3x9WN7OQwHXTx0YX4eN6\n52EGcfF03wO7yRCz1C9OCdMMY3EdACPda43fgvys+jhoJdgBzLYhukkWB0fhNzHk\nDrWOMCf2tZ6tzH5fyRxEzQf6SfokoCMRq2paAyziO6+AQnm3bWh1bzAL/ZGsG3t/\nTIU7shOZOsVtuzOPA2RprJYx0O42YrPHMTXsQoO+y2Q3dkDSZ1j9HHZD1amJTrFC\nr5U7rTB6VtzVfvD1DSCdJbMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:tickets?n=500&tri=createdAt&champs=demandeId,clientId,clientEmail,sujet,categorie,statut,responsable,enCours,archive,createdAt,messages.length,messages.0.sens,messages.0.type,messages.0.par,messages.1.sens,messages.1.type,messages.1.par,messages.2.sens,messages.2.type,messages.2.par,messages.3.sens,messages.3.type,messages.3.par,messages.4.sens,messages.4.type,messages.4.par,messages.5.sens,messages.5.type,messages.5.par,messages.6.sens,messages.6.type,messages.6.par,messages.7.sens,messages.7.type,messages.7.par,messages.8.sens,messages.8.type,messages.8.par",
-  "liste:demandes?n=300&champs=ref,contact.nom,contact.email,clientId,ticketId,statut,commercial,priseEnCharge,classee,archive,remiseNouvelle,createdAt",
-  "liste:devis?n=500&champs=demandeId,numero,statut,auto,iaDraft,commercial,envois"
- ]
-}
