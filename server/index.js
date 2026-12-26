@@ -3303,7 +3303,11 @@ ${texteAppel}`;
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
   /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
   require('./segments').routes(A, { store, wrap, json, sameSite, audit, affairesVisibles });
-  const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
+  /* « 📊 Opportunités reçues par source » : seulement Jean-Luc et les personnes qu'il coche (2026-12-26, server/sources-acces.js) */
+  const SRC_ACCES = require('./sources-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  SRC_ACCES.routes(A, { sameSite, json, wrap, audit, proprio, droitsDe: DR.droitsDe });
+  const peutDepense = wrap(async (req, res, next) => (await SRC_ACCES.voit(req.ctx)) ? next() : res.status(403).json({ error: 'Ces chiffres sont réservés aux personnes choisies par le propriétaire.' }));
+  const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, peutDepense, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
   app.locals.bilanAds = BILAN_ADS;
   app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
@@ -3325,7 +3329,7 @@ ${texteAppel}`;
   const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   /* appels téléphoniques reçus par jour, tapés à la main (Jean-Luc, 2026-12-20) : case « 📞 Téléphone » des Nouvelles opportunités */
-  require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit });
+  require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit, voit: SRC_ACCES.voit });
   require('./appels-telephone').anciensNovembre(store).then(r => { if (r) console.log('[demarrage] anciens clients de novembre (Teamleader) : ' + (r.pose ? '13 posés le 30/11' : 'novembre déjà rempli, rien changé')); }).catch(e => console.error('[demarrage] anciens clients novembre', e));
   require('./appels-telephone').moyenneA4(store).then(r => { if (r?.jours) console.log('[demarrage] appels téléphoniques : moyenne ramenée de 5 à 4 sur ' + r.jours + ' jours'); }).then(() => require('./appels-telephone').repriseMoyenne(store)).then(r => { if (r) console.log('[demarrage] appels téléphoniques : 4 par jour (moyenne) posés sur ' + r.jours + ' jours depuis le ' + r.depuis); }).catch(e => console.error('[demarrage] appels téléphoniques', e));
   SIREN.routes(A, { sameSite, json, wrap, audit });

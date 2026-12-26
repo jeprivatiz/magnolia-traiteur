@@ -23,11 +23,13 @@ function total(jours, du, au) {
 /* case « 👥 Ancien client » (Jean-Luc, 2026-12-20) : même principe, nombre de demandes d'anciens clients tapé à la main */
 const DOC_ANCIEN = '_saisieManuelle/ancien';
 
-function routes(A, { store, sameSite, json, wrap, audit }) {
+/* voit(ctx) : seules les personnes autorisées à voir le cadre lisent et tapent ces nombres (server/sources-acces.js) */
+function routes(A, { store, sameSite, json, wrap, audit, voit = async () => true }) {
   const lire = async p => (await store.get(p)) || { jours: {} };
   const tout = async () => ({ jours: (await lire(DOC)).jours || {}, ancien: (await lire(DOC_ANCIEN)).jours || {} });
-  A.get('/appels-telephone', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await tout())));
+  A.get('/appels-telephone', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json((await voit(req.ctx)) ? { voir: true, ...(await tout()) } : { voir: false })));
   A.post('/appels-telephone', sameSite, json, wrap(async (req, res) => {
+    if (!(await voit(req.ctx))) return res.status(403).json({ error: 'Ces chiffres sont réservés aux personnes choisies par le propriétaire.' });
     const jour = String(req.body?.jour || ''), n = nombre(req.body?.n), ancien = req.body?.type === 'ancien', p = ancien ? DOC_ANCIEN : DOC;
     if (!jourOk(jour)) return res.status(400).json({ error: 'Date invalide.' });
     if (n == null) return res.status(400).json({ error: `Tapez un nombre entre 0 et ${MAX}.` });
