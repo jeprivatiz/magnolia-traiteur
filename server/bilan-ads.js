@@ -457,7 +457,7 @@ function donneesAvis(toutes, onglet, q, hier) {
 }
 
 /* ---------- routes et tâche du lundi ---------- */
-function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env = process.env, log = console, fetchImpl, maintenant = () => Date.now() }) {
+function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env = process.env, log = console, fetchImpl, maintenant = () => Date.now(), peutDepense = peut('admin') }) {
   const windsor = creerWindsor({ env, fetchImpl, log });
   const cache = creerCache({ store, windsor, log, maintenant });
   const geoMemo = new Map();
@@ -545,8 +545,9 @@ function routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, S
     } catch (e) { erreur(res, e); }
   }));
   /* case « Budget AdWords » de Nouvelles opportunités (Jean-Luc, 2026-12-21) : dépense HT de la période choisie.
-     Période qui touche aujourd'hui ou hier : chiffres relus chez Windsor s'ils ont plus d'une heure. */
-  A.get('/google-ads/depense', peut('admin'), wrap(async (req, res) => {
+     Période qui touche aujourd'hui ou hier : chiffres relus chez Windsor s'ils ont plus d'une heure.
+     Réservée aux personnes qui voient « Opportunités reçues par source » (peutDepense, server/sources-acces.js), pas à tous les administrateurs. */
+  A.get('/google-ads/depense', peutDepense, wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const auj = jourParis(maintenant());
     let du = estJour(req.query.du) ? req.query.du : auj, au = estJour(req.query.au) ? req.query.au : auj;
