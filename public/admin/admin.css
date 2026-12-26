@@ -6676,6 +6676,9 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .dv-ht-l small{color:#555}
 /* « ↩ Remettre en Nouvelles opportunités » (Jean-Luc, 2026-12-16) */
 .qs-back.qs-renouv{border-color:#c9a24a;color:#7a5a12;background:#fff8e6}
+/* carte déjà prise, dans la liste d'une source ou « Déjà traitées » (2026-12-26) */
+.pill.da-prise{background:#e4f1e8;color:#1f5a38;border:1px solid #a9cfb7;white-space:normal}
+.da-grp{margin:18px 0 8px;color:#1f3d2e}
 .pill.da-remise{background:#fff8e6;color:#7a5a12;border:1px solid #e3c77d}
 /* 📭 Demandes de devis dont le client n'a rien reçu (Boîte mail partagée, 2026-12-16) */
 .bx-nr summary { cursor: pointer; font-size: 1.05rem; }
