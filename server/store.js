@@ -101,8 +101,8 @@ class FileStore {
     for (const k of this.parents.get(parent) || []) { n++; const u = this.docs.get(k).updatedAt; if (u > max) max = u; }
     return n + ':' + max;
   }
-  /* tous les documents, pour la sauvegarde complète (Outils › Repartir de zéro) */
-  async *tout() { for (const [k, v] of [...this.docs]) yield [k, structuredClone(v.data)]; }
+  /* tous les documents, pour la sauvegarde complète (Outils › Repartir de zéro et server/sauvegarde.js) : [chemin, données, date de modification] */
+  async *tout() { for (const [k, v] of [...this.docs]) yield [k, structuredClone(v.data), v.updatedAt]; }
   async close() { await this.flush(); }
 }
 
@@ -142,9 +142,9 @@ class MysqlStore {
   async *tout() {
     let apres = '';
     for (;;) {
-      const [rows] = await this.pool.query('SELECT path, data FROM docs WHERE path > ? ORDER BY path LIMIT 2000', [apres]);
+      const [rows] = await this.pool.query('SELECT path, data, updated_at FROM docs WHERE path > ? ORDER BY path LIMIT 2000', [apres]);
       if (!rows.length) return;
-      for (const r of rows) yield [r.path, JSON.parse(r.data)];
+      for (const r of rows) yield [r.path, JSON.parse(r.data), Number(r.updated_at)];
       apres = rows[rows.length - 1].path;
     }
   }

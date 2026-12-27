@@ -44,6 +44,20 @@ Tests : `npm test`.
 3. `UPLOAD_DIR` doit pointer vers un dossier qui ne s'efface pas aux mises à jour (photos envoyées depuis le back-office).
 4. Chaque poussée sur `main` met le site à jour.
 
+## Sauvegarde de chaque nuit
+
+Dès 3 h (heure de Paris), `server/sauvegarde.js` copie toute la base et tous les fichiers déposés vers un stockage compatible S3, hors du serveur (Back-office › Outils › Sauvegarde de chaque nuit). Variables : `SAUVEGARDE_ADRESSE` (ex. `https://s3.eu-west-par.io.cloud.ovh.net`), `SAUVEGARDE_CONTENEUR`, `SAUVEGARDE_ACCES`, `SAUVEGARDE_SECRET`.
+
+Remettre une sauvegarde en place, dans un dossier **vide** :
+
+```bash
+node scripts/restaurer-sauvegarde.js --liste
+node scripts/restaurer-sauvegarde.js --vers /app/var-restaure            # la plus récente
+node scripts/restaurer-sauvegarde.js --vers /app/var-restaure --jour 2026-12-27
+```
+
+Le dossier obtenu contient `db.json`, `uploads/` et `prive/` : il remplace le dossier `var/`.
+
 ## Période d'essai à côté de l'ancien site, puis bascule
 
 - Pendant l'essai, le nouveau site tourne sur une adresse provisoire avec `SITE_NOINDEX=1` : Google ne l'indexe pas (pas de contenu en double avec l'ancien site), mais les publicités Google Ads peuvent y envoyer des visiteurs.

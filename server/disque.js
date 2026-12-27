@@ -136,4 +136,4 @@ const taille = o => o >= 1024 * Mo ? (o / 1024 / Mo).toLocaleString('fr-FR', { m
 const MSG_PLEIN = 'Le disque du serveur est plein : l’envoi n’a pas pu être enregistré. Ouvrez Outils › Espace disque pour libérer de la place, puis réessayez.';
 const estPlein = e => e && (e.code === 'ENOSPC' || e.code === 'EDQUOT' || /ENOSPC|no space left/i.test(e.message || ''));
 
-module.exports = { place, alerte, etat, nettoyer, nettoyerTmpDemarrage, mediasCites, taille, MSG_PLEIN, estPlein, MARGE_ENVOI, SEUIL_PCT, SEUIL_OCTETS };
+module.exports = { place, alerte, fichiers, etat, nettoyer, nettoyerTmpDemarrage, mediasCites, taille, MSG_PLEIN, estPlein, MARGE_ENVOI, SEUIL_PCT, SEUIL_OCTETS };

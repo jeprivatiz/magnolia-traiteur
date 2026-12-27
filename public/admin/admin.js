@@ -15219,6 +15219,7 @@ function nomPropre(v) {
       ${mods.map(m => `<form class="mod" data-id="${m.id}"><div class="g3"><label>Nom<input name="nom" value="${esc(m.nom)}"></label><label>Canal<select name="canal"><option value="email">E-mail</option><option value="sms"${m.canal === 'sms' ? ' selected' : ''}>SMS</option></select></label><label>Sujet<input name="sujet" value="${esc(m.sujet || '')}"></label></div><textarea name="texte" rows="5">${esc(m.texte)}</textarea><div class="row"><button class="btn ghost sm">Enregistrer</button><button type="button" class="btn ghost sm" data-delm="${m.id}">🗑 Supprimer</button><button type="button" class="btn ghost sm mod-oeil" data-apm title="Voir ce que le client recevra">👁 Voir ${m.canal === 'sms' ? 'le SMS' : 'l’e-mail'}</button></div></form>`).join('')}<button class="btn ghost" data-newm>+ Nouveau modèle</button></section>
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
       ${peut('admin') ? `<section class="box" id="diag-claude"><h2>🔎 Lecture seule pour Claude</h2><p class="muted sm">Chargement…</p></section>` : ''}
+      ${peut('admin') ? `<section class="box ed" id="sauvegarde-nuit"><h2>🛟 Sauvegarde de chaque nuit</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box ed" id="espace-disque"><h2>💾 Espace disque du serveur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
@@ -15288,6 +15289,31 @@ function nomPropre(v) {
     if (cell || row.length) { row.push(cell); rows.push(row); }
     return rows.filter(r => r.some(x => x.trim()));
   }
+  /* Outils › Sauvegarde de chaque nuit (Jean-Luc, 2026-12-27, server/sauvegarde.js) */
+  async function sauvegardeNuit() {
+    const box = $('#sauvegarde-nuit'); if (!box) return;
+    const titre = '<h2>🛟 Sauvegarde de chaque nuit</h2>';
+    let d; try { d = await api(A + '/actions/sauvegarde'); } catch (e) { box.innerHTML = `${titre}<p class="errbox">${esc(e.message)}</p>`; return; }
+    const quand = t => new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const n = x => (+x || 0).toLocaleString('fr-FR');
+    const quoi = '<p class="muted sm">Chaque nuit à partir de 3 h : contacts, devis, factures, catalogue, agenda, réglages, et tous les fichiers déposés (photos, vidéos, pièces jointes), copiés hors du serveur. Chaque copie de la base est relue après l’envoi. On garde les 30 derniers jours, puis une copie par mois pendant un an.</p>';
+    if (!d.configuree) { box.innerHTML = `${titre}${quoi}<p class="errbox">⚠ Pas encore active : l’espace de stockage n’est pas relié. Il manque dans Railway : ${d.manque.map(m => `<b translate="no">${esc(m)}</b>`).join(', ')}.</p>`; return; }
+    const ok = d.dernierOk;
+    box.innerHTML = `${titre}${quoi}
+      ${d.enCours ? `<p class="okbox">⏳ Sauvegarde en cours : ${esc(d.enCours)}</p>` : ''}
+      ${d.erreur ? `<p class="errbox">⚠ Le dernier essai a échoué (${esc(quand(d.erreur.at))}) : ${esc(d.erreur.message)}</p>` : ''}
+      ${ok ? `<p class="okbox">✓ Dernière sauvegarde réussie et relue : <b>${esc(quand(ok.at))}</b><br>${n(ok.docs)} fiches (${tailleFr(ok.octets)}) et ${n(ok.fichiers)} fichiers (${tailleFr(ok.octetsFichiers)}).</p>` : '<p>Aucune sauvegarde pour l’instant.</p>'}
+      ${ok && !d.verrou ? '<p class="muted sm">Les copies ne sont pas verrouillées : l’option Object Lock n’est pas activée sur le conteneur.</p>' : ''}
+      ${ok && d.verrou ? '<p class="muted sm">🔒 Chaque copie de la base est verrouillée 30 jours : personne ne peut l’effacer.</p>' : ''}
+      <button class="btn" data-svgo${d.enCours ? ' disabled' : ''}>🛟 Sauvegarder maintenant</button>
+      ${d.copies.length ? `<details><summary>${d.copies.length} copie${d.copies.length > 1 ? 's' : ''} gardée${d.copies.length > 1 ? 's' : ''}</summary><ul class="ed-l">${d.copies.map(c => `<li><span class="ed-n">${esc(quand(c.at))} <small class="muted">${n(c.docs)} fiches</small></span><b>${tailleFr(c.octets)}</b></li>`).join('')}</ul></details>` : ''}`;
+    $('[data-svgo]', box).addEventListener('click', async ev => {
+      ev.currentTarget.disabled = true;
+      try { await api(A + '/actions/sauvegarde', { method: 'POST', body: {} }); } catch (e) { toast(e.message, true); }
+      sauvegardeNuit();
+    });
+    if (d.enCours) setTimeout(() => { if (box.isConnected) sauvegardeNuit(); }, 4000);
+  }
   /* Outils › Espace disque (2026-12-10, server/disque.js) : place du volume, ce qui l'occupe, nettoyage sans perte */
   function tailleFr(o) { return o >= 1073741824 ? (o / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Go' : (o / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 }) + ' Mo'; }
   async function espaceDisque() {
@@ -15326,7 +15352,7 @@ function nomPropre(v) {
     });
   }
   outils.after = () => {
-    rzero(); espaceDisque(); diagClaude();
+    rzero(); sauvegardeNuit(); espaceDisque(); diagClaude();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];

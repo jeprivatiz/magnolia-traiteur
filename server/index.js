@@ -7447,6 +7447,20 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     audit(req.ctx, 'espace disque nettoyé', '', `${r.n} fichier(s), ${DISQUE.taille(r.octets)} libérés`);
     res.json({ ok: true, ...r, place: DISQUE.alerte(DISQUE.place(uploadDir)) });
   }));
+  /* Outils › Sauvegarde de chaque nuit (Jean-Luc, 2026-12-27) : base + fichiers copiés hors du serveur, server/sauvegarde.js */
+  const SAUVEGARDE = require('./sauvegarde').createSauvegarde({ store, env, log, dirs: dossiersDisque(), dbFile: path.resolve(env.DB_FILE || path.join(ROOT, 'var', 'db.json')),
+    alerter: async (sujet, texte) => {
+      const mails = String((await cat.get()).reglages.alertes?.emails || env.ALERT_EMAILS || '').split(/[,;\s]+/).filter(isEmail);
+      for (const m of mails) await brevo.sendEmail({ signature: false, equipe: true, to: m, subject: sujet, html: `<p>${esc(texte)}</p>`, text: texte });
+    } });
+  app.locals.sauvegarde = SAUVEGARDE;
+  A.get('/actions/sauvegarde', peut('admin'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await SAUVEGARDE.etat())));
+  A.post('/actions/sauvegarde', sameSite, peut('admin'), wrap(async (req, res) => {
+    if (!SAUVEGARDE.configuree()) return res.status(400).json({ error: 'L’espace de stockage n’est pas encore relié.' });
+    audit(req.ctx, 'sauvegarde lancée à la main', '_sauvegarde/etat');
+    SAUVEGARDE.lancer().catch(() => {}); /* longue : l'écran suit l'avancement */
+    res.json({ ok: true });
+  }));
   A.get('/actions/disque/alerte', (req, res) => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); res.json(a && (a.juste || store.erreur) ? { ...a, baseErreur: !!store.erreur } : { ok: true }); });
   A.get('/actions/bandeaux-defaut', (req, res) => res.json(views.BANDEAUX_DEFAUT));
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
@@ -10488,6 +10502,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
+    setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
