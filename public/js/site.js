@@ -106,7 +106,7 @@
       if (b && pages.some(ici)) {
         const h = document.createElement('div');
         h.className = 'bon-bandeau'; h.setAttribute('role', 'status');
-        h.innerHTML = `<p><b>🎁 Votre bon d’achat : ${esc(b.offre)}</b>, jusqu’au ${esc(b.finTxt)}, sans minimum de commande. ${pages.length > 1 ? 'Choisissez parmi :' : 'Choisissez ci-dessous : il s’applique tout seul.'}</p>${pages.length > 1 ? `<nav aria-label="Produits de votre bon d’achat">${pages.map(g => `<a href="${esc(g.lien)}#bon"${ici(g) ? ' aria-current="page"' : ''}>${esc(g.nom)}</a>`).join('')}</nav>` : ''}`;
+        h.innerHTML = `<p><b>🎁 Votre bon d’achat : ${esc(b.offre)}</b>, jusqu’au ${esc(b.finTxt)}${b.sansMin !== false ? ', sans minimum de commande' : ''}. ${pages.length > 1 ? 'Choisissez parmi :' : 'Choisissez ci-dessous : il s’applique tout seul.'}</p>${pages.length > 1 ? `<nav aria-label="Produits de votre bon d’achat">${pages.map(g => `<a href="${esc(g.lien)}#bon"${ici(g) ? ' aria-current="page"' : ''}>${esc(g.nom)}</a>`).join('')}</nav>` : ''}`;
         $('.bon-bandeau')?.remove();
         /* juste au-dessus des produits : là où mène le bouton doré du haut de page (« Voir nos… »), et la personne y arrive tout droit */
         const vers = $('#contenu a.btn-or[href^="#"]')?.getAttribute('href').slice(1), produits = (vers && document.getElementById(vers)) || $('#prestations');
@@ -1217,6 +1217,9 @@
     };
     const sauver = () => { clearTimeout(tSave); tSave = setTimeout(sauverMaintenant, 1500); };
     form.addEventListener('input', sauver); form.addEventListener('change', sauver);
+    /* société donnée ou retirée : le minimum de commande change aussitôt */
+    form.societe?.addEventListener('input', () => render());
+    selPage.addEventListener('click', e => { if (e.target.closest('[data-pro-go]')) { form.societe.scrollIntoView({ behavior: 'smooth', block: 'center' }); form.societe.focus({ preventScroll: true }); } });
     addEventListener('pagehide', () => { if (tSave) { clearTimeout(tSave); sauverMaintenant(); } });
     const bandeauOffre = () => {
       const o = offreR(), b = $('[data-sel-rmk-b]'); if (!b) return;
@@ -1229,8 +1232,8 @@
       const pk = (T.packs || []).find(x => x.id === l.pack?.id); if (pk) t += pk.prixCents * (l.pack.nb || l.qte);
       return t;
     };
-    /* un bon d'achat sert sur la commande : aucun minimum (Jean-Luc, 2026-12-27) */
-    const sansMin = items => { const b = bonGarde(); return !!b && items.some(l => bonVise(b, l) && lineTotal(l) > 0); };
+    /* un bon cadeau sert sur la commande : aucun minimum (Jean-Luc, 2026-12-27) */
+    const sansMin = items => { const b = bonGarde(); return !!b && b.sansMin !== false && items.some(l => bonVise(b, l) && lineTotal(l) > 0); };
     const minCmdManque = items => {
       if (sansMin(items)) return null;
       let min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
@@ -1248,11 +1251,12 @@
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
       return tot < l0.minSpe ? { min: +l0.minSpe, manque: l0.minSpe - tot, nom: l0.speNom || 'cette spécialité' } : null;
     };
-    /* minimum du traiteur (Jean-Luc, 2026-12-23) : 300 € TTC hors livraison, avant remises ; une ligne sur devis = total inconnu, pas de blocage */
-    const MIN_TR = +form.dataset.minTraiteur || 0;
+    /* minimum du traiteur (Jean-Luc, 2026-12-23) : 300 € TTC, 150 € si le client a donné sa société (2026-12-27), hors livraison, avant remises ; une ligne sur devis = total inconnu, pas de blocage */
+    const estPro = () => { const t = (form.societe?.value || '').trim(); return /[\p{L}\d].*[\p{L}\d]/u.test(t) && !/^(non|aucune?|n[ée]ant|particuliers?|priv[ée]e?|perso(nnel)?|sans|rien|n\/?a)$/i.test(t); };
+    const minTr = () => +(estPro() ? form.dataset.minPro : form.dataset.minTraiteur) || 0;
     const minTrManque = items => {
-      if (!MIN_TR || sansMin(items) || items.every(l => +l.minCmd > 0) || !aTraiteur(items) || items.some(l => lineTotal(l) == null)) return 0;
-      return Math.max(0, MIN_TR - items.reduce((s, l) => s + lineTotal(l), 0));
+      if (!minTr() || sansMin(items) || items.every(l => +l.minCmd > 0) || !aTraiteur(items) || items.some(l => lineTotal(l) == null)) return 0;
+      return Math.max(0, minTr() - items.reduce((s, l) => s + lineTotal(l), 0));
     };
     /* plateaux repas seuls (Jean-Luc, 2026-12-01) : commande directe, sans demande de devis. Pas de type d'événement ni d'invités
        (le nombre de plateaux est connu), livraison entre 9 h et midi à l'adresse complète, paiement par virement ou carte */
@@ -1404,15 +1408,15 @@
       if (!bx.hidden) bx.firstChild.innerHTML = '⚠ <b>Les plateaux repas et notre carte événementielle se commandent séparément.</b> Retirez l’un ou l’autre de votre sélection : envoyez d’abord une demande, puis faites la seconde.';
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
       const mt = mc ? 0 : minTrManque(items), ms = mc || mt ? null : minSpeManque(items);
-      bm.hidden = !mc && !ms && !mt; { const mi = $('[data-min-info]', form); if (mi) mi.hidden = !MIN_TR || sansMin(items) || items.every(l => +l.minCmd > 0) || !aTraiteur(items); }
-      if (mt) bm.innerHTML = `⚠ Commande minimum <b>${euros(MIN_TR).replace(',00', '')} TTC hors frais de livraison</b>. Il manque encore <b>${euros(mt)}</b> : ajoutez des quantités ou d’autres prestations.`; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
+      bm.hidden = !mc && !ms && !mt; { const mi = $('[data-min-info]', form); if (mi) mi.hidden = !minTr() || sansMin(items) || items.every(l => +l.minCmd > 0) || !aTraiteur(items); }
+      if (mt) bm.innerHTML = `⚠ Commande minimum <b>${euros(minTr()).replace(',00', '')} TTC hors frais de livraison</b>${estPro() ? ' pour les entreprises' : ''}. Il manque encore <b>${euros(mt)}</b> : ajoutez des quantités ou d’autres prestations.${estPro() ? '' : ` Vous commandez pour une entreprise ? Le minimum est de ${euros(+form.dataset.minPro || 0).replace(',00', '')} : <button type="button" class="lnk" data-pro-go>indiquez votre société</button>.`}`; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       /* bon d'achat (Jean-Luc 2026-12-18) : non cumulable, calculé sur les prix pleins, livraison comprise si « tout offert » */
       const bon = bonGarde(), bc = bon ? bonCalc(bon, items, lineTotal, hors || (fp && fp.devis) ? 0 : fl) : null;
       const bl = $('[data-sel-bonl]'); if (bl) { bl.hidden = !bc?.total; $('[data-sel-bon-v]').textContent = '− ' + euros(bc?.total || 0); }
       if (bon) { cu.hidden = false; cu.textContent = '🎁 Bon d’achat non cumulable avec d’autres promotions : seul votre bon s’applique.'; }
       const bb = $('[data-sel-bon]');
-      if (bb) bb.innerHTML = bon ? `<p class="sel-bon-on">🎁 <b>Bon d’achat ${esc(bon.code)}</b> : ${esc(bon.offre)} ${esc(bon.portee)}.${bc && !bc.assiette ? ' <b class="sel-bon-ko">Aucune prestation de votre sélection n’est couverte par ce bon.</b>' : bc?.assiette ? ' Pas de minimum de commande avec votre bon.' : ''} <button type="button" class="lnk" data-bon-x>Retirer</button>${bc && bon.mode !== 'pct' && bon.montantCents - bc.total > 0 ? `<small class="sel-bon-reste">💡 Il vous reste <b>${euros(bon.montantCents - bc.total)}</b> sur votre bon : profitez-en pour ajouter des prestations, la monnaie n’est pas rendue.</small>` : ''}</p>`
+      if (bb) bb.innerHTML = bon ? `<p class="sel-bon-on">🎁 <b>Bon d’achat ${esc(bon.code)}</b> : ${esc(bon.offre)} ${esc(bon.portee)}.${bc && !bc.assiette ? ' <b class="sel-bon-ko">Aucune prestation de votre sélection n’est couverte par ce bon.</b>' : bc?.assiette && bon.sansMin !== false ? ' Pas de minimum de commande avec votre bon.' : ''} <button type="button" class="lnk" data-bon-x>Retirer</button>${bc && bon.mode !== 'pct' && bon.montantCents - bc.total > 0 ? `<small class="sel-bon-reste">💡 Il vous reste <b>${euros(bon.montantCents - bc.total)}</b> sur votre bon : profitez-en pour ajouter des prestations, la monnaie n’est pas rendue.</small>` : ''}</p>`
         : `<details class="sel-bon-f"><summary>🎁 Vous avez un bon d’achat ?</summary><div class="sel-bon-l"><input data-bon-code placeholder="MAG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" aria-label="Code du bon d’achat"><button type="button" class="btn btn-line sm" data-bon-ok>Appliquer</button></div></details>`;
       const reste = sub + fl - (bc?.total || 0);
       /* commande de plateaux entièrement couverte par le bon : rien à régler, pas de moyen de paiement à choisir */
@@ -1463,7 +1467,7 @@
       const mc = minCmdManque(items);
       if (mc) { toast(`Livraison des plateaux repas dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min)} de commande : ajoutez encore ${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const mt = minTrManque(items);
-      if (mt) { toast(`Commande minimum ${euros(MIN_TR).replace(',00', '')} TTC hors frais de livraison : il manque ${euros(mt)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (mt) { toast(`Commande minimum ${euros(minTr()).replace(',00', '')} TTC hors frais de livraison : il manque ${euros(mt)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (delaiKo) { toast(`Traiteur : commande au moins ${DELAI_J} jours à l’avance. Pour une date plus proche, appelez-nous.`); $('[data-delai]', form).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }

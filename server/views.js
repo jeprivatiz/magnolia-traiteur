@@ -565,7 +565,7 @@ const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="bt
    sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
 const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
 /* rappel des règles de commande (Jean-Luc, 2026-12-23), sur les formulaires de demande de devis */
-const reglesTraiteurHtml = R => `<p class="small regles-tr">ℹ️ Traiteur : commande minimum <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC hors frais de livraison</b>, au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b> (plateaux repas à part).</p>`;
+const reglesTraiteurHtml = R => `<p class="small regles-tr">ℹ️ Traiteur : commande minimum <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC pour les particuliers, ${DT_V.eur(DT_V.minCents(R.tarifs, true))} TTC pour les entreprises</b>, hors frais de livraison, au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b> (plateaux repas à part).</p>`;
 /* prefill : formulaire déjà rempli (lien « Demander mon devis traiteur −10 % » de l'e-mail d'un lieu 1001/ABC Salles, Jean-Luc 2026-12-17) ;
    offre : { token, pct, jusqu, lieu } → bandeau doré + champ caché, la fenêtre s'ouvre toute seule */
 function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, offre = null } = {}) {
@@ -2180,7 +2180,7 @@ function selection(c) {
 <section class="wrap sel" data-selection>
   <div class="sel-l" data-sel-list></div>
   <aside class="sel-r">
-    <form class="card-form" data-demande data-min-traiteur="${DT_V.minCents(R.tarifs)}" data-delai-jours="${DT_V.delaiJours(R.tarifs)}" data-hors-delai="${esc(DT_V.slugsHors(c.produits).join(' '))}" novalidate>
+    <form class="card-form" data-demande data-min-traiteur="${DT_V.minCents(R.tarifs)}" data-min-pro="${DT_V.minCents(R.tarifs, true)}" data-delai-jours="${DT_V.delaiJours(R.tarifs)}" data-hors-delai="${esc(DT_V.slugsHors(c.produits).join(' '))}" novalidate>
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
@@ -2202,7 +2202,7 @@ function selection(c) {
       <p class="livr" data-pl hidden>🎁 Livraison offerte à moins de 8 km de notre laboratoire de Villebon-sur-Yvette, dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC (offerte dès 250 €). De 15 à 25 km : 29 € TTC (offerte dès 600 €). Au-delà : sur devis. Les frais s’affichent dès que vous indiquez votre ville.</p>
       <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
-      <div class="f2"><label>Prénom${ET}<input name="prenom" required autocomplete="given-name" data-nom2></label><label>Nom${ET}<input name="nomFamille" required autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label>
+      <div class="f2"><label>Prénom${ET}<input name="prenom" required autocomplete="given-name" data-nom2></label><label>Nom${ET}<input name="nomFamille" required autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label>Société <small>(facultatif<span data-ev> ; pour une entreprise, minimum de ${DT_V.eur(DT_V.minCents(R.tarifs, true))} au lieu de ${DT_V.eur(DT_V.minCents(R.tarifs))}</span>)</small><input name="societe" autocomplete="organization"></label>
       <div class="f2"><label>E-mail${ET}<input type="email" name="email" autocomplete="email" required></label><label>Téléphone${ET}<input type="tel" name="tel" autocomplete="tel" required></label></div>
       <p class="small sel-garde">Votre sélection est gardée dès que vous écrivez votre e-mail ou votre téléphone, pour pouvoir vous la renvoyer si vous n’avez pas le temps de terminer. Vous pouvez refuser en un clic dans chaque message (<a href="/confidentialite">confidentialité</a>).</p>
       <label>Votre message <small><span data-ev>(allergies, déroulé, accès…)</span><span data-pl hidden>(allergies, accès, personne à prévenir…)</span></small><textarea name="message" rows="3"></textarea></label>
@@ -2219,7 +2219,7 @@ function selection(c) {
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
       <div class="sel-bon" data-sel-bon></div>
       ${P4.site('selection')}<div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="sel-promo" data-sel-bonl hidden><span>🎁 Bon d’achat</span><b data-sel-bon-v></b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
-      <p class="small sel-min-info" data-min-info hidden>ℹ️ Commande minimum : <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC hors frais de livraison</b>.</p>
+      <p class="small sel-min-info" data-min-info hidden>ℹ️ Commande minimum : <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC pour les particuliers, ${DT_V.eur(DT_V.minCents(R.tarifs, true))} TTC pour les entreprises</b>, hors frais de livraison.</p>
       <p class="small req-leg"><b class="req" aria-hidden="true">*</b> Champ obligatoire</p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center" data-ev>Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
@@ -2914,8 +2914,8 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents, { email: client?.email }) /* commande directe de plateaux repas (2026-12-01) */
     : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R, { email: client?.email }) : '';
   /* lien « Envoyer à une autre personne » (Jean-Luc 2026-12-18) : même page que le client, signature désactivée, rien n'est noté « vu » */
-  /* moins de 4 jours avant l'événement ou moins de 300 € de traiteur : pas de signature en ligne, le client appelle (server/regles-traiteur.js) */
-  const tard = d.statut === 'envoye' ? DT_V.blocageSignature(d, c.bySlug, R) : '';
+  /* moins de 4 jours avant l'événement ou moins que le minimum de commande de traiteur : pas de signature en ligne, le client appelle (server/regles-traiteur.js) */
+  const tard = d.statut === 'envoye' ? DT_V.blocageSignature(d, c.bySlug, R, client) : '';
   const evA = d.evenement || {}, champsAdr = !tard && adresseADemander(c, d) ? `<p class="sign-adr"><b>Votre adresse de livraison</b></p><label>Numéro et rue<input name="adresse" required minlength="4" maxlength="200" autocomplete="street-address" placeholder="Ex. : 12 avenue de la Baltique" value="${esc(evA.adresse || '')}"></label><label>Complément <small>(bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>${/^\d{5}$/.test(evA.cp || '') && evA.ville ? `<p class="small">${esc(evA.cp)} ${esc(evA.ville)}. Une autre ville ? Appelez-nous, les frais de livraison peuvent changer.</p>` : `<div class="f2"><label>Code postal<input name="cp" required inputmode="numeric" pattern="\\d{5}" maxlength="5" autocomplete="postal-code" value="${esc(evA.cp || '')}"${/^\d{5}$/.test(evA.cp || '') ? ' readonly' : ''}></label><label>Ville<input name="ville" required maxlength="80" autocomplete="address-level2" value="${esc(evA.ville || '')}"${evA.ville ? ' readonly' : ''}></label></div>`}` : '';
   /* paiement en plusieurs fois sans frais (Klarna), seulement pendant l'offre envoyée avec une relance (server/paiement-4fois.js) */
   const p4 = !!P4.pourDevis(d, { cl: client, ttcCents: t.ttcCents }).ok;

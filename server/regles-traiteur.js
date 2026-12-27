@@ -1,5 +1,5 @@
 'use strict';
-/* Règles de commande du traiteur (Jean-Luc, 2026-12-23) : délai de 4 jours et minimum de 300 € TTC hors frais de livraison (plus bas).
+/* Règles de commande du traiteur (Jean-Luc, 2026-12-23) : délai de 4 jours et minimum de commande hors frais de livraison (plus bas).
    Délai : « il ne peut pas passer la commande la veille pour le lendemain, sauf pour les
    plateaux repas ; pour le reste, en traiteur, il nous faut au moins 4 jours ». Commande le lundi → livraison le vendredi au plus tôt.
    - concernés : tout ce qui se mange ou se boit. Les plateaux repas gardent leur propre règle (la veille avant midi, commande-plateaux.js) ;
@@ -37,31 +37,33 @@ function signatureTropTard(d, bySlug, T, now = Date.now()) {
   return !(d.envois || []).some(e => e && !e.ia && !e.essai && e.at && tropTard(date, T, Date.parse(e.at)));
 }
 
-/* MINIMUM DE COMMANDE : 300 € TTC (Jean-Luc 2026-12-27 ; 400 € du 23 au 27 décembre) hors frais de livraison dès qu'il y a du traiteur (tout le reste de la commande compte), calculé AVANT les
-   remises. Aucun minimum avec un bon d'achat (Jean-Luc 2026-12-27 : « on laisse ouvert pour les clients qui ont un cadeau »). Plateaux repas : leur propre minimum. Une prestation « sur devis » : total inconnu, pas de blocage. */
-const MIN_CENTS = 30000, DEPUIS = '2026-12-23';
-const minCents = (T = {}) => Math.max(0, Math.round(+(T.minTraiteurCents ?? MIN_CENTS)));
+/* MINIMUM DE COMMANDE : 300 € TTC pour les particuliers, 150 € pour les entreprises (Jean-Luc 2026-12-27 ; 400 € du 23 au 27 décembre) hors frais de livraison dès qu'il y a du traiteur (tout le reste de la commande compte), calculé AVANT les
+   remises. Aucun minimum avec un bon cadeau (Jean-Luc 2026-12-27 : « on laisse ouvert pour les clients qui ont un cadeau »), mais minimum normal avec le bon de 10 % des demandes d'avis. Plateaux repas : leur propre minimum. Une prestation « sur devis » : total inconnu, pas de blocage. */
+const MIN_CENTS = 30000, MIN_PRO_CENTS = 15000, DEPUIS = '2026-12-23';
+const minCents = (T = {}, pro = false) => Math.max(0, Math.round(+(pro ? T.minTraiteurProCents ?? MIN_PRO_CENTS : T.minTraiteurCents ?? MIN_CENTS)));
+/* entreprise = le client a donné le nom de sa société (même règle dans public/js/site.js, estPro) */
+const estPro = societe => { const t = String(societe || '').trim(); return /[\p{L}\d].*[\p{L}\d]/u.test(t) && !/^(non|aucune?|n[ée]ant|particuliers?|priv[ée]e?|perso(nnel)?|sans|rien|n\/?a)$/i.test(t); };
 const eur = n => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 /* lignes d'une demande chiffrées par estimerLigne (avant offre promo) : ce qui manque, en centimes (0 = bon) */
-function manqueCents(lignes, bySlug, T) {
+function manqueCents(lignes, bySlug, T, pro = false) {
   if (!aDuTraiteur(lignes.map(l => l.slug), bySlug) || lignes.some(l => l.surDevis)) return 0;
-  return Math.max(0, minCents(T) - lignes.reduce((t, l) => t + (l.totalCents || 0), 0));
+  return Math.max(0, minCents(T, pro) - lignes.reduce((t, l) => t + (l.totalCents || 0), 0));
 }
-const messageMin = (T, manque, fin = 'ajoutez des prestations à votre sélection.') => `Commande minimum ${eur(minCents(T))} TTC pour le traiteur, hors frais de livraison. Il manque ${eur(manque)} : ${fin}`;
+const messageMin = (T, manque, fin = 'ajoutez des prestations à votre sélection.', pro = false) => `Commande minimum ${eur(minCents(T, pro))} TTC pour le traiteur${pro ? ' (entreprises)' : ''}, hors frais de livraison. Il manque ${eur(manque)} : ${fin}${pro ? '' : ` Pour une entreprise, le minimum est de ${eur(minCents(T, true))} : indiquez le nom de votre société.`}`;
 /* signature : devis partis tout seuls depuis la règle ; un devis envoyé par l'équipe, ou d'avant la règle, reste signable tel quel */
-function manqueDevis(d, bySlug, T) {
+function manqueDevis(d, bySlug, T, pro = false) {
   if (d?.commandeDirecte || String(d?.createdAt || '') < DEPUIS || (d.envois || []).some(e => e && !e.ia && !e.essai)) return 0;
   const { estLivraison } = require('./devis');
   const L = (d.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l));
-  if (L.some(l => l.bon) || !aDuTraiteur(L.map(l => l.produit), bySlug)) return 0; /* bon d'achat : pas de minimum */
-  return Math.max(0, minCents(T) - L.reduce((t, l) => t + Math.max(0, Math.round((l.puBaseCents || l.puCents || 0) * (+l.qte || 0))), 0));
+  if (L.some(l => l.bon && !l.avecMin) || !aDuTraiteur(L.map(l => l.produit), bySlug)) return 0; /* bon cadeau : pas de minimum */
+  return Math.max(0, minCents(T, pro) - L.reduce((t, l) => t + Math.max(0, Math.round((l.puBaseCents || l.puCents || 0) * (+l.qte || 0))), 0));
 }
-/* ce qui empêche le client de signer en ligne : message, ou '' */
-function blocageSignature(d, bySlug, R = {}, now = Date.now()) {
-  const T = R.tarifs || {}, tel = R.telephone;
+/* ce qui empêche le client de signer en ligne : message, ou '' ; client : sa fiche, pour savoir si c'est une entreprise */
+function blocageSignature(d, bySlug, R = {}, client = null, now = Date.now()) {
+  const T = R.tarifs || {}, tel = R.telephone, pro = estPro(client?.societe);
   if (signatureTropTard(d, bySlug, T, now)) return message(T, tel, now);
-  const m = manqueDevis(d, bySlug, T);
-  return m ? messageMin(T, m, `appelez-nous${tel ? ' au ' + tel : ''} ou laissez un commentaire ci-dessous, nous complétons votre devis avec vous.`) : '';
+  const m = manqueDevis(d, bySlug, T, pro);
+  return m ? messageMin(T, m, `appelez-nous${tel ? ' au ' + tel : ''} ou laissez un commentaire ci-dessous, nous complétons votre devis avec vous.`, pro) : '';
 }
 
 /* fiches et textes qui annonçaient 48 h ou 72 h : même délai partout (une seule fois au démarrage) */
@@ -79,4 +81,4 @@ async function textesDelai(store) {
   return n;
 }
 
-module.exports = { JOURS, HORS_TRAITEUR, delaiJours, estTraiteur, slugsHors, aDuTraiteur, dateMin, tropTard, message, signatureTropTard, minCents, eur, manqueCents, messageMin, manqueDevis, blocageSignature, corrige, textesDelai };
+module.exports = { JOURS, HORS_TRAITEUR, delaiJours, estTraiteur, slugsHors, aDuTraiteur, dateMin, tropTard, message, signatureTropTard, minCents, estPro, eur, manqueCents, messageMin, manqueDevis, blocageSignature, corrige, textesDelai };

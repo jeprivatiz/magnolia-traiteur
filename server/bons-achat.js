@@ -90,6 +90,10 @@ function etat(x, now = new Date()) {
   return 'valable';
 }
 
+/* bon cadeau : aucun minimum de commande. Bon de 10 % envoyé avec la demande d'avis (server/envoi-avis.js) : minimum normal
+   (Jean-Luc 2026-12-27 : « on garde un minimum de 300 € aussi pour eux ») */
+const PAR_AVIS = 'Envoi des avis clients';
+const sansMinimum = x => x.creePar !== PAR_AVIS;
 const tout = x => !(x.rubriques || []).length && !(x.specialites || []).length;
 /* lignes « produits précis » de « Sur quoi ? », en plus des rubriques et spécialités (Jean-Luc 2026-12-27 : « une ligne corbeille de
    fruits frais ») : les fiches, rangées dans plusieurs rubriques, sont reconnues à leur titre ; gardées dans `specialites` */
@@ -228,7 +232,7 @@ const nomBenef = x => [x.beneficiaire?.prenom, x.beneficiaire?.nomFamille].filte
 function pourSite(x, c) {
   return {
     code: x.code, prenom: x.beneficiaire?.prenom || '', deLaPart: x.deLaPart || '', mode: x.mode, pct: x.pct, montantCents: x.montantCents,
-    fin: x.fin, finTxt: dateLongue(x.fin), duree: dureeTxt(x.dureeMois), monnaie: monnaie(x), titre: titre(x), offre: offreTxt(x), portee: libellePortee(x, c), lien: lienChoix(x, c), pages: pagesChoix(x, c),
+    fin: x.fin, finTxt: dateLongue(x.fin), duree: dureeTxt(x.dureeMois), monnaie: monnaie(x), sansMin: sansMinimum(x), titre: titre(x), offre: offreTxt(x), portee: libellePortee(x, c), lien: lienChoix(x, c), pages: pagesChoix(x, c),
     tout: tout(x), slugs: tout(x) ? null : (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).map(p => p.slug),
   };
 }
@@ -250,7 +254,7 @@ ${x.message ? parasHtml(messageRendu(x, c)) : `<p><b>${esc(de)}</b> vous offre u
 <p>${esc(paie)} Choisissez vos prestations sur notre site : le bon s’applique tout seul à votre sélection.</p>
 <p style="text-align:center;margin:22px 0"><a href="${esc(lien)}" style="background:#b8913a;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700">Utiliser mon bon d’achat</a></p>
 ${monnaie(x) ? `<p style="background:#fbf8f1;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;font-size:14px">${esc(MONNAIE)}</p>` : ''}
-<p style="font-size:13px;color:#5d6b63">Bon valable une fois, sans minimum de commande, non remboursable et non cumulable avec d’autres promotions. Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
+<p style="font-size:13px;color:#5d6b63">Bon valable une fois, ${sansMinimum(x) ? 'sans minimum de commande, ' : ''}non remboursable et non cumulable avec d’autres promotions. Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
 <p>À très vite,<br>L’équipe Magnolia Traiteur</p></div>`;
 }
 function emailTexte(x, c, { lien }) {
@@ -280,7 +284,7 @@ function pageHtml(x, c, { etatBon }) {
   ${ps.pages.length > 1 ? `<p class="bon-txt bon-ou"><b>Où voulez-vous choisir ?</b></p>
   <p class="bon-pages">${ps.pages.map(g => `<a class="btn btn-or" href="${esc(avecBon(g.lien, x.code))}">${esc(g.nom)}</a>`).join('')}</p>` : `<p class="center"><a class="btn btn-or" href="${esc(avecBon(ps.lien, x.code))}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>`}
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
-  <p class="small center">Bon valable une fois, sans minimum de commande, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
+  <p class="small center">Bon valable une fois, ${sansMinimum(x) ? 'sans minimum de commande, ' : ''}non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
 </section>`;
 }
 
@@ -430,4 +434,4 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   return { valable, marquerUtilise, parCode, creer };
 }
 
-module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, ecarts, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, pagesChoix, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
+module.exports = { PAR_AVIS, sansMinimum, LETTRES_TYPES, messageRendu, promptLettre, lettreValide, ecarts, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, pagesChoix, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
