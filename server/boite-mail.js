@@ -1183,14 +1183,18 @@ function routes(app, A, deps) {
   }));
 
   /* demandes de l'ancien site archivées comme « copie d'un e-mail de l'équipe » : relues une fois, rien n'est envoyé au client */
-  async function reprendreAncienSite(depuis) {
-    const cle = '_migr/ancienSite1', fait = (await store.get(cle)) || { at: new Date().toISOString(), vus: {} };
+  /* `numeros` : seulement ces tickets (demandes plus anciennes choisies une par une), avec leur propre `cle` */
+  async function reprendreAncienSite(depuis, { cle = '_migr/ancienSite1', numeros = null } = {}) {
+    const fait = (await store.get(cle)) || { at: new Date().toISOString(), vus: {} };
     if (fait.fini || !ia?.actif) return null;
     const c = await config(), nous = new Set(['infos@magnoliatraiteur.fr', ...(c.boites || []).map(b => lower(b.adresse))]);
     for (const { data: t } of await store.list(COL)) {
-      if (!t || t.supprime || fait.vus[t.id] || t.demandeId || t.oppId || !(t.createdAt >= depuis)) continue;
+      if (!t || t.supprime || fait.vus[t.id] || t.demandeId || t.oppId || (numeros ? !numeros.includes(t.numero) : !(t.createdAt >= depuis))) continue;
       const M = (t.messages || []).filter(x => x.sens !== 'systeme');
-      if (M.length !== 1 || !demandeAncienSite(M[0], nous)) continue;
+      const dem = M.length === 1 ? demandeAncienSite(M[0], nous) : null;
+      if (!dem) continue;
+      /* ce client a déjà une opportunité : pas de doublon */
+      if ((await store.list('demandes')).some(x => lower(x.data?.contact?.email) === dem.email)) continue;
       fait.vus[t.id] = t.numero; await store.set(cle, fait); /* noté avant : jamais deux opportunités */
       await ecrireT({ ...t, archive: false, archiveAuto: '' });
       await traiter(t.id, M[0].id);
