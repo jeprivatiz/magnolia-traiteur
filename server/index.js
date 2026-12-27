@@ -1656,7 +1656,9 @@ async function createApp(opts = {}) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
   /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
-  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => app.locals.relanceAnniv });
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => ({ /* liens /a/<code> : relance anniversaire, puis remise d'un envoi « Offre promo » (server/mailing.js) */
+    offreValable: async (code, now) => (await app.locals.relanceAnniv.offreValable(code, now)) || app.locals.mailing.offreValable(code, now),
+    reprise: async code => (await app.locals.relanceAnniv.reprise(code)) || app.locals.mailing.reprise(code) }) });
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 

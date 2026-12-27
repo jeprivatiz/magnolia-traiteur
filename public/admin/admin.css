@@ -7587,3 +7587,6 @@ span.dvx-c { cursor: default; }
 .tc-repf .btn { flex: 0 0 auto; white-space: nowrap; min-height: 42px; }
 @media (max-width: 640px) { .tc-repf { flex-direction: column; align-items: stretch; } .tc-repf textarea { flex: 0 0 auto; width: 100%; } .tc-repf .btn { justify-content: center; } }
 @media (prefers-color-scheme: dark) { .tc-msg, .tc-msg.moi { background: #1d2a25; border-color: #33463d; color: #ece6d8; } .tc-msg i, .tc-t > small { color: #a9b5ae; } }
+.ml-rem { padding: 12px 14px; margin: 0 0 12px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); }
+.ml-phrase { margin: 6px 0; }
+.ml-rem .df-chips { margin-bottom: 12px; }

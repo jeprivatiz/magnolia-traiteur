@@ -16,6 +16,7 @@
  *   en pause, arrêté, terminé). Le tour passe chaque minute et respecte la limite par jour ; il reprend après un redémarrage.
  *   Une ligne est notée « envoi » avant de partir : si le serveur s'arrête à cet instant, elle devient « doute » et n'est JAMAIS renvoyée.
  */
+const crypto = require('crypto');
 const DIF = require('./diffusion');
 const PROMOS = require('./promos');
 const { estRepris } = require('./opps-validees');
@@ -203,6 +204,9 @@ const TEXTE_DEFAUT = {
   },
   sansCommande: 'Bonjour {prenom},\n\nNous avons le plaisir de vous présenter **notre nouveau site**.\n\n',
   sms: { texte: 'Magnolia Traiteur : Bonjour {prenom}, découvrez notre nouveau site{offre} {site}' },
+  remise: { objet: '{prenom}, {remise} pour découvrir notre nouveau site', titre: '{remise}, rien que pour vous', bouton: 'Profiter de ma remise',
+    email: '\n\nPour l’occasion, nous vous offrons **{remise}**, jusqu’au **{date_fin}**. La remise s’applique toute seule dans votre sélection quand vous passez par le bouton ci-dessous. Offre personnelle, valable une fois, non cumulable avec d’autres promotions.',
+    sms: 'Magnolia Traiteur : {prenom}, {remise} jusqu’au {date_fin} sur notre nouveau site {site}' },
 };
 function offreTexte(p, c) {
   if (!p) return { email: '', sms: '' };
@@ -215,6 +219,38 @@ function propre(b = {}, k) {
   if (k !== 'email') out.sms = { texte: s(m.texte, 700) };
   return out;
 }
+/* ---------- remise choisie dans l'écran d'envoi (Jean-Luc, 2026-12-27 : « choisir le pourcentage […] ou un montant, que je puisse taper ») ----------
+   Réservée aux personnes qui reçoivent le message : chacune a son lien (code « AM » + envoi + secret), la remise s'applique toute seule dans
+   « Ma sélection » et sur le devis (même mécanisme que la Relance anniversaire), jusqu'à la date choisie, une seule commande signée par personne,
+   jamais cumulée avec une offre du site ou un bon d'achat. */
+const eur = c => (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : String(c / 100).replace(/\B(?=(\d{3})+$)/g, ' ')) + ' €';
+const pctTxt = v => String(v).replace('.', ',') + ' %';
+const remiseTexte = (o, sms) => `${o.type === 'pct' ? pctTxt(o.valeur) + ' de remise' : eur(o.valeur) + ' offerts'}${o.minCents ? ` dès ${eur(o.minCents)}${sms ? '' : ' de commande'}` : ' sur votre commande'}`;
+const PCT_MAX = 50, EUR_MAX = 1000 * 100;
+/* dernier instant du jour choisi, heure de Paris */
+const finDuJour = j => ['+01:00', '+02:00'].map(z => new Date(`${j}T23:59:59${z}`)).find(d => { const h = DIF.heureParis(d); return h.jour === j && h.heure === 23; });
+function lireRemise(b, aujourdHui) {
+  if (!b || !['pct', 'eur'].includes(b.type)) return { offre: null, erreur: '' };
+  const num = v => { const x = parseFloat(String(v ?? '').replace(/[\s\u202f%€]/g, '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+  const valeur = b.type === 'pct' ? Math.round(num(b.valeur) * 10) / 10 : Math.round(num(b.valeur) * 100), minCents = Math.max(0, Math.round(num(b.min) * 100)), fin = jourOk(b.fin);
+  const erreur = !(valeur > 0) ? (b.type === 'pct' ? 'Indiquez le pourcentage de remise.' : 'Indiquez le montant offert.')
+    : b.type === 'pct' && valeur > PCT_MAX ? `La remise ne peut pas dépasser ${PCT_MAX} %.` : b.type === 'eur' && valeur > EUR_MAX ? `Le montant offert ne peut pas dépasser ${eur(EUR_MAX)}.`
+      : b.type === 'eur' && minCents < valeur * 2 ? `Avec ${eur(valeur)} offerts, indiquez une commande minimum d’au moins ${eur(valeur * 2)}.`
+        : !fin || !finDuJour(fin) ? 'Indiquez jusqu’à quand la remise est valable.' : fin <= aujourdHui ? 'La remise doit rester valable au moins jusqu’à demain.' : '';
+  return { offre: erreur ? null : { type: b.type, valeur, minCents, fin, jusquau: finDuJour(fin).toISOString() }, erreur };
+}
+/* {remise} et {date_fin} sont écrits une fois pour toutes dans le message */
+const RE_REMISE = /\{(remise|date_fin)\}/i;
+function avecRemise(m, o) {
+  if (!o) return m;
+  const f = (t, sms) => String(t || '').replace(/\{remise\}/gi, remiseTexte(o, sms)).replace(/\{date_fin\}/gi, sms ? o.fin.slice(8, 10) + '/' + o.fin.slice(5, 7) : PROMOS.dateLongue(o.fin));
+  return { ...m, ...(m.email ? { email: { ...m.email, objet: f(m.email.objet), titre: f(m.email.titre), corps: f(m.email.corps) } } : {}), ...(m.sms ? { sms: { texte: f(m.sms.texte, true) } } : {}) };
+}
+const ALPHA = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const secret = n => Array.from({ length: n }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
+const codeDe = (id, k) => 'AM' + id.slice(3) + k;
+const CODE_VIDE = 'AM' + 'x'.repeat(18);
+
 /* « {prenom}, découvrez… » sans prénom → « Découvrez… » */
 const remplir = (t, prenom) => { const x = String(t || '').replace(/\{prenom\}/gi, prenom || '').replace(/ +([,.])/g, '$1').replace(/^\s*,\s*/, '').trim(); return prenom ? x : x.charAt(0).toLocaleUpperCase('fr-FR') + x.slice(1); };
 
@@ -236,7 +272,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
   }
   async function lesEnvois() {
     const [L, E] = await Promise.all([store.list('_mailings'), store.list('_mailingsEtat')]), etat = new Map(E.map(x => [x.id, x.data]));
-    return L.map(x => ({ ...x.data, etat: etat.get(x.id)?.statut || 'pause', raison: etat.get(x.id)?.raison || '' }));
+    return L.filter(x => !x.data?.essai).map(x => ({ ...x.data, etat: etat.get(x.id)?.statut || 'pause', raison: etat.get(x.id)?.raison || '' }));
   }
   const choisir = async (b, frais) => {
     const P = await lesPersonnes(frais), k = criteres(b?.criteres), envois = await lesEnvois();
@@ -244,21 +280,25 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
     const vus = r.liste, gardes = vus.filter(x => !ex.has(x.p.id));
     return { k, ex, vus, choisis: k.nbMax ? gardes.slice(0, k.nbMax) : gardes, ecarte: r.ecarte };
   };
-  const nbSmsDe = async (m, liste) => { if (!m?.texte) return { parSms: 0, total: 0 }; const L = await lienSms(); let total = 0, max = 0; const memo = new Map(); for (const x of liste) if (x.s) { const n = memo.get(x.p.prenom) ?? DIF.comptage(smsTexte(m, x.p.prenom, L)).sms; memo.set(x.p.prenom, n); total += n; max = Math.max(max, n); } return { parSms: max || DIF.comptage(smsTexte(m, 'Alexandra', L)).sms, total }; };
+  const nbSmsDe = async (m, liste, code) => { if (!m?.texte) return { parSms: 0, total: 0 }; const L = await lienSms(); let total = 0, max = 0; const memo = new Map(); for (const x of liste) if (x.s) { const n = memo.get(x.p.prenom) ?? DIF.comptage(smsTexte(m, x.p.prenom, L, code)).sms; memo.set(x.p.prenom, n); total += n; max = Math.max(max, n); } return { parSms: max || DIF.comptage(smsTexte(m, 'Alexandra', L, code)).sms, total }; };
   /* l'adresse du nouveau site est déjà dans le texte : pas de deuxième lien ; sinon c'est elle qu'on ajoute */
-  const smsTexte = (m, prenom, L) => DIF.smsFinal(m.texte.replace(/\{site\}/gi, SITE_COURT), { prenom: DIF.versGsm(prenom), lien: m.texte.includes('{site}') || !SITE_COURT ? '' : SITE_COURT || L });
-  const lienSuivi = (lien, id) => { try { const u = new URL(lien, SITE); if (u.origin !== new URL(SITE).origin) return u.href; u.searchParams.set('utm_source', 'mailing'); u.searchParams.set('utm_medium', 'email'); u.searchParams.set('utm_campaign', id); return u.href; } catch { return SITE; } };
-  const htmlDe = async (m, prenom, desinsc, apercu, id = 'apercu') => ({ objet: remplir(m.objet, prenom), titre: remplir(m.titre, prenom), corps: m.corps.replace(/Bonjour \{prenom\}/gi, prenom ? 'Bonjour {prenom}' : 'Bonjour'), photo: m.photo, bouton: m.bouton && { texte: m.bouton.texte, lien: lienSuivi(m.bouton.lien, id) }, prenom, R: (await cat.get()).reglages, site: SITE, lienDesinscription: desinsc, apercu });
+  const HOTE = String(SITE).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const smsTexte = (m, prenom, L, code) => { const site = code ? `${HOTE}/a/${code}` : SITE_COURT; return DIF.smsFinal(m.texte.replace(/\{site\}/gi, site), { prenom: DIF.versGsm(prenom), lien: /\{site\}/i.test(m.texte) || !site ? '' : site || L }); };
+  const lienSuivi = (lien, id, code) => { try { const u = new URL(lien, SITE); if (u.origin !== new URL(SITE).origin) return u.href; u.searchParams.set('utm_source', 'mailing'); u.searchParams.set('utm_medium', 'email'); u.searchParams.set('utm_campaign', id); if (code) u.searchParams.set('offre', code); return u.href; } catch { return SITE; } };
+  const htmlDe = async (m, prenom, desinsc, apercu, id = 'apercu', code = '') => ({ objet: remplir(m.objet, prenom), titre: remplir(m.titre, prenom), corps: m.corps.replace(/Bonjour \{prenom\}/gi, prenom ? 'Bonjour {prenom}' : 'Bonjour'), photo: m.photo, bouton: m.bouton && { texte: m.bouton.texte, lien: lienSuivi(m.bouton.lien, id, code) }, prenom, R: (await cat.get()).reglages, site: SITE, lienDesinscription: desinsc, apercu });
   async function envoyerEmail(m, { id = '', email, nom, prenom }, extra) {
-    const lien = id ? await lienDesinscription(id) : SITE + '/desinscription', x = await htmlDe(m, prenom, lien, false, extra.envoi);
+    const lien = id ? await lienDesinscription(id) : SITE + '/desinscription', x = await htmlDe(m, prenom, lien, false, extra.envoi || 'essai', extra.code);
     return brevo.sendEmail({ signature: extra.signature, to: email, name: nom, subject: (extra.essai ? '[ESSAI] ' : '') + x.objet, replyTo: x.R.email, tags: [extra.envoi || 'essai'], journal: !!extra.essai,
       headers: id ? { 'List-Unsubscribe': `<${lien}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined, html: DIF.emailHtml(x), text: DIF.emailTexte(x) });
   }
   async function envoyerSms(m, { mobile, prenom }, extra) {
-    const t = smsTexte(m, prenom, await lienSms());
+    const t = smsTexte(m, prenom, await lienSms(), extra.code);
     return brevo.sendSms({ to: mobile, content: t, type: 'marketing', tag: extra.envoi || 'essai', unicode: DIF.comptage(t).unicode, journal: !!extra.essai });
   }
-  const verifier = (m, canal) => canal !== 'sms' && !m.email.objet ? 'Écrivez l’objet de l’e-mail.' : canal !== 'sms' && !m.email.corps ? 'Écrivez le texte de l’e-mail.' : canal !== 'email' && !m.sms.texte ? 'Écrivez le SMS.' : canal !== 'email' && DIF.comptage(smsTexte(m.sms, 'Maximilienne', '')).sms > 3 ? 'Le SMS est trop long : 3 SMS au maximum.' : '';
+  const lienInterne = l => { try { return new URL(l, SITE).origin === new URL(SITE).origin; } catch { return false; } };
+  const verifier = (m, canal, offre) => (!offre && RE_REMISE.test(JSON.stringify(m)) ? 'Votre texte parle d’une remise ({remise} ou {date_fin}) : choisissez-la, ou retirez ces mots.'
+    : offre && canal !== 'sms' && !(m.email.bouton && lienInterne(m.email.bouton.lien)) ? 'Gardez le bouton de l’e-mail avec un lien vers le site : c’est lui qui donne la remise.' : '') || verifierTexte(m, canal, offre);
+  const verifierTexte = (m, canal, offre) => canal !== 'sms' && !m.email.objet ? 'Écrivez l’objet de l’e-mail.' : canal !== 'sms' && !m.email.corps ? 'Écrivez le texte de l’e-mail.' : canal !== 'email' && !m.sms.texte ? 'Écrivez le SMS.' : canal !== 'email' && DIF.comptage(smsTexte(m.sms, 'Maximilienne', '', offre && CODE_VIDE)).sms > 3 ? 'Le SMS est trop long : 3 SMS au maximum.' : '';
 
   /* ---------- tour d'envoi ---------- */
   let enTour = false;
@@ -271,6 +311,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
         if (et?.statut !== 'en_cours') continue;
         const E = await store.get('_mailings/' + id); if (!E) continue;
         const etat = async () => (await store.get('_mailingsEtat/' + id))?.statut;
+        if (E.offre && Date.parse(E.offre.jusquau) < now) { await store.set('_mailingsEtat/' + id, { statut: 'arrete', raison: 'La remise annoncée est terminée : les messages restants ne sont pas partis.', at: new Date(now).toISOString() }); continue; }
         let blocage = '';
         for (const d of E.dests) for (const c of ['e', 's']) if (d[c] === 'envoi') d[c] = 'doute';
         if (E.jour?.d !== jour) E.jour = { d: jour, e: 0, s: 0 };
@@ -286,7 +327,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
             const non = !cl || cl.supprime ? 'fiche effacée' : cl.nePasContacter ? 'ne pas contacter' : c === 'e' ? (stop.email ? 'désinscrit' : !isEmail(email) ? 'e-mail non valable' : '') : stop.sms ? 'ne veut plus de SMS' : !mobile ? 'pas de portable' : '';
             if (non) { d[c] = 'saute'; d.err = non; continue; }
             d[c] = 'envoi'; await store.set('_mailings/' + id, E); await store.flush?.(); /* noté sur le disque avant de partir */
-            const extra = { envoi: id, signature: E.signature }, prenom = prenomSur(cl);
+            const extra = { envoi: id, signature: E.signature, code: E.offre && d.k ? codeDe(id, d.k) : '' }, prenom = prenomSur(cl);
             let r; try { r = c === 'e' ? await envoyerEmail(E.message.email, { id: d.id, email, nom: cl.nom, prenom }, extra) : await envoyerSms(E.message.sms, { mobile, prenom }, extra); } catch (e) { r = { error: e.message }; }
             const err = r?.error || r?.skipped;
             if (err && BLOCAGE.test(err)) { d[c] = 'attente'; blocage = /402|credit|crédit/i.test(err) ? `Crédits ${c === 's' ? 'SMS' : 'e-mail'} épuisés sur Brevo : rechargez le compte puis cliquez sur Reprendre.` : 'Brevo refuse les envois : ' + s(err, 160); break; }
@@ -310,7 +351,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
     const dem = demandes.filter(d => d.type !== 'contact' && at.has(d.clientId) && String(d.createdAt) > at.get(d.clientId)), ids = new Set(dem.map(d => d.id));
     const signes = devis.filter(v => v.statut === 'accepte' && ids.has(v.demandeId));
     const canal = c => ({ total: E.dests.filter(d => d[c]).length, ok: n(c, 'ok') + n(c, 'doute'), attente: n(c, 'attente'), echec: n(c, 'echec'), saute: n(c, 'saute') });
-    return { id: E.id, nom: E.nom, at: E.at, par: E.par, canal: E.canal, resume: E.resume, promoNom: E.promo?.nom || '', nb: E.dests.length, email: canal('e'), sms: canal('s'), parJour: E.parJour, etat: E.etat, raison: E.raison, live: E.live, objet: E.message.email?.objet || '', texteSms: E.message.sms?.texte || '',
+    return { id: E.id, nom: E.nom, at: E.at, par: E.par, canal: E.canal, resume: E.resume, promoNom: E.promo?.nom || '', remise: E.offre ? remiseTexte(E.offre) + ' jusqu’au ' + PROMOS.dateLongue(E.offre.fin) : '', nb: E.dests.length, email: canal('e'), sms: canal('s'), parJour: E.parJour, etat: E.etat, raison: E.raison, live: E.live, objet: E.message.email?.objet || '', texteSms: E.message.sms?.texte || '',
       demandes: dem.length, signes: signes.length, caCents: signes.reduce((t, v) => t + totaux(v).ttcCents, 0), erreurs: [...new Set(E.dests.filter(d => d.err).map(d => d.err))].slice(0, 4) };
   }
   const resumes = async () => { const [L, dem, dv] = await Promise.all([lesEnvois(), data('demandes'), data('devis')]); return L.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(E => resume(E, dem, dv)); };
@@ -326,6 +367,25 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
       types: compte(J_, p => p.commandes.map(c => c.type)), prestas: compte(J_, p => p.commandes.map(c => c.presta)), genres: compte(J_, p => p.genre), grille: { jour: grille('jour'), evt: grille('evt') } };
   }
 
+  /* ---------- lien personnel de la remise (/a/<code> ou ?offre=<code>), lu par server/remarketing.js ---------- */
+  async function lireCode(code) {
+    const m = /^AM([\w-]{11})([a-zA-Z2-9]{7})$/.exec(String(code || '')); if (!m) return null;
+    const id = 'ml_' + m[1], E = await store.get('_mailings/' + id), d = E?.offre && E.dests.find(x => x.k === m[2]);
+    return d ? { offre: E.offre, clientId: d.id, panierId: `ml:${id}:${d.id}` } : null;
+  }
+  async function offreValable(code, now = Date.now()) {
+    const x = await lireCode(code); if (!x || Date.parse(x.offre.jusquau) < now) return null;
+    const [dem, dv] = await Promise.all([data('demandes'), data('devis')]), ids = new Set(dem.filter(d => d.relance?.panierId === x.panierId).map(d => d.id));
+    if (ids.size && dv.some(v => v.statut === 'accepte' && ids.has(v.demandeId))) return null; /* déjà utilisée sur une commande signée */
+    return { ...x.offre, nom: x.offre.type === 'pct' ? `Offre personnelle −${pctTxt(x.offre.valeur)}` : `Offre personnelle : ${eur(x.offre.valeur)} offerts`, panierId: x.panierId };
+  }
+  async function reprise(code) {
+    const x = await lireCode(code); if (!x) return null;
+    const o = await offreValable(code), c = x.clientId ? await store.get('clients/' + x.clientId) : null;
+    return { lignes: [], contact: c ? { nom: c.nom || '', email: c.email || '', tel: c.tel || '', societe: c.societe || '' } : {}, evenement: null, cle: '',
+      offre: o ? { type: o.type, valeur: o.valeur, minCents: o.minCents, texte: remiseTexte(o), jusquau: o.jusquau, fin: PROMOS.dateLongue(o.fin), anniversaire: true, mailing: true } : null };
+  }
+
   function routes(A, { sameSite, json, wrap, audit, limiteIa = () => true }) {
     const B = '/promos/mailing';
     A.get(B, wrap(async (req, res) => {
@@ -339,8 +399,8 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
     A.get(B + '/envois', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await resumes())));
     A.post(B + '/selection', sameSite, json, wrap(async (req, res) => {
       const { k, ex, vus, choisis, ecarte } = await choisir(req.body), N = 50, page = Math.max(0, +req.body?.page | 0), dedans = new Set(choisis.map(x => x.p.id));
-      const m = propre(req.body?.message, k.canal);
-      res.json({ nb: choisis.length, email: choisis.filter(x => x.e).length, sms: choisis.filter(x => x.s).length, trouves: vus.length, ecarte, smsTotal: await nbSmsDe(m.sms, choisis), page, pages: Math.ceil(vus.length / N),
+      const { offre } = lireRemise(req.body?.remise, aujourdhui()), m = avecRemise(propre(req.body?.message, k.canal), offre);
+      res.json({ nb: choisis.length, email: choisis.filter(x => x.e).length, sms: choisis.filter(x => x.s).length, trouves: vus.length, ecarte, smsTotal: await nbSmsDe(m.sms, choisis, offre && CODE_VIDE), page, pages: Math.ceil(vus.length / N),
         lignes: vus.slice(page * N, page * N + N).map(x => ({ id: x.p.id, nom: x.p.nom, societe: x.p.societe, e: x.e, s: x.s, genre: x.p.genre, cde: x.cde, prospect: x.p.demandes.length > 0, nbCdes: x.p.commandes.length, recus: x.recus.length, dernier: x.recus[0]?.at || '', enCours: x.p.enCours, coche: !ex.has(x.p.id), dedans: dedans.has(x.p.id) })) });
     }));
     A.post(B + '/rediger', sameSite, json, wrap(async (req, res) => {
@@ -355,13 +415,16 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
       } catch (err) { iaErreur(res, err); }
     }));
     A.post(B + '/apercu', sameSite, json, wrap(async (req, res) => {
-      const m = propre(req.body?.message, 'deux'), prenom = 'Alexandra', t = smsTexte(m.sms, prenom, await lienSms());
+      const { offre, erreur } = lireRemise(req.body?.remise, aujourdhui()); if (erreur) return res.status(400).json({ error: erreur });
+      const m = avecRemise(propre(req.body?.message, 'deux'), offre), prenom = 'Alexandra', t = smsTexte(m.sms, prenom, await lienSms(), offre && CODE_VIDE);
       const x = await htmlDe(m.email, prenom, SITE + '/desinscription', true);
       res.json({ objet: x.objet, html: await signer(DIF.emailHtml(x), { signature: req.ctx }), sms: m.sms.texte ? { texte: t.replace(DIF.STOP, DIF.STOP_AFFICHE), ...DIF.comptage(t) } : null });
     }));
     A.post(B + '/essai', sameSite, json, wrap(async (req, res) => {
-      const canal = criteres(req.body?.criteres).canal, m = propre(req.body?.message, canal), err = verifier(m, canal); if (err) return res.status(400).json({ error: err });
+      const canal = criteres(req.body?.criteres).canal, { offre, erreur } = lireRemise(req.body?.remise, aujourdhui()), m = avecRemise(propre(req.body?.message, canal), offre), err = erreur || verifier(m, canal, offre); if (err) return res.status(400).json({ error: err });
       const email = s(req.body?.email, 160), mobile = DIF.mobile(s(req.body?.tel, 30)), prenom = prenomDe(req.ctx.name || ''), extra = { essai: true, signature: req.ctx }, fait = [];
+      /* l'essai porte une vraie remise, pour pouvoir la vérifier sur le site */
+      if (offre) { const id = 'ml_' + rid(8), k = secret(7); await store.set('_mailings/' + id, { id, essai: true, at: new Date().toISOString(), par: req.ctx.name || '', nom: 'Essai', live: false, offre, message: m, dests: [{ id: '', k }] }); extra.code = codeDe(id, k); }
       if (canal !== 'sms') { if (!isEmail(email)) return res.status(400).json({ error: 'Indiquez votre e-mail pour l’essai.' }); const r = await envoyerEmail(m.email, { email, nom: req.ctx.name, prenom }, extra); if (r?.error || r?.skipped) return res.status(502).json({ error: 'E-mail d’essai non parti : ' + (r.error || r.skipped) }); fait.push('e-mail'); }
       if (canal !== 'email') { if (!mobile) return res.status(400).json({ error: (fait.length ? 'E-mail d’essai parti. ' : '') + 'Indiquez votre portable pour l’essai du SMS.' }); const cr = DIF.creneauSms(); if (!cr.ok) return res.status(400).json({ error: (fait.length ? 'E-mail d’essai parti. ' : '') + cr.raison }); const r = await envoyerSms(m.sms, { mobile, prenom }, extra); if (r?.error || r?.skipped) return res.status(502).json({ error: (fait.length ? 'E-mail d’essai parti. ' : '') + 'SMS d’essai non parti : ' + (r.error || r.skipped) }); fait.push('SMS'); }
       res.json({ ok: true, fait, test: !brevo.live });
@@ -371,14 +434,15 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
       if (creation) return res.status(409).json({ error: 'Un envoi est déjà en train d’être préparé.' });
       creation = true;
       try {
-        const { k, choisis } = await choisir(req.body, true), m = propre(req.body?.message, k.canal), err = verifier(m, k.canal);
+        const { k, choisis } = await choisir(req.body, true), { offre, erreur } = lireRemise(req.body?.remise, aujourdhui()), m = avecRemise(propre(req.body?.message, k.canal), offre), err = erreur || verifier(m, k.canal, offre);
         if (err) return res.status(400).json({ error: err });
         if (!choisis.length) return res.status(400).json({ error: 'Aucun destinataire.' });
         if (+req.body?.confirme !== choisis.length) return res.status(409).json({ error: `Le nombre de destinataires a changé (${choisis.length}). Vérifiez puis confirmez à nouveau.`, nb: choisis.length });
         const id = 'ml_' + rid(8), at = new Date().toISOString(), promo = req.body?.promoId ? await store.get('promos/' + s(req.body.promoId, 40).replace(/\//g, '')) : null;
         const parJour = PAR_JOUR.includes(+req.body?.parJour) ? +req.body.parJour : req.body?.parJour === 0 ? 0 : 300;
-        const E = { id, at, par: req.ctx.name || req.ctx.email || '', signature: { uid: req.ctx.uid, name: req.ctx.name || '' }, nom: s(req.body?.nom, 100) || (promo ? PROMOS.textes(promo, await cat.get()).titre : 'Découverte du nouveau site'), promo: promo ? { id: promo.id, nom: PROMOS.textes(promo, await cat.get()).titre } : null, canal: k.canal, criteres: k, resume: s(req.body?.resume, 400), message: m, parJour, live: brevo.live,
-          dests: choisis.map(x => ({ id: x.p.id, ...(x.e ? { e: 'attente' } : {}), ...(x.s ? { s: 'attente' } : {}) })) };
+        const pris = new Set(), secrets = () => { let k; do k = secret(7); while (pris.has(k)); pris.add(k); return k; };
+        const E = { id, at, par: req.ctx.name || req.ctx.email || '', signature: { uid: req.ctx.uid, name: req.ctx.name || '' }, nom: s(req.body?.nom, 100) || (promo ? PROMOS.textes(promo, await cat.get()).titre : 'Découverte du nouveau site'), promo: promo ? { id: promo.id, nom: PROMOS.textes(promo, await cat.get()).titre } : null, canal: k.canal, criteres: k, resume: s(req.body?.resume, 400), message: m, ...(offre ? { offre } : {}), parJour, live: brevo.live,
+          dests: choisis.map(x => ({ id: x.p.id, ...(x.e ? { e: 'attente' } : {}), ...(x.s ? { s: 'attente' } : {}), ...(offre ? { k: secrets() } : {}) })) };
         await store.set('_mailings/' + id, E); await store.set('_mailingsEtat/' + id, { statut: 'en_cours', at });
         audit(req.ctx, 'offre envoyée à une partie du fichier', '_mailings/' + id, `${E.nom} · ${choisis.length} destinataires`);
         res.json({ ok: true, id, nb: choisis.length });
@@ -405,7 +469,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
     }
     return out;
   }
-  return { routes, tour, historique, chiffres: async () => chiffres(await lesPersonnes(true)) };
+  return { routes, tour, historique, offreValable, reprise, chiffres: async () => chiffres(await lesPersonnes(true)) };
 }
 
-module.exports = { creerMailing, personnes, selection, dejaRecus, criteres, typeDe, prestaAffaire, prenomSur, TYPES, PRESTAS, GENRES };
+module.exports = { creerMailing, lireRemise, remiseTexte, personnes, selection, dejaRecus, criteres, typeDe, prestaAffaire, prenomSur, TYPES, PRESTAS, GENRES };

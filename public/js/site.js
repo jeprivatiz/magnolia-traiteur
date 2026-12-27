@@ -67,14 +67,14 @@
       if (!o || !o.anniversaire || Date.parse(o.jusquau) < Date.now() || store.get('mg_offre_vue', '') === r.code || /^\/ma-selection/.test(location.pathname)) return;
       const b = document.createElement('div');
       b.className = 'offre-anniv'; b.setAttribute('role', 'status');
-      b.innerHTML = `<span class="oa-ic" aria-hidden="true">🎂</span><p><b>Votre offre anniversaire : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : ${o.type === 'cadeau' ? 'l’offre' : 'la remise'} s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      b.innerHTML = `<span class="oa-ic" aria-hidden="true">${o.mailing ? '🎁' : '🎂'}</span><p><b>${o.mailing ? 'Votre offre' : 'Votre offre anniversaire'} : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : ${o.type === 'cadeau' ? 'l’offre' : 'la remise'} s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
       document.body.append(b);
       $('.oa-x', b).addEventListener('click', () => { store.set('mg_offre_vue', r.code); b.remove(); });
     };
     if (!code || !/^A[\w-]{5,19}$/.test(code)) { montrer(); return; }
     try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* */ }
     fetch('/api/paniers/reprise/' + encodeURIComponent(code)).then(r => (r.ok ? r.json() : null)).then(j => {
-      if (!j?.offre) { toast('Cette offre n’est plus valable, mais nous serons ravis de préparer votre fête : demandez-nous un devis.'); return; }
+      if (!j?.offre) { toast('Cette offre n’est plus valable, mais nous serons ravis de préparer votre événement : demandez-nous un devis.'); return; }
       store.set('mg_reprise', { code, offre: j.offre });
       store.set('mg_offre_vue', '');
       const c = store.get('mg_contact', {});
