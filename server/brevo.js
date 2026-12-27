@@ -44,9 +44,9 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     return data;
   }
 
-  async function sendEmail({ to, name = '', subject, html, text, replyTo, bcc, cc, attachment, headers, tags, journal = true, demandeId, equipe }) {
+  async function sendEmail({ to, name = '', subject, html, text, replyTo, fromName, bcc, cc, attachment, headers, tags, journal = true, demandeId, equipe }) {
     if (!isEmail(to)) return { skipped: 'adresse invalide' };
-    const body = { sender: from, to: [{ email: String(to).trim(), name: name || undefined }], subject, htmlContent: html, textContent: text };
+    const body = { sender: fromName ? { ...from, name: String(fromName).replace(/[\r\n<>"]/g, ' ').trim().slice(0, 70) || from.name } : from, to: [{ email: String(to).trim(), name: name || undefined }], subject, htmlContent: html, textContent: text };
     if (headers && typeof headers === 'object') body.headers = headers;
     if (Array.isArray(tags) && tags.length) body.tags = tags.map(String).slice(0, 5);
     if (replyTo && isEmail(replyTo)) body.replyTo = { email: replyTo };

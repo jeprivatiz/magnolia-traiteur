@@ -7590,3 +7590,5 @@ span.dvx-c { cursor: default; }
 .ml-rem { padding: 12px 14px; margin: 0 0 12px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); }
 .ml-phrase { margin: 6px 0; }
 .ml-rem .df-chips { margin-bottom: 12px; }
+.ml-g td button small { display: block; color: #8a6530; font-size: .68rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.ml-g td button.on small { color: #e3c48f; }
