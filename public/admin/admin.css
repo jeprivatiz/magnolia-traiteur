@@ -5833,6 +5833,16 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .gm-cat { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--doux); color: var(--gris); white-space: nowrap; }
 .gm-cat.c-devis { background: #f3e7cf; color: #7a5a1f; }
 .gm-cat.c-reponse, .gm-cat.c-question, .gm-cat.c-commande { background: #e1efe6; color: var(--vert-ok); }
+.gm-bte { display: inline-block; padding: 1px 8px; margin-right: 4px; border-radius: 999px; background: #e1efe6; color: #1f4a35; font-size: .72rem; }
+.gm-boites ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.gm-boites li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--ligne); }
+.gm-boites li span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.gm-alarme { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; background: #a3261d; color: #fff; border-radius: 14px; padding: 14px 18px; margin: 0 0 12px; }
+.gm-alarme > div { display: grid; gap: 3px; flex: 1 1 260px; }
+.gm-alarme b { font-size: 1.08rem; }
+.gm-alarme small { color: #ffe9e6; font-size: .9rem; }
+.gm-alarme .btn { background: #fff; color: #8a1c14; border-color: #fff; }
+.gm-alarme-ok { background: #e1efe6; color: #1f4a35; border-radius: 12px; padding: 8px 14px; margin: 0 0 10px; }
 .gm-d { padding: 4px 8px 14px; }
 .gm-t { white-space: pre-wrap; font: inherit; background: #faf6ec; border-radius: 10px; padding: 10px 12px; max-height: 380px; overflow: auto; color: #1f2a24; }
 .gm-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
