@@ -191,6 +191,11 @@ test('lien du bon : tout droit sur la page des produits offerts, les autres en u
     /* le lien déjà envoyé suit le bon corrigé */
     await creer({ id: g.id, rubriques: [], specialites: ['corbeilles-fruits-frais'] });
     assert.equal(await va(code), '/boutique?q=corbeille&bon=' + code);
+    /* champagne André Diligent : les trois formats, arrivée sur la fiche */
+    await creer({ id: g.id, rubriques: [], specialites: ['champagne-andre-diligent'] });
+    assert.equal(await va(code), '/boissons/champagne-andre-diligent?bon=' + code);
+    assert.deepEqual((await call('/api/bons/' + code)).j.bon.slugs.sort(), ['champagne-andre-diligent', 'jeroboam-champagne-andre-diligent', 'magnum-champagne-andre-diligent']);
+    assert.equal((await call('/api/admin/bons')).j.familles.find(f => f.slug === 'champagne-andre-diligent').nb, 3);
     /* bon annulé : sa page l'explique ; bon sur tout le site : page du bon, comme avant */
     await call(`/api/admin/bons/${g.id}/statut`, { statut: 'annule' });
     assert.equal(await va(code), '/bon/' + code);
