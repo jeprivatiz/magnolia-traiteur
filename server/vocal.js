@@ -102,7 +102,7 @@ function indexVocal(c, liste = []) {
   for (const p of (c.produits || []).filter(p => p.statut !== 'masque' && p.slug)) {
     const r = rubs.find(x => x.slug === p.rubrique), sous = r && p.sous ? (r.sous || []).find(x => x.slug === p.sous && x.statut !== 'masque') : null;
     const ou = [rubNom(p.rubrique), sous?.nom, ...(p.autresRubriques || []).map(rubNom)].filter(Boolean);
-    items.push({ id: p.slug, genre: 'fiche', nom: titreTexte(p.titre || ''), href: parPlateau.get(p.slug)?.href || `/${p.rubrique}/${p.slug}`, info: euroP(p) + (ou.length ? ' · ' + ou.join(' › ') : ''),
+    items.push({ id: p.slug, genre: 'fiche', nom: titreTexte(p.titre || ''), href: parPlateau.get(p.slug)?.href || (p.formatDe ? `/${p.rubrique}/${p.formatDe}?format=${p.slug}` : `/${p.rubrique}/${p.slug}`), info: euroP(p) + (ou.length ? ' · ' + ou.join(' › ') : ''),
       t1: toks(p.titre), t2: toks(ou.join(' ') + ' ' + (sous ? (sous.mots || []).join(' ') : '')), t3: toks([p.extrait, ...(p.sections || []).map(s => s.titre), ...(p.groupes || []).flatMap(g => (g.options || []).map(o => o.label))].join(' ')).slice(0, 80) });
   }
   return items;

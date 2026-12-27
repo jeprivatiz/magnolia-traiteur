@@ -401,3 +401,4 @@ Photos regardées avant usage (vraies photos, sans texte ni logo), licence Pexel
 - Bandeau : bruschettas aux légumes sur plateaux, Pexels 41063196 (https://www.pexels.com/photo/41063196/), prise en 2400 px de large
 - Bloc « Un buffet où personne n'est mis de côté » : bar à crudités coloré, Pexels 32121345 (https://www.pexels.com/photo/32121345/)
 | La carte Magnolia, bloc Notre cuisine (chef en toque, manches baissées — 2026-12-07) | public/site/c/carte-magnolia-chef-toque.webp | https://www.pexels.com/photo/16018410/ | Pexels |
+- André Diligent 75 cl, grand format et trois formats (public/site/c/cave/andre-diligent-75-cl.webp, -grand-format.webp, -trois-formats.webp) : photos détourées du producteur (champagne-andre-diligent.com), et andre-diligent-etiquette.webp (étiquette et bouchon), envoyées par Jean-Luc le 27/12/2026.

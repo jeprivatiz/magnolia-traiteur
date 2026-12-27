@@ -1691,7 +1691,7 @@ async function createApp(opts = {}) {
     const c = await cat.get();
     const urls = ['/', '/boutique', '/lieux', '/maison', '/zone-de-livraison', '/comment-commander', '/temoignages', '/contact',
       ...c.rubriques.filter(r => r.statut !== 'masque' && r.slug !== 'lieux').map(r => '/' + r.slug),
-      ...c.produits.filter(p => p.statut !== 'masque').map(p => `/${p.rubrique}/${p.slug}`),
+      ...c.produits.filter(p => p.statut !== 'masque' && !p.formatDe).map(p => `/${p.rubrique}/${p.slug}`),
       ...c.lieux.filter(l => l.statut !== 'masque').map(l => '/lieux/' + l.slug),
       ...(c.blog.length ? ['/blog', ...c.blog.map(a => '/blog/' + a.slug)] : [])].filter(u => !PSITE.fermee(c, u));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
@@ -1723,7 +1723,7 @@ async function createApp(opts = {}) {
     const c = await cat.get();
     const q = String(req.query.q || '').slice(0, 80);
     const pages = pagesTrouvees(q, c).map(p => ({ titre: p.titre, href: p.href, photo: '', prix: p.info, rubrique: 'Page du site', page: true }));
-    const r = pages.concat(cat.search(c, q, 8).map(p => ({ titre: p.titre, href: `/${p.rubrique}/${p.slug}`, photo: p.photos?.[0]?.src || '', prix: p.prixCents == null ? 'Sur devis' : euros(p.prixCents) + (p.unite ? ' / ' + p.unite : ''), rubrique: c.rubriques.find(x => x.slug === p.rubrique)?.nom || '' })));
+    const r = pages.concat(cat.search(c, q, 8).map(p => ({ titre: p.titre, href: views.prodHref(p), photo: p.photos?.[0]?.src || '', prix: p.prixCents == null ? 'Sur devis' : euros(p.prixCents) + (p.unite ? ' / ' + p.unite : ''), rubrique: c.rubriques.find(x => x.slug === p.rubrique)?.nom || '' })));
     res.set('Cache-Control', 'public, max-age=60').json({ q, resultats: r.slice(0, 10) });
   }));
 
@@ -9586,6 +9586,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
   try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
+  try { if (await require('./champagne-formats').initChampagneFormats(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] champagne en magnum', e); } /* bouteille, magnum et jéroboam sur la même fiche (Jean-Luc, 2026-12-27) */
   try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
   /* Plats et sauces afro-antillais, puis ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
   try { const PAA = require('./plats-afro-antillais'); if (await PAA.creerPlatsAfroAntillais(store)) cat.invalidate?.(); await PAA.ajouterAuDevis(store); await PAA.quantitesDuDevis(store); await PAA.rubriquesDuDevis(store); await PAA.quantitesFinales(store); } catch (e) { console.error('[demarrage] plats afro-antillais', e); }
@@ -10237,6 +10238,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     }
     const p = c.bySlug.get(req.params.slug);
     if (p && p.fusionneDans) { const q = c.bySlug.get(p.fusionneDans); if (q && q.statut !== 'masque') { res.redirect(301, `/${q.rubrique}/${q.slug}`); return; } }
+    if (p && p.formatDe) { const q = c.bySlug.get(p.formatDe); if (q && q.statut !== 'masque') { res.redirect(302, `/${q.rubrique}/${q.slug}?format=${p.slug}`); return; } } /* format vendu sur la fiche d'un autre produit (magnum de champagne) */
     if (p && p.enRupture && !apercu(req)) { res.redirect(302, '/' + p.rubrique); return; } /* plateau en rupture : retour (temporaire) à la page des plateaux */
     if (p && p.statut === 'masque' && p.redirigeVers && !apercu(req)) { res.redirect(301, p.redirigeVers); return; } /* fiche retirée : son ancienne adresse mène à la page choisie */
     if (!p || (p.statut === 'masque' && !apercu(req))) return next();

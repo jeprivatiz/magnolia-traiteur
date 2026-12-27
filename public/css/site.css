@@ -3410,3 +3410,14 @@ body.p4-ouvert{overflow:hidden}
 .doc-act + .doc { margin-top: 16px; }
 .p-facture .partage { display: none; }
 @media (max-width: 560px) { .doc-act .btn { flex: 1 1 40%; justify-content: center; text-align: center; } .doc-act .btn-vert { flex-basis: 100%; } }
+/* formats sur la même fiche : champagne en bouteille, magnum ou jéroboam (Jean-Luc, 2026-12-27) */
+.fiche-prix.fiche-fmt { margin-bottom: 2px; } .fiche-fmt + :not(.fiche-fmt) { margin-top: 16px; }
+.conf-fmt { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; min-width: 0; }
+.conf-fmt legend { font-size: .8rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: 0; margin-bottom: 8px; }
+.fmt { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 10px 12px; }
+.fmt.on { border-color: var(--or); background: #fffaf0; }
+.fmt-t { min-width: 0; } .fmt-t b { display: block; font-weight: 600; } .fmt-t small { color: var(--gris); }
+.fmt .qty { flex: none; } .fmt .qty button:disabled { opacity: .35; cursor: default; }
+.fiche-fmt b { font-size: 1.8rem; } .fmt-t small { white-space: nowrap; }
+@media (max-width: 520px) { .fmt { padding: 10px; gap: 8px; } .fmt .qty button { width: 32px; } .fmt .qty input { width: 42px; } }
+.prix .prix-fmt { display: block; }
