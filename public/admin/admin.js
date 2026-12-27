@@ -163,6 +163,11 @@ function nomPropre(v) {
   }
   const rafraichirSelects = () => { for (const x of document.querySelectorAll('select[data-source]')) { const v = x.dataset.prev ?? x.value, l = [...(cache.sources || [])]; if (v && !l.includes(v)) l.push(v); x.innerHTML = `<option value="">— À indiquer —</option>${l.map(y => `<option${y === v ? ' selected' : ''}>${esc(y)}</option>`).join('')}<option value="${NOUV_SRC}">➕ Créer une nouvelle origine…</option><option value="__gerer">⚙ Gérer la liste (ajouter, supprimer)…</option>`; x.value = v; } };
   const pillSource = v => v ? `<span class="src-pill" title="Origine du contact : par où le client nous a trouvés">🧭 ${esc(v)}</span>` : '';
+  /* téléphone : le clavier est ouvert → classe « tape » (admin.css) : les barres de boutons collées en bas ne cachent plus les cases */
+  { let fin; const saisie = el => !!el?.matches?.('textarea, [contenteditable=""], [contenteditable="true"], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file], [type=range], [type=color])');
+    const tape = on => document.documentElement.classList.toggle('tape', on);
+    document.addEventListener('focusin', e => { clearTimeout(fin); tape(saisie(e.target)); });
+    document.addEventListener('focusout', () => { clearTimeout(fin); fin = setTimeout(() => tape(saisie(document.activeElement)), 250); }); }
   document.addEventListener('focusin', e => { const s = e.target.closest?.('select[data-source]'); if (s && s.value !== NOUV_SRC && s.value !== '__gerer') s.dataset.prev = s.value; });
   document.addEventListener('change', async e => {
     const s = e.target.closest?.('select[data-source]'); if (!s) return;
