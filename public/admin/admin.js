@@ -3714,7 +3714,190 @@ function nomPropre(v) {
     $$('[data-bareact]').forEach(b => b.addEventListener('click', () => statut('actif')));
     $('[data-badel]')?.addEventListener('click', async () => { if (!confirm('Supprimer ce bon d’achat ?')) return; try { await api(A + '/bons/' + id + '/supprimer', { method: 'POST', body: {} }); toast('Bon supprimé.'); location.hash = '#/bons'; } catch (err) { toast(err.message, true); } });
   };
+  /* ---------- Offre promo › « 📣 Envoyer une offre » (Jean-Luc, 2026-12-27) : une partie du fichier, choisie par mois de commande, montant,
+     événement, prestation, homme / femme ; e-mail, SMS ou les deux ; qui a déjà reçu quoi ; envoi par petits lots (server/mailing.js) ---------- */
+  const ML = { data: null, st: null, rep: null };
+  const ongletsPromos = cur => `<nav class="df-tabs" aria-label="Offre promo">${[['', '🎁 Offres du site'], ['envoyer', '📣 Envoyer une offre (e-mail / SMS)']].map(([k, l]) => `<a href="#/promos${k ? '/' + k : ''}" class="df-tab${cur === k ? ' on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  const ML_K0 = () => ({ canal: 'email', base: 'commandes', dateSur: 'jour', mois: [], min: '', max: '', types: [], prestas: [], genres: [], pro: '', q: '', recu: 'jamais', repos: 15, enCours: false, nbMax: '' });
+  const ML_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const mlMoisNom = m => ML_MOIS[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+  const mlGarder = () => mem.set('mg_mailing', JSON.stringify({ k: ML.st.k, message: ML.st.message, promoId: ML.st.promoId, parJour: ML.st.parJour, nom: ML.st.nom, touche: ML.st.touche, essaiEmail: ML.st.essaiEmail, essaiTel: ML.st.essaiTel }));
+  /* texte de départ : selon l'offre choisie et selon que les personnes ont déjà commandé ou non */
+  function mlTexte() {
+    const d = ML.data, o = d.offres.find(x => x.id === ML.st.promoId), T = d.texte, corps0 = ML.st.k.base === 'commandes' ? T.email.corps : T.email.corps.replace(/^[\s\S]*?\*\*notre nouveau site\*\*\.\n\n/, T.sansCommande);
+    return { email: { ...T.email, corps: corps0.replace('{offre}', o?.email || ''), photo: o?.photo || '', bouton: { texte: o ? 'J’en profite' : T.email.bouton.texte, lien: o?.lien || T.email.bouton.lien } }, sms: { texte: T.sms.texte.replace('{offre}', o?.sms || '') } };
+  }
+  function mlResume(k) {
+    const d = ML.data, noms = (L, v) => v.map(x => L.find(y => y[0] === x)?.[1] || x).join(', ');
+    const ans = {}; for (const m of k.mois) (ans[m.slice(0, 4)] = ans[m.slice(0, 4)] || []).push(m);
+    const mois = Object.entries(ans).map(([a, l]) => l.length === 12 ? 'toute l’année ' + a : l.sort().map(m => ML_MOIS[+m.slice(5) - 1]).join(', ') + ' ' + a).join(' ; ');
+    return [k.base === 'sans' ? 'Contacts sans commande retrouvée' : k.base === 'prospects' ? 'Prospects (demande sans commande)' : k.base === 'tous' && !mois ? 'Tout le fichier' : 'Anciens clients (ont commandé)', mois ? (k.dateSur === 'evt' ? 'événement en ' : k.base === 'prospects' ? 'demande en ' : 'commande en ') + mois : '', k.min || k.max ? `montant ${k.min ? 'de ' + k.min + ' €' : ''}${k.max ? ' jusqu’à ' + k.max + ' €' : ' et plus'} HT` : '', noms(d.listes.TYPES, k.types), noms(d.listes.PRESTAS, k.prestas), noms(d.listes.GENRES, k.genres), k.pro === 'pro' ? 'entreprises' : k.pro === 'part' ? 'particuliers' : '', k.q ? '« ' + k.q + ' »' : '', k.recu === 'jamais' ? 'jamais reçu d’offre' : k.recu === 'tous' ? '' : k.recu === 'deja' ? 'déjà reçu une offre' : 'relance de « ' + (d.envois.find(e => e.id === k.recu)?.nom || '') + ' »'].filter(Boolean).join(' · ');
+  }
+  const mlC = () => ML.st.k.base === 'prospects' ? ML.data.chiffres.prospects : ML.data.chiffres; /* chiffres des commandes, ou des demandes pour les prospects */
+  function mlGrille() {
+    const k = ML.st.k, G = mlC().grille[k.dateSur], cles = Object.keys(G), sel = new Set(k.mois);
+    const ans = [...new Set(cles.map(m => m.slice(0, 4)))].sort().reverse(), max = Math.max(1, ...cles.map(m => G[m]));
+    return `<div class="ml-scroll"><table class="ml-g"><thead><tr><th></th>${ML_MOIS.map((m, i) => `<th><button type="button" data-mlcol="${String(i + 1).padStart(2, '0')}" title="Tous les mois de ${m}">${m}</button></th>`).join('')}</tr></thead><tbody>${ans.map(a => `<tr><th><button type="button" data-mlan="${a}" title="Toute l’année ${a}">${a}</button></th>${ML_MOIS.map((x, i) => { const m = a + '-' + String(i + 1).padStart(2, '0'), n = G[m] || 0; return `<td>${n ? `<button type="button" data-mlm="${m}" class="${sel.has(m) ? 'on' : ''}" aria-pressed="${sel.has(m)}" aria-label="${mlMoisNom(m)} : ${n} client${n > 1 ? 's' : ''}" style="--f:${Math.round(8 + 34 * n / max)}%">${n}</button>` : '<span>·</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  const mlChips = (cle, L, nb) => `<div class="df-chips">${L.map(([v, l]) => `<button type="button" class="qs-own-b df-chip${ML.st.k[cle].includes(v) ? ' on' : ''}" data-mlc="${cle}" data-v="${v}" aria-pressed="${ML.st.k[cle].includes(v)}">${esc(l)} <small>${nbFr(nb[v] || 0)}</small></button>`).join('')}</div>`;
+  const ML_ETAT = { en_cours: ['En cours', 'd-envoye'], pause: ['En pause', 'd-brouillon'], termine: ['Terminé', 'd-accepte'], arrete: ['Arrêté', 'd-refuse'] };
+  function mlEnvois(L) {
+    if (!L.length) return '<p class="muted">Aucune offre envoyée pour l’instant. Après le premier envoi, vous verrez ici qui l’a reçue et ce qu’elle a rapporté.</p>';
+    const barre = (c, l) => c.total ? `<p class="ml-ln">${l} : <b>${nbFr(c.ok)}</b> envoyé${c.ok > 1 ? 's' : ''} sur ${nbFr(c.total)}${c.attente ? ` · ${nbFr(c.attente)} à venir` : ''}${c.echec ? ` · <span class="err">${nbFr(c.echec)} échec${c.echec > 1 ? 's' : ''}</span>` : ''}${c.saute ? ` · ${nbFr(c.saute)} non envoyé${c.saute > 1 ? 's' : ''} (désinscrit ou fiche changée)` : ''}</p><div class="df-bar"><i style="width:${Math.round(100 * (c.total - c.attente) / c.total)}%"></i></div>` : '';
+    return L.map(e => `<article class="ml-e"><div class="ml-eh"><div><b>${esc(e.nom)}</b><small>${dateH(e.at)}${e.par ? ' · ' + esc(e.par) : ''}${e.live ? '' : ' · mode essai, rien n’est parti'}</small></div><span class="pill ${ML_ETAT[e.etat][1]}">${ML_ETAT[e.etat][0]}</span></div>
+      <p class="muted sm">👥 ${nbFr(e.nb)} personne${e.nb > 1 ? 's' : ''} : ${esc(e.resume)}</p>${barre(e.email, '✉️ E-mail')}${barre(e.sms, '💬 SMS')}
+      ${e.raison ? `<p class="aq-warn">⏸ ${esc(e.raison)}</p>` : ''}${e.erreurs.length && !e.raison ? `<p class="muted sm">Non envoyés : ${e.erreurs.map(esc).join(' ; ')}</p>` : ''}
+      <p class="ml-res">Depuis : <b>${nbFr(e.demandes)}</b> demande${e.demandes > 1 ? 's' : ''} de devis de ces clients · <b>${nbFr(e.signes)}</b> signée${e.signes > 1 ? 's' : ''}${e.caCents ? ` · <b>${euros(e.caCents)}</b> TTC` : ''}</p>
+      <div class="row">${e.etat === 'en_cours' ? `<button type="button" class="btn ghost sm" data-mla="pause" data-id="${esc(e.id)}">⏸ Mettre en pause</button>` : ''}${e.etat === 'pause' ? `<button type="button" class="btn or sm" data-mla="reprendre" data-id="${esc(e.id)}">▶ Reprendre</button>` : ''}${['en_cours', 'pause'].includes(e.etat) ? `<button type="button" class="btn ghost sm" data-mla="arreter" data-id="${esc(e.id)}">⏹ Arrêter définitivement</button>` : ''}${e.email.ok + e.sms.ok ? `<button type="button" class="btn ghost sm" data-mlrel="${esc(e.id)}">🔔 Relancer ces clients</button>` : ''}</div></article>`).join('');
+  }
+  async function mailing() {
+    const d = ML.data = await api(A + '/promos/mailing');
+    let m = null; try { m = JSON.parse(mem.get('mg_mailing') || 'null'); } catch { /* */ }
+    const st = ML.st = { k: { ...ML_K0(), ...(m?.k || {}) }, promoId: d.offres.some(o => o.id === m?.promoId) ? m.promoId : '', parJour: m?.parJour ?? 300, nom: m?.nom || '', touche: !!m?.touche, message: null, exclus: [], page: 0, infos: '', essaiEmail: m?.essaiEmail || d.moi.email, essaiTel: m?.essaiTel || d.moi.tel };
+    if (st.k.recu.startsWith('ml_') && !d.envois.some(e => e.id === st.k.recu)) st.k.recu = 'jamais';
+    st.message = st.touche && m?.message ? m.message : mlTexte();
+    const k = st.k, C = d.chiffres, sel = (v, x) => v === x ? ' selected' : '';
+    return page('🎁 Offre promo', '', `<div class="ml">${ongletsPromos('envoyer')}
+      <section class="box pr-intro"><p>Choisissez une partie de vos clients, écrivez le message, puis envoyez. <b>${nbFr(C.clients)} clients</b> ont une commande connue (date, montant, événement). Les <b>${nbFr(C.sans)} autres contacts</b> n’ont ni date ni montant dans le fichier importé : ils ne peuvent pas être triés par mois.</p>
+      <p class="muted sm">Ne reçoivent jamais rien : les désinscrits, les « ne pas contacter » et les prestataires. Une même adresse ne reçoit qu’un seul message.</p></section>
+      ${d.brevo ? '' : '<p class="aq-warn">Brevo n’est pas branché : rien ne partira vraiment (mode essai).</p>'}
+      <div class="df-cols"><section class="box"><h2><span class="df-n">1</span> À qui ?</h2>
+        <div class="df-compte" aria-live="polite"><span class="df-cl1">👥 Vont recevoir</span><span class="df-nbw"><b data-mlnb>…</b><span class="df-sur" data-mlsur></span></span><button type="button" class="df-raz" data-mlraz>↺ Recommencer</button><span class="df-nbl" data-mlnbl></span></div>
+        <div class="df-lab">Ancien client ou prospect ?</div><div class="ml-base" role="radiogroup">${[['commandes', '✅ Anciens clients', 'ont déjà commandé', C.clients], ['prospects', '🕓 Prospects', 'ont demandé un devis, sans commander', C.prospects.nb], ['sans', '❔ Contacts à vérifier', 'aucune commande ni demande retrouvée', C.sans], ['tous', '👥 Tout le fichier', '', C.clients + C.prospects.nb + C.sans]].map(([v, l, x, n]) => `<button type="button" data-mlbase="${v}" class="${k.base === v ? 'on' : ''}" aria-pressed="${k.base === v}"><b>${l}</b><span>${nbFr(n)}</span><small>${x}</small></button>`).join('')}</div>
+        <p class="aq-warn" data-mlloi hidden></p>
+        <div class="df-lab">Envoyer par</div><div class="df-mode" role="radiogroup">${[['email', '✉️ E-mail'], ['sms', '💬 SMS'], ['deux', '✉️ + 💬 Les deux']].map(([v, l]) => `<button type="button" class="qs-own-b df-chip${k.canal === v ? ' on' : ''}" data-mlcanal="${v}" aria-pressed="${k.canal === v}">${l}</button>`).join('')}</div>
+        <div class="g2"><label>Offre déjà reçue ?<select data-mlk="recu"><option value="jamais">Jamais reçu d’offre (conseillé)</option><option value="deja"${sel('deja', k.recu)}>Déjà reçu une offre (relance)</option>${d.envois.map(e => `<option value="${esc(e.id)}"${sel(e.id, k.recu)}>A reçu « ${esc(e.nom.slice(0, 40))} » (${dateFr(e.at.slice(0, 10))})</option>`).join('')}<option value="tous"${sel('tous', k.recu)}>Tout le monde</option></select></label>
+          <label data-mlrepos${k.recu === 'jamais' ? ' hidden' : ''}>Dernière offre reçue il y a plus de<select data-mlk="repos">${[[0, 'Peu importe'], [7, '7 jours'], [15, '15 jours'], [30, '30 jours'], [60, '2 mois'], [90, '3 mois']].map(([v, l]) => `<option value="${v}"${sel(v, +k.repos)}>${l}</option>`).join('')}</select></label></div>
+        <div class="g2"><label>Nombre maximum <small>(vide = tous)</small><input type="number" min="1" inputmode="numeric" data-mlk="nbMax" value="${esc(k.nbMax)}" placeholder="ex. 200"></label></div>
+        <div data-mlcde><div class="ml-gh"><span class="df-lab">📅 Mois <small>(cliquez sur un mois, une année, ou plusieurs)</small></span><select data-mlk="dateSur" aria-label="Date utilisée"><option value="jour">Date de la commande (ou de la demande)</option><option value="evt"${sel('evt', k.dateSur)}>Date de l’événement</option></select></div>
+          <div data-mlgrille>${mlGrille()}</div><div class="row ml-rac"><button type="button" class="lnk" data-mlaucun>Aucun mois choisi = tous les mois</button></div>
+          <div class="df-lab">💶 Montant de la commande <small>(en € HT, comme dans l’ancien CRM)</small></div><div class="g2"><label>De<input inputmode="numeric" data-mlk="min" value="${esc(k.min)}" placeholder="ex. 500"></label><label>À<input inputmode="numeric" data-mlk="max" value="${esc(k.max)}" placeholder="vide = sans limite"></label></div>
+          <div class="df-chips ml-mt">${[['', 500], [500, 1000], [1000, 2000], [2000, 4000], [4000, '']].map(([a, b]) => `<button type="button" class="qs-own-b df-chip" data-mlmt="${a}|${b}">${a && b ? nbFr(a) + ' à ' + nbFr(b) + ' €' : a ? 'Plus de ' + nbFr(a) + ' €' : 'Moins de ' + nbFr(b) + ' €'}</button>`).join('')}</div>
+          <div class="df-lab">🎉 Événement <small>(aucun choisi = tous)</small></div><div data-mlchips="types">${mlChips('types', d.listes.TYPES, mlC().types)}</div>
+          <div class="df-lab">🍽 Traiteur, lieu ou les deux</div><div data-mlchips="prestas">${mlChips('prestas', d.listes.PRESTAS, mlC().prestas)}</div>
+          <p class="muted sm">L’ancien fichier dit si un lieu a été loué, mais presque jamais si le traiteur était compris : ces clients sont dans « traiteur pas précisé ».</p></div>
+        <div class="df-lab">👤 Homme ou femme</div><div data-mlchips="genres">${mlChips('genres', d.listes.GENRES, mlC().genres)}</div>
+        <div class="g2"><label>Particuliers ou entreprises<select data-mlk="pro"><option value="">Les deux</option><option value="part"${sel('part', k.pro)}>Particuliers</option><option value="pro"${sel('pro', k.pro)}>Entreprises</option></select></label>
+          <label>Rechercher<input type="search" data-mlk="q" value="${esc(k.q)}" placeholder="Nom, société, e-mail, téléphone"></label></div>
+        <label class="chk"><input type="checkbox" data-mlk="enCours"${k.enCours ? ' checked' : ''}> <span>Écrire aussi aux clients qui ont un dossier en cours ou un événement à venir</span></label>
+        <ul class="df-list" data-mlliste><li class="muted">Chargement…</li></ul><div class="df-pages row" data-mlpages></div></section>
+      <section class="box"><h2><span class="df-n">2</span> Le message</h2>
+        <label>Offre à annoncer<select data-mlpromo><option value="">Pas de remise : faire découvrir le nouveau site</option>${d.offres.map(o => `<option value="${esc(o.id)}"${sel(o.id, st.promoId)}>${esc(o.nom)} (${({ 'en-cours': 'en ligne', 'a-venir': 'à venir', brouillon: 'brouillon' })[o.etat]})</option>`).join('')}</select></label>
+        <p class="aq-warn" data-mlbr hidden></p>
+        <div class="df-ia"><p class="aq-eye">✨ Rédaction avec l’IA</p><textarea rows="2" data-mlinfos placeholder="Facultatif : dites en quelques mots ce que vous voulez annoncer, l’IA rédige."></textarea><button type="button" class="btn aq-btn" data-mlredige${d.ia ? '' : ' disabled'}>✨ Rédiger</button> <button type="button" class="lnk" data-mltexte0>Remettre le texte de départ</button><p class="df-iamsg" data-mliamsg></p></div>
+        <div data-mlchamps></div><button type="button" class="btn voir-site" data-mlvoir>👁 Voir le message</button></section></div>
+      <section class="box df-env"><h2><span class="df-n">3</span> Envoyer</h2>
+        <div class="df-essai"><label data-mles="email">Mon e-mail<input type="email" data-mlessai="essaiEmail" value="${esc(st.essaiEmail)}"></label><label data-mles="sms">Mon portable<input type="tel" data-mlessai="essaiTel" value="${esc(st.essaiTel)}"></label><button type="button" class="btn ghost" data-mlessaib>Recevoir un essai</button></div>
+        <div class="g2"><label>Nom de l’envoi <small>(pour le retrouver dans l’historique)</small><input data-mlnom value="${esc(st.nom)}" maxlength="100" placeholder="ex. Découverte du site, janvier 2025"></label>
+          <label>Rythme<select data-mlpj>${d.listes.PAR_JOUR.map(n => `<option value="${n}"${sel(n, st.parJour)}>${nbFr(n)} par jour${n === 300 ? ' (conseillé)' : ''}</option>`).join('')}<option value="0"${sel(0, st.parJour)}>Sans limite</option></select></label></div>
+        <p class="muted sm">Envoyer petit à petit évite que vos e-mails finissent dans les indésirables. Les e-mails partent entre 8 h et 20 h ; les SMS entre 8 h et 22 h, jamais le dimanche ni un jour férié.</p>
+        <button type="button" class="btn df-big" data-mlgo disabled>Envoyer</button><p class="df-cout" data-mlcout hidden></p></section>
+      <section class="box"><h2>📬 Offres envoyées</h2><div data-mlenvois>${mlEnvois(d.envois)}</div></section></div>`);
+  }
+  mailing.after = () => {
+    const d = ML.data, st = ML.st, k = st?.k, boite = $('.ml'); if (!boite || boite.dataset.pret) return; boite.dataset.pret = '1';
+    let seq = 0, t0 = 0;
+    const corps = () => ({ criteres: k, exclus: st.exclus, page: st.page, message: st.message });
+    const visible = () => {
+      $('[data-mlrepos]').hidden = k.recu === 'jamais'; $('[data-mlcde]').hidden = k.base === 'sans'; const loi = $('[data-mlloi]'), ac = d.chiffres.accord; loi.hidden = k.base === 'commandes';
+      loi.textContent = ({ prospects: '⚠ Ces personnes n’ont rien commandé.', sans: '⚠ L’ancien CRM n’a donné que les commandes signées : ces contacts sont peut-être des prospects, mais rien ne le prouve.', tous: '⚠ Beaucoup de ces contacts n’ont pas de commande retrouvée.' }[k.base] || '') + ` Pour un particulier qui n’est pas déjà client, la loi (CNIL) demande son accord avant une offre par e-mail ou SMS. ${ac ? nbFr(ac) + ' contact' + (ac > 1 ? 's ont' : ' a') + ' coché la case des offres sur le site.' : 'Aucun contact n’a encore coché la case des offres sur le site.'}`;
+      $('[data-mles=email]').hidden = k.canal === 'sms'; $('[data-mles=sms]').hidden = k.canal === 'email';
+      const o = d.offres.find(x => x.id === st.promoId), w = $('[data-mlbr]'); w.hidden = !o || o.etat === 'en-cours'; w.textContent = o?.etat === 'brouillon' ? '⚠ Cette offre est en brouillon : la remise ne marchera pas sur le site tant que vous ne l’activez pas (onglet « Offres du site »).' : '⚠ Cette offre n’a pas encore commencé : la remise ne marchera qu’à partir de sa date de début.';
+    };
+    const charger = async () => {
+      const my = ++seq, r = await api(A + '/promos/mailing/selection', { method: 'POST', body: corps() }).catch(e => { toast(e.message, true); return null; });
+      if (!r || my !== seq || !$('[data-mlnb]')) return;
+      ML.rep = r; const s_ = r.nb > 1 ? 's' : '';
+      $('[data-mlnb]').textContent = nbFr(r.nb); $('[data-mlsur]').textContent = r.trouves !== r.nb ? 'sur ' + nbFr(r.trouves) + ' trouvés' : 'personne' + s_;
+      $('[data-mlnbl]').textContent = [k.canal === 'deux' ? `${nbFr(r.email)} e-mails et ${nbFr(r.sms)} SMS` : '', r.ecarte.deja ? `${nbFr(r.ecarte.deja)} mis de côté (offre déjà reçue ou déjà prévue)` : '', r.ecarte.enCours ? `${nbFr(r.ecarte.enCours)} mis de côté (dossier en cours)` : ''].filter(Boolean).join(' · ');
+      const type = v => d.listes.TYPES.find(x => x[0] === v)?.[1] || '';
+      $('[data-mlliste]').innerHTML = r.lignes.map(p => `<li><label class="df-cl${p.dedans ? ' on' : ''}"><input type="checkbox" data-mlid="${esc(p.id)}"${p.coche ? ' checked' : ''}><span class="qs-av">${esc(initiales(p.nom))}</span><span class="df-t"><b>${esc(p.nom || '—')}</b><small>${esc([p.societe && p.societe !== p.nom ? p.societe : '', p.prospect ? 'Prospect' : '', p.cde ? type(p.cde.type) : '', p.nbCdes > 1 ? p.nbCdes + ' commandes' : ''].filter(Boolean).join(' · '))}</small>${p.recus ? `<small class="ml-recu">🎁 ${p.recus} offre${p.recus > 1 ? 's' : ''} déjà reçue${p.recus > 1 ? 's' : ''}, la dernière le ${dateFr(p.dernier.slice(0, 10))}</small>` : ''}</span><span class="df-m">${p.cde ? (p.cde.ht ? euros(p.cde.ht) + ' HT' : '') + `<small>${p.cde.jour ? dateFr(p.cde.jour) : ''}</small>` : '<small>pas de commande connue</small>'}<small>${p.e ? '✉️' : ''}${p.s ? ' 💬' : ''}</small></span></label></li>`).join('') || `<li class="muted df-vide">Personne ne correspond à ces choix.</li>`;
+      $('[data-mlpages]').innerHTML = r.pages > 1 ? `<button type="button" class="btn ghost sm" data-mlpg="-1"${st.page ? '' : ' disabled'}>‹ Précédents</button><span class="muted sm">Page ${st.page + 1} / ${r.pages}</span><button type="button" class="btn ghost sm" data-mlpg="1"${st.page + 1 < r.pages ? '' : ' disabled'}>Suivants ›</button>` : '';
+      cout();
+    };
+    const jours = () => { const r = ML.rep; return st.parJour ? Math.ceil(Math.max(r.email, r.sms) / st.parJour) : 1; };
+    const cout = () => {
+      const r = ML.rep, p = $('[data-mlcout]'), go = $('[data-mlgo]'); if (!r) return;
+      go.disabled = !r.nb; go.textContent = r.nb ? `📣 Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''}` : 'Choisissez des destinataires';
+      p.hidden = !r.nb; p.innerHTML = [r.email ? `✉️ <b>${nbFr(r.email)}</b> e-mail${r.email > 1 ? 's' : ''}` : '', r.sms ? `💬 <b>${nbFr(r.sms)}</b> personne${r.sms > 1 ? 's' : ''} par SMS = <b>${nbFr(r.smsTotal.total)} crédit${r.smsTotal.total > 1 ? 's' : ''} SMS</b> sur Brevo` : '', jours() > 1 ? `réparti sur <b>${nbFr(jours())} jours</b>` : ''].filter(Boolean).join(' · ');
+    };
+    const bientot = (ms = 200) => { st.page = 0; mlGarder(); visible(); clearTimeout(t0); t0 = setTimeout(charger, ms); };
+    const champs = () => {
+      const e = st.message.email, m = st.message.sms;
+      $('[data-mlchamps]').innerHTML = `${k.canal !== 'sms' ? `<label>Objet de l’e-mail<input data-mlf="email.objet" value="${esc(e.objet)}" maxlength="150"></label><label>Grand titre<input data-mlf="email.titre" value="${esc(e.titre)}" maxlength="150"></label><label>Texte de l’e-mail<textarea rows="13" data-mlf="email.corps">${esc(e.corps)}</textarea></label>
+        <p class="muted sm">{prenom} = prénom du client. **mot** = en gras. La signature et « Se désinscrire » sont ajoutés tout seuls.</p>
+        <div class="df-photo"><div class="df-ph">${e.photo ? `<img src="${esc(e.photo)}" alt="">` : '<span>Pas de photo</span>'}</div><div class="row"><button type="button" class="btn ghost sm" data-mlphoto>🖼 ${e.photo ? 'Changer la photo' : 'Ajouter une photo'}</button>${e.photo ? '<button type="button" class="lnk" data-mlsansphoto>Retirer</button>' : ''}</div></div>
+        <div class="g2"><label>Texte du bouton<input data-mlf="email.bouton.texte" value="${esc(e.bouton?.texte || '')}" maxlength="40"></label><label>Lien du bouton<input data-mlf="email.bouton.lien" value="${esc(e.bouton?.lien || '')}"></label></div>` : ''}
+        ${k.canal !== 'email' ? `<label>Texte du SMS<textarea rows="4" data-mlf="sms.texte">${esc(m.texte)}</textarea></label><p class="muted sm">{site} = ${esc(d.siteCourt)}. La mention « STOP au 36173 », obligatoire, est ajoutée toute seule.</p>` : ''}`;
+    };
+    const remettre = () => { st.touche = false; st.message = mlTexte(); champs(); mlGarder(); };
+    const app_ = $('.ml'); /* élément refait à chaque affichage : les clics ne sont jamais branchés deux fois */
+    app_.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+      const bascule = L => { const tous = L.every(m => k.mois.includes(m)); k.mois = tous ? k.mois.filter(m => !L.includes(m)) : [...new Set([...k.mois, ...L])]; $('[data-mlgrille]').innerHTML = mlGrille(); bientot(); };
+      const G = Object.keys(mlC().grille[k.dateSur]);
+      if (D.mlm) return bascule([D.mlm]); if (D.mlan) return bascule(G.filter(m => m.startsWith(D.mlan))); if (D.mlcol) { const L = G.filter(m => m.endsWith('-' + D.mlcol)); return L.length ? bascule(L) : undefined; }
+      if ('mlaucun' in D) { k.mois = []; $('[data-mlgrille]').innerHTML = mlGrille(); return bientot(); }
+      if (D.mlc) { const L = k[D.mlc], i = L.indexOf(D.v); if (i < 0) L.push(D.v); else L.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); return bientot(); }
+      if (D.mlmt) { const [a, z] = D.mlmt.split('|'); k.min = a; k.max = z; $('[data-mlk=min]').value = a; $('[data-mlk=max]').value = z; return bientot(); }
+      if (D.mlcanal) { k.canal = D.mlcanal; $$('[data-mlcanal]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); champs(); return bientot(); }
+      if (D.mlbase) { k.base = D.mlbase; k.mois = k.mois.filter(m => mlC().grille[k.dateSur][m]); $$('[data-mlbase]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('[data-mlgrille]').innerHTML = mlGrille(); for (const [c, L] of [['types', d.listes.TYPES], ['prestas', d.listes.PRESTAS], ['genres', d.listes.GENRES]]) $(`[data-mlchips=${c}]`).innerHTML = mlChips(c, L, mlC()[c]); if (!st.touche) remettre(); return bientot(); }
+      if ('mlraz' in D) { Object.assign(st, { k: ML_K0() }); mlGarder(); return render(); }
+      if (D.mlpg) { st.page = Math.max(0, st.page + +D.mlpg); return charger(); }
+      if ('mltexte0' in D) return remettre();
+      if ('mlphoto' in D) { const u = await pickMedia(); if (u) { st.message.email.photo = u; st.touche = true; champs(); mlGarder(); } return; }
+      if ('mlsansphoto' in D) { st.message.email.photo = ''; st.touche = true; champs(); return mlGarder(); }
+      if ('mlvoir' in D) return mlApercu(k.canal, st.message);
+      if ('mlredige' in D) {
+        const msg = $('[data-mliamsg]'), infos = $('[data-mlinfos]').value.trim(), o = d.offres.find(x => x.id === st.promoId);
+        if (infos.length < 5) { msg.innerHTML = '<span class="err">Dites d’abord en quelques mots ce que vous voulez annoncer.</span>'; return; }
+        b.disabled = true; msg.innerHTML = '<span class="muted">✨ L’IA rédige… (10 à 30 secondes)</span>';
+        try { const r = await api(A + '/promos/mailing/rediger', { method: 'POST', body: { canal: k.canal, infos: infos + (o ? '\nOffre à annoncer : ' + (o.email || '').replace(/\*\*/g, '').trim() + '\nLien du bouton : ' + o.lien : '') } }); if (r.email) st.message.email = { ...st.message.email, ...r.email }; if (r.sms) st.message.sms = r.sms; st.touche = true; champs(); mlGarder(); msg.innerHTML = '<span class="ok">✓ Proposition prête : relisez avant d’envoyer.</span>'; charger(); }
+        catch (err) { msg.innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+        b.disabled = false; return;
+      }
+      if ('mlessaib' in D) { b.disabled = true; try { const r = await api(A + '/promos/mailing/essai', { method: 'POST', body: { ...corps(), email: st.essaiEmail, tel: st.essaiTel } }); toast(r.test ? 'Mode essai : rien n’est parti (Brevo non branché).' : 'Essai envoyé par ' + r.fait.join(' et ') + '.'); } catch (err) { toast(err.message, true); } b.disabled = false; return; }
+      if ('mlgo' in D) {
+        const r = ML.rep; if (!r?.nb) return;
+        const o = d.offres.find(x => x.id === st.promoId);
+        if (!(await confirmer(`<h2>Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''} ?</h2><p>${esc(mlResume(k))}</p><p>${$('[data-mlcout]').innerHTML}</p>${o && o.etat !== 'en-cours' ? `<p class="aq-warn">${esc($('[data-mlbr]').textContent)}</p>` : ''}${k.base !== 'commandes' ? `<p class="aq-warn">${esc($('[data-mlloi]').textContent)}</p>` : ''}<p class="muted sm">Un message parti ne peut pas être repris, mais vous pouvez mettre l’envoi en pause ou l’arrêter à tout moment.</p>`, 'Oui, envoyer'))) return;
+        b.disabled = true;
+        try { await api(A + '/promos/mailing/envoyer', { method: 'POST', body: { ...corps(), confirme: r.nb, promoId: st.promoId, parJour: st.parJour, nom: st.nom, resume: mlResume(k) } }); toast('Envoi lancé. Vous pouvez quitter cette page.'); st.nom = ''; st.exclus = []; mlGarder(); await render(); $('[data-mlenvois]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        catch (err) { toast(err.message, true); b.disabled = false; charger(); }
+        return;
+      }
+      if (D.mla) { if (D.mla === 'arreter' && !(await confirmer('<h2>Arrêter cet envoi ?</h2><p>Les personnes qui n’ont pas encore reçu le message ne le recevront pas.</p>', 'Oui, arrêter'))) return; try { await api(`${A}/promos/mailing/${encodeURIComponent(D.id)}/${D.mla}`, { method: 'POST', body: {} }); await suivre(); charger(); } catch (err) { toast(err.message, true); } return; }
+      if (D.mlrel) { st.k = { ...ML_K0(), canal: k.canal, base: 'tous', recu: D.mlrel }; mlGarder(); await render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Relance : seuls les clients qui ont reçu cet envoi sont choisis.'); }
+    });
+    const change = e => {
+      const x = e.target, D = x.dataset;
+      if (D.mlk) { const v = x.type === 'checkbox' ? x.checked : x.value; if (k[D.mlk] === v) return; k[D.mlk] = v; if (D.mlk === 'dateSur') { const G = mlC().grille[v]; k.mois = k.mois.filter(m => G[m]); $('[data-mlgrille]').innerHTML = mlGrille(); } bientot(x.tagName === 'INPUT' ? 350 : 50); }
+      else if (D.mlf) { const p = D.mlf.split('.'); let o = st.message; for (const c of p.slice(0, -1)) o = o[c] = o[c] || {}; o[p[p.length - 1]] = x.value; st.touche = true; mlGarder(); if (p[0] === 'sms') { clearTimeout(t0); t0 = setTimeout(charger, 500); } }
+      else if (D.mlessai) { st[D.mlessai] = x.value.trim(); mlGarder(); }
+      else if ('mlnom' in D) { st.nom = x.value; mlGarder(); }
+    };
+    app_.addEventListener('input', change);
+    app_.addEventListener('change', async e => {
+      const x = e.target, D = x.dataset;
+      if (D.mlid) { const i = st.exclus.indexOf(D.mlid); if (x.checked && i >= 0) st.exclus.splice(i, 1); if (!x.checked && i < 0) st.exclus.push(D.mlid); charger(); return; }
+      if ('mlpromo' in D) { if (st.touche && !(await confirmer('<h2>Remplacer votre texte ?</h2><p>Le message sera réécrit avec cette offre. Vous pouvez aussi garder votre texte et y ajouter l’offre vous-même.</p>', 'Remplacer', 'Garder mon texte'))) { st.promoId = x.value; visible(); mlGarder(); return; } st.promoId = x.value; remettre(); visible(); charger(); return; }
+      if ('mlpj' in D) { st.parJour = +x.value; mlGarder(); cout(); return; }
+      change(e);
+    });
+    const suivre = async () => { const L = await api(A + '/promos/mailing/envois').catch(() => null), z = $('[data-mlenvois]'); if (!L || !z) return; d.envois = L; z.innerHTML = mlEnvois(L); if (L.some(e => e.etat === 'en_cours')) prochain(); };
+    const prochain = () => { clearTimeout(ML.minuteur); ML.minuteur = setTimeout(() => { if (location.hash.startsWith('#/promos/envoyer')) suivre(); }, 15000); };
+    champs(); visible(); charger(); if (d.envois.some(e => e.etat === 'en_cours')) prochain();
+  };
+  async function mlApercu(canal, message) {
+    let r; try { r = await api(A + '/promos/mailing/apercu', { method: 'POST', body: { message } }); } catch (e) { toast(e.message, true); return; }
+    const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="modal-in df-mail"><div class="df-mh"><div><p class="aq-eye">Ce que le client reçoit</p>${canal !== 'sms' ? `<p class="sm"><b>Objet :</b> ${esc(r.objet)}</p>` : ''}</div><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
+      ${canal !== 'email' && r.sms ? `<div class="ml-sms"><p class="df-bulle">${esc(r.sms.texte).replace(/\n/g, '<br>')}</p><small class="muted">${r.sms.car} caractères · ${r.sms.sms} SMS par personne</small></div>` : ''}${canal !== 'sms' ? '<div class="df-mf"><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe></div>' : ''}<p class="muted sm">Exemple avec le prénom « Alexandra ».</p></div>`;
+    document.body.append(m); const f = m.querySelector('iframe'); if (f) f.srcdoc = r.html;
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+  }
   async function promos(id) {
+    if (id === 'envoyer') return mailing();
     const d = PR.data = await api(A + '/promos');
     if (id) return fichePromo(id, d);
     const ecrit = gere('promos');
@@ -3725,13 +3908,14 @@ function nomPropre(v) {
       <span class="pill" style="${st}">${lab}</span>
       <span class="pr-a"><a class="btn sm ghost" href="#/promos/${esc(p.id)}">✏ Modifier</a>${ecrit ? `<button type="button" class="btn sm ${p.statut === 'active' ? 'ghost' : 'or'}" data-pract="${esc(p.id)}">${p.statut === 'active' ? '⏸ Arrêter' : '▶ Activer'}</button>` : ''}${p.etat === 'en-cours' ? `<a class="btn sm ghost" href="${esc(p.infos.lien)}" target="_blank" rel="noopener">Voir ↗</a>` : ''}</span></article>`; };
     const enLigne = d.promos.filter(p => p.etat === 'en-cours');
-    return page('🎁 Offre promo', ecrit ? '<a class="btn or" href="#/promos/nouvelle">+ Nouvelle offre promo</a>' : '', `
+    return page('🎁 Offre promo', ecrit ? '<a class="btn or" href="#/promos/nouvelle">+ Nouvelle offre promo</a>' : '', `${ongletsPromos('')}
       <section class="box pr-intro"><p>Créez une promotion (ex. <b>−10 % sur le buffet antillais jusqu’au vendredi 14</b>) : elle <b>s’applique toute seule dans la sélection du client</b> et sur son devis, et un <b>pop-up élégant</b> la présente sur le site.</p>
         <p class="muted sm">Pour ne pas gêner vos clients, je conseille (réglages par défaut, modifiables pour chaque offre) : le pop-up s’ouvre <b>une seule fois par visite, après 10 secondes</b>, <b>3 fois au plus</b> pour une même personne, et une fois fermé il ne revient pas pendant <b>3 jours</b> : une petite étiquette dorée « 🎁 −10 % » reste sur le bord de l’écran pour le rouvrir. Vous choisissez aussi les pages où il s’affiche. Il ne s’ouvre jamais sur « Ma sélection », l’espace client ni les devis. Si plusieurs offres sont en ligne, le pop-up montre la plus récente ; les remises, elles, s’appliquent toutes (une seule remise en % par prestation : la plus forte).</p>
         ${enLigne.length ? `<p class="pr-on">🟢 En ce moment sur le site : ${enLigne.map(p => `<b>${esc(p.infos.titre)}</b>`).join(', ')}</p>` : '<p class="pr-on off">Aucune offre en ligne en ce moment.</p>'}</section>
       <section class="box">${d.promos.length ? `<div class="pr-liste">${d.promos.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Aucune offre pour l’instant.</p>${ecrit ? '<p><a class="btn or" href="#/promos/nouvelle">+ Créer la première offre promo</a></p>' : ''}</div>`}</section>`);
   }
   promos.after = id => {
+    if (id === 'envoyer') return mailing.after();
     if (id) return fichePromo.after(id);
     $$('[data-pract]').forEach(b => b.addEventListener('click', async () => {
       const p = PR.data.promos.find(x => x.id === b.dataset.pract); if (!p) return;

@@ -1663,7 +1663,7 @@ async function createApp(opts = {}) {
   /* Lecture seule des données pour Claude (Jean-Luc, 2026-12-17) : appelée par le workflow GitHub diagnostic.yml (jeton OIDC
      de GitHub vérifié, réponse chiffrée, aucune écriture). Coupure dans Outils. Voir server/diagnostic.js. */
   const diagTries = limiter(30, 10 * 60e3);
-  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo, photos: (q, licences) => app.locals.photosBarbara.essai(q, licences) })));
+  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo, photos: (q, licences) => app.locals.photosBarbara.essai(q, licences), mailing: () => app.locals.mailing.chiffres() })));
   /* ---------- fichiers statiques ---------- */
   app.get('/sante', wrap(async (req, res) => {
     const c = await cat.get();
@@ -3332,6 +3332,11 @@ ${texteAppel}`;
   const UNAN = require('./relance-un-an').creerRelanceUnAn({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
   UNAN.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Offre promo › « Envoyer une offre » par e-mail / SMS à une partie du fichier (Jean-Luc, 2026-12-27, server/mailing.js) */
+  const MAILING = require('./mailing').creerMailing({ store, cat, brevo, ia, IA, iaErreur: (...a) => iaErreur(...a), SITE, totaux, isEmail, log, lienSms, signer, lienDesinscription: id => lienDesinscription(id),
+    typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
+  app.locals.mailing = MAILING;
+  MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
@@ -6466,6 +6471,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const ko = (cp.echecs || []).find(x => x.id === c.id);
       add(cp.at, cp.canal === 'sms' ? 'sms' : 'email', cp.canal === 'sms' ? 'SMS d’information envoyé' : 'E-mail d’information envoyé : ' + (cp.message?.objet || ''), { par: cp.par, detail: (cp.canal === 'sms' ? String(cp.message?.texte || '').slice(0, 300) : '') + (ko ? ' (échec : ' + ko.raison + ')' : cp.live ? '' : ' (mode essai, non parti)') });
     }
+    for (const x of await MAILING.historique(c.id)) add(x.at, x.canal, x.titre, { par: x.par, detail: x.detail });
     if (c.desinscrit?.email) add(c.desinscrit.leEmail || c.desinscrit.le, 'note', 'Désinscrit des e-mails d’information');
     if (c.desinscrit?.sms) add(c.desinscrit.leSms || c.desinscrit.le, 'note', 'Ne veut plus de SMS d’information');
     for (const r of rdv) if (r.clientId === c.id) {
@@ -10470,6 +10476,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
+    setInterval(() => MAILING.tour().catch(e => log.error?.('[mailing]', e)), 6e4).unref(); /* offres envoyées par petits lots (Jean-Luc, 2026-12-27) */
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
     setTimeout(() => OPJ.reprise(OJ.ACCEPTES).then(r => { if (r) log.log?.('[doublons regroupés]', JSON.stringify(r)); }).catch(e => log.error?.('[doublons regroupés]', e)), 40e3).unref(); /* une seule fois, accord de Jean-Luc du 2026-12-24 */
