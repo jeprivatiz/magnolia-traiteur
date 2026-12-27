@@ -10484,6 +10484,14 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => BOITE.reprendreAncienSite('2026-12-24T04:45:00Z').then(r => { if (r) log.log?.('[ancien site] demandes reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 50e3).unref();
     /* six demandes du 18 au 22/12, retrouvées dans les archives : même reprise, une seule fois, devis en brouillon, rien n'est envoyé (2026-12-27) */
     setTimeout(() => BOITE.reprendreAncienSite('', { cle: '_migr/ancienSite2', numeros: [1309, 1351, 1400, 1405, 1535, 1572] }).then(r => { if (r) log.log?.('[ancien site] demandes de décembre reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 90e3).unref();
+    /* Jean-Luc 2026-12-27 (« Tu as mon feu vert ») : e-mail de Romain aux clients restés sans réponse, une seule fois (server/message-romain.js) */
+    setTimeout(async () => {
+      try {
+        const qui = (await signataire('Romain GOUJON')).qui;
+        const r = await require('./message-romain').envoyer({ store, brevo, parEmail: clientParEmail, portable: qui?.portable ? SIG.telFr(qui.portable) : '', log });
+        if (r) log.log?.('[message Romain]', JSON.stringify(r));
+      } catch (e) { log.error?.('[message Romain]', e); }
+    }, 45e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
