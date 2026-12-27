@@ -306,6 +306,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       await store.set('avis/' + avisId, {
         auteur: d.auteur || nomPublic(d.nom), email: d.email, evenement: d.evenement || (GENRES[d.genre] || {}).nom || '', note: d.note, texte: d.texte,
         date: `prestation du ${jourCourt(d.date)}, avis du ${jourCourt(jourParis(Date.parse(d.reponduLe)))}`,
+        dateEvenement: d.date, dateIso: jourParis(Date.parse(d.reponduLe)), client: d.nom || '',
         statut: positif ? 'visible' : 'attente', source: 'demande', demandeAvis: id, ordre: -Math.floor(Date.parse(d.reponduLe) / 1000), createdAt: d.reponduLe,
       });
       cat.invalidate();

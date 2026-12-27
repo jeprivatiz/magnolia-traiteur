@@ -25,7 +25,7 @@ const DEPOT_ID = '1467286678'; /* numéro fixe du dépôt : un dépôt renommé 
 const WORKFLOW = DEPOT + '/.github/workflows/diagnostic.yml@';
 
 /* collections jamais lues (mots de passe, sessions, liens privés, comptes reliés) */
-const INTERDITES = new Set(['_users', '_useremail', '_sessions', '_csessions', '_stsessions', '_clientpass', '_resets', '_secret', '_gmail', '_gmailBoite', '_gagenda', '_todoist', '_stripe', '_devistoken', '_facturetoken', '_annivcode', '_clinks', '_diagJournal']);
+const INTERDITES = new Set(['_users', '_useremail', '_sessions', '_csessions', '_stsessions', '_clientpass', '_resets', '_secret', '_gmail', '_gmailBoite', '_gagenda', '_todoist', '_stripe', '_devistoken', '_facturetoken', '_annivcode', '_mailings', '_clinks', '_diagJournal']);
 const CHAMP_SECRET = /pass(word)?|mot_?de_?passe|^mdp$|hash|salt|token|secret|api_?key|apikey|^cle$|cookie|^iban$|^bic$|^rib$|refresh|signature_?img/i;
 
 const RE_EMAIL = /([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
@@ -77,10 +77,11 @@ function resume(d, champs) {
  *   "liste:<collection>[?n=50&champs=a,b.c&tri=updatedAt]" → résumés, les plus récents d'abord
  *   "cherche:<collection>:<texte>"          → documents entiers dont le contenu contient le texte (max 20)
  *   "brevo"                                 → compte Brevo du site : titulaire (e-mail masqué), forfait, crédits ; jamais la clé
+ *   "mailing"                               → chiffres du fichier clients (commandes par mois, montants, genres) ; aucun nom
  *   "photos:<licences>:<recherche>"        → essai de la banque de photos de Barbara (ex. photos:cc0,pdm:macaroni ham), rien n'est copié
  *   "outbox[:n]"                            → derniers e-mails / SMS partis (destinataire masqué, objet, résultat)
  */
-async function executer(store, requetes, { version = '', brevo, photos } = {}) {
+async function executer(store, requetes, { version = '', brevo, photos, mailing } = {}) {
   const out = [];
   let taille = 0;
   for (const q0 of (Array.isArray(requetes) ? requetes : []).slice(0, 30)) {
@@ -126,6 +127,9 @@ async function executer(store, requetes, { version = '', brevo, photos } = {}) {
       } else if (q.startsWith('photos:')) {
         const m = /^photos:([a-z0-9,-]*):(.+)$/.exec(q); if (!m || !photos) throw new Error('format : photos:<licences>:<recherche>');
         r = await photos(m[2], m[1]);
+      } else if (q === 'mailing') {
+        if (!mailing) throw new Error('indisponible');
+        r = await mailing(); /* des nombres seulement, aucune fiche */
       } else if (q === 'brevo') {
         if (!brevo?.compte) throw new Error('compte Brevo illisible');
         r = nettoyer({ ...await brevo.compte(), ...await brevo.expediteurs?.() });
@@ -189,7 +193,7 @@ function dechiffrer(env, privPem) {
 const actif = async (store, env) => !(env.DIAG_OFF === '1') && (await store.get('_reglages/diag'))?.actif !== false;
 
 /* POST /api/diag  (Authorization: Bearer <jeton OIDC>)  { cle: <PEM publique>, nonce, requetes: [...] } */
-function route({ store, env = process.env, version = '', fetchFn = fetch, log = console, cleTest, brevo, photos } = {}) {
+function route({ store, env = process.env, version = '', fetchFn = fetch, log = console, cleTest, brevo, photos, mailing } = {}) {
   return async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (env.DIAG_OFF === '1') return res.status(404).json({ error: 'Introuvable.' });
@@ -201,7 +205,7 @@ function route({ store, env = process.env, version = '', fetchFn = fetch, log = 
     let env2;
     const at = new Date().toISOString();
     try {
-      const resultats = await executer(store, requetes, { version, brevo, photos });
+      const resultats = await executer(store, requetes, { version, brevo, photos, mailing });
       env2 = chiffrer({ nonce: String(nonce).slice(0, 80), at, resultats }, cle);
     } catch (e) { return res.status(400).json({ error: e.message }); }
     try {

@@ -59,6 +59,20 @@ test('ancien site : opportunité créée, devis gardé en brouillon, reprise une
     assert.ok(t.demandeId);
     const vus = await app.locals.boite.reprendreAncienSite('2000-01-01');
     assert.ok(vus === null || Object.keys(vus).length === 0, 'déjà en opportunité : pas repris');
+    /* copies archivées avant le correctif : seuls les tickets choisis sont repris, une fois, sans doublon, rien n'est envoyé */
+    const store = app.locals.store;
+    const { demandeId: _d, clientId: _c, ia: _i, portail: _p, oppId: _o, oppRefs: _r, ...vieux } = await store.get('tickets/' + id);
+    const copie = (k, numero, email) => store.set('tickets/' + k, { ...vieux, id: k, numero, clientEmail: '', clientNom: '', archive: true, statut: 'cloture', createdAt: '2026-12-20T10:00:00Z', messages: vieux.messages.filter(m => m.sens !== 'systeme').map(m => ({ ...m, a: [email] })) });
+    await copie('vieux1', 9001, 'valerie@client.test'); await copie('vieux2', 9002, 'autre@client.test'); await copie('vieux3', 9003, 'liam@client.test');
+    const choix = { cle: '_migr/essai2', numeros: [9001, 9003] };
+    assert.deepEqual(await app.locals.boite.reprendreAncienSite('', choix), { vieux1: 9001 });
+    const v1 = await store.get('tickets/vieux1');
+    assert.ok(v1.demandeId); assert.equal(v1.archive, false);
+    assert.equal((await store.get('devis/' + v1.ia.devis.devisId)).statut, 'brouillon');
+    assert.equal((await store.get('tickets/vieux2')).demandeId, undefined, 'pas choisi');
+    assert.equal((await store.get('tickets/vieux3')).demandeId, undefined, 'client qui a déjà une opportunité');
+    assert.equal((await store.list('_outbox')).filter(x => /client\.test/.test(JSON.stringify([x.data?.to, x.data?.a]))).length, 0, 'aucun envoi au client');
+    assert.equal(await app.locals.boite.reprendreAncienSite('', choix), null, 'une seule fois');
     const loc = await new Promise((ok, ko) => http.get({ port, path: '/?gclid=abc', headers: { host: 'devis.magnoliatraiteur.fr' } }, r => { r.resume(); ok([r.statusCode, r.headers.location]); }).on('error', ko));
     assert.deepEqual(loc, [302, 'https://nouveau.test/?gclid=abc#demander-un-devis']);
   } finally { srv.close(); }

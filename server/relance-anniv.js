@@ -202,6 +202,7 @@ function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscriptio
   async function envoyer(x, i, R, { now = Date.now(), par = '', essai = null, sautees = [] } = {}) {
     const e = R.etapes[i], Rs = (await cat.get()).reglages;
     const c0 = essai ? null : await store.get('clients/' + x.id);
+    if (c0?.relanceAnnivStop) return { email: 'retiré des relances anniversaire' }; /* retiré pendant un envoi en cours */
     const suivi = essai ? {} : { ...((c0?.relanceAnniv || {})[x.date] || {}) };
     /* une seule offre (et un seul lien) par client et par anniversaire, gardée pour la relance suivante */
     let code = suivi.code, offre = suivi.offre;
@@ -360,13 +361,26 @@ function creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, lienDesinscriptio
       audit(req.ctx, 'relance anniversaire', '_relanceAnniv', `relance ${i + 1} envoyée à la main à ${bilan.envoyes} client(s)`);
       res.json({ ok: true, ...bilan, brevo: brevo.live });
     }));
+    /* « Ne plus relancer » (Jean-Luc, 2026-12-27) : un client, ou tous les clients cochés, sortent des relances anniversaire
+       ET de « Un an après ». La fiche client reste ; « Relancer de nouveau » annule. Noté dans l'historique de la fiche. */
+    async function arreter(ctx, id, stop) {
+      const c = await store.get('clients/' + id);
+      if (!c) return false;
+      if (!!c.relanceAnnivStop === stop) return true;
+      await store.set('clients/' + id, { ...c, relanceAnnivStop: stop, journal: [...(c.journal || []), { id: rid(6), at: new Date().toISOString(), type: 'note', texte: stop ? '🚫 Retiré des relances anniversaire : ne plus le relancer pour son anniversaire' : '▶ Remis dans les relances anniversaire', par: ctx.name || '' }] });
+      audit(ctx, 'relance anniversaire', 'clients/' + id, stop ? 'relance arrêtée' : 'relance reprise');
+      return true;
+    }
     A.post('/relance-anniv/client/:id', sameSite, json, peut('diffusion'), wrap(async (req, res) => {
-      const c = await store.get('clients/' + s(req.params.id, 40));
-      if (!c) return res.status(404).json({ error: 'Client introuvable.' });
-      const stop = req.body?.quoi === 'stop';
-      await store.set('clients/' + req.params.id, { ...c, relanceAnnivStop: stop });
-      audit(req.ctx, 'relance anniversaire', 'clients/' + req.params.id, stop ? 'relance arrêtée' : 'relance reprise');
+      if (!(await arreter(req.ctx, s(req.params.id, 40), req.body?.quoi === 'stop'))) return res.status(404).json({ error: 'Client introuvable.' });
       res.json({ ok: true });
+    }));
+    A.post('/relance-anniv/retirer', sameSite, json, peut('diffusion'), wrap(async (req, res) => {
+      const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => s(x, 40)).filter(Boolean))].slice(0, 2000);
+      if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un client.' });
+      let retires = 0;
+      for (const id of ids) if (await arreter(req.ctx, id, true)) retires++;
+      res.json({ ok: true, retires });
     }));
   }
 

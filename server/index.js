@@ -15,8 +15,9 @@ const { createBrevo, isEmail, normPhone } = require('./brevo');
 const EAV = require('./envois-a-valider');
 const DIAG = require('./diagnostic');
 const { createCatalogue } = require('./catalogue');
-const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
+const { seed, importerAvisAncienSite, completerAvis, nomsAvisPublics, masquerAvisMaison, initSousRubriques } = require('./seed');
 const views = require('./views');
+const FPDF = require('./facture-pdf');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
 const LSIM = require('./lieux-similaires');
@@ -53,6 +54,7 @@ const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dat
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
+const EFF = require('./effacer-fichier');
 const IA = require('./ia');
 const CONSO = require('./ia-conso');
 const HORAIRES = require('./barbara-horaires');
@@ -149,11 +151,14 @@ async function createApp(opts = {}) {
     if (n) log.info?.(`Rubrique « Personnel » créée sur ${n} devis en préparation.`);
   }
   await importerAvisAncienSite(store, { log });
+  await completerAvis(store, { log });
+  await nomsAvisPublics(store, { log });
+  await masquerAvisMaison(store);
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);
   /* Envois à valider (Jean-Luc, 2026-12-17) : pendant le démarrage, les reprises (_migr) n'envoient rien aux clients ;
      leurs e-mails / SMS sont retenus dans « 📨 Envois à valider » jusqu'au clic « Envoyer » (server/envois-a-valider.js) */
-  const GARDE = EAV.creerGarde({ brevo: opts.brevo || createBrevo({ env, store, log }), store, log });
+  const GARDE = EAV.creerGarde({ brevo: EFF.creerBlocage({ brevo: opts.brevo || createBrevo({ env, store, log }), store, log }), store, log }); /* « ne plus rien envoyer » (Jean-Luc, 2026-12-27) : bloqué au plus près de Brevo, envois retenus compris */
   const brevo = GARDE.brevo;
   GARDE.demarrer();
   if (!store._getBrut) {
@@ -1652,14 +1657,16 @@ async function createApp(opts = {}) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
   /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
-  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => app.locals.relanceAnniv });
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => ({ /* liens /a/<code> : relance anniversaire, puis remise d'un envoi « Offre promo » (server/mailing.js) */
+    offreValable: async (code, now) => (await app.locals.relanceAnniv.offreValable(code, now)) || app.locals.mailing.offreValable(code, now),
+    reprise: async code => (await app.locals.relanceAnniv.reprise(code)) || app.locals.mailing.reprise(code) }) });
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
   /* Lecture seule des données pour Claude (Jean-Luc, 2026-12-17) : appelée par le workflow GitHub diagnostic.yml (jeton OIDC
      de GitHub vérifié, réponse chiffrée, aucune écriture). Coupure dans Outils. Voir server/diagnostic.js. */
   const diagTries = limiter(30, 10 * 60e3);
-  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo, photos: (q, licences) => app.locals.photosBarbara.essai(q, licences) })));
+  app.post('/api/diag', (req, res, next) => (diagTries('diag') ? next() : res.status(429).json({ error: 'Trop de lectures : réessayez dans 10 minutes.' })), express.json({ limit: '64kb' }), wrap(DIAG.route({ store, env, version: views.V, log, brevo, photos: (q, licences) => app.locals.photosBarbara.essai(q, licences), mailing: () => app.locals.mailing.chiffres() })));
   /* ---------- fichiers statiques ---------- */
   app.get('/sante', wrap(async (req, res) => {
     const c = await cat.get();
@@ -2477,6 +2484,17 @@ async function createApp(opts = {}) {
     await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
     res.json({ ok: true });
   }));
+  /* le vrai fichier PDF de la facture ou de l'avoir (Jean-Luc, 2026-12-27) ; ?voir=1 l'ouvre au lieu de l'enregistrer */
+  async function envoyerPdf(req, res, f) {
+    const R = (await cat.get()).reglages, b = FPDF.facturePdf(R, views.entrepriseInfos(R), f, totaux(f), { uploadDir, site: SITE });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${req.query.voir === '1' ? 'inline' : 'attachment'}; filename="${FPDF.nomFichier(f)}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' }).send(b);
+  }
+  app.get('/facture/:token/pdf', wrap(async (req, res, next) => {
+    const idx = await store.get('_facturetoken/' + sha(req.params.token));
+    const f = idx ? await store.get('factures/' + idx.id) : null;
+    if (!f) return next();
+    await envoyerPdf(req, res, f);
+  }));
   app.get('/facture/:token', wrap(async (req, res, next) => {
     const idx = await store.get('_facturetoken/' + sha(req.params.token));
     const f = idx ? await store.get('factures/' + idx.id) : null;
@@ -2723,7 +2741,9 @@ async function createApp(opts = {}) {
   }));
   /* « Voit aussi les dossiers de… » (Jean-Luc, 2026-12-23) : noms des collègues dont la personne voit les opportunités */
   const nomsPartage = async ctx => (await Promise.all((ctx.partage || []).map(id => store.get('_users/' + id)))).map(u => u?.name).filter(Boolean);
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
+  /* Offre promo, Bons d'achat, Remarketing, Relance anniversaire, Tarif partenaire, Lieux : Jean-Luc et les personnes qu'il coche (2026-12-27, server/onglets-acces.js) */
+  const ONGLETS = require('./onglets-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) ? { onglets: await ONGLETS.ongletsDe(req.ctx), ...(await ONGLETS.etatDe(req.ctx)), menu: (await store.get('_menuRange/' + req.ctx.uid)) || null } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2736,6 +2756,7 @@ async function createApp(opts = {}) {
   /* ---------- back-office : API ---------- */
   const A = express.Router();
   A.use(team);
+  ONGLETS.garde(A, { wrap });
   /* ---------- « voir seulement ses opportunités » : demandes, devis et factures dont on est le commercial,
      plus celles sans commercial (nouvelles demandes du site pas encore prises en charge),
      plus celles des collègues cochés dans « Voit aussi les dossiers de… » (champ `partage` du compte) ---------- */
@@ -2774,7 +2795,7 @@ async function createApp(opts = {}) {
     [/^\/actions\/(?:rappel-traite|rappel-sms|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
-    [/^\/factures\/([^/]+)\/apercu/, 'factures'],
+    [/^\/factures\/([^/]+)\/(?:apercu|pdf)/, 'factures'],
     [/^\/actions\/(?:facture|facture-reglement|facture-reglement-retirer|facture-payee|envoyer-facture|relancer-facture|archiver-facture|avoir-facture)\/([^/]+)/, 'factures'],
     [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande|messages-client)\/([^/]+)/, 'demandes'],
   ];
@@ -2821,7 +2842,16 @@ async function createApp(opts = {}) {
     /* chiffre d'affaires signé des 6 derniers mois (petit graphique) */
     const n0 = new Date(aujourdHui + 'T12:00:00');
     const serie = [...Array(6)].map((_, i) => { const d = new Date(n0.getFullYear(), n0.getMonth() - 5 + i, 15); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); return { mois: k, cents: signes.filter(x => moisSigne(x) === k).reduce((t, x) => t + totaux(x).ttcCents, 0) }; });
-    const tranches = devis.filter(d => d.statut === 'accepte' || (d.statut === 'refuse' && !d.complementaire));
+    /* taux de signature = opportunités signées ÷ TOUTES les demandes reçues, avec ou sans réponse, nouvelles comprises (Jean-Luc, 2026-12-27 :
+       « 100 % » venait des seuls devis signés ou refusés). Comme dans Opportunités en cours : celles archivées toutes seules (date passée) restent
+       comptées, celles archivées à la main (essais) non. */
+    const recues = dem.map(d => d.data).filter(d => {
+      if (!d || d.type === 'contact' || d.supprime || (d.archive && d.archive.auto !== 'date') || (vis && !vis.demandes.has(d.id))) return false;
+      if (!com || !d.archive) return ok(comDem(d));
+      const l = dv.map(x => x.data).filter(v => v?.demandeId === d.id), m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0];
+      return ok(nomDe(d.commercial) || nomDe(m?.commercial)); /* ses devis sont hors de devisTous */
+    });
+    const recuesSignees = recues.filter(d => ['accord', 'reserve', 'termine'].includes(d.statut));
     const enAttente = devis.filter(d => d.statut === 'envoye' && !d.complementaire); /* péniches en complément : une seule sera signée */
     const persos = ((reg || {}).alertes?.personnes || []).map(x => nomDe(x));
     const commerciaux = vis ? [req.ctx.name, ...partage].filter(Boolean) : [...new Set([...us.map(u => u.data).filter(u => u && !u.disabled).map(u => nomDe(u.name)), ...persos, ...demandesTous.map(comDem), ...devisTous.map(comDevis)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
@@ -2839,8 +2869,8 @@ async function createApp(opts = {}) {
       devisEnAttente: enAttente.length,
       facturesImpayeesCents: factures.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((t, f) => t + FAC.etat(f).resteCents, 0),
       facturesImpayees: factures.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir && FAC.etat(f).resteCents > 0).length,
-      tauxSignature: tranches.length ? Math.round(100 * signes.length / tranches.length) : null,
-      signes: signes.length, tranches: tranches.length,
+      tauxSignature: recues.length ? Math.round(1000 * recuesSignees.length / recues.length) / 10 : null, /* une décimale : 1,2 % */
+      demandesSignees: recuesSignees.length, demandesRecues: recues.length,
       prochains: demandes.filter(d => d.evenement?.date >= aujourdHui && ['accord', 'reserve'].includes(d.statut)).sort((a, b) => a.evenement.date.localeCompare(b.evenement.date)).slice(0, 6).map(d => { const m = devisDe(d.id).find(x => x.statut === 'accepte'); return { id: d.id, date: d.evenement.date, nom: d.contact?.nom, type: d.evenement.type || '', ville: d.evenement.ville || '', invites: d.evenement.invites, statut: d.statut, montantCents: m ? totaux(m).ttcCents : d.totalEstimeCents || null, commercial: comDem(d) }; }),
       anniversaires: await anniversaires(14),
       rdvJour: rdvDuJour.sort((a, b) => a.heure.localeCompare(b.heure)).map(r => ({ id: r.id, clientId: r.clientId, clientNom: r.clientNom, type: r.type, heure: r.heure, motif: r.motif, lien: r.lien, commerciaux: r.commerciaux })),
@@ -2884,7 +2914,7 @@ async function createApp(opts = {}) {
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const PHOTOS_BARBARA = require('./barbara-photos').creer({ store, cle: String(env.PEXELS_API_KEY || '').trim(), fetchFn: opts.fetchPhotos || globalThis.fetch, uploadDir, siteDir: path.join(PUBLIC, 'site'), log });
   app.locals.photosBarbara = PHOTOS_BARBARA;
-  const BARBARA = require('./barbara').createBarbara({ photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  const BARBARA = require('./barbara').createBarbara({ ongletsDe: ONGLETS.ongletsDe, photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
@@ -2896,6 +2926,19 @@ async function createApp(opts = {}) {
   }
   A.use('/barbara', wrap(async (req, res, next) => { const p = await barbaraPause(req.ctx); return p ? res.status(403).json({ error: p.message, pause: true, retour: p.retour }) : next(); }));
   A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : (await barbaraEteinte(req.ctx.uid)) ? res.status(403).json({ error: 'Vous avez éteint Barbara : rallumez-la dans Équipe & activité › Mon compte.' }) : next()));
+  /* rangement du menu de gauche, propre à chaque compte (Jean-Luc, 2026-12-27) : seulement la place des onglets, jamais les droits.
+     L'écran remet lui-même à leur place d'origine les onglets absents de la liste (menuRange dans admin.js). */
+  A.post('/moi/menu', sameSite, json, wrap(async (req, res) => {
+    const doc = '_menuRange/' + req.ctx.uid;
+    if (req.body?.origine === true) { await store.delete(doc); return res.json({ ok: true, menu: null }); }
+    const m = req.body?.menu, menu = {};
+    for (const s of ['equipe', 'crm', 'perso']) {
+      if (!Array.isArray(m?.[s]) || m[s].length > 100 || m[s].some(k => typeof k !== 'string' || !/^[a-z0-9-]{0,40}$/.test(k))) return res.status(400).json({ error: 'Rangement illisible.' });
+      menu[s] = m[s];
+    }
+    await store.set(doc, menu);
+    res.json({ ok: true, menu });
+  }));
   A.get('/moi/barbara', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ actif: !(await barbaraEteinte(req.ctx.uid)), coupeeParResponsable: await barbaraCoupee(req.ctx.uid) })));
   A.post('/moi/barbara', sameSite, json, wrap(async (req, res) => {
     const actif = req.body?.actif !== false;
@@ -3282,12 +3325,15 @@ ${texteAppel}`;
   /* ---------- import du fichier clients (Excel / CSV) ---------- */
   const importClients = creerImportClients({ store, log });
   importClients.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
+  /* effacer les contacts d'un fichier Excel, garder et marquer ceux qui ont un devis signé ou une facture (Jean-Luc, 2026-12-27) */
+  const EFFACER = EFF.creer({ store, log, rid, apres: () => { profilsCache = null; } });
+  EFFACER.routes(A, { sameSite, droit: peut('effacerContacts'), wrap, audit, json, upload: multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }) });
   /* ---------- historique commercial de l'ancien CRM (Teamleader) : affaires depuis 2017 (server/historique.js) ---------- */
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
   /* Bons d'achat offerts (Jean-Luc, 2026-12-18) : CRM › Bons d'achat, page /bon/<code>, code dans « Ma sélection » (server/bons-achat.js) */
-  const BONS = require('./bons-achat').routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, isEmail, log });
+  const BONS = require('./bons-achat').routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, ia, iaLimit: uid => iaLimit(uid), iaErreur: (res, e) => iaErreur(res, e), isEmail, log });
   /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
   const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
@@ -3301,6 +3347,11 @@ ${texteAppel}`;
   const UNAN = require('./relance-un-an').creerRelanceUnAn({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
   UNAN.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Offre promo › « Envoyer une offre » par e-mail / SMS à une partie du fichier (Jean-Luc, 2026-12-27, server/mailing.js) */
+  const MAILING = require('./mailing').creerMailing({ store, cat, brevo, ia, IA, iaErreur: (...a) => iaErreur(...a), SITE, totaux, isEmail, log, lienSms, signer, signataire, lienDesinscription: id => lienDesinscription(id),
+    typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
+  app.locals.mailing = MAILING;
+  MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
@@ -3316,6 +3367,7 @@ ${texteAppel}`;
   /* « 📊 Opportunités reçues par source » : seulement Jean-Luc et les personnes qu'il coche (2026-12-26, server/sources-acces.js) */
   const SRC_ACCES = require('./sources-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
   SRC_ACCES.routes(A, { sameSite, json, wrap, audit, proprio, droitsDe: DR.droitsDe });
+  ONGLETS.routes(A, { sameSite, json, wrap, audit, proprio });
   const peutDepense = wrap(async (req, res, next) => (await SRC_ACCES.voit(req.ctx)) ? next() : res.status(403).json({ error: 'Ces chiffres sont réservés aux personnes choisies par le propriétaire.' }));
   const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, peutDepense, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
   app.locals.bilanAds = BILAN_ADS;
@@ -4029,7 +4081,7 @@ ${texteAppel}`;
       if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
     }
     if (coll === 'clients' && data.enCompte && !data.compte?.code) data.compte = { ...(data.compte || {}), code: codeCompte() }; /* code à taper sur le site pour payer « en compte » */
-    if (coll === 'clients') { await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
+    if (coll === 'clients') { await EFF.suivreFiche(store, id, data, before); await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
     data.updatedAt = new Date().toISOString();
@@ -4556,6 +4608,11 @@ ${texteAppel}`;
       return res.set('Cache-Control', 'no-store').send(views.devisPage(c, v, totaux(v), { apercu: true, envoi: { at: e.at, titre: e.ia ? 'Devis IA' : 'Devis ' + (e.par || 'commercial') }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
     }
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { apercu: true, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+  }));
+  A.get('/factures/:id/pdf', wrap(async (req, res) => {
+    const f = await store.get('factures/' + req.params.id);
+    if (!f) return res.status(404).send('Facture introuvable.');
+    await envoyerPdf(req, res, f);
   }));
   A.get('/factures/:id/apercu', wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
@@ -6429,6 +6486,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const ko = (cp.echecs || []).find(x => x.id === c.id);
       add(cp.at, cp.canal === 'sms' ? 'sms' : 'email', cp.canal === 'sms' ? 'SMS d’information envoyé' : 'E-mail d’information envoyé : ' + (cp.message?.objet || ''), { par: cp.par, detail: (cp.canal === 'sms' ? String(cp.message?.texte || '').slice(0, 300) : '') + (ko ? ' (échec : ' + ko.raison + ')' : cp.live ? '' : ' (mode essai, non parti)') });
     }
+    for (const x of await MAILING.historique(c.id)) add(x.at, x.canal, x.titre, { par: x.par, detail: x.detail });
     if (c.desinscrit?.email) add(c.desinscrit.leEmail || c.desinscrit.le, 'note', 'Désinscrit des e-mails d’information');
     if (c.desinscrit?.sms) add(c.desinscrit.leSms || c.desinscrit.le, 'note', 'Ne veut plus de SMS d’information');
     for (const r of rdv) if (r.clientId === c.id) {
@@ -7388,6 +7446,20 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const r = await DISQUE.nettoyer({ store, dirs: dossiersDisque(), codeFiles: codeDisque() });
     audit(req.ctx, 'espace disque nettoyé', '', `${r.n} fichier(s), ${DISQUE.taille(r.octets)} libérés`);
     res.json({ ok: true, ...r, place: DISQUE.alerte(DISQUE.place(uploadDir)) });
+  }));
+  /* Outils › Sauvegarde de chaque nuit (Jean-Luc, 2026-12-27) : base + fichiers copiés hors du serveur, server/sauvegarde.js */
+  const SAUVEGARDE = require('./sauvegarde').createSauvegarde({ store, env, log, dirs: dossiersDisque(), dbFile: path.resolve(env.DB_FILE || path.join(ROOT, 'var', 'db.json')),
+    alerter: async (sujet, texte) => {
+      const mails = String((await cat.get()).reglages.alertes?.emails || env.ALERT_EMAILS || '').split(/[,;\s]+/).filter(isEmail);
+      for (const m of mails) await brevo.sendEmail({ signature: false, equipe: true, to: m, subject: sujet, html: `<p>${esc(texte)}</p>`, text: texte });
+    } });
+  app.locals.sauvegarde = SAUVEGARDE;
+  A.get('/actions/sauvegarde', peut('admin'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await SAUVEGARDE.etat())));
+  A.post('/actions/sauvegarde', sameSite, peut('admin'), wrap(async (req, res) => {
+    if (!SAUVEGARDE.configuree()) return res.status(400).json({ error: 'L’espace de stockage n’est pas encore relié.' });
+    audit(req.ctx, 'sauvegarde lancée à la main', '_sauvegarde/etat');
+    SAUVEGARDE.lancer().catch(() => {}); /* longue : l'écran suit l'avancement */
+    res.json({ ok: true });
   }));
   A.get('/actions/disque/alerte', (req, res) => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); res.json(a && (a.juste || store.erreur) ? { ...a, baseErreur: !!store.erreur } : { ok: true }); });
   A.get('/actions/bandeaux-defaut', (req, res) => res.json(views.BANDEAUX_DEFAUT));
@@ -10410,6 +10482,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
     /* demandes de l'ancien site arrivées depuis l'arrêt du transfert vers Teamleader (24/12, 5 h 47) et archivées par erreur : une seule fois, rien n'est envoyé (Jean-Luc, 2026-12-27) */
     setTimeout(() => BOITE.reprendreAncienSite('2026-12-24T04:45:00Z').then(r => { if (r) log.log?.('[ancien site] demandes reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 50e3).unref();
+    /* six demandes du 18 au 22/12, retrouvées dans les archives : même reprise, une seule fois, devis en brouillon, rien n'est envoyé (2026-12-27) */
+    setTimeout(() => BOITE.reprendreAncienSite('', { cle: '_migr/ancienSite2', numeros: [1309, 1351, 1400, 1405, 1535, 1572] }).then(r => { if (r) log.log?.('[ancien site] demandes de décembre reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 90e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
@@ -10418,6 +10492,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */
     setTimeout(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 40e3).unref();
+    setTimeout(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 90e3).unref(); setInterval(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 36e5).unref();
     setInterval(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 36e5).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
@@ -10427,10 +10502,12 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
+    setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
+    setInterval(() => MAILING.tour().catch(e => log.error?.('[mailing]', e)), 6e4).unref(); /* offres envoyées par petits lots (Jean-Luc, 2026-12-27) */
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => AVIS.tour().catch(e => log.error?.('[envoi des avis]', e)), 15 * 6e4).unref(); /* demande d'avis après chaque prestation (Jean-Luc, 2026-12-23) */
     setTimeout(() => OPJ.reprise(OJ.ACCEPTES).then(r => { if (r) log.log?.('[doublons regroupés]', JSON.stringify(r)); }).catch(e => log.error?.('[doublons regroupés]', e)), 40e3).unref(); /* une seule fois, accord de Jean-Luc du 2026-12-24 */

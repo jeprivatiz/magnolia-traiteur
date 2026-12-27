@@ -798,6 +798,17 @@ function routes(app, A, deps) {
       compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(aFaire).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(SEGMENTS.en_cours).length, archives: L.filter(SEGMENTS.archives).length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
       config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
   }));
+  /* « ✉ E-mails du client » dans l'opportunité (Jean-Luc, 2026-12-27, cas Rafi MELLUL : e-mail archivé après la réponse, introuvable depuis l'opportunité).
+     Archivés compris ; nos propres alertes « Interne » et les e-mails supprimés n'y sont pas. Lecture seule : rien n'est marqué lu. */
+  A.get('/boite/opportunite/:id', wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const emails = !idOk(id) ? [] : (await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime && t.categorie !== 'interne' && (t.demandeId || t.oppId) === id).map(t => {
+      const M = (t.messages || []).filter(m => m.sens === 'entrant' || m.sens === 'sortant' && !m.test), der = M[M.length - 1];
+      return { id: t.id, sujet: t.sujet || '', archive: !!t.archive, suspens: !!t.suspens, nb: M.length, at: der?.at || t.createdAt || '',
+        dernier: der ? { sens: der.sens, qui: der.sens === 'sortant' ? der.par || '' : der.de?.nom || der.de?.email || '', texte: str(texteMail(der).replace(/\s+/g, ' '), 220) } : null };
+    }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    res.set('Cache-Control', 'no-store').json({ emails });
+  }));
   A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(aFaire).length, nonlus: L.filter(t => t.nonLu).length }); }));
   A.get('/boite/stats', wrap(async (req, res) => {
     const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
@@ -1183,14 +1194,18 @@ function routes(app, A, deps) {
   }));
 
   /* demandes de l'ancien site archivées comme « copie d'un e-mail de l'équipe » : relues une fois, rien n'est envoyé au client */
-  async function reprendreAncienSite(depuis) {
-    const cle = '_migr/ancienSite1', fait = (await store.get(cle)) || { at: new Date().toISOString(), vus: {} };
+  /* `numeros` : seulement ces tickets (demandes plus anciennes choisies une par une), avec leur propre `cle` */
+  async function reprendreAncienSite(depuis, { cle = '_migr/ancienSite1', numeros = null } = {}) {
+    const fait = (await store.get(cle)) || { at: new Date().toISOString(), vus: {} };
     if (fait.fini || !ia?.actif) return null;
     const c = await config(), nous = new Set(['infos@magnoliatraiteur.fr', ...(c.boites || []).map(b => lower(b.adresse))]);
     for (const { data: t } of await store.list(COL)) {
-      if (!t || t.supprime || fait.vus[t.id] || t.demandeId || t.oppId || !(t.createdAt >= depuis)) continue;
+      if (!t || t.supprime || fait.vus[t.id] || t.demandeId || t.oppId || (numeros ? !numeros.includes(t.numero) : !(t.createdAt >= depuis))) continue;
       const M = (t.messages || []).filter(x => x.sens !== 'systeme');
-      if (M.length !== 1 || !demandeAncienSite(M[0], nous)) continue;
+      const dem = M.length === 1 ? demandeAncienSite(M[0], nous) : null;
+      if (!dem) continue;
+      /* ce client a déjà une opportunité : pas de doublon */
+      if ((await store.list('demandes')).some(x => lower(x.data?.contact?.email) === dem.email)) continue;
       fait.vus[t.id] = t.numero; await store.set(cle, fait); /* noté avant : jamais deux opportunités */
       await ecrireT({ ...t, archive: false, archiveAuto: '' });
       await traiter(t.id, M[0].id);

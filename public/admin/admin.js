@@ -184,11 +184,20 @@ function nomPropre(v) {
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
+  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
   const PERSO = ['bilan-ads', 'estimation-romain', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
-  const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
+  /* onglets réservés à Jean-Luc et aux personnes qu'il coche (2026-12-27) ; c'est le serveur qui décide (server/onglets-acces.js) */
+  const ONGLETS_RES = ['promos', 'bons', 'remarketing', 'anniversaires', 'tarifs', 'lieux'];
+  const gere = k => !!session?.onglets?.includes(k);
+  /* onglet glissé dans « Mon espace perso » par Jean-Luc = réservé à lui (2026-12-27) ; mêmes listes dans server/onglets-acces.js (RESERVABLES).
+     SEULS : leurs informations ne servent nulle part ailleurs, réservés sans question ; les autres servent à l'équipe, on le prévient avant. */
+  const RESERVABLES = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois', 'deroules', 'plateaux', 'gplateaux', 'stocks', 'boite', 'depenses', 'agenda', 'planning', 'demandes', 'suivi', 'validees', 'devis', 'appel', 'factures', 'clients', 'recherche', 'prepa', 'catalogue', 'medias', 'outils'];
+  const RES_SEULS = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois'];
+  const reserve = k => !!session?.reserves?.includes(k);
+  const ferme = r => !!session?.fermes?.includes({ produit: 'catalogue', achats: 'catalogue' }[r] || r);
+  const voitEcran = r => { if (ferme(r)) return false; if (ONGLETS_RES.includes(r)) return gere(r); if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
@@ -245,20 +254,228 @@ function nomPropre(v) {
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
   document.addEventListener('change', async e => { if (!e.target.matches?.('[data-mebb]')) return; try { await api('/api/admin/moi/barbara', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Barbara est activée.' : 'Barbara est désactivée.'); setTimeout(() => location.reload(), 600); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
   mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
-  function shell(inner, cur) {
-    const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
+  /* « Qui peut gérer cet onglet ? » (Jean-Luc, 2026-12-27) : petit bouton à droite de chaque onglet réservé, dans le menu, et même liste
+     en haut de l'écran. Visible seulement par lui ; enregistré dès qu'une case change. */
+  const OA_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>';
+  const oaNom = k => (MENU.find(m => m[0] === k) || [, ''])[1];
+  const OA_OEIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+  /* bouton à droite : onglets réservés, et onglets de l'équipe rangés dans Mon espace perso (œil = l'équipe le voit encore) */
+  const oaMenu = (k, lien) => !session?.compteurIa ? lien
+    : RESERVABLES.includes(k) && !reserve(k) ? (!menuRange().perso.includes(k) ? lien : `<div class="oa-l">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="« ${esc(oaNom(k))} » est visible par l’équipe" title="Visible par l’équipe">${OA_OEIL}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`)
+    : !ONGLETS_RES.includes(k) && !reserve(k) ? lien
+    : `<div class="oa-l">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="Qui peut gérer « ${esc(oaNom(k))} » ?" title="Qui peut gérer cet onglet ?">${OA_ICO}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`;
+  function oaDessine() {
+    $$('[data-oapan]').forEach(z => {
+      const k = z.dataset.oapan, L = cache.oa, prive = reserve(k);
+      if (RESERVABLES.includes(k) && !prive) { z.innerHTML = `<p><b>L’équipe voit cet onglet.</b></p><button type="button" class="btn sm" data-oares="1">🔒 Me le réserver</button>`; return; }
+      if (!L) { z.innerHTML = '<p>Chargement…</p>'; return; }
+      const n = L.filter(u => u.onglets.includes(k)).length;
+      z.innerHTML = `<p><b>Qui peut gérer ?</b> ${n ? `Vous et ${n} personne${n > 1 ? 's' : ''}.` : 'Vous seul.'}</p>${L.length ? `<ul>${L.map(u => { const sans = prive && DROIT_ECRAN[k] && ![].concat(DROIT_ECRAN[k]).some(d => u.droits?.[d]); return `<li><label title="${esc(u.email || '')}"><input type="checkbox" data-oau="${esc(u.id)}"${sans ? ' disabled' : u.onglets.includes(k) ? ' checked' : ''}><span>${esc(u.nom)}${sans ? ' <small>(n’a pas ce droit dans Équipe &amp; activité)</small>' : ''}</span></label></li>`; }).join('')}</ul>` : '<p>Aucun autre compte dans l’équipe.</p>'}${prive ? '<button type="button" class="btn ghost sm" data-oares="0">Le rendre à toute l’équipe</button>' : ''}`;
+    });
+  }
+  async function oaCharger() { oaDessine(); try { cache.oa = await api('/api/admin/onglets-acces'); oaDessine(); } catch (e) { toast(e.message, true); } }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-oa]'); if (!b) return;
+    const z = b.parentElement.querySelector('[data-oapan]'), ouvre = z.hidden;
+    $$('#side [data-oapan]').forEach(x => { x.hidden = true; }); $$('#side [data-oa]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    z.hidden = !ouvre; b.setAttribute('aria-expanded', String(ouvre)); if (ouvre) oaCharger();
+  });
+  document.addEventListener('toggle', e => { if (e.target.matches?.('[data-oapage]') && e.target.open) oaCharger(); }, true);
+  document.addEventListener('change', async e => {
+    const c = e.target; if (!c.matches?.('[data-oau]')) return;
+    const k = c.closest('[data-oapan]').dataset.oapan, u = cache.oa.find(x => x.id === c.dataset.oau), oui = c.checked; c.disabled = true;
+    try {
+      await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: k, uid: u.id, gere: oui } });
+      u.onglets = u.onglets.filter(x => x !== k).concat(oui ? [k] : []); toast(oui ? `${u.nom} peut maintenant gérer « ${oaNom(k)} ».` : `${u.nom} ne voit plus « ${oaNom(k)} ».`);
+    } catch (err) { toast(err.message, true); }
+    oaDessine();
+  });
+  /* ---------- ranger le menu (Jean-Luc, 2026-12-27) : les 3 petits traits à gauche de chaque onglet ----------
+     On glisse un onglet où on veut : Espace équipe, CRM ou Mon espace perso. Chacun a son rangement (server : _menuRange/<uid>), le même sur
+     tous ses appareils. Ça ne change QUE la place, sauf pour Jean-Luc : un onglet de l'équipe glissé dans SON espace perso lui est réservé
+     (mrReserver), et rendu à l'équipe quand il le ressort.
+     Un onglet absent du rangement (nouveau, ou ouvert depuis à la personne) s'affiche à sa place d'origine : il n'est jamais perdu. */
+  const MR_SECT = ['equipe', 'crm', 'perso'];
+  const MR_ORIG = { equipe: MENU.map(m => m[0]).filter(k => !PERSO.includes(k) && !CRM.includes(k)), crm: CRM, perso: PERSO };
+  const MR_ICO = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>';
+  function menuRange() {
+    const perso = session?.menu; if (!perso) return MR_ORIG;
+    const connus = new Set(MENU.map(m => m[0])), vus = new Set(), R = {};
+    for (const s of MR_SECT) R[s] = (perso[s] || []).filter(k => k === '-' ? s === 'equipe' : connus.has(k) && !vus.has(k) && (k !== 'crm' || s === 'equipe') && vus.add(k));
+    for (const s of MR_SECT) MR_ORIG[s].forEach((k, i) => {
+      if (k === '-' || vus.has(k)) return;
+      let j = -1; for (let n = i - 1; n >= 0 && j < 0; n--) if (MR_ORIG[s][n] !== '-') j = R[s].indexOf(MR_ORIG[s][n]);
+      R[s].splice(j + 1, 0, k); vus.add(k);
+    });
+    return R;
+  }
+  const dansCrm = k => menuRange().crm.includes(k);
+  let menuCur = '';
+  function menuHtml(cur) {
+    menuCur = cur;
+    const R = menuRange(), nom = k => MENU.find(m => m[0] === k)[1];
+    const open = R.crm.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
-    const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
-    const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Opportunités validées, Devis, Factures, Dépenses, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+    const crm = R.crm.filter(voitEcran), perso = R.perso.filter(voitEcran);
+    const chip = m => m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="${crm.map(nom).join(', ')}">CRM<span>${nb}</span></button>`
+      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
+    const ligne = (k, sous) => k === '-' ? '<hr>' : `<div class="mr-l${sous ? ' mr-crm' : ''}" data-mr="${k}"><button type="button" class="mr-p" aria-label="Déplacer « ${esc(nom(k))} » (flèches haut et bas au clavier)" title="Maintenez et glissez pour déplacer cet onglet">${MR_ICO}</button>${chip(MENU.find(m => m[0] === k))}</div>${k === 'crm' ? crm.map(x => ligne(x, true)).join('') : ''}`;
+    const equipe = R.equipe.filter(k => k === '-' || k === 'crm' || voitEcran(k)).filter((k, i, l) => k !== '-' || (i > 0 && l[i - 1] !== '-' && l.slice(i + 1).some(x => x !== '-')));
+    return `<nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${equipe.map(k => ligne(k)).join('')}<div class="tabs-perso${perso.length ? '' : ' vide'}"><p class="tabs-lab" title="Votre coin à vous. ${session.compteurIa ? 'Un onglet de l’équipe glissé ici vous est réservé ; ressortez-le pour le rendre à l’équipe.' : 'Y glisser un onglet change seulement sa place dans votre menu, pas qui peut le voir.'}">🔒 Mon espace perso</p>${perso.map(k => ligne(k)).join('')}</div>${session.menu ? '<button type="button" class="mr-orig" data-mrorig>↺ Remettre le menu d’origine</button>' : ''}</nav>`;
+  }
+  /* redessine seulement le menu : l'écran ouvert à droite (formulaire en cours…) ne bouge pas */
+  function menuRedessine() { const n = $('#side nav.tabs'); if (!n) return; const h = $('#side').scrollTop; n.outerHTML = menuHtml(menuCur); bindMenu(); $('#side').scrollTop = h; }
+  let mrFile = Promise.resolve();
+  function menuEnregistre(menu, ok) {
+    const avant = session.menu; session.menu = menu; menuRedessine();
+    mrFile = mrFile.then(() => api('/api/admin/moi/menu', { method: 'POST', body: menu ? { menu } : { origine: true } })).then(() => ok && toast(ok))
+      .catch(e => { toast('Rangement non enregistré : ' + e.message, true); if (session && session.menu === menu) { session.menu = avant; menuRedessine(); } });
+  }
+  /* où tomberait l'onglet `it` par rapport à `el` (avant ou après) : { parent, ref, crm }, ou null si impossible */
+  const mrSuiv = x => { do x = x.nextElementSibling; while (x && x.matches('.mr-marque, .mr-fantome')); return x; }; /* sans compter la place en pointillés ni l'onglet en l'air */
+  function mrPlace(it, el, avant) {
+    const nav = el.closest('nav.tabs'), zone = nav.querySelector('.tabs-perso'), crmBtn = it.dataset.mr === 'crm';
+    if (el.classList.contains('tabs-perso') || el.parentElement === zone) {
+      if (crmBtn) return null; /* le groupe CRM reste dans Espace équipe */
+      if (el === zone) return zone.classList.contains('vide') ? { parent: zone, ref: null } : null;
+      return { parent: zone, ref: avant && !el.matches('.tabs-lab') ? el : mrSuiv(el) };
+    }
+    if (el.matches('.tabs-lab')) return { parent: nav, ref: mrSuiv(el) };
+    if (el.dataset.mr === 'crm') {
+      if (crmBtn) return null;
+      if (avant) return { parent: nav, ref: el };
+      return { parent: nav, ref: mrSuiv(el), crm: true }; /* posé sur « CRM », même fermé : il entre dedans, en premier */
+    }
+    if (el.classList.contains('mr-crm')) return crmBtn ? null : { parent: nav, ref: avant ? el : mrSuiv(el), crm: true };
+    return { parent: nav, ref: avant ? el : mrSuiv(el) };
+  }
+  /* ce qui vient de changer pour l'équipe : reste affiché, avec Annuler */
+  function mrAvis(html, annuler) {
+    $('.mr-avis')?.remove(); if (!html) return;
+    const b = document.createElement('div'); b.className = 'mr-avis'; b.setAttribute('role', 'status');
+    b.innerHTML = `<p>${html}</p><button type="button" class="btn sm" data-ann>Annuler</button><button type="button" class="x" data-x aria-label="Fermer">×</button>`;
+    b.addEventListener('click', e => { const a = e.target.closest('[data-ann]'); if (a || e.target.closest('[data-x]')) b.remove(); if (a) annuler(); });
+    document.body.append(b);
+  }
+  /* réserve ou rend un onglet (et range le menu si `menu` est donné) ; en cas d'échec, tout reste comme avant */
+  async function mrReserver(cle, oui, menu, garder) {
+    const menuAvant = session.menu, nom = esc(oaNom(cle));
+    try { session.reserves = (await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: cle, reserve: oui, garder: !!garder } })).reserves; }
+    catch (e) { toast(e.message, true); menuRedessine(); return; }
+    if (menu !== undefined) menuEnregistre(menu); else menuRedessine();
+    oaCharger();
+    mrAvis(oui ? `🔒 <b>« ${nom} » est réservé${garder ? '' : ' à vous seul'}.</b> ${garder ? 'Comme avant.' : 'Les autres comptes ne peuvent plus l’ouvrir, administrateurs compris.'}` : `👥 <b>« ${nom} » est rendu à l’équipe.</b> Chacun retrouve l’accès qu’il avait avant.`,
+      () => mrReserver(cle, !oui, menu !== undefined ? menuAvant : undefined, true));
+  }
+  /* onglet dont l'équipe se sert : on prévient avant. → 'oui' (réserver), 'ranger' (l'équipe le garde) ou '' (rien ne bouge) */
+  const mrDemande = (cle, range) => RES_SEULS.includes(cle) ? Promise.resolve('oui') : new Promise(res => {
+    const m = document.createElement('div'), nom = esc(oaNom(cle)); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Réserver cet onglet');
+    m.innerHTML = `<div class="modal-in df-conf"><h2>L’équipe se sert de « ${nom} »</h2><p>Si vous vous le réservez, <b>plus personne d’autre ne pourra ouvrir cet onglet</b>, sauf les personnes que vous cocherez ensuite.</p><p>Les informations qui apparaissent aussi dans d’autres écrans (devis, fiches clients…) y restent visibles.</p><div class="row df-cf"><button type="button" class="btn ghost" data-r="">Annuler</button><button type="button" class="btn ghost" data-r="oui">🔒 Me le réserver</button>${range ? '<button type="button" class="btn" data-r="ranger">Le ranger, l’équipe le garde</button>' : ''}</div></div>`;
+    const fin = v => { m.remove(); document.removeEventListener('keydown', echap, true); res(v); }, echap = e => { if (e.key === 'Escape') { e.stopPropagation(); fin(''); } };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) fin(b.dataset.r); else if (e.target === m) fin(''); });
+    document.addEventListener('keydown', echap, true); document.body.append(m); m.querySelector('.df-cf .btn:last-child').focus();
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-oares]'); if (!b) return;
+    const cle = b.closest('[data-oapan]').dataset.oapan, oui = b.dataset.oares === '1';
+    if (!oui || await mrDemande(cle, false) === 'oui') mrReserver(cle, oui);
+  });
+  async function mrPose(it, p) {
+    const nav = it.closest('nav.tabs'), cle = it.dataset.mr, etaitPerso = !!it.closest('.tabs-perso'), lire = () => {
+      const cles = l => [...l].map(x => x.tagName === 'HR' ? '-' : x.dataset.mr);
+      return { equipe: cles(nav.querySelectorAll(':scope > [data-mr]:not(.mr-crm), :scope > hr')), crm: cles(nav.querySelectorAll('.mr-crm')), perso: cles(nav.querySelectorAll('.tabs-perso > [data-mr]')) };
+    };
+    const avant = JSON.stringify(lire());
+    if (p.ref !== it) p.parent.insertBefore(it, p.ref);
+    it.classList.toggle('mr-crm', !!p.crm);
+    const apres = lire(); if (JSON.stringify(apres) === avant) return;
+    if (p.crm) mem.set('mg_crm', '1'); /* on voit où il est arrivé */
+    const ou = p.crm ? 'dans le CRM' : p.parent === nav ? 'dans Espace équipe' : 'dans Mon espace perso';
+    const perso = p.parent !== nav;
+    mrAvis('');
+    if (session.compteurIa && RESERVABLES.includes(cle) && perso !== etaitPerso) {
+      if (!perso && reserve(cle)) return mrReserver(cle, false, apres);
+      if (perso && !reserve(cle)) {
+        const r = await mrDemande(cle, true);
+        if (!r) return menuRedessine();
+        if (r === 'oui') return mrReserver(cle, true, apres);
+        return menuEnregistre(apres, `« ${oaNom(cle)} » est rangé chez vous, et l’équipe le voit toujours.`);
+      }
+    }
+    menuEnregistre(apres, `« ${oaNom(cle)} » est rangé ${ou}.`);
+  }
+  document.addEventListener('pointerdown', e => {
+    const poignee = e.target.closest?.('.mr-p'); if (!poignee || e.button || !e.isPrimary) return;
+    e.preventDefault();
+    const it = poignee.parentElement, nav = it.closest('nav.tabs'), side = $('#side'), y0 = e.clientY, dy = y0 - it.getBoundingClientRect().top;
+    let y = y0, place = null, fantome = null, marque = null, boucle = 0, ouvrir = 0;
+    poignee.setPointerCapture(e.pointerId);
+    const viser = () => {
+      const b = nav.getBoundingClientRect(), sous = document.elementFromPoint(b.left + b.width / 2, y);
+      const el = sous && nav.contains(sous) ? sous.closest('[data-mr], hr, .tabs-lab, .tabs-perso') : null;
+      if (el?.dataset.mr !== 'crm' || nav.classList.contains('crm-open') || it.dataset.mr === 'crm') { clearTimeout(ouvrir); ouvrir = 0; }
+      else if (!ouvrir) ouvrir = setTimeout(() => { nav.classList.add('crm-open'); nav.querySelector('[data-crm]').setAttribute('aria-expanded', 'true'); viser(); }, 500); /* CRM fermé : s'ouvre quand on reste dessus */
+      if (!el) return; /* entre deux onglets : on garde le dernier endroit */
+      const r = el.getBoundingClientRect();
+      place = el === it ? null : mrPlace(it, el, y < r.top + r.height * (el.dataset.mr === 'crm' ? .25 : .5));
+      marque.hidden = !place; if (!place) return;
+      marque.classList.toggle('sous', !!place.crm);
+      if (mrSuiv(marque) !== place.ref || marque.parentElement !== place.parent) place.parent.insertBefore(marque, place.ref);
+    };
+    const commence = () => {
+      nav.classList.add('mr-on'); it.classList.add('mr-tire');
+      fantome = it.cloneNode(true); fantome.removeAttribute('data-mr'); fantome.className = 'mr-l mr-fantome'; fantome.setAttribute('aria-hidden', 'true');
+      fantome.querySelector('.oa-pan')?.remove(); fantome.style.width = it.offsetWidth + 'px'; fantome.style.left = it.getBoundingClientRect().left + 'px';
+      marque = document.createElement('div'); marque.className = 'mr-marque'; marque.hidden = true;
+      nav.append(fantome, marque);
+      const pas = () => { /* près du haut ou du bas, le menu défile tout seul */
+        if (!it.isConnected) return fin(false);
+        const b = side.getBoundingClientRect(), v = y < b.top + 60 ? y - b.top - 60 : y > b.bottom - 60 ? y - b.bottom + 60 : 0;
+        if (v) { side.scrollTop += Math.max(-12, Math.min(12, v / 4)); viser(); }
+        boucle = requestAnimationFrame(pas);
+      };
+      pas();
+    };
+    const bouge = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      y = ev.clientY; if (!fantome) { if (Math.abs(y - y0) < 4) return; commence(); }
+      fantome.style.top = y - dy + 'px'; viser();
+    };
+    const fin = garde => {
+      cancelAnimationFrame(boucle); clearTimeout(ouvrir);
+      poignee.removeEventListener('pointermove', bouge); poignee.removeEventListener('pointerup', leve); poignee.removeEventListener('pointercancel', annule); document.removeEventListener('keydown', echap, true);
+      if (!fantome) return;
+      /* la marque est dans le menu : on lit l'endroit visé puis on l'enlève */
+      fantome.remove(); marque.remove(); nav.classList.remove('mr-on'); it.classList.remove('mr-tire');
+      if (garde && place && it.isConnected) mrPose(it, place);
+    };
+    const leve = ev => { if (ev.pointerId === e.pointerId) fin(true); }, annule = ev => { if (ev.pointerId === e.pointerId) fin(false); }, echap = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); fin(false); } };
+    poignee.addEventListener('pointermove', bouge); poignee.addEventListener('pointerup', leve); poignee.addEventListener('pointercancel', annule); document.addEventListener('keydown', echap, true);
+  });
+  /* au clavier : flèches haut / bas sur les 3 traits */
+  document.addEventListener('keydown', async e => {
+    const poignee = e.target.closest?.('.mr-p'); if (!poignee || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const it = poignee.parentElement, cle = it.dataset.mr, haut = e.key === 'ArrowUp', L = [...it.closest('nav.tabs').querySelectorAll('[data-mr], hr, .tabs-perso.vide')].filter(x => x === it || x.offsetParent || x.matches('.vide')).filter(x => cle !== 'crm' || !x.classList.contains('mr-crm'));
+    const el = L[L.indexOf(it) + (haut ? -1 : 1)], p = el && mrPlace(it, el, haut); if (!p) return;
+    await mrPose(it, p); const n = $(`#side [data-mr="${cle}"] .mr-p`); n?.focus(); n?.scrollIntoView({ block: 'nearest' });
+  });
+  document.addEventListener('click', async e => {
+    if (!e.target.closest?.('[data-mrorig]')) return;
+    const L = session.reserves || [];
+    if (!confirm('Remettre tous les onglets du menu à leur place d’origine ?' + (L.length ? `\n\nLes onglets que vous vous étiez réservés (${L.map(oaNom).join(', ')}) seront rendus à l’équipe.` : ''))) return;
+    mrAvis('');
+    if (L.length) try { session.reserves = (await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: L, reserve: false } })).reserves; } catch (err) { return toast(err.message, true); }
+    menuEnregistre(null, 'Le menu est revenu à son rangement d’origine.');
+  });
+  function shell(inner, cur) {
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
-      <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
+      ${menuHtml(cur)}
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : session.partage?.length ? 'Commercial · ses dossiers et ceux de ' + esc(session.partage.join(', ')) : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
-  const sansAcces = async () => `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
+  const sansAcces = async () => (k => ONGLETS_RES.includes(k) || ferme(k))(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) ? '<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Cet onglet est réservé aux personnes choisies par le propriétaire du site.</p><a class="btn" href="#/">← Tableau de bord</a></section>' : `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
   const page = (titre, actions, body) => `<div class="ph"><h1>${titre}</h1><div class="pa">${actions || ''}</div></div>${body}`;
 
   /* ---------- routeur ---------- */
@@ -313,7 +530,7 @@ function nomPropre(v) {
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
-    if (CRM.includes(route)) mem.set('mg_crm_last', route);
+    if (dansCrm(route)) mem.set('mg_crm_last', route);
     if (!cache.sources) await chargerSources();
     if (cache.envoisNb == null && peut('admin')) { cache.envoisNb = 0; api(A + '/envois-a-valider/nombre').then(e => { cache.envoisNb = e.n || 0; $$('#side .chip[data-tab=envois] span').forEach(x => { x.textContent = cache.envoisNb || ''; }); }).catch(() => {}); }
     if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
@@ -332,6 +549,7 @@ function nomPropre(v) {
       $('.content').innerHTML = html;
       fn.after && fn.after(id, sub);
       plisPartout();
+      if (session.compteurIa && (ONGLETS_RES.includes(route) || reserve(route))) $('.content .ph')?.insertAdjacentHTML('afterend', `<details class="oa-page" data-oapage="${route}"><summary>${OA_ICO} Qui peut gérer « ${esc(oaNom(route))} » ?</summary><div class="oa-pan" data-oapan="${route}"></div></details>`);
     } catch (e) { $('.content').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
     scrollTo(0, 0);
   }
@@ -1126,11 +1344,19 @@ function nomPropre(v) {
 
   /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
      Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
-  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false, filtre: '' };
+  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, voirTd: false, td: null, edit: '', faits: false, filtre: '', rep: {} };
   /* une couleur par collègue, pour voir tout de suite qui envoie la tâche (Jean-Luc 2026-12-14) */
   const TC_COUL = ['#b4572e', '#2f6f9f', '#7a4fa3', '#2e7d5b', '#a8326e', '#8a6d1f'];
   const tcCoul = uid => { let h = 0; for (const c of String(uid || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TC_COUL[h % TC_COUL.length]; };
   const tcPrenom = nom => String(nom || '').split(' ')[0];
+  /* réponses sous une tâche confiée (Jean-Luc 2026-12-27) : le fil, puis la case « Répondre à Prénom » (part par e-mail).
+     TC.rep garde ce qui est en train d'être écrit quand l'écran se redessine */
+  const tcReponses = (t, nom, case_ = true) => {
+    const l = t.reponses || [], p = tcPrenom(nom);
+    if (!l.length && !case_) return '';
+    return `<div class="tc-rep">${l.map(r => `<div class="tc-msg${r.moi ? ' moi' : ''}"><b>${r.moi ? 'Vous' : esc(tcPrenom(r.nom))}</b> <i>${esc(r.quand)}${r.mailEnvoye ? ' · ✉️ e-mail envoyé' : ' · e-mail non parti'}</i><p>${esc(r.texte)}</p></div>`).join('')}${case_ ? `<div class="tc-repf"><textarea rows="1" maxlength="3000" data-tc-rep="${esc(t.id)}" placeholder="Répondre à ${esc(p)}…" aria-label="Répondre à ${esc(p)}">${esc(TC.rep[t.id] || '')}</textarea><button type="button" class="btn sm" data-tc-repondre="${esc(t.id)}">✉️ Répondre à ${esc(p)}</button></div>` : ''}</div>`;
+  };
+  const tcHaut = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px'; };
   const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
   const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
   async function taches() {
@@ -1150,14 +1376,14 @@ function nomPropre(v) {
     const fb = (k, lib, n, coul = '') => `<button type="button" class="tc-fb${TC.filtre === k ? ' on' : ''}" data-tc-filtre="${esc(k)}"${coul ? ` style="--tc-c:${coul}"` : ''}>${lib} <small>${n}</small></button>`;
     const nTodo = tout.filter(t => t.todo).length, nMoi = tout.filter(t => !t.deNom && !t.todo).length;
     const filtres = envoyeurs.length || nTodo ? `<nav class="tc-filtres">${fb('', 'Toutes', tout.length)}${envoyeurs.map(([u, nom]) => fb('de:' + u, '📥 Envoyées par ' + esc(tcPrenom(nom)), tout.filter(t => t.deUid === u).length, tcCoul(u))).join('')}${nTodo ? fb('todo', '📝 Ma to-do list', nTodo) : ''}${fb('moi', '✍️ Les autres', nMoi)}</nav>` : '';
-    const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}${t.deNom ? ' tc-recue' : ''}" data-tc="${esc(t.id)}"${t.deNom ? ` style="--tc-c:${tcCoul(t.deUid)}"` : ''}>${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t">${t.deNom ? `<span class="tc-par">📥 Envoyée par ${esc(tcPrenom(t.deNom))}</span>` : ''}${t.todo ? '<span class="tc-todo">📝 Ma to-do list</span>' : ''}<b>${esc(t.titre)}</b>${t.deNom ? `<em class="tc-de">${esc(t.confiee || 'Confiée par ' + t.deNom)}</em>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span></div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
+    const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}${t.deNom ? tcReponses(t, t.deNom) : ''}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}${t.deNom ? ' tc-recue' : ''}" data-tc="${esc(t.id)}"${t.deNom ? ` style="--tc-c:${tcCoul(t.deUid)}"` : ''}>${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t">${t.deNom ? `<span class="tc-par">📥 Envoyée par ${esc(tcPrenom(t.deNom))}</span>` : ''}${t.todo ? '<span class="tc-todo">📝 Ma to-do list</span>' : ''}<b>${esc(t.titre)}</b>${t.deNom ? `<em class="tc-de">${esc(t.confiee || 'Confiée par ' + t.deNom)}</em>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span>${t.deNom ? tcReponses(t, t.deNom) : ''}</div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
     const toutCocher = liste => TC.choix && liste.length ? ` <button type="button" class="lnk tc-tout" data-tc-tout="${esc(liste.map(t => t.id).join(','))}">${liste.every(t => TC.choix.has(t.id)) ? 'Tout décocher' : 'Tout cocher'}</button>` : '';
     const groupe = (titre, liste, cls = '') => liste.length ? `<section class="box tc-g ${cls}"><h2>${titre} <small>${liste.length}</small>${toutCocher(liste)}</h2><ul class="tc-liste">${liste.map(ligne).join('')}</ul></section>` : '';
     const retard = l.filter(t => t.date && t.date < auj), ajd = l.filter(t => t.date === auj), plus = l.filter(t => t.date > auj), sans = l.filter(t => !t.date);
     const faits = d.taches.filter(t => t.fait).sort((a, b) => String(b.faitLe).localeCompare(String(a.faitLe))).slice(0, 30);
     const ev = TC.g?.evenements || [];
     const cf = TC.conf || [], cfAttente = cf.filter(t => !t.fait), cfFaites = cf.filter(t => t.fait).slice(0, 20);
-    const cfLigne = t => `<li class="tc-l${t.fait ? ' fait' : t.date && t.date < auj ? ' retard' : ''}">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<span class="tc-etat ${t.fait ? 'ok' : 'att'}">${t.fait ? '✓ Faite' : '⏳ En attente'}</span><div class="tc-t"><b>${esc(t.titre)}</b><em class="tc-de">pour ${esc(t.pourNom)}</em>${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.fait ? `faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} à ${esc(new Date(t.faitLe).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}` : t.date ? `${t.date < auj ? '⚠️ ' : ''}pour ${esc(tcJour(t.date, auj).toLowerCase())}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : 'sans date'}${t.smsEnvoye || t.mailEnvoye ? ' · prévenu(e) par ' + [t.smsEnvoye && '📱 SMS', t.mailEnvoye && '✉️ e-mail'].filter(Boolean).join(' et ') : ''}</span></div>${t.fait ? '' : `<button type="button" class="lnk err" data-tc-retirer="${esc(t.id)}" title="Retirer cette tâche">🗑</button>`}</li>`;
+    const cfLigne = t => `<li class="tc-l${t.fait ? ' fait' : t.date && t.date < auj ? ' retard' : ''}">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<span class="tc-etat ${t.fait ? 'ok' : 'att'}">${t.fait ? '✓ Faite' : '⏳ En attente'}</span><div class="tc-t"><b>${esc(t.titre)}</b><em class="tc-de">pour ${esc(t.pourNom)}</em>${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.fait ? `faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} à ${esc(new Date(t.faitLe).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}` : t.date ? `${t.date < auj ? '⚠️ ' : ''}pour ${esc(tcJour(t.date, auj).toLowerCase())}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : 'sans date'}${t.smsEnvoye || t.mailEnvoye ? ' · prévenu(e) par ' + [t.smsEnvoye && '📱 SMS', t.mailEnvoye && '✉️ e-mail'].filter(Boolean).join(' et ') : ''}</span>${tcReponses(t, t.pourNom, !!t.reponses?.length)}</div>${t.fait ? '' : `<button type="button" class="lnk err" data-tc-retirer="${esc(t.id)}" title="Retirer cette tâche">🗑</button>`}</li>`;
     const confiees = cf.length ? `<section class="box tc-g tc-conf"><h2>📤 Tâches confiées à l’équipe <small>${cfAttente.length} en attente</small>${toutCocher([...cfAttente, ...cfFaites])}</h2><ul class="tc-liste">${cfAttente.map(cfLigne).join('')}${cfFaites.map(cfLigne).join('')}</ul></section>` : '';
     const google = d.google.relie ? `<section class="box tc-gg"><h2>📅 Mon Google Agenda <small>7 jours</small></h2>${TC.g?.erreur ? `<p class="err">${esc(TC.g.erreur)}</p>` : ev.length ? `<ul class="tc-ev">${ev.map(e => `<li><span>${esc(tcJour(e.jour, auj))}${e.heure ? ' · ' + esc(e.heure.replace(':', ' h ')) + (e.fin ? ' – ' + esc(e.fin.replace(':', ' h ')) : '') : ' · toute la journée'}</span><b>${esc(e.titre)}</b>${e.lieu ? `<small>${esc(e.lieu)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted sm">Rien dans les 7 prochains jours.</p>'}</section>` : '';
     const imp = TC.voirImport ? `<section class="box hl tc-imp"><h2>📋 Coller ma liste Todoist</h2><p class="muted sm">Dans Todoist, sélectionnez vos tâches (ou la vue « Aujourd’hui », « À venir », un projet…), copiez, puis collez ici. L’IA les découpe avec le jour, l’heure et la répétition ; vous vérifiez avant d’ajouter.</p>
@@ -1180,16 +1406,17 @@ function nomPropre(v) {
       ${filtres}${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
       ${!l.length && TC.filtre ? '<section class="box"><p class="muted">Aucune tâche dans ce tri.</p></section>' : ''}${!tout.length ? '<section class="box"><p class="muted">Aucune tâche. Ajoutez-en une ci-dessus, collez votre liste Todoist, ou dites à Barbara « ajoute une tâche… ».</p></section>' : ''}
       ${confiees}
-      <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button>${TC.faits ? toutCocher(faits) : ''}${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span></div></li>`).join('')}</ul>` : ''}</section>`);
+      <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button>${TC.faits ? toutCocher(faits) : ''}${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span>${t.deNom ? tcReponses(t, t.deNom) : ''}</div></li>`).join('')}</ul>` : ''}</section>`);
   }
   const tcNChoix = () => { const n = TC.choix?.size || 0; return n ? `${n} tâche${n > 1 ? 's' : ''} cochée${n > 1 ? 's' : ''}` : 'Cochez les tâches à supprimer'; };
   function tcForm(t) {
-    return `<div class="tc-f"><input name="titre" placeholder="Nouvelle tâche…" value="${esc(t.titre || '')}" required><input type="date" name="date" value="${esc(t.date || '')}" aria-label="Jour"><input type="time" name="heure" value="${esc(t.heure || '')}" aria-label="Heure"><select name="repete" aria-label="Répétition">${TC_REP.map(([k, l]) => `<option value="${k}"${(t.repete || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select name="priorite" aria-label="Priorité">${[[4, 'Normale'], [3, 'Moyenne'], [2, 'Haute'], [1, 'Urgente']].map(([k, l]) => `<option value="${k}"${+(t.priorite || 4) === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${!t.id && (TC.eq || []).length ? `<select name="pour" aria-label="Pour qui">${[['', 'Pour moi'], ...TC.eq.map(u => [u.id, 'Pour ' + u.nom])].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select><label class="tc-smspour"><input type="checkbox" name="smsPour" value="1"> 📱 SMS à la personne</label>` : ''}<label class="tc-smspour"><input type="checkbox" name="todo"${t.id ? (t.todo ? ' checked' : '') : TC.filtre === 'todo' ? ' checked' : ''}> 📝 Ma to-do list</label>${t.id ? `<button type="button" class="btn sm" data-tc-sauve="${esc(t.id)}">Enregistrer</button><button type="button" class="lnk" data-tc-annule>Annuler</button><button type="button" class="lnk err" data-tc-efface="${esc(t.id)}">🗑 Effacer</button>` : '<button class="btn">＋ Ajouter</button>'}</div>${t.id ? `<input name="note" placeholder="Précision (facultatif)" value="${esc(t.note || '')}">` : ''}`;
+    return `<div class="tc-f"><input name="titre" placeholder="Nouvelle tâche…" value="${esc(t.titre || '')}" required><input type="date" name="date" value="${esc(t.date || '')}" aria-label="Jour"><input type="time" name="heure" value="${esc(t.heure || '')}" aria-label="Heure"><select name="repete" aria-label="Répétition">${TC_REP.map(([k, l]) => `<option value="${k}"${(t.repete || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select name="priorite" aria-label="Priorité">${[[4, 'Normale'], [3, 'Moyenne'], [2, 'Haute'], [1, 'Urgente']].map(([k, l]) => `<option value="${k}"${+(t.priorite || 4) === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${!t.id && (TC.eq || []).length ? `<select name="pour" aria-label="Pour qui">${[['', 'Pour moi'], ...TC.eq.map(u => [u.id, 'Pour ' + u.nom])].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select><label class="tc-smspour"><input type="checkbox" name="smsPour" value="1"> 📱 SMS à la personne</label>` : ''}<label class="tc-smspour"><input type="checkbox" name="todo"${t.id ? (t.todo ? ' checked' : '') : TC.filtre === 'todo' ? ' checked' : ''}> 📝 Ma to-do list</label>${t.id ? `<button type="button" class="btn sm" data-tc-sauve="${esc(t.id)}">Enregistrer</button><button type="button" class="lnk" data-tc-annule>Annuler</button><button type="button" class="lnk err" data-tc-efface="${esc(t.id)}">🗑 Effacer</button>` : '<button class="btn">＋ Ajouter</button>'}</div>${t.id ? `<textarea name="note" rows="1" class="tc-note" placeholder="Précision (facultatif)">${esc(t.note || '')}</textarea>` : ''}`;
   }
   const tcLire = box => { const o = {}; box.querySelectorAll('[name]').forEach(el => { o[el.name] = el.type === 'checkbox' ? el.checked : el.value; }); return o; };
   const tcRedess = () => { $('.content').innerHTML = tachesHtml(); taches.after(); };
   taches.after = () => {
     const c = $('.content');
+    $$('.tc-note, [data-tc-rep]', c).forEach(tcHaut);
     $('[data-tc-ajout]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
       try { const o = tcLire(e.target); const smsPour = !!e.target.querySelector('[name=smsPour]')?.checked; delete o.smsPour; if (o.pour) delete o.todo; const r = await api(A + '/taches', { method: 'POST', body: { ...o, sms: o.pour ? smsPour : $('[data-tc-sms]').checked } }); toast(o.pour ? `Tâche envoyée à ${r.pour?.nom || ''}${r.smsEnvoye || r.mailEnvoye ? ', prévenu(e) par ' + [r.smsEnvoye && 'SMS', r.mailEnvoye && 'e-mail'].filter(Boolean).join(' et ') : ''}.` : 'Tâche ajoutée.'); render(); } catch (err) { toast(err.message, true); }
@@ -1202,6 +1429,15 @@ function nomPropre(v) {
       try {
         if (b.dataset.tcFait) { b.classList.add('on'); await api(A + '/taches/' + b.dataset.tcFait + '/fait', { method: 'POST', body: { fait: true } }); toast('Bravo, c’est fait.'); return render(); }
         if (b.dataset.tcDefaire) { await api(A + '/taches/' + b.dataset.tcDefaire + '/fait', { method: 'POST', body: { fait: false } }); return render(); }
+        if (b.dataset.tcRepondre) {
+          const id = b.dataset.tcRepondre, z = $(`[data-tc-rep="${id}"]`, c), texte = z.value.trim();
+          if (!texte) { z.focus(); return toast('Écrivez d’abord votre réponse.', true); }
+          b.disabled = true;
+          const r = await api(A + '/taches/' + id + '/repondre', { method: 'POST', body: { texte } });
+          delete TC.rep[id];
+          toast(r.mailEnvoye ? `Réponse envoyée par e-mail à ${r.vers}.` : `Réponse notée sous la tâche, mais l’e-mail à ${r.vers} n’est pas parti.`, !r.mailEnvoye);
+          return render();
+        }
         if (b.dataset.tcEdit) { TC.edit = b.dataset.tcEdit; return tcRedess(); }
         if (b.matches('[data-tc-annule]')) { TC.edit = ''; return tcRedess(); }
         if (b.dataset.tcSauve) { await api(A + '/taches/' + b.dataset.tcSauve, { method: 'PUT', body: tcLire(b.closest('.tc-l')) }); TC.edit = ''; toast('Enregistré.'); return render(); }
@@ -1240,6 +1476,11 @@ function nomPropre(v) {
         }
       } catch (err) { toast(err.message, true); b.disabled = false; }
     });
+    if (lier) c.addEventListener('input', e => {
+      if (!e.target.matches('.tc-note, [data-tc-rep]')) return;
+      tcHaut(e.target);
+      if (e.target.dataset.tcRep) TC.rep[e.target.dataset.tcRep] = e.target.value;
+    });
     if (lier) c.addEventListener('change', e => {
       const x = e.target.closest('[data-tc-sel]'); if (!x || !TC.choix) return;
       x.checked ? TC.choix.add(x.dataset.tcSel) : TC.choix.delete(x.dataset.tcSel);
@@ -1265,33 +1506,42 @@ function nomPropre(v) {
   const aeCle = () => 'mg_barbara_' + String(session?.email || session?.nom || '').toLowerCase() + '_ecoute';
   /* ---------- 📧 Ma boîte Gmail (Jean-Luc, 2026-12-12) : chacun relie SA boîte, Barbara la lit, trie, repère les devis, propose des réponses ----------
      Personnelle : personne d'autre (même un administrateur) ne voit cette boîte. Réponses envoyées depuis la boîte Gmail de la personne, après relecture. */
-  const GM = { e: null, l: null, filtre: 'a_traiter', q: '', ouvert: '', det: {}, rep: {} };
+  const GM = { e: null, l: null, filtre: 'a_traiter', q: '', boite: '', ouvert: '', det: {}, rep: {} };
   const gmQuand = at => { const d = new Date(at), auj = new Date(); return d.toDateString() === auj.toDateString() ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  const gmDepuis = at => { const d = new Date(at), auj = new Date().toDateString() === d.toDateString(); return (auj ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ') + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '); };
   async function gmail() {
-    GM.e = await api(A + '/gmail');
-    GM.l = GM.e.relie ? await api(A + '/gmail/messages?filtre=' + GM.filtre + '&q=' + encodeURIComponent(GM.q)).catch(e => ({ erreur: e.message, messages: [] })) : null;
+    GM.e = await api(A + '/gmail?boite=' + encodeURIComponent(GM.boite));
+    if (GM.boite && !(GM.e.boites || []).some(b => b.email === GM.boite)) { GM.boite = ''; GM.e = await api(A + '/gmail'); }
+    GM.l = GM.e.relie ? await api(A + '/gmail/messages?filtre=' + GM.filtre + '&boite=' + encodeURIComponent(GM.boite) + '&q=' + encodeURIComponent(GM.q)).catch(e => ({ erreur: e.message, messages: [] })) : null;
     return gmailHtml();
   }
   function gmailHtml() {
     const e = GM.e, qs = new URLSearchParams(location.hash.split('?')[1] || '');
-    const flash = qs.get('ok') ? '<p class="ok-msg">✅ Votre boîte Gmail est reliée. Barbara lit vos nouveaux e-mails toutes les 5 minutes.</p>' : qs.get('erreur') ? `<p class="err">${esc(qs.get('erreur'))}</p>` : '';
+    const flash = qs.get('ok') ? '<p class="ok-msg">✅ La boîte Gmail est reliée. Barbara lit ses nouveaux e-mails toutes les 5 minutes.</p>' : qs.get('erreur') ? `<p class="err">${esc(qs.get('erreur'))}</p>` : '';
     if (!e.configure) return page('📧 Ma boîte Gmail', '', `${flash}<section class="box hl"><h2>Bientôt disponible</h2><p>Pour relier les boîtes Gmail, Jean-Luc doit d’abord créer l’accès Google de Magnolia (console Google Cloud) et ajouter <code>GOOGLE_CLIENT_ID</code> et <code>GOOGLE_CLIENT_SECRET</code> dans Railway.</p><p class="muted sm">Adresse de retour à déclarer chez Google : <code>${esc(e.retour)}</code></p></section>`);
     if (!e.relie) return page('📧 Ma boîte Gmail', '', `${flash}<section class="box hl gm-relier"><h2>Relier ma boîte Gmail à Barbara</h2>
       <ul class="sm"><li>Barbara lit vos <b>nouveaux e-mails</b> (boîte de réception, sans la publicité) et vous les résume au point du matin.</li><li>Elle repère les <b>demandes de devis</b> et propose de créer la fiche client, l’opportunité à votre nom et un devis en brouillon.</li><li>Elle vous <b>propose des réponses</b> : elles partent de votre adresse seulement quand vous dites oui.</li><li>Vous seul voyez votre boîte. Vous pouvez la délier à tout moment.</li></ul>
       <button class="btn" data-gm-relier>📧 Relier ma boîte Gmail</button><p class="muted sm">Google vous demande de choisir votre compte puis d’accepter deux autorisations (lire et envoyer des e-mails) : cochez les deux.</p></section>`);
-    const F = [['a_traiter', 'À traiter'], ['a_repondre', 'À répondre'], ['devis', 'Demandes de devis'], ['non_lus', 'Non lus'], ['importants', 'Tous (sans pub)'], ['copies', 'Copies de l’équipe'], ['tous', 'Tout']];
+    const F = [['a_traiter', 'À traiter'], ['a_repondre', 'À répondre'], ['devis', 'Demandes de devis'], ['non_lus', 'Non lus'], ['importants', 'Tous (sans pub)'], ['copies', 'Copies de l’équipe'], ['notifications', 'Notifications'], ['tous', 'Tout']];
+    const B = e.boites || [], plusieurs = B.length > 1, nomB = m => String(m || '').split('@')[0];
+    /* alarmes de la chaîne du froid : toujours en haut, une ligne par appareil */
+    const alarme = a => a.active
+      ? `<div class="gm-alarme" role="alert"><div><b>🚨 ${esc(a.appareil)} : température ${esc(a.condition || 'anormale')}</b><small>Alarme en cours depuis ${esc(gmDepuis(a.depuis))}${a.declenchements24h > 1 ? ` · ${a.declenchements24h} déclenchements en 24 h` : ''}. À faire vérifier sur place.</small></div><button class="btn sm" data-gm-regle="${esc(a.cle)}">✓ C’est réglé</button></div>`
+      : `<p class="gm-alarme-ok sm">✅ <b>${esc(a.appareil)}</b> : ${a.reglee ? 'alarme marquée réglée' : 'température revenue à la normale'} ${esc(gmDepuis(a.fin))}${a.declenchements24h > 1 ? ` (${a.declenchements24h} déclenchements en 24 h)` : ''}</p>`;
     const L = GM.l?.messages || [];
     const ligne = m => {
       const d = GM.det[m.id], r = GM.rep[m.id];
-      return `<li class="gm-l${m.nonLu ? ' nonlu' : ''}${m.aRepondre ? ' arep' : ''}" data-gm="${esc(m.id)}"><button type="button" class="gm-h" data-gm-ouvrir="${esc(m.id)}"><span class="gm-de">${esc(m.de?.nom || m.de?.email)}</span><span class="gm-s">${esc(m.sujet)}</span><span class="gm-cat c-${esc(m.categorie)}">${m.copie ? '👁 Copie · ' + esc(m.copieNom) : esc(m.categorieLib)}</span><span class="gm-q">${esc(gmQuand(m.at))}</span><small class="gm-r">${esc(m.resume || m.extrait)}</small></button>
-        ${GM.ouvert === m.id ? `<div class="gm-d">${d ? `<p class="sm muted">De ${esc(d.de?.nom || '')} &lt;${esc(d.de?.email)}&gt; · ${esc(new Date(d.at).toLocaleString('fr-FR'))}</p><pre class="gm-t">${esc(d.texte)}</pre>${(d.reponses || []).map(x => `<p class="sm ok-msg">↩ Répondu le ${esc(new Date(x.at).toLocaleString('fr-FR'))} à ${esc(x.a)}</p>`).join('')}` : '<p class="muted">Chargement…</p>'}
+      return `<li class="gm-l${m.nonLu ? ' nonlu' : ''}${m.aRepondre ? ' arep' : ''}" data-gm="${esc(m.id)}"><button type="button" class="gm-h" data-gm-ouvrir="${esc(m.id)}"><span class="gm-de">${esc(m.de?.nom || m.de?.email)}</span><span class="gm-s">${esc(m.sujet)}</span><span class="gm-cat c-${esc(m.categorie)}">${m.copie ? '👁 Copie · ' + esc(m.copieNom) : esc(m.categorieLib)}</span><span class="gm-q">${esc(gmQuand(m.at))}</span><small class="gm-r">${plusieurs ? `<span class="gm-bte">📥 ${esc(nomB(m.boite))}</span> ` : ''}${esc(m.resume || m.extrait)}</small></button>
+        ${GM.ouvert === m.id ? `<div class="gm-d">${d ? `<p class="sm muted">De ${esc(d.de?.nom || '')} &lt;${esc(d.de?.email)}&gt;${plusieurs ? ' · reçu dans ' + esc(d.boite) : ''} · ${esc(new Date(d.at).toLocaleString('fr-FR'))}</p><pre class="gm-t">${esc(d.texte)}</pre>${(d.reponses || []).map(x => `<p class="sm ok-msg">↩ Répondu le ${esc(new Date(x.at).toLocaleString('fr-FR'))} à ${esc(x.a)}</p>`).join('')}` : '<p class="muted">Chargement…</p>'}
           ${m.copie ? `<p class="sm muted">👁 Copie d’un e-mail de <b>${esc(m.copieNom)}</b>, reçue pour vérification : Barbara n’y répond pas.</p>` : ''}<div class="gm-act"${m.copie ? ' hidden' : ''}>${m.demandeId ? `<a class="btn ghost sm" href="#/demandes/${esc(m.demandeId)}">🧾 Voir l’opportunité</a>` : `<button class="btn sm" data-gm-dem="${esc(m.id)}">🧾 Créer la fiche, l’opportunité et un devis brouillon</button>`}<button class="btn ghost sm" data-gm-ia="${esc(m.id)}">✨ Réponse proposée par Barbara</button><button class="btn ghost sm" data-gm-ecrire="${esc(m.id)}">✏ Répondre moi-même</button>${m.aRepondre ? `<button class="btn ghost sm" data-gm-classer="${esc(m.id)}">✓ Pas besoin de répondre</button>` : ''}</div>
-          ${r ? `<form class="gm-rep" data-gm-envoi="${esc(m.id)}"><label>À<input name="a" value="${esc(r.a || '')}"></label><label>Objet<input name="sujet" value="${esc(r.sujet || '')}"></label><label>Message<textarea name="texte" rows="9">${esc(r.texte || '')}</textarea></label><p class="muted sm">Part de votre boîte ${esc(e.email)}, dans la même conversation.</p><button class="btn">📨 Envoyer</button> <button type="button" class="btn ghost" data-gm-annuler="${esc(m.id)}">Annuler</button></form>` : ''}</div>` : ''}</li>`;
+          ${r ? `<form class="gm-rep" data-gm-envoi="${esc(m.id)}"><label>À<input name="a" value="${esc(r.a || '')}"></label><label>Objet<input name="sujet" value="${esc(r.sujet || '')}"></label><label>Message<textarea name="texte" rows="9">${esc(r.texte || '')}</textarea></label><p class="muted sm">Part de la boîte <b>${esc(m.boite || e.email)}</b>, dans la même conversation.</p><button class="btn">📨 Envoyer</button> <button type="button" class="btn ghost" data-gm-annuler="${esc(m.id)}">Annuler</button></form>` : ''}</div>` : ''}</li>`;
     };
-    return page('📧 Ma boîte Gmail', `<button class="btn ghost" data-gm-sync>🔄 Relever maintenant</button><button class="btn ghost" data-gm-delier>Délier</button>`, `${flash}
-      ${e.enCours || e.aLire ? `<p class="ok-msg">⏳ Barbara lit vos e-mails${e.aLire ? ` (encore ${e.aLire} à trier)` : ''}… la liste se complète toute seule.</p>` : ''}<p class="muted sm">Reliée : <b>${esc(e.email)}</b>${e.derniere ? ' · relevée ' + esc(gmQuand(e.derniere)) : ''}. Vous seul voyez cette boîte. Demandez aussi à Barbara : « quels e-mails attendent une réponse ? », « réponds à Dupont ».</p>
-      ${e.erreur ? `<p class="err">${esc(e.erreur)}${/reliez/.test(e.erreur) ? ' <button class="btn sm" data-gm-relier>Relier à nouveau</button>' : ''}</p>` : ''}
-      <div class="gm-f">${F.map(([k, t]) => `<button class="btn ${GM.filtre === k ? '' : 'ghost'} sm" data-gm-f="${k}">${t}${k === 'a_traiter' && e.aRepondre + e.devis ? ` <b>${e.aRepondre + e.devis}</b>` : ''}</button>`).join('')}<input class="gm-cherche" data-gm-q placeholder="Chercher (nom, sujet…)" value="${esc(GM.q)}"></div>
+    return page(plusieurs ? '📧 Mes boîtes Gmail' : '📧 Ma boîte Gmail', `<button class="btn ghost" data-gm-sync>🔄 Relever maintenant</button>${B.length < e.maxBoites ? '<button class="btn" data-gm-relier>➕ Relier une autre boîte</button>' : ''}`, `${flash}${(e.alarmes || []).map(alarme).join('')}
+      ${e.enCours || e.aLire ? `<p class="ok-msg">⏳ Barbara lit vos e-mails${e.aLire ? ` (encore ${e.aLire} à trier)` : ''}… la liste se complète toute seule.</p>` : ''}<p class="muted sm">${plusieurs ? `${B.length} boîtes reliées` : `Reliée : <b>${esc(e.email)}</b>`}${e.derniere ? ' · relevée ' + esc(gmQuand(e.derniere)) : ''}. Vous seul voyez ${plusieurs ? 'ces boîtes' : 'cette boîte'}. Demandez aussi à Barbara : « quels e-mails attendent une réponse ? », « réponds à Dupont ».</p>
+      ${B.filter(b => b.erreur).map(b => `<p class="err"><b>${esc(b.email)}</b> : ${esc(b.erreur)}${/reliez/.test(b.erreur) ? ` <button class="btn sm" data-gm-relier="${esc(b.id)}">Relier à nouveau</button>` : ''}</p>`).join('')}
+      <details class="box gm-boites"><summary>📬 ${plusieurs ? 'Mes boîtes reliées' : 'Ma boîte reliée'} <small>(${B.length})</small></summary><ul>${B.map(b => `<li><span><b>${esc(b.email)}</b><small class="muted">${b.enCours ? 'relève en cours…' : b.derniere ? 'relevée ' + esc(gmQuand(b.derniere)) : 'pas encore relevée'}</small></span><button class="btn ghost sm" data-gm-delier="${esc(b.id)}" data-email="${esc(b.email)}">Délier</button></li>`).join('')}</ul></details>
+      ${plusieurs ? `<div class="gm-f gm-fb" role="group" aria-label="Choisir la boîte">${[{ email: '' }, ...B].map(b => `<button class="btn ${GM.boite === b.email ? '' : 'ghost'} sm" data-gm-b="${esc(b.email)}">${b.email ? '📥 ' + esc(b.email) : 'Toutes les boîtes'}</button>`).join('')}</div>` : ''}
+      <div class="gm-f">${F.map(([k, t]) => `<button class="btn ${GM.filtre === k ? '' : 'ghost'} sm" data-gm-f="${k}">${t}${k === 'a_traiter' && e.aTraiter ? ` <b>${e.aTraiter}</b>` : ''}</button>`).join('')}<input class="gm-cherche" data-gm-q placeholder="Chercher (nom, sujet…)" value="${esc(GM.q)}"></div>
       ${GM.l?.erreur ? `<p class="err">${esc(GM.l.erreur)}</p>` : ''}
       <details class="box gm-copies"${GM.filtre === 'copies' ? ' open' : ''}><summary>👁 Copies de l’équipe <small>(${e.copies} e-mail${e.copies > 1 ? 's' : ''})</small></summary><p class="sm">Les e-mails de vos collègues que vous recevez seulement pour vérifier : Barbara n’y répond jamais, elle vous en fait le bilan par personne au point du matin (« Romain a reçu 6 e-mails de clients… »). Sont reconnus : les transferts automatiques, les e-mails envoyés par un collègue, et ceux adressés à un collègue où vous n’êtes qu’en copie.</p>${e.copiesAuto.length ? `<p class="sm muted">Adresses de l’équipe déjà connues : ${e.copiesAuto.map(esc).join(', ')}</p>` : ''}<form data-gm-copies><label class="sm">Autres adresses de vos collègues (une par ligne, le nom devant si vous voulez, ex. « Romain GOUJON romain…@gmail.com »)<textarea name="adresses" rows="3">${esc((e.copiesPerso || []).join('\n'))}</textarea></label><button class="btn sm">Enregistrer</button></form></details>
       <section class="box"><ul class="gm-liste">${L.length ? L.map(ligne).join('') : '<li class="muted">Rien ici pour l’instant.</li>'}</ul></section>`);
@@ -1303,8 +1553,10 @@ function nomPropre(v) {
     c.onclick = async ev => {
       const b = ev.target.closest('button'); if (!b) return;
       try {
-        if (b.matches('[data-gm-relier]')) { b.disabled = true; const r = await api(A + '/gmail/relier', { method: 'POST', body: {} }); location.href = r.url; return; }
-        if (b.matches('[data-gm-delier]')) { if (!confirm('Délier votre boîte Gmail ? Barbara ne la lira plus.')) return; await api(A + '/gmail/delier', { method: 'POST', body: {} }); toast('Boîte Gmail déliée.'); return render(); }
+        if (b.matches('[data-gm-relier]')) { b.disabled = true; const r = await api(A + '/gmail/relier', { method: 'POST', body: { boite: b.dataset.gmRelier || '' } }); location.href = r.url; return; }
+        if (b.matches('[data-gm-delier]')) { if (!confirm('Délier ' + b.dataset.email + ' ? Barbara ne la lira plus.')) return; await api(A + '/gmail/delier', { method: 'POST', body: { boite: b.dataset.gmDelier } }); toast(b.dataset.email + ' déliée.'); return render(); }
+        if (b.dataset.gmB !== undefined) { GM.boite = b.dataset.gmB; GM.ouvert = ''; return render(); }
+        if (b.dataset.gmRegle) { b.disabled = true; await api(A + '/gmail/alarmes/regler', { method: 'POST', body: { cle: b.dataset.gmRegle } }); toast('Alarme marquée réglée. Elle reviendra si elle se redéclenche.'); return render(); }
         if (b.matches('[data-gm-sync]')) { b.disabled = true; b.textContent = 'Relève…'; const r = await api(A + '/gmail/synchroniser', { method: 'POST', body: {} }); toast(r.enCours ? 'Relève en cours, la liste se complète toute seule.' : r.nouveaux ? r.nouveaux + ' nouvel(s) e-mail(s).' : 'Pas de nouvel e-mail.'); return render(); }
         if (b.dataset.gmF) { GM.filtre = b.dataset.gmF; GM.ouvert = ''; return render(); }
         if (b.dataset.gmOuvrir) { const id = b.dataset.gmOuvrir; GM.ouvert = GM.ouvert === id ? '' : id; redess(); if (GM.ouvert && !GM.det[id]) { GM.det[id] = await api(A + '/gmail/messages/' + encodeURIComponent(id)); redess(); } return; }
@@ -1617,11 +1869,15 @@ function nomPropre(v) {
     $('[data-monmdp]')?.addEventListener('click', monMotDePasse);
     $('[data-logout]')?.addEventListener('click', async () => { await api('/api/auth/logout', { method: 'POST' }); repereEquipe(false); session = null; render(); });
     $('[data-burger]')?.addEventListener('click', () => $('#side').classList.toggle('open'));
+    bindMenu();
+  }
+  function bindMenu() {
     $$('#side nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
     /* CRM : la flèche ouvre et referme le groupe ; un clic depuis une autre rubrique rouvre la dernière rubrique CRM utilisée */
     $('[data-crm]')?.addEventListener('click', e => {
-      const nav = e.currentTarget.parentElement, cur = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-      if (!CRM.includes(cur)) { mem.set('mg_crm', '1'); location.hash = '#/' + (mem.get('mg_crm_last') || 'suivi'); return; }
+      const nav = e.currentTarget.closest('.tabs'), cur = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+      const der = mem.get('mg_crm_last') || 'suivi', va = dansCrm(der) && voitEcran(der) ? der : menuRange().crm.find(voitEcran);
+      if (!dansCrm(cur) && va) { mem.set('mg_crm', '1'); location.hash = '#/' + va; return; }
       const open = !nav.classList.contains('crm-open');
       nav.classList.toggle('crm-open', open); e.currentTarget.setAttribute('aria-expanded', open); mem.set('mg_crm', open ? '1' : '0');
     });
@@ -1677,7 +1933,7 @@ function nomPropre(v) {
   };
   async function remarketing(onglet) {
     const d = RK.garder && RK.data ? RK.data : (RK.data = await api(A + '/remarketing?jours=' + RK.jours)); RK.garder = false;
-    const ecrit = peut('diffusion'), R = d.reglages, st = d.stats;
+    const ecrit = gere('remarketing'), R = d.reglages, st = d.stats;
     const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/remarketing">📋 Sélections abandonnées</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/remarketing/reglages">⚙ Relances et offres</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/remarketing/rgpd">🔒 Règles RGPD</a></nav>`;
     const etat = `<section class="box hl rk-etat"><div><p class="rk-eye">Relances automatiques</p><h2>${R.actif ? '✅ En marche' : '⏸ Arrêtées'}</h2>
@@ -1871,11 +2127,25 @@ function nomPropre(v) {
   /* ---------- Relance « Un an après » (Jean-Luc, 2026-12-14) : onglet de Relance anniversaire ----------
      Personnes qui nous ont DEMANDÉ un anniversaire un mois donné (janvier 2025, puis février 2025…), clients signés d'abord,
      e-mail « nous avons maintenant beaucoup plus de propositions » + champagne offert dès 300 € ; envoi à la main seulement (server/relance-un-an.js). */
-  const UA = { data: null, mois: '', coches: new Set(), vue: 'client', garder: false, essaiMail: '' };
+  /* « Ne plus relancer » les clients cochés (Jean-Luc, 2026-12-27) : même bouton dans « Anniversaires à venir » et « Un an après » */
+  const raRetirerTxt = n => `🚫 Ne plus relancer ${n > 1 ? `ces ${n} clients` : 'ce client'}`;
+  const raMajBoutons = (n, envoi, texteEnvoi) => {
+    if (envoi) { envoi.disabled = !n; envoi.textContent = texteEnvoi; }
+    const r = $('[data-ra-retirer]'); if (r) { r.disabled = !n; r.textContent = raRetirerTxt(n); }
+  };
+  async function raRetirer(L) {
+    if (!L.length) return false;
+    const n = L.length, noms = L.slice(0, 12).map(x => `<li>${esc(x.nom || x.email || 'Sans nom')}</li>`).join('') + (n > 12 ? `<li>et ${n - 12} autre${n - 12 > 1 ? 's' : ''}</li>` : '');
+    if (!(await confirmer(`<h2>Ne plus relancer ${n > 1 ? `ces ${n} clients` : 'ce client'} ?</h2><ul>${noms}</ul><p>Plus aucune relance pour ${n > 1 ? 'leur' : 'son'} anniversaire, ni automatique, ni à la main, ni « Un an après ». ${n > 1 ? 'Leurs fiches clients sont gardées' : 'Sa fiche client est gardée'}, et vous pourrez changer d’avis avec « Relancer de nouveau ».</p>`, '🚫 Ne plus relancer'))) return false;
+    const r = await api(A + '/relance-anniv/retirer', { method: 'POST', body: { ids: L.map(x => x.id) } });
+    toast(`${r.retires} client${r.retires > 1 ? 's' : ''} retiré${r.retires > 1 ? 's' : ''} des relances anniversaire.`);
+    return true;
+  }
+  const UA = { data: null, exclus: false, mois: '', coches: new Set(), vue: 'client', garder: false, essaiMail: '' };
   async function unAnApres() {
     const d = UA.garder && UA.data ? UA.data : (UA.data = await api(A + '/relance-un-an' + (UA.mois ? '?mois=' + UA.mois : ''))); UA.garder = false;
     UA.mois = d.mois;
-    const ecrit = peut('diffusion'), R = d.reglages;
+    const ecrit = gere('anniversaires'), R = d.reglages;
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab on" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
     const intro = `<section class="box hl rk-etat"><div><p class="rk-eye">Un an après</p><h2>« Vous nous aviez interrogés pour votre anniversaire… »</h2>
       <p class="muted sm">Un e-mail aux personnes qui nous ont demandé une fête d’anniversaire un mois donné, <b>selon la date de leur demande</b> (pas celle de la fête), avec <b>${esc(R.offre.cadeau)}</b> pour toute commande à partir de ${euros(R.offre.minCents)} sur le site. Rien ne part tout seul : choisissez le mois, vérifiez l’e-mail, cochez, puis « Envoyer ».${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div></section>`;
@@ -1883,7 +2153,7 @@ function nomPropre(v) {
     const kpis = `<div class="kpis qk rk-kpis"><div><b>${st.envoyes}</b><span>e-mails « Un an après » envoyés</span></div><div><b>${st.clics}</b><span>ont ouvert leur lien</span></div><div><b>${st.demandes}</b><span>demandes reçues avec l’offre</span></div><div class="rk-or"><b>${st.signes}</b><span>devis signés avec l’offre</span></div></div>`;
     const tab = `<section class="box ua-mois"><h2>📅 Combien de personnes, mois par mois</h2><p class="muted sm">Mois de la demande d’anniversaire. « Clients » = ils ont signé ; « Demandes seules » = ils ont demandé sans signer. « À envoyer » = e-mail valable, pas désinscrit, pas « ne pas contacter », pas déjà en contact, pas encore envoyé. Cliquez sur un mois pour voir les personnes.</p>
       <div class="ua-t"><table><thead><tr><th>Mois de la demande</th><th>Clients</th><th>Demandes seules</th><th>À envoyer</th><th>Déjà envoyé</th></tr></thead><tbody>${d.resume.map(m => `<tr class="${m.mois === d.mois ? 'on' : ''}"><td><button type="button" class="ua-m" data-ua-mois="${esc(m.mois)}">${m.mois === d.mois ? '▸ ' : ''}${esc(m.texte.replace(/^./, c => c.toUpperCase()))}</button></td><td>${m.clients}</td><td>${m.demandesSeules}</td><td><b>${m.envoyables}</b></td><td>${m.envoyes ? '✓ ' + m.envoyes : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
-    const P = d.personnes, ok = P.filter(x => !x.bloque && !x.envoye?.emailAt);
+    const arretes = d.personnes.filter(x => x.arrete).length, P = d.personnes.filter(x => UA.exclus || !x.arrete), ok = P.filter(x => !x.bloque && !x.envoye?.emailAt);
     const ligne = x => {
       const peutCocher = ecrit && !x.bloque && !x.envoye?.emailAt, coche = UA.coches.has(x.id);
       return `<article class="rk-p ra-p${x.bloque ? ' ra-off' : ''}" data-ua="${esc(x.id)}">
@@ -1892,11 +2162,11 @@ function nomPropre(v) {
           <div class="rk-p-m"><span class="pill ${x.signe ? 'd-accepte' : 'd-envoye'}">${x.signe ? '✓ Client' : 'Demande seule'}</span></div></div>
         <p class="rk-p-i">Demande du ${esc(dateFr(x.jourDemande))}${x.dateFete ? ` · fête le ${esc(dateFr(x.dateFete))}` : ''}${x.montantHtCents ? ` · ${euros(x.montantHtCents)} HT` : ''} · ${esc(x.source === 'Demande du site' ? 'demande du site' : 'ancien CRM Teamleader')}${x.recommande ? ' · <b>a recommandé depuis</b>' : ''}</p>
         <p class="rk-p-r">${x.envoye?.emailAt ? `<span class="rk-env ok">✓ E-mail envoyé le ${esc(dateH(x.envoye.emailAt))}${x.envoye.par ? ' par ' + esc(x.envoye.par) : ''}</span>` : ''}${x.bloque ? `<span class="rk-env ra-bloque">⛔ ${esc(x.bloque)}</span>` : ''}</p>
-        ${/^e:/.test(x.id) ? '' : `<div class="rk-p-a"><a class="btn sm ghost" href="#/clients/${esc(x.id)}">👤 Fiche client</a></div>`}</article>`;
+        ${/^e:/.test(x.id) ? '' : `<div class="rk-p-a"><a class="btn sm ghost" href="#/clients/${esc(x.id)}">👤 Fiche client</a>${ecrit ? (x.arrete ? '<button type="button" class="btn sm ghost" data-ua-act="reprendre">▶ Relancer de nouveau</button>' : '<button type="button" class="btn sm ghost" data-ua-act="stop">⏸ Ne pas relancer ce client</button>') : ''}</div>`}</article>`;
     };
     const nbC = ok.filter(x => UA.coches.has(x.id)).length;
-    const liste = `<section class="box"><div class="rk-bar ra-bar"><h2 style="margin:0">${esc(d.moisTexte.replace(/^./, c => c.toUpperCase()))} : ${P.length} personne${P.length > 1 ? 's' : ''}</h2><span class="muted sm">${P.filter(x => x.signe).length} client${P.filter(x => x.signe).length > 1 ? 's' : ''} · ${P.filter(x => !x.signe).length} demande${P.filter(x => !x.signe).length > 1 ? 's' : ''} seule${P.filter(x => !x.signe).length > 1 ? 's' : ''} · <b>${ok.length} à envoyer</b></span></div>
-      ${ecrit && ok.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ua-tout${nbC && nbC === ok.length ? ' checked' : ''}> Tout cocher</label><button type="button" class="btn or" data-ua-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer l’e-mail à ${nbC} personne${nbC > 1 ? 's' : ''}</button></div>` : ''}
+    const liste = `<section class="box"><div class="rk-bar ra-bar"><h2 style="margin:0">${esc(d.moisTexte.replace(/^./, c => c.toUpperCase()))} : ${P.length} personne${P.length > 1 ? 's' : ''}</h2><span class="muted sm">${P.filter(x => x.signe).length} client${P.filter(x => x.signe).length > 1 ? 's' : ''} · ${P.filter(x => !x.signe).length} demande${P.filter(x => !x.signe).length > 1 ? 's' : ''} seule${P.filter(x => !x.signe).length > 1 ? 's' : ''} · <b>${ok.length} à envoyer</b></span>${arretes ? `<label class="ra-ex"><input type="checkbox" data-ua-exclus${UA.exclus ? ' checked' : ''}> Montrer aussi les clients à ne plus relancer (${arretes})</label>` : ''}</div>
+      ${ecrit && ok.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ua-tout${nbC && nbC === ok.length ? ' checked' : ''}> Tout cocher</label><div class="ra-env-b"><button type="button" class="btn ghost" data-ra-retirer${nbC ? '' : ' disabled'}>${raRetirerTxt(nbC)}</button><button type="button" class="btn or" data-ua-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer l’e-mail à ${nbC} personne${nbC > 1 ? 's' : ''}</button></div></div>` : ''}
       ${P.length ? `<div class="rk-liste ra-liste ua-liste">${P.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Personne n’a demandé d’anniversaire ce mois-là.</p><p class="muted sm">La liste vient de l’historique commercial (Contacts › « 📜 Importer l’historique commercial ») et des demandes du site. Pour voir aussi les personnes qui n’ont pas signé, importez l’export Teamleader de toutes les affaires (perdues et en cours comprises).</p></div>`}</section>`;
     const o = R.offre;
     const form = `<div class="rk-grid"><section class="box rk-form"><form id="uaf" ${ecrit ? '' : 'inert'}>
@@ -1929,8 +2199,20 @@ function nomPropre(v) {
     $('.ua-liste')?.addEventListener('change', e => {
       const c = e.target.closest('[data-ua-ck]'); if (!c) return;
       const id = c.closest('[data-ua]').dataset.ua; if (c.checked) UA.coches.add(id); else UA.coches.delete(id);
-      const n = $$('[data-ua-ck]').filter(x => x.checked).length, b = $('[data-ua-envoyer]');
-      if (b) { b.disabled = !n; b.textContent = `✉ Envoyer l’e-mail à ${n} personne${n > 1 ? 's' : ''}`; }
+      const n = $$('[data-ua-ck]').filter(x => x.checked).length;
+      raMajBoutons(n, $('[data-ua-envoyer]'), `✉ Envoyer l’e-mail à ${n} personne${n > 1 ? 's' : ''}`);
+    });
+    const recharger = async () => { UA.data = null; const y = scrollY; await render(); scrollTo(0, y); };
+    $('[data-ua-exclus]')?.addEventListener('change', e => { UA.exclus = e.target.checked; re(); });
+    $('.ua-liste')?.addEventListener('click', async e => {
+      const b = e.target.closest('[data-ua-act]'); if (!b) return;
+      const id = b.closest('[data-ua]').dataset.ua, stop = b.dataset.uaAct === 'stop'; b.disabled = true;
+      try { await api(A + '/relance-anniv/client/' + encodeURIComponent(id), { method: 'POST', body: { quoi: b.dataset.uaAct } }); toast(stop ? 'Ce client ne recevra pas de relance anniversaire.' : 'Ce client sera de nouveau relancé.'); UA.coches.delete(id); await recharger(); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    $('[data-ra-retirer]')?.addEventListener('click', async () => {
+      const ids = new Set($$('[data-ua-ck]').filter(x => x.checked).map(x => x.closest('[data-ua]').dataset.ua));
+      try { if (await raRetirer(d.personnes.filter(x => ids.has(x.id)))) { UA.coches.clear(); await recharger(); } } catch (err) { toast(err.message, true); }
     });
     $('[data-ua-envoyer]')?.addEventListener('click', async ev => {
       const ids = $$('[data-ua-ck]').filter(x => x.checked).map(x => x.closest('[data-ua]').dataset.ua);
@@ -1971,7 +2253,7 @@ function nomPropre(v) {
   async function anniversaires(onglet) {
     if (onglet === 'un-an') return unAnApres();
     const d = RA.garder && RA.data ? RA.data : (RA.data = await api(A + '/relance-anniv')); RA.garder = false;
-    const ecrit = peut('diffusion'), R = d.reglages, st = d.stats, L = d.listes;
+    const ecrit = gere('anniversaires'), R = d.reglages, st = d.stats, L = d.listes;
     const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
     const delaisTxt = R.etapes.filter(e => e.actif).map(e => (L.DELAIS.find(x => x[0] === e.delaiJ) || [, ''])[1]).join(' puis ') || 'aucune relance activée';
@@ -2022,7 +2304,7 @@ function nomPropre(v) {
           <span class="muted sm">${l.length} client${l.length > 1 ? 's' : ''}</span></div>
         ${ecrit && cochables.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ra-tout${nbC && nbC === cochables.length ? ' checked' : ''}> Tout cocher</label>
           <label>Message<select data-ra-etape>${rkOpts(R.etapes.map((e, i) => [i, `Relance ${i + 1} : « ${e.objet.replace(/\{prenom\},?\s*/i, '').slice(0, 50)} »`]), RA.envEtape)}</select></label>
-          <button type="button" class="btn or" data-ra-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer maintenant à ${nbC} client${nbC > 1 ? 's' : ''}</button></div>` : ''}
+          <div class="ra-env-b"><button type="button" class="btn ghost" data-ra-retirer${nbC ? '' : ' disabled'}>${raRetirerTxt(nbC)}</button><button type="button" class="btn or" data-ra-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer maintenant à ${nbC} client${nbC > 1 ? 's' : ''}</button></div></div>` : ''}
         ${l.length ? `<div class="rk-liste ra-liste">${l.slice(0, RA.max).map(ligne).join('')}</div>${l.length > RA.max ? `<p class="center"><button type="button" class="btn ghost" data-ra-plus>Afficher les ${Math.min(200, l.length - RA.max)} suivants</button></p>` : ''}` : `<div class="db-vide"><p>Aucun anniversaire sur cette période.</p><p class="muted sm">La liste vient des fêtes d’anniversaire de l’historique commercial (Contacts › « 📜 Importer l’historique commercial »), des demandes du site et des dates de naissance des fiches.</p></div>`}</section>`;
     } else if (tab === 'reglages') {
       const e = R.etapes[RA.etape], o = R.offre;
@@ -2090,8 +2372,12 @@ function nomPropre(v) {
     $('.ra-liste')?.addEventListener('change', e => {
       const c = e.target.closest('[data-ra-ck]'); if (!c) return;
       const id = c.closest('[data-ra]').dataset.ra; if (c.checked) RA.coches.add(id); else RA.coches.delete(id);
-      const n = $$('[data-ra-ck]').filter(x => x.checked).length, b = $('[data-ra-envoyer]');
-      if (b) { b.disabled = !n; b.textContent = `✉ Envoyer maintenant à ${n} client${n > 1 ? 's' : ''}`; }
+      const n = $$('[data-ra-ck]').filter(x => x.checked).length;
+      raMajBoutons(n, $('[data-ra-envoyer]'), `✉ Envoyer maintenant à ${n} client${n > 1 ? 's' : ''}`);
+    });
+    $('[data-ra-retirer]')?.addEventListener('click', async () => {
+      const ids = new Set($$('[data-ra-ck]').filter(x => x.checked).map(x => x.closest('[data-ra]').dataset.ra));
+      try { if (await raRetirer(d.candidats.filter(x => ids.has(x.id)))) { RA.coches.clear(); RA.data = null; const y = scrollY; await render(); scrollTo(0, y); } } catch (err) { toast(err.message, true); }
     });
     $('.ra-liste')?.addEventListener('click', async e => {
       const b = e.target.closest('[data-ra-act]'); if (!b) return;
@@ -3326,7 +3612,7 @@ function nomPropre(v) {
   async function bons(id) {
     const d = BAC.data = await api(A + '/bons');
     if (id) return ficheBon(id, d);
-    const ecrit = peut('prix');
+    const ecrit = gere('bons');
     const nb = k => d.bons.filter(x => x.infos.etat === k).length;
     const ligne = x => { const [lab, st] = BA_ETAT[x.infos.etat] || BA_ETAT.valable, env = (x.envois || []).slice(-1)[0]; return `<article class="pr-l ba-l">
       <a class="pr-mini ba-mini" href="#/bons/${esc(x.id)}"><b>${esc(x.mode === 'pct' ? '−' + x.pct + ' %' : euros(x.montantCents).replace(',00', ''))}</b></a>
@@ -3347,10 +3633,24 @@ function nomPropre(v) {
     const q = $('[data-baq]'); if (!q) return;
     q.addEventListener('input', () => { const v = rechNorm(q.value); $$('[data-baliste] .ba-l').forEach(a => { a.hidden = !!v && !rechNorm(a.textContent).includes(v); }); });
   };
+  /* marge moyenne d'une rubrique, interne (Jean-Luc 2026-12-27) : server/marges-rubriques.js */
+  const baMarge = m => {
+    if (!m) return '';
+    if (m.pct == null) return '<span class="ba-mg non">marge inconnue</span>';
+    const s = m.total > 1 ? 's' : '', pc = v => String(v).replace('.', ',') + ' %';
+    const n = [
+      m.de != null && m.a - m.de >= 5 ? `la plupart entre ${m.de} et ${m.a} %` : '',
+      m.sansAchat ? `⚠ prix d’achat manquant sur ${m.sansAchat} produit${m.sansAchat > 1 ? 's' : ''} sur ${m.total}` : '',
+      m.estimes ? `⚠ prix d’achat estimé sur ${m.estimes} produit${m.estimes > 1 ? 's' : ''} sur ${m.total}` : '',
+      m.calcules ? `⚠ même marge sur ${m.calcules} produits sur ${m.total} : prix d’achat sans doute calculé` : '',
+      m.perte.length ? `⛔ vendu à perte : ${m.perte.map(esc).join(', ')}` : '',
+    ].filter(Boolean);
+    return `<span class="ba-mg${m.fiable ? m.pct >= 45 ? ' haut' : m.pct < 35 ? ' bas' : '' : ' non'}">${m.fiable ? 'marge ' + pc(m.pct) : 'marge pas fiable'}</span>${n.length ? `<small class="ba-mgn">${n.join(' · ')}</small>` : ''}`;
+  };
   function ficheBon(id, d) {
     const x = id === 'nouveau' ? { mode: 'offert', pct: 30, rubriques: [], specialites: [], fin: d.dansUnAn, dureeMois: 12, deLaPart: 'Magnolia Traiteur', beneficiaire: {}, lettre: 'merci', message: d.lettres[0].texte } : d.bons.find(y => y.id === id);
     if (!x) return page('Bon introuvable', '<a class="btn ghost" href="#/bons">← Bons d’achat</a>', '<section class="box"><p>Ce bon n’existe plus.</p></section>');
-    const ecrit = peut('prix') && !x.utilise, be = x.beneficiaire || {}, rub = new Set(x.rubriques || []), spe = new Set(x.specialites || []);
+    const ecrit = gere('bons') && !x.utilise, be = x.beneficiaire || {}, rub = new Set(x.rubriques || []), spe = new Set(x.specialites || []);
     const ck = (name, v, label, on, extra = '') => `<label class="pr-ck"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}${extra}</span></label>`;
     const etatB = x.infos?.etat;
     return page(id === 'nouveau' ? '🎁 Offrir un bon d’achat' : `🎁 Bon d’achat <span class="mono">${esc(x.code)}</span>`, '<a class="btn ghost" href="#/bons">← Tous les bons</a>', `<form id="baf" class="pr-grid">
@@ -3358,11 +3658,16 @@ function nomPropre(v) {
         ${x.utilise ? `<section class="box ba-util"><p>🛒 <b>Utilisé le ${esc(new Date(x.utilise.at).toLocaleDateString('fr-FR'))}</b> par ${esc(x.utilise.client || '')} : demande <a href="#/demandes/${esc(x.utilise.demandeId)}">${esc(x.utilise.ref || '')}</a>, ${euros(x.utilise.cents)} offerts. Le bon ne peut plus être modifié.</p>${peut('prix') ? '<p><button type="button" class="btn sm ghost" data-bareact>↺ Rendre le bon à nouveau utilisable</button> <small class="muted">(si la demande est abandonnée)</small></p>' : ''}</section>` : ''}
         <section class="box"><h2>1. À qui ?</h2>
           <div class="g2"><label>Prénom<input name="prenom" value="${esc(be.prenom || '')}" maxlength="60" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(be.nomFamille || '')}" maxlength="60" autocomplete="off"></label></div>
+          ${ecrit ? '<p class="muted sm">💡 Tapez le prénom ou le nom : les clients déjà enregistrés apparaissent, un clic remplit tout. Sinon, remplissez à la main.</p><div class="ba-cli" data-bacli role="group" aria-label="Clients trouvés" hidden></div>' : ''}
           <div class="g2"><label>E-mail<input type="email" name="email" value="${esc(be.email || '')}" maxlength="160" autocomplete="off"></label><label>Portable<input type="tel" name="tel" value="${esc(be.tel || '')}" maxlength="30" autocomplete="off"></label></div>
           <label>De la part de <small class="muted">(écrit sur le bon)</small><input name="deLaPart" value="${esc(x.deLaPart || '')}" maxlength="80" placeholder="Magnolia Traiteur"></label>
-          <label>Lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
           <div class="g2"><label>Événement remercié <small class="muted">(ex. mariage, cocktail d’entreprise)</small><input name="evenement" value="${esc(x.evenement || '')}" maxlength="80" placeholder="événement"></label><label>Date de l’événement<input type="date" name="dateEvenement" value="${esc(x.dateEvenement || '')}"></label></div>
-          <label>Texte de la lettre <small class="muted">(les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom})</small><textarea name="message" rows="7" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <div class="ba-ia-lettre"><label>Vos idées en vrac <small class="muted">(dites ce que vous voulez, dans le désordre : l’IA en fait une vraie lettre)</small><textarea name="idees" rows="4" maxlength="3000" placeholder="ex. merci pour le mariage de sa fille, super ambiance, désolés pour le petit retard, on veut lui faire découvrir le buffet antillais">${esc(x.idees || '')}</textarea></label>
+          ${ecrit ? '<div class="row"><button type="button" class="btn or" data-baredige>✨ Rédiger la lettre avec l’IA</button><button type="button" class="btn ghost sm" data-baavant hidden>↺ Remettre la lettre d’avant</button></div><p class="muted sm" data-baiamsg role="status"></p>' : ''}</div>
+          <label>Ou partir d’une lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
+          <label>La lettre <small class="muted">(vous pouvez la corriger ; les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom}, {sur_quoi}, {livraison})</small><textarea name="message" rows="11" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <p><button type="button" class="btn ghost" data-baoeil-l>👁 Voir la lettre comme le client la recevra</button></p>
+          <div class="ba-ecart" data-baecart role="alert" hidden><p><b>⚠ La lettre ne correspond pas au bon</b><br><span data-baecartt></span></p>${ecrit ? '<button type="button" class="btn or sm" data-bacorrige>✨ Corriger la lettre avec l’IA</button>' : ''}</div>
           <div class="ba-lettre" data-balettre></div></section>
         <section class="box"><h2>2. Le montant et ce que la personne paie</h2>
           <label>Ce que la personne paie<select name="mode">${d.modes.map(([k, l]) => `<option value="${k}"${x.mode === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -3371,7 +3676,9 @@ function nomPropre(v) {
           <p class="muted sm" data-bamodeinfo></p></section>
         <section class="box"><h2>3. Sur quoi ?</h2>
           <p class="muted sm">Cochez les rubriques ou les spécialités où le bon marche. <b>Rien de coché = tout le site.</b></p>
-          ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
+          ${d.meilleures?.length ? `<div class="ba-top"><p><b>🏆 Vos meilleures marges</b> : ${d.meilleures.map(m => `${esc(m.nom)} <b>${String(m.pct).replace('.', ',')} %</b>`).join(' · ')}</p><p class="muted sm">Rubriques classées de la meilleure à la moins bonne marge moyenne, hors taxes. 🔒 Visible par l’équipe seulement, jamais par le client.</p></div>` : ''}
+          ${(d.familles || []).map(f => `<div class="ba-rub">${ck('specialite', f.slug, `<b>🍎 ${esc(f.nom)}</b>`, spe.has(f.slug), ` <small>${f.nb} produit${f.nb > 1 ? 's' : ''}</small>`)}${baMarge(f.marge)}<small class="ba-mgn">${f.produits.map(p => esc(p.titre) + (p.prixCents ? ' ' + euros(p.prixCents).replace(',00', '') : '')).join(' · ')}</small></div>`).join('')}
+          ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${baMarge(r.marge)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => so.marge ? `<div class="ba-so">${ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))}${baMarge(so.marge)}</div>` : ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
         <section class="box"><h2>4. Durée de validité</h2><div class="g2"><label>Valable<select name="dureeMois">${d.durees.map(([m, l]) => `<option value="${m}"${+x.dureeMois === m ? ' selected' : ''}>${esc(l)}${m === 12 ? ' ★' : ''}</option>`).join('')}<option value=""${x.dureeMois ? '' : ' selected'}>Jusqu’à une date précise</option></select></label><label>Jusqu’au (inclus)<input type="date" name="fin" value="${esc(x.fin || d.dansUnAn)}" min="${esc(d.aujourdhui)}"></label></div>
           <p class="muted sm">💡 Écrit sur le bon : ${esc(d.monnaie)}</p>
           <label>Note pour l’équipe <small class="muted">(jamais montrée à la personne)</small><input name="note" value="${esc(x.note || '')}" maxlength="300" placeholder="ex. geste commercial après le mariage Dupont"></label></section>
@@ -3386,7 +3693,7 @@ function nomPropre(v) {
     const form = $('#baf'); if (!form) return;
     const d = BAC.data, x0 = d.bons.find(y => y.id === id) || {};
     if (x0.utilise) $$('input,select,textarea', form).forEach(i => { i.disabled = true; });
-    const lire = () => { const f = new FormData(form); return { id: id === 'nouveau' ? '' : id, beneficiaire: { prenom: f.get('prenom'), nomFamille: f.get('nomFamille'), email: f.get('email'), tel: f.get('tel') }, deLaPart: f.get('deLaPart'), message: f.get('message'), mode: f.get('mode'), pct: f.get('pct'), montant: f.get('montant'), rubriques: f.getAll('rubrique'), specialites: f.getAll('specialite'), fin: f.get('fin'), dureeMois: f.get('dureeMois'), lettre: f.get('lettre'), evenement: f.get('evenement'), dateEvenement: f.get('dateEvenement'), note: f.get('note') }; };
+    const lire = () => { const f = new FormData(form); return { id: id === 'nouveau' ? '' : id, beneficiaire: { prenom: f.get('prenom'), nomFamille: f.get('nomFamille'), email: f.get('email'), tel: f.get('tel') }, deLaPart: f.get('deLaPart'), message: f.get('message'), idees: f.get('idees'), mode: f.get('mode'), pct: f.get('pct'), montant: f.get('montant'), rubriques: f.getAll('rubrique'), specialites: f.getAll('specialite'), fin: f.get('fin'), dureeMois: f.get('dureeMois'), lettre: f.get('lettre'), evenement: f.get('evenement'), dateEvenement: f.get('dateEvenement'), note: f.get('note') }; };
     /* durée choisie → date de fin (à partir d'aujourd'hui, ou de la création du bon) ; date tapée à la main → « date précise » */
     const depart = x0.creeLe ? x0.creeLe.slice(0, 10) : d.aujourdhui;
     const plusMois = (j, m) => { const t = new Date(j + 'T12:00:00Z'); t.setUTCMonth(t.getUTCMonth() + m); return t.toISOString().slice(0, 10); };
@@ -3394,6 +3701,46 @@ function nomPropre(v) {
     form.fin.addEventListener('change', () => { form.dureeMois.value = ''; });
     /* lettre type choisie → son texte dans la case (repères {…} remplis à l'envoi) */
     form.lettre.addEventListener('change', () => { const l = d.lettres.find(y => y.id === form.lettre.value); if (l) form.message.value = l.texte; });
+    /* prénom / nom tapés → clients déjà enregistrés ; un clic remplit prénom, nom, e-mail et portable (Jean-Luc 2026-12-27) */
+    const cli = $('[data-bacli]');
+    if (cli) {
+      let trouves = [], nCli = 0, tCli;
+      const cherche = async () => {
+        const q = [form.prenom.value, form.nomFamille.value].map(v => v.trim()).filter(Boolean).join(' '), k = ++nCli;
+        if (q.length < 2) { cli.hidden = true; return; }
+        let rep; try { rep = await api(`${A}/clients?par=10&page=1&q=${encodeURIComponent(q)}`); } catch { return; }
+        if (k !== nCli) return;
+        trouves = rep.items || []; cli.hidden = false;
+        cli.innerHTML = trouves.length ? trouves.map((c, i) => `<button type="button" class="cf-r" data-bacl="${i}"><span class="qs-av">${esc(initiales(c.nom))}</span><span class="cf-t"><b>${esc(c.nom || '—')}</b><small>${esc([c.societe, c.ville].filter(Boolean).join(' · '))}</small><small>${esc([c.email || 'pas d’e-mail', c.tel || 'pas de portable'].join(' · '))}</small>${c.nePasContacter ? '<small class="pr-warn">⛔ Ne souhaite pas être contacté</small>' : ''}</span><span class="cf-go">Choisir ›</span></button>`).join('') + (rep.total > trouves.length ? `<p class="cf-none">${rep.total - trouves.length} autre${rep.total - trouves.length > 1 ? 's' : ''} : précisez le prénom ou le nom.</p>` : '') : '<p class="cf-none">Aucun client de ce nom : continuez à la main.</p>';
+      };
+      [form.prenom, form.nomFamille].forEach(i => i.addEventListener('input', () => { clearTimeout(tCli); tCli = setTimeout(cherche, 300); }));
+      cli.addEventListener('click', e => {
+        const c = trouves[e.target.closest('[data-bacl]')?.dataset.bacl]; if (!c) return;
+        const p = partiesNomClient(c); clearTimeout(tCli); nCli++;
+        form.prenom.value = p.prenom || ''; form.nomFamille.value = p.nomFamille || ''; form.email.value = c.email || ''; form.tel.value = c.tel || '';
+        cli.hidden = true; apercu();
+        const manque = [!c.email && 'e-mail', !c.tel && 'portable'].filter(Boolean);
+        toast(manque.length ? `Client repris. Sa fiche n’a pas de ${manque.join(' ni de ')}.` : 'Client repris : e-mail et portable remplis.');
+      });
+    }
+    /* ✨ idées en vrac → lettre rédigée par l'IA, posée dans la case du dessous (Jean-Luc 2026-12-27) ; rien n'est envoyé */
+    const bIa = $('[data-baredige]'), bAvant = $('[data-baavant]'), msgIa = $('[data-baiamsg]');
+    let avantIa = null;
+    const redige = async corriger => {
+      if (!corriger && form.idees.value.trim().length < 5) { toast('Écrivez ou dictez d’abord vos idées en vrac.', true); form.idees.focus(); return; }
+      const lib = bIa.textContent, bCor = $('[data-bacorrige]'); bIa.disabled = bCor.disabled = true; bIa.textContent = '✨ L’IA rédige…'; form.message.readOnly = true; msgIa.textContent = 'Quelques secondes…';
+      try {
+        const r = await api(A + '/bons/lettre-ia', { method: 'POST', body: { ...lire(), corriger } });
+        if (!form.isConnected) return;
+        avantIa = { message: form.message.value, lettre: form.lettre.value };
+        form.message.value = r.lettre; form.lettre.value = ''; bAvant.hidden = false;
+        msgIa.textContent = '✓ Lettre rédigée, juste en dessous. Relisez-la : rien n’est envoyé au client.';
+        apercu();
+      } catch (err) { msgIa.textContent = ''; toast(err.message, true); }
+      finally { bIa.disabled = bCor.disabled = false; bIa.textContent = lib; form.message.readOnly = false; }
+    };
+    bIa?.addEventListener('click', () => redige(false)); $('[data-bacorrige]')?.addEventListener('click', () => redige(true));
+    bAvant?.addEventListener('click', () => { if (!avantIa) return; form.message.value = avantIa.message; form.lettre.value = avantIa.lettre; avantIa = null; bAvant.hidden = true; msgIa.textContent = 'La lettre d’avant est remise.'; apercu(); });
     let n = 0;
     const apercu = async () => {
       const b = lire(), k = ++n, pct = b.mode === 'pct';
@@ -3403,14 +3750,15 @@ function nomPropre(v) {
       try {
         const r = await api(A + '/bons/apercu', { method: 'POST', body: b }); if (k !== n) return;
         const nom = [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ');
-        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p><b>${esc(r.livraison)}</b></p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        const ec = $('[data-baecart]'); ec.hidden = !r.ecarts.length || !!x0.utilise; $('[data-baecartt]').innerHTML = r.ecarts.map(esc).join('<br>');
         $('[data-balettre]').innerHTML = r.message ? `<p class="pr-grp">La lettre telle que la personne la lira</p><div class="ba-lettre-t"><p>Bonjour${b.beneficiaire.prenom ? ' ' + esc(b.beneficiaire.prenom) : ''},</p>${r.message.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '';
         $('[data-bainfo]').innerHTML = `${r.erreurs.length ? `<span class="pr-warn">⚠ ${r.erreurs.map(esc).join('<br>⚠ ')}</span><br>` : ''}En clair : <b>${esc(r.offre)}</b> ${esc(r.portee)} (${r.nbProduits} prestation${r.nbProduits > 1 ? 's' : ''} du site). Une seule utilisation, non cumulable avec une offre promo.`;
       } catch { /* aperçu indisponible */ }
     };
     form.addEventListener('input', () => { clearTimeout(form._t); form._t = setTimeout(apercu, 250); });
     form.addEventListener('change', apercu);
-    $('[data-baoeil-f]')?.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); });
+    $$('[data-baoeil-f],[data-baoeil-l]').forEach(o => o.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); }));
     /* cocher une rubrique coche ses spécialités (et inversement, tout décocher) */
     form.addEventListener('change', e => { const i = e.target; if (i.name !== 'rubrique') return; $$('input[name=specialite]', i.closest('.ba-rub')).forEach(c => { c.checked = i.checked; }); });
     apercu();
@@ -3421,7 +3769,7 @@ function nomPropre(v) {
       /* une rubrique cochée : ses spécialités n'ont pas besoin d'être envoyées en plus */
       const rubs = new Set(b.rubriques); b.specialites = b.specialites.filter(sl => !d.rubriques.some(r => rubs.has(r.slug) && r.sous.some(so => so.slug === sl)));
       try {
-        const r = await api(A + '/bons', { method: 'POST', body: b });
+        const r = await api(A + '/bons', { method: 'POST', body: { ...b, envoi: go === 'envoyer' } });
         if (go === 'envoyer') { const e2 = await api(A + '/bons/' + r.id + '/envoyer', { method: 'POST', body: { email: !!b.beneficiaire.email, sms: !!b.beneficiaire.tel } }); toast(`Bon ${r.bon.code} envoyé · e-mail : ${e2.email || 'non'} · SMS : ${e2.sms || 'non'}.`, /non parti/.test((e2.email || '') + (e2.sms || ''))); }
         else toast(`Bon ${r.bon.code} enregistré (pas encore envoyé).`);
         location.hash = '#/bons/' + r.id; if (id === r.id) render();
@@ -3432,10 +3780,239 @@ function nomPropre(v) {
     $$('[data-bareact]').forEach(b => b.addEventListener('click', () => statut('actif')));
     $('[data-badel]')?.addEventListener('click', async () => { if (!confirm('Supprimer ce bon d’achat ?')) return; try { await api(A + '/bons/' + id + '/supprimer', { method: 'POST', body: {} }); toast('Bon supprimé.'); location.hash = '#/bons'; } catch (err) { toast(err.message, true); } });
   };
+  /* ---------- Offre promo › « 📣 Envoyer une offre » (Jean-Luc, 2026-12-27) : une partie du fichier, choisie par mois de commande, montant,
+     événement, prestation, homme / femme ; e-mail, SMS ou les deux ; qui a déjà reçu quoi ; envoi par petits lots (server/mailing.js) ---------- */
+  const ML = { data: null, st: null, rep: null };
+  const ongletsPromos = cur => `<nav class="df-tabs" aria-label="Offre promo">${[['', '🎁 Offres du site'], ['envoyer', '📣 Envoyer une offre (e-mail / SMS)']].map(([k, l]) => `<a href="#/promos${k ? '/' + k : ''}" class="df-tab${cur === k ? ' on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  const ML_K0 = () => ({ canal: 'email', base: 'commandes', dateSur: 'jour', mois: [], min: '', max: '', types: [], prestas: [], genres: [], pro: '', q: '', recu: 'jamais', repos: 15, enCours: false, nbMax: '' });
+  const ML_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const mlMoisNom = m => ML_MOIS[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+  const mlGarder = () => mem.set('mg_mailing', JSON.stringify({ k: ML.st.k, message: ML.st.message, promoId: ML.st.promoId, remise: ML.st.remise, de: ML.st.de, rep: ML.st.rep, parJour: ML.st.parJour, nom: ML.st.nom, touche: ML.st.touche, essaiEmail: ML.st.essaiEmail, essaiTel: ML.st.essaiTel }));
+  /* remise choisie ici (Jean-Luc, 2026-12-27) : en % ou en €, liste ou montant tapé, réservée aux destinataires */
+  const mlNum = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+  const mlJour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const mlRemise = () => { const r = ML.st.remise; return ['pct', 'eur'].includes(r.mode) ? { type: r.mode, valeur: r[r.mode], min: r.mode === 'eur' ? r.minEur : r.minPct, fin: r.fin } : null; };
+  const mlOffre = () => ML.st.remise.mode === 'site' ? ML.data.offres.find(x => x.id === ML.st.promoId) : null;
+  const mlPhrase = () => { const x = mlRemise(); if (!x || !mlNum(x.valeur)) return ''; const m = mlNum(x.min); return `${x.type === 'pct' ? String(mlNum(x.valeur)).replace('.', ',') + ' % de remise' : nbFr(mlNum(x.valeur)) + ' € offerts'}${m ? ` dès ${nbFr(m)} € de commande` : ' sur votre commande'}`; };
+  function mlRemiseHtml() {
+    const d = ML.data, r = ML.st.remise, chips = (L, u) => `<div class="df-chips">${L.map(v => `<button type="button" class="qs-own-b df-chip${mlNum(r[r.mode]) === v ? ' on' : ''}" data-mlval="${v}" aria-pressed="${mlNum(r[r.mode]) === v}">${v} ${u}</button>`).join('')}</div>`;
+    const modes = [['aucune', 'Pas de remise'], ['pct', 'Remise en %'], ['eur', 'Montant offert en €'], ...(d.offres.length ? [['site', 'Une offre du site']] : [])];
+    const pct = r.mode === 'pct', cle = pct ? 'minPct' : 'minEur';
+    return `<div class="df-lab">🎁 Quelle remise annoncer ?</div><div class="df-mode">${modes.map(([v, l]) => `<button type="button" class="qs-own-b df-chip${r.mode === v ? ' on' : ''}" data-mlmode="${v}" aria-pressed="${r.mode === v}">${l}</button>`).join('')}</div>
+      ${r.mode === 'site' ? `<label>Offre à annoncer<select data-mlpromo>${d.offres.map(o => `<option value="${esc(o.id)}"${o.id === ML.st.promoId ? ' selected' : ''}>${esc(o.nom)} (${({ 'en-cours': 'en ligne', 'a-venir': 'à venir', brouillon: 'brouillon' })[o.etat]})</option>`).join('')}</select></label><p class="aq-warn" data-mlbr hidden></p>` : ''}
+      ${pct || r.mode === 'eur' ? `<div class="ml-rem">${chips(pct ? [5, 10, 15, 20, 25, 30] : [50, 60, 70, 80, 90, 100, 150, 200], pct ? '%' : '€')}
+        <div class="g2"><label>${pct ? 'Ou tapez le pourcentage' : 'Ou tapez le montant (€)'}<input inputmode="decimal" data-mlr="${r.mode}" value="${esc(r[r.mode])}"></label><label>À partir de quelle commande ? <small>(€ TTC${pct ? ', vide = toutes' : ''})</small><input inputmode="numeric" data-mlr="${cle}" value="${esc(r[cle])}" placeholder="${pct ? 'vide = toutes les commandes' : 'ex. 500'}"></label></div>
+        <label>Valable jusqu’au<input type="date" data-mlr="fin" value="${esc(r.fin)}" min="${mlJour(1)}"></label>
+        <p class="ml-phrase">Le client verra : <b data-mlphrase></b></p><p class="aq-warn" data-mlmarge hidden></p>
+        <p class="muted sm">Réservée aux personnes qui reçoivent ce message : chacune a son lien, et la remise s’applique toute seule sur toute sa commande (lieu et personnel compris, hors livraison). Une seule commande signée par client, jamais cumulée avec une autre promotion.</p></div>` : ''}`;
+  }
+  /* de la part de qui : Magnolia Traiteur par défaut, ou une personne de l'équipe ; et la boîte qui reçoit les réponses */
+  const mlDe = () => ({ de: ML.st.de, repondre: ML.st.rep });
+  const mlDeQui = () => ML.data.expediteurs.equipe.find(x => x.id === ML.st.de)?.nom || 'Magnolia Traiteur';
+  function mlDeHtml() {
+    const X = ML.data.expediteurs, st = ML.st, u = X.equipe.find(x => x.id === st.de), q = u || X.maison, s_ = (v, x) => v === x ? ' selected' : '';
+    return `<div class="g2"><label>✍️ De la part de<select data-mlde><option value="">Magnolia Traiteur (conseillé)</option>${X.equipe.map(x => `<option value="${esc(x.id)}"${s_(x.id, st.de)}>${esc(x.nom)}</option>`).join('')}</select></label>
+      <label>📥 Les réponses des clients arrivent à<select data-mlrep><option value="">${esc(X.maison.email)} (conseillé)</option>${X.equipe.filter(x => x.email && x.email !== X.maison.email.toLowerCase()).map(x => `<option value="${esc(x.email)}"${s_(x.email, st.rep)}>${esc(x.email)} (${esc(x.nom)})</option>`).join('')}</select></label></div>
+      <p class="ml-phrase">Signature de l’e-mail : <b>${esc(q.nom)}${q.tel || X.maison.tel ? ' · ' + esc(q.tel || X.maison.tel) : ''}</b></p><p class="muted sm">L’e-mail part toujours de ${esc(X.maison.email)}. Le SMS s’affiche au nom de « Magnolia » : le client ne peut pas y répondre.</p>`;
+  }
+  /* texte de départ : selon l'offre choisie et selon que les personnes ont déjà commandé ou non */
+  function mlTexte() {
+    const d = ML.data, o = mlOffre(), R = mlRemise() && d.texte.remise, T = d.texte, corps0 = ML.st.k.base === 'commandes' ? T.email.corps : T.email.corps.replace(/^[\s\S]*?\*\*notre nouveau site\*\*\.\n\n/, T.sansCommande);
+    if (R) return { email: { ...T.email, objet: R.objet, titre: R.titre, corps: corps0.replace('{offre}', R.email), bouton: { texte: R.bouton, lien: '/boutique' } }, sms: { texte: R.sms } };
+    return { email: { ...T.email, corps: corps0.replace('{offre}', o?.email || ''), photo: o?.photo || '', bouton: { texte: o ? 'J’en profite' : T.email.bouton.texte, lien: o?.lien || T.email.bouton.lien } }, sms: { texte: T.sms.texte.replace('{offre}', o?.sms || '') } };
+  }
+  function mlResume(k) {
+    const d = ML.data, noms = (L, v) => v.map(x => L.find(y => y[0] === x)?.[1] || x).join(', ');
+    const ans = {}; for (const m of k.mois) (ans[m.slice(0, 4)] = ans[m.slice(0, 4)] || []).push(m);
+    const mois = Object.entries(ans).map(([a, l]) => l.length === 12 ? 'toute l’année ' + a : l.sort().map(m => ML_MOIS[+m.slice(5) - 1]).join(', ') + ' ' + a).join(' ; ');
+    return [k.base === 'sans' ? 'Contacts sans commande retrouvée' : k.base === 'prospects' ? 'Prospects (demande sans commande)' : k.base === 'tous' && !mois ? 'Tout le fichier' : 'Anciens clients (ont commandé)', mois ? (k.dateSur === 'evt' ? 'événement en ' : k.base === 'prospects' ? 'demande en ' : 'commande en ') + mois : '', k.min || k.max ? `montant ${k.min ? 'de ' + k.min + ' €' : ''}${k.max ? ' jusqu’à ' + k.max + ' €' : ' et plus'} HT` : '', noms(d.listes.TYPES, k.types), noms(d.listes.PRESTAS, k.prestas), noms(d.listes.GENRES, k.genres), k.pro === 'pro' ? 'entreprises' : k.pro === 'part' ? 'particuliers' : '', k.q ? '« ' + k.q + ' »' : '', k.recu === 'jamais' ? 'jamais reçu d’offre' : k.recu.startsWith('sauf_') ? 'n’a pas reçu « ' + (d.envois.find(e => e.id === k.recu.slice(5))?.nom || '') + ' »' : k.recu === 'tous' ? '' : k.recu === 'deja' ? 'déjà reçu une offre' : 'relance de « ' + (d.envois.find(e => e.id === k.recu)?.nom || '') + ' »'].filter(Boolean).join(' · ');
+  }
+  const mlC = () => ML.st.k.base === 'prospects' ? ML.data.chiffres.prospects : ML.data.chiffres; /* chiffres des commandes, ou des demandes pour les prospects */
+  function mlGrille() {
+    const k = ML.st.k, G = mlC().grille[k.dateSur], V = mlC().recus[k.dateSur], cles = Object.keys(G), sel = new Set(k.mois);
+    const ans = [...new Set(cles.map(m => m.slice(0, 4)))].sort().reverse(), max = Math.max(1, ...cles.map(m => G[m]));
+    return `<div class="ml-scroll"><table class="ml-g"><thead><tr><th></th>${ML_MOIS.map((m, i) => `<th><button type="button" data-mlcol="${String(i + 1).padStart(2, '0')}" title="Tous les mois de ${m}">${m}</button></th>`).join('')}</tr></thead><tbody>${ans.map(a => `<tr><th><button type="button" data-mlan="${a}" title="Toute l’année ${a}">${a}</button></th>${ML_MOIS.map((x, i) => { const m = a + '-' + String(i + 1).padStart(2, '0'), n = G[m] || 0, v = V[m] || 0; return `<td>${n ? `<button type="button" data-mlm="${m}" class="${sel.has(m) ? 'on' : ''}" aria-pressed="${sel.has(m)}" title="${mlMoisNom(m)} : ${n} client${n > 1 ? 's' : ''}${v ? `, dont ${v} ${v > 1 ? 'ont' : 'a'} déjà reçu une offre` : ', aucun n’a reçu d’offre'}" aria-label="${mlMoisNom(m)} : ${n} client${n > 1 ? 's' : ''}${v ? `, dont ${v} déjà contacté${v > 1 ? 's' : ''}` : ''}" style="--f:${Math.round(8 + 34 * n / max)}%">${n}${v ? `<small>🎁 ${v}</small>` : ''}</button>` : '<span>·</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted sm">Le grand chiffre = les clients du mois. 🎁 = combien ont déjà reçu une offre.</p>`;
+  }
+  const mlChips = (cle, L, nb) => `<div class="df-chips">${L.map(([v, l]) => `<button type="button" class="qs-own-b df-chip${ML.st.k[cle].includes(v) ? ' on' : ''}" data-mlc="${cle}" data-v="${v}" aria-pressed="${ML.st.k[cle].includes(v)}">${esc(l)} <small>${nbFr(nb[v] || 0)}</small></button>`).join('')}</div>`;
+  const ML_ETAT = { en_cours: ['En cours', 'd-envoye'], pause: ['En pause', 'd-brouillon'], termine: ['Terminé', 'd-accepte'], arrete: ['Arrêté', 'd-refuse'] };
+  function mlEnvois(L) {
+    if (!L.length) return '<p class="muted">Aucune offre envoyée pour l’instant. Après le premier envoi, vous verrez ici qui l’a reçue et ce qu’elle a rapporté.</p>';
+    const barre = (c, l) => c.total ? `<p class="ml-ln">${l} : <b>${nbFr(c.ok)}</b> envoyé${c.ok > 1 ? 's' : ''} sur ${nbFr(c.total)}${c.attente ? ` · ${nbFr(c.attente)} à venir` : ''}${c.echec ? ` · <span class="err">${nbFr(c.echec)} échec${c.echec > 1 ? 's' : ''}</span>` : ''}${c.saute ? ` · ${nbFr(c.saute)} non envoyé${c.saute > 1 ? 's' : ''} (désinscrit ou fiche changée)` : ''}</p><div class="df-bar"><i style="width:${Math.round(100 * (c.total - c.attente) / c.total)}%"></i></div>` : '';
+    return L.map(e => `<article class="ml-e"><div class="ml-eh"><div><b>${esc(e.nom)}</b><small>${dateH(e.at)}${e.par ? ' · ' + esc(e.par) : ''}${e.live ? '' : ' · mode essai, rien n’est parti'}</small></div><span class="pill ${ML_ETAT[e.etat][1]}">${ML_ETAT[e.etat][0]}</span></div>
+      <p class="muted sm">👥 ${nbFr(e.nb)} personne${e.nb > 1 ? 's' : ''} : ${esc(e.resume)}</p>${e.remise ? `<p class="sm">🎁 ${esc(e.remise)}</p>` : ''}${barre(e.email, '✉️ E-mail')}${barre(e.sms, '💬 SMS')}
+      ${e.raison ? `<p class="aq-warn">⏸ ${esc(e.raison)}</p>` : ''}${e.erreurs.length && !e.raison ? `<p class="muted sm">Non envoyés : ${e.erreurs.map(esc).join(' ; ')}</p>` : ''}
+      <p class="ml-res">Depuis : <b>${nbFr(e.demandes)}</b> demande${e.demandes > 1 ? 's' : ''} de devis de ces clients · <b>${nbFr(e.signes)}</b> signée${e.signes > 1 ? 's' : ''}${e.caCents ? ` · <b>${euros(e.caCents)}</b> TTC` : ''}</p>
+      <div class="row">${e.etat === 'en_cours' ? `<button type="button" class="btn ghost sm" data-mla="pause" data-id="${esc(e.id)}">⏸ Mettre en pause</button>` : ''}${e.etat === 'pause' ? `<button type="button" class="btn or sm" data-mla="reprendre" data-id="${esc(e.id)}">▶ Reprendre</button>` : ''}${['en_cours', 'pause'].includes(e.etat) ? `<button type="button" class="btn ghost sm" data-mla="arreter" data-id="${esc(e.id)}">⏹ Arrêter définitivement</button>` : ''}${e.email.ok + e.sms.ok ? `<button type="button" class="btn ghost sm" data-mlrel="${esc(e.id)}">🔔 Relancer ces clients</button>` : ''}</div></article>`).join('');
+  }
+  async function mailing() {
+    const d = ML.data = await api(A + '/promos/mailing');
+    let m = null; try { m = JSON.parse(mem.get('mg_mailing') || 'null'); } catch { /* */ }
+    const st = ML.st = { k: { ...ML_K0(), ...(m?.k || {}) }, promoId: d.offres.some(o => o.id === m?.promoId) ? m.promoId : '', parJour: m?.parJour ?? 300, nom: m?.nom || '', touche: !!m?.touche, message: null, exclus: [], page: 0, infos: '', essaiEmail: m?.essaiEmail || d.moi.email, essaiTel: m?.essaiTel || d.moi.tel };
+    if (/ml_/.test(st.k.recu) && !d.envois.some(e => e.id === st.k.recu.replace('sauf_', ''))) st.k.recu = 'jamais';
+    st.de = d.expediteurs.equipe.some(x => x.id === m?.de) ? m.de : ''; st.rep = d.expediteurs.equipe.some(x => x.email && x.email === m?.rep) ? m.rep : '';
+    const finOk = m?.remise?.fin > mlJour(0) ? m.remise.fin : mlJour(30);
+    st.remise = { mode: st.promoId ? 'site' : 'aucune', pct: '10', eur: '50', minPct: '', minEur: '500', ...(m?.remise || {}), fin: finOk };
+    if (st.remise.mode === 'site' && !st.promoId) st.remise.mode = 'aucune';
+    st.message = st.touche && m?.message ? m.message : mlTexte();
+    const k = st.k, C = d.chiffres, sel = (v, x) => v === x ? ' selected' : '';
+    return page('🎁 Offre promo', '', `<div class="ml">${ongletsPromos('envoyer')}
+      <section class="box pr-intro"><p>Choisissez une partie de vos clients, écrivez le message, puis envoyez. <b>${nbFr(C.clients)} clients</b> ont une commande connue (date, montant, événement). Les <b>${nbFr(C.sans)} autres contacts</b> n’ont ni date ni montant dans le fichier importé : ils ne peuvent pas être triés par mois.</p>
+      <p class="muted sm">Ne reçoivent jamais rien : les désinscrits, les « ne pas contacter » et les prestataires. Une même adresse ne reçoit qu’un seul message.</p></section>
+      ${d.brevo ? '' : '<p class="aq-warn">Brevo n’est pas branché : rien ne partira vraiment (mode essai).</p>'}
+      <div class="df-cols"><section class="box"><h2><span class="df-n">1</span> À qui ?</h2>
+        <div class="df-compte" aria-live="polite"><span class="df-cl1">👥 Vont recevoir</span><span class="df-nbw"><b data-mlnb>…</b><span class="df-sur" data-mlsur></span></span><button type="button" class="df-raz" data-mlraz>↺ Recommencer</button><span class="df-nbl" data-mlnbl></span></div>
+        <div class="df-lab">Ancien client ou prospect ?</div><div class="ml-base" role="radiogroup">${[['commandes', '✅ Anciens clients', 'ont déjà commandé', C.clients], ['prospects', '🕓 Prospects', 'ont demandé un devis, sans commander', C.prospects.nb], ['sans', '❔ Contacts à vérifier', 'aucune commande ni demande retrouvée', C.sans], ['tous', '👥 Tout le fichier', '', C.clients + C.prospects.nb + C.sans]].map(([v, l, x, n]) => `<button type="button" data-mlbase="${v}" class="${k.base === v ? 'on' : ''}" aria-pressed="${k.base === v}"><b>${l}</b><span>${nbFr(n)}</span><small>${x}</small></button>`).join('')}</div>
+        <p class="aq-warn" data-mlloi hidden></p>
+        <div class="df-lab">Envoyer par</div><div class="df-mode" role="radiogroup">${[['email', '✉️ E-mail'], ['sms', '💬 SMS'], ['deux', '✉️ + 💬 Les deux']].map(([v, l]) => `<button type="button" class="qs-own-b df-chip${k.canal === v ? ' on' : ''}" data-mlcanal="${v}" aria-pressed="${k.canal === v}">${l}</button>`).join('')}</div>
+        <div class="g2"><label>Offre déjà reçue ?<select data-mlk="recu"><option value="jamais">Seulement ceux qui n’ont jamais reçu d’offre</option><option value="tous"${sel('tous', k.recu)}>Tout le monde, même ceux qui ont déjà reçu une offre</option><option value="deja"${sel('deja', k.recu)}>Seulement ceux qui ont déjà reçu une offre</option>${d.envois.length ? [['', 'A reçu'], ['sauf_', 'N’a pas reçu']].map(([x, l]) => `<optgroup label="${l} cette offre">${d.envois.map(e => `<option value="${x + esc(e.id)}"${sel(x + e.id, k.recu)}>${l} « ${esc(e.nom.slice(0, 40))} » (${dateFr(e.at.slice(0, 10))})</option>`).join('')}</optgroup>`).join('') : ''}</select></label>
+          <label data-mlrepos${k.recu === 'jamais' ? ' hidden' : ''}>Dernière offre reçue il y a plus de<select data-mlk="repos">${[[0, 'Peu importe'], [7, '7 jours'], [15, '15 jours'], [30, '30 jours'], [60, '2 mois'], [90, '3 mois']].map(([v, l]) => `<option value="${v}"${sel(v, +k.repos)}>${l}</option>`).join('')}</select></label></div>
+        <div class="g2"><label>Nombre maximum <small>(vide = tous)</small><input type="number" min="1" inputmode="numeric" data-mlk="nbMax" value="${esc(k.nbMax)}" placeholder="ex. 200"></label></div>
+        <div data-mlcde><div class="ml-gh"><span class="df-lab">📅 Mois <small>(cliquez sur un mois, une année, ou plusieurs)</small></span><select data-mlk="dateSur" aria-label="Date utilisée"><option value="jour">Date de la commande (ou de la demande)</option><option value="evt"${sel('evt', k.dateSur)}>Date de l’événement</option></select></div>
+          <div data-mlgrille>${mlGrille()}</div><div class="row ml-rac"><button type="button" class="lnk" data-mlaucun>↺ Effacer les mois choisis (aucun = tous les mois)</button></div>
+          <div class="df-lab">💶 Montant de la commande <small>(en € HT, comme dans l’ancien CRM)</small></div><div class="g2"><label>De<input inputmode="numeric" data-mlk="min" value="${esc(k.min)}" placeholder="ex. 500"></label><label>À<input inputmode="numeric" data-mlk="max" value="${esc(k.max)}" placeholder="vide = sans limite"></label></div>
+          <div class="df-chips ml-mt">${[['', 500], [500, 1000], [1000, 2000], [2000, 4000], [4000, '']].map(([a, b]) => `<button type="button" class="qs-own-b df-chip" data-mlmt="${a}|${b}">${a && b ? nbFr(a) + ' à ' + nbFr(b) + ' €' : a ? 'Plus de ' + nbFr(a) + ' €' : 'Moins de ' + nbFr(b) + ' €'}</button>`).join('')}</div>
+          <div class="df-lab">🎉 Événement <small>(aucun choisi = tous)</small></div><div data-mlchips="types">${mlChips('types', d.listes.TYPES, mlC().types)}</div>
+          <div class="df-lab">🍽 Traiteur, lieu ou les deux</div><div data-mlchips="prestas">${mlChips('prestas', d.listes.PRESTAS, mlC().prestas)}</div>
+          <p class="muted sm">L’ancien fichier dit si un lieu a été loué, mais presque jamais si le traiteur était compris : ces clients sont dans « traiteur pas précisé ».</p></div>
+        <div class="df-lab">👤 Homme ou femme</div><div data-mlchips="genres">${mlChips('genres', d.listes.GENRES, mlC().genres)}</div>
+        <div class="g2"><label>Particuliers ou entreprises<select data-mlk="pro"><option value="">Les deux</option><option value="part"${sel('part', k.pro)}>Particuliers</option><option value="pro"${sel('pro', k.pro)}>Entreprises</option></select></label>
+          <label>Rechercher<input type="search" data-mlk="q" value="${esc(k.q)}" placeholder="Nom, société, e-mail, téléphone"></label></div>
+        <label class="chk"><input type="checkbox" data-mlk="enCours"${k.enCours ? ' checked' : ''}> <span>Écrire aussi aux clients qui ont un dossier en cours ou un événement à venir</span></label>
+        <ul class="df-list" data-mlliste><li class="muted">Chargement…</li></ul><div class="df-pages row" data-mlpages></div></section>
+      <section class="box"><h2><span class="df-n">2</span> Le message</h2>
+        <div data-mldez>${mlDeHtml()}</div>
+        <div data-mlremise>${mlRemiseHtml()}</div>
+        <div class="df-ia"><p class="aq-eye">✨ Rédaction avec l’IA</p><textarea rows="2" data-mlinfos placeholder="Facultatif : dites en quelques mots ce que vous voulez annoncer, l’IA rédige."></textarea><button type="button" class="btn aq-btn" data-mlredige${d.ia ? '' : ' disabled'}>✨ Rédiger</button> <button type="button" class="lnk" data-mltexte0>Remettre le texte de départ</button><p class="df-iamsg" data-mliamsg></p></div>
+        <p class="aq-warn" data-mltok hidden>⚠ Votre texte ne parle pas de la remise. Écrivez {remise} et {date_fin} à l’endroit voulu : le site met le bon montant et la bonne date.</p>
+        <div data-mlchamps></div><button type="button" class="btn voir-site" data-mlvoir>👁 Voir le message</button></section></div>
+      <section class="box df-env"><h2><span class="df-n">3</span> Envoyer</h2>
+        <div class="df-essai"><label data-mles="email">Mon e-mail<input type="email" data-mlessai="essaiEmail" value="${esc(st.essaiEmail)}"></label><label data-mles="sms">Mon portable<input type="tel" data-mlessai="essaiTel" value="${esc(st.essaiTel)}"></label><button type="button" class="btn ghost" data-mlessaib>Recevoir un essai</button></div>
+        <div class="g2"><label>Nom de l’envoi <small>(pour le retrouver dans l’historique)</small><input data-mlnom value="${esc(st.nom)}" maxlength="100" placeholder="ex. Découverte du site, janvier 2025"></label>
+          <label>Rythme<select data-mlpj>${d.listes.PAR_JOUR.map(n => `<option value="${n}"${sel(n, st.parJour)}>${nbFr(n)} par jour${n === 300 ? ' (conseillé)' : ''}</option>`).join('')}<option value="0"${sel(0, st.parJour)}>Sans limite</option></select></label></div>
+        <p class="muted sm">Envoyer petit à petit évite que vos e-mails finissent dans les indésirables. Les e-mails partent entre 8 h et 20 h ; les SMS entre 8 h et 22 h, jamais le dimanche ni un jour férié.</p>
+        <button type="button" class="btn df-big" data-mlgo disabled>Envoyer</button><p class="df-cout" data-mlcout hidden></p></section>
+      <section class="box"><h2>📬 Offres envoyées</h2><div data-mlenvois>${mlEnvois(d.envois)}</div></section></div>`);
+  }
+  mailing.after = () => {
+    const d = ML.data, st = ML.st, k = st?.k, boite = $('.ml'); if (!boite || boite.dataset.pret) return; boite.dataset.pret = '1';
+    let seq = 0, t0 = 0;
+    const corps = () => ({ criteres: k, exclus: st.exclus, page: st.page, message: st.message, remise: mlRemise(), ...mlDe() });
+    const visible = () => {
+      $('[data-mlrepos]').hidden = k.recu === 'jamais'; $('[data-mlcde]').hidden = k.base === 'sans'; const loi = $('[data-mlloi]'), ac = d.chiffres.accord; loi.hidden = k.base === 'commandes';
+      loi.textContent = ({ prospects: '⚠ Ces personnes n’ont rien commandé.', sans: '⚠ L’ancien CRM n’a donné que les commandes signées : ces contacts sont peut-être des prospects, mais rien ne le prouve.', tous: '⚠ Beaucoup de ces contacts n’ont pas de commande retrouvée.' }[k.base] || '') + ` Pour un particulier qui n’est pas déjà client, la loi (CNIL) demande son accord avant une offre par e-mail ou SMS. ${ac ? nbFr(ac) + ' contact' + (ac > 1 ? 's ont' : ' a') + ' coché la case des offres sur le site.' : 'Aucun contact n’a encore coché la case des offres sur le site.'}`;
+      $('[data-mles=email]').hidden = k.canal === 'sms'; $('[data-mles=sms]').hidden = k.canal === 'email';
+      const o = mlOffre(), w = $('[data-mlbr]'), ph = $('[data-mlphrase]');
+      if (ph) {
+        const x = mlRemise(), v = mlNum(x.valeur), m = mlNum(x.min), g = $('[data-mlmarge]'), p = x.type === 'pct' ? v : m ? 100 * v / m : 100;
+        ph.textContent = mlPhrase() ? `${mlPhrase()}, jusqu’au ${dateFr(x.fin)}` : '…'; g.hidden = !v || p <= 20;
+        g.textContent = x.type === 'pct' ? `⚠ ${String(v).replace('.', ',')} % de remise : vérifiez qu’il vous reste une marge suffisante.` : m ? `⚠ Sur une commande de ${nbFr(m)} €, ${nbFr(v)} € offerts font ${Math.round(p)} % de remise. Pour rester à 10 %, mettez un minimum de ${nbFr(v * 10)} €.` : `⚠ Indiquez une commande minimum : sans elle, une petite commande serait vendue à perte. Pour rester à 10 %, mettez ${nbFr(v * 10)} €.`;
+      }
+      const dit = m => /\{remise\}/.test(JSON.stringify(m)); $('[data-mltok]').hidden = !mlRemise() || ((k.canal === 'sms' || dit(st.message.email)) && (k.canal === 'email' || dit(st.message.sms)));
+      if (w) w.hidden = !o || o.etat === 'en-cours'; if (w) w.textContent = o?.etat === 'brouillon' ? '⚠ Cette offre est en brouillon : la remise ne marchera pas sur le site tant que vous ne l’activez pas (onglet « Offres du site »).' : '⚠ Cette offre n’a pas encore commencé : la remise ne marchera qu’à partir de sa date de début.';
+    };
+    const charger = async () => {
+      const my = ++seq, r = await api(A + '/promos/mailing/selection', { method: 'POST', body: corps() }).catch(e => { toast(e.message, true); return null; });
+      if (!r || my !== seq || !$('[data-mlnb]')) return;
+      ML.rep = r; const s_ = r.nb > 1 ? 's' : '';
+      $('[data-mlnb]').textContent = nbFr(r.nb); $('[data-mlsur]').textContent = r.trouves !== r.nb ? 'sur ' + nbFr(r.trouves) + ' trouvés' : 'personne' + s_;
+      $('[data-mlnbl]').textContent = [k.canal === 'deux' ? `${nbFr(r.email)} e-mails et ${nbFr(r.sms)} SMS` : '', r.ecarte.deja ? `${nbFr(r.ecarte.deja)} mis de côté (${k.recu === 'jamais' || !+k.repos ? 'offre déjà reçue ou déjà prévue' : `offre reçue il y a moins de ${k.repos} jours, ou déjà prévue`})` : '', r.ecarte.enCours ? `${nbFr(r.ecarte.enCours)} mis de côté (dossier en cours)` : ''].filter(Boolean).join(' · ');
+      const type = v => d.listes.TYPES.find(x => x[0] === v)?.[1] || '';
+      $('[data-mlliste]').innerHTML = r.lignes.map(p => `<li><label class="df-cl${p.dedans ? ' on' : ''}"><input type="checkbox" data-mlid="${esc(p.id)}"${p.coche ? ' checked' : ''}><span class="qs-av">${esc(initiales(p.nom))}</span><span class="df-t"><b>${esc(p.nom || '—')}</b><small>${esc([p.societe && p.societe !== p.nom ? p.societe : '', p.prospect ? 'Prospect' : '', p.cde ? type(p.cde.type) : '', p.nbCdes > 1 ? p.nbCdes + ' commandes' : ''].filter(Boolean).join(' · '))}</small>${p.recus ? `${p.offresRecues.map(o => `<small class="ml-recu">🎁 Déjà reçu : ${esc(o.nom)}, le ${dateFr(o.at.slice(0, 10))} par ${o.canaux.map(c => c === 'sms' ? 'SMS' : 'e-mail').join(' et ')}</small>`).join('')}${p.recus > 3 ? `<small class="ml-recu">et ${p.recus - 3} autre${p.recus > 4 ? 's' : ''}</small>` : ''}` : ''}</span><span class="df-m">${p.cde ? (p.cde.ht ? euros(p.cde.ht) + ' HT' : '') + `<small>${p.cde.jour ? dateFr(p.cde.jour) : ''}</small>` : '<small>pas de commande connue</small>'}<small>${p.e ? '✉️' : ''}${p.s ? ' 💬' : ''}</small></span></label></li>`).join('') || `<li class="muted df-vide">Personne ne correspond à ces choix.</li>`;
+      $('[data-mlpages]').innerHTML = r.pages > 1 ? `<button type="button" class="btn ghost sm" data-mlpg="-1"${st.page ? '' : ' disabled'}>‹ Précédents</button><span class="muted sm">Page ${st.page + 1} / ${r.pages}</span><button type="button" class="btn ghost sm" data-mlpg="1"${st.page + 1 < r.pages ? '' : ' disabled'}>Suivants ›</button>` : '';
+      cout();
+    };
+    const jours = () => { const r = ML.rep; return st.parJour ? Math.ceil(Math.max(r.email, r.sms) / st.parJour) : 1; };
+    const cout = () => {
+      const r = ML.rep, p = $('[data-mlcout]'), go = $('[data-mlgo]'); if (!r) return;
+      go.disabled = !r.nb; go.textContent = r.nb ? `📣 Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''}` : 'Choisissez des destinataires';
+      p.hidden = !r.nb; p.innerHTML = [r.email ? `✉️ <b>${nbFr(r.email)}</b> e-mail${r.email > 1 ? 's' : ''}` : '', r.sms ? `💬 <b>${nbFr(r.sms)}</b> personne${r.sms > 1 ? 's' : ''} par SMS = <b>${nbFr(r.smsTotal.total)} crédit${r.smsTotal.total > 1 ? 's' : ''} SMS</b> sur Brevo` : '', jours() > 1 ? `réparti sur <b>${nbFr(jours())} jours</b>` : ''].filter(Boolean).join(' · ') + (mlRemise() && mlJour(jours()) >= mlRemise().fin ? '<br>⚠ La remise sera finie avant les derniers envois : choisissez une date plus lointaine ou un rythme plus rapide.' : '');
+    };
+    const bientot = (ms = 200) => { st.page = 0; mlGarder(); visible(); clearTimeout(t0); t0 = setTimeout(charger, ms); };
+    const champs = () => {
+      const e = st.message.email, m = st.message.sms;
+      $('[data-mlchamps]').innerHTML = `${k.canal !== 'sms' ? `<label>Objet de l’e-mail<input data-mlf="email.objet" value="${esc(e.objet)}" maxlength="150"></label><label>Grand titre<input data-mlf="email.titre" value="${esc(e.titre)}" maxlength="150"></label><label>Texte de l’e-mail<textarea rows="13" data-mlf="email.corps">${esc(e.corps)}</textarea></label>
+        <p class="muted sm">{prenom} = prénom du client.${mlRemise() ? ' {remise} et {date_fin} = la remise choisie et sa date.' : ''} **mot** = en gras. La signature et « Se désinscrire » sont ajoutés tout seuls.</p>
+        <div class="df-photo"><div class="df-ph">${e.photo ? `<img src="${esc(e.photo)}" alt="">` : '<span>Pas de photo</span>'}</div><div class="row"><button type="button" class="btn ghost sm" data-mlphoto>🖼 ${e.photo ? 'Changer la photo' : 'Ajouter une photo'}</button>${e.photo ? '<button type="button" class="lnk" data-mlsansphoto>Retirer</button>' : ''}</div></div>
+        <div class="g2"><label>Texte du bouton<input data-mlf="email.bouton.texte" value="${esc(e.bouton?.texte || '')}" maxlength="40"></label><label>Lien du bouton<input data-mlf="email.bouton.lien" value="${esc(e.bouton?.lien || '')}"></label></div>` : ''}
+        ${k.canal !== 'email' ? `<label>Texte du SMS<textarea rows="4" data-mlf="sms.texte">${esc(m.texte)}</textarea></label><p class="muted sm">{site} = ${mlRemise() ? 'le lien personnel du client, avec sa remise' : esc(d.siteCourt)}. La mention « STOP au 36173 », obligatoire, est ajoutée toute seule.</p>` : ''}`;
+    };
+    const remettre = () => { st.touche = false; st.message = mlTexte(); champs(); visible(); mlGarder(); };
+    const remplacer = async () => { if (!st.touche || await confirmer('<h2>Remplacer votre texte ?</h2><p>Le message sera réécrit avec ce choix. Vous pouvez aussi garder votre texte et le modifier vous-même.</p>', 'Remplacer', 'Garder mon texte')) remettre(); };
+    const app_ = $('.ml'); /* élément refait à chaque affichage : les clics ne sont jamais branchés deux fois */
+    app_.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+      const bascule = L => { const tous = L.every(m => k.mois.includes(m)); k.mois = tous ? k.mois.filter(m => !L.includes(m)) : [...new Set([...k.mois, ...L])]; $('[data-mlgrille]').innerHTML = mlGrille(); bientot(); };
+      const G = Object.keys(mlC().grille[k.dateSur]);
+      if (D.mlm) return bascule([D.mlm]); if (D.mlan) return bascule(G.filter(m => m.startsWith(D.mlan))); if (D.mlcol) { const L = G.filter(m => m.endsWith('-' + D.mlcol)); return L.length ? bascule(L) : undefined; }
+      if ('mlaucun' in D) { k.mois = []; $('[data-mlgrille]').innerHTML = mlGrille(); return bientot(); }
+      if (D.mlc) { const L = k[D.mlc], i = L.indexOf(D.v); if (i < 0) L.push(D.v); else L.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); return bientot(); }
+      if (D.mlmt) { const [a, z] = D.mlmt.split('|'); k.min = a; k.max = z; $('[data-mlk=min]').value = a; $('[data-mlk=max]').value = z; return bientot(); }
+      if (D.mlcanal) { k.canal = D.mlcanal; $$('[data-mlcanal]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); champs(); return bientot(); }
+      if (D.mlmode) { if (st.remise.mode === D.mlmode) return; st.remise.mode = D.mlmode; if (D.mlmode === 'site' && !st.promoId) st.promoId = d.offres[0].id; $('[data-mlremise]').innerHTML = mlRemiseHtml(); champs(); visible(); mlGarder(); await remplacer(); return charger(); }
+      if (D.mlval) { const r = st.remise; r[r.mode] = D.mlval; if (r.mode === 'eur') r.minEur = String(D.mlval * 10); $('[data-mlremise]').innerHTML = mlRemiseHtml(); visible(); mlGarder(); return charger(); }
+      if (D.mlbase) { k.base = D.mlbase; k.mois = k.mois.filter(m => mlC().grille[k.dateSur][m]); $$('[data-mlbase]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('[data-mlgrille]').innerHTML = mlGrille(); for (const [c, L] of [['types', d.listes.TYPES], ['prestas', d.listes.PRESTAS], ['genres', d.listes.GENRES]]) $(`[data-mlchips=${c}]`).innerHTML = mlChips(c, L, mlC()[c]); if (!st.touche) remettre(); return bientot(); }
+      if ('mlraz' in D) { Object.assign(st, { k: ML_K0() }); mlGarder(); return render(); }
+      if (D.mlpg) { st.page = Math.max(0, st.page + +D.mlpg); return charger(); }
+      if ('mltexte0' in D) return remettre();
+      if ('mlphoto' in D) { const u = await pickMedia(); if (u) { st.message.email.photo = u; st.touche = true; champs(); mlGarder(); } return; }
+      if ('mlsansphoto' in D) { st.message.email.photo = ''; st.touche = true; champs(); return mlGarder(); }
+      if ('mlvoir' in D) return mlApercu(k.canal, st.message, mlRemise());
+      if ('mlredige' in D) {
+        const msg = $('[data-mliamsg]'), infos = $('[data-mlinfos]').value.trim(), o = mlOffre();
+        if (infos.length < 5) { msg.innerHTML = '<span class="err">Dites d’abord en quelques mots ce que vous voulez annoncer.</span>'; return; }
+        b.disabled = true; msg.innerHTML = '<span class="muted">✨ L’IA rédige… (10 à 30 secondes)</span>';
+        try { const r = await api(A + '/promos/mailing/rediger', { method: 'POST', body: { canal: k.canal, infos: infos + (mlRemise() ? '\nOffre à annoncer, à recopier exactement avec les accolades (elles seront remplacées toutes seules) : « {remise} jusqu’au {date_fin} ». N’écris jamais le montant ni la date toi-même.\nLien du bouton : /boutique' : '') + (o ? '\nOffre à annoncer : ' + (o.email || '').replace(/\*\*/g, '').trim() + '\nLien du bouton : ' + o.lien : '') } }); if (r.email) st.message.email = { ...st.message.email, ...r.email }; if (r.sms) st.message.sms = r.sms; st.touche = true; champs(); visible(); mlGarder(); msg.innerHTML = '<span class="ok">✓ Proposition prête : relisez avant d’envoyer.</span>'; charger(); }
+        catch (err) { msg.innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+        b.disabled = false; return;
+      }
+      if ('mlessaib' in D) { b.disabled = true; try { const r = await api(A + '/promos/mailing/essai', { method: 'POST', body: { ...corps(), email: st.essaiEmail, tel: st.essaiTel } }); toast(r.test ? 'Mode essai : rien n’est parti (Brevo non branché).' : 'Essai envoyé par ' + r.fait.join(' et ') + '.'); } catch (err) { toast(err.message, true); } b.disabled = false; return; }
+      if ('mlgo' in D) {
+        const r = ML.rep; if (!r?.nb) return;
+        const o = mlOffre();
+        if (!(await confirmer(`<h2>Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''} ?</h2><p>${esc(mlResume(k))}</p>${mlPhrase() ? `<p>🎁 <b>${esc(mlPhrase())}</b>, jusqu’au ${dateFr(mlRemise().fin)}</p>` : ''}<p>✍️ De la part de <b>${esc(mlDeQui())}</b>${k.canal !== 'sms' ? `, réponses à <b>${esc(st.rep || d.expediteurs.maison.email)}</b>` : ''}</p><p>${$('[data-mlcout]').innerHTML}</p>${mlPhrase() && !$('[data-mlmarge]').hidden ? `<p class="aq-warn">${esc($('[data-mlmarge]').textContent)}</p>` : ''}${o && o.etat !== 'en-cours' ? `<p class="aq-warn">${esc($('[data-mlbr]').textContent)}</p>` : ''}${k.base !== 'commandes' ? `<p class="aq-warn">${esc($('[data-mlloi]').textContent)}</p>` : ''}<p class="muted sm">Un message parti ne peut pas être repris, mais vous pouvez mettre l’envoi en pause ou l’arrêter à tout moment.</p>`, 'Oui, envoyer'))) return;
+        b.disabled = true;
+        try { await api(A + '/promos/mailing/envoyer', { method: 'POST', body: { ...corps(), confirme: r.nb, promoId: o ? st.promoId : '', parJour: st.parJour, nom: st.nom, resume: mlResume(k) } }); toast('Envoi lancé. Vous pouvez quitter cette page.'); st.nom = ''; st.exclus = []; mlGarder(); await render(); $('[data-mlenvois]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        catch (err) { toast(err.message, true); b.disabled = false; charger(); }
+        return;
+      }
+      if (D.mla) { if (D.mla === 'arreter' && !(await confirmer('<h2>Arrêter cet envoi ?</h2><p>Les personnes qui n’ont pas encore reçu le message ne le recevront pas.</p>', 'Oui, arrêter'))) return; try { await api(`${A}/promos/mailing/${encodeURIComponent(D.id)}/${D.mla}`, { method: 'POST', body: {} }); await suivre(); charger(); } catch (err) { toast(err.message, true); } return; }
+      if (D.mlrel) { st.k = { ...ML_K0(), canal: k.canal, base: 'tous', recu: D.mlrel }; mlGarder(); await render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Relance : seuls les clients qui ont reçu cet envoi sont choisis.'); }
+    });
+    const change = e => {
+      const x = e.target, D = x.dataset;
+      if (D.mlk) { const v = x.type === 'checkbox' ? x.checked : x.value; if (k[D.mlk] === v) return; k[D.mlk] = v; if (D.mlk === 'dateSur') { const G = mlC().grille[v]; k.mois = k.mois.filter(m => G[m]); $('[data-mlgrille]').innerHTML = mlGrille(); } bientot(x.tagName === 'INPUT' ? 350 : 50); }
+      else if (D.mlf) { const p = D.mlf.split('.'); let o = st.message; for (const c of p.slice(0, -1)) o = o[c] = o[c] || {}; o[p[p.length - 1]] = x.value; st.touche = true; mlGarder(); visible(); if (p[0] === 'sms') { clearTimeout(t0); t0 = setTimeout(charger, 500); } }
+      else if (D.mlr) { const r = st.remise; r[D.mlr] = x.value; $$('[data-mlval]').forEach(b => { const on = +b.dataset.mlval === mlNum(r[r.mode]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); visible(); mlGarder(); clearTimeout(t0); t0 = setTimeout(charger, 500); }
+      else if (D.mlessai) { st[D.mlessai] = x.value.trim(); mlGarder(); }
+      else if ('mlnom' in D) { st.nom = x.value; mlGarder(); }
+    };
+    app_.addEventListener('input', change);
+    app_.addEventListener('change', async e => {
+      const x = e.target, D = x.dataset;
+      if (D.mlid) { const i = st.exclus.indexOf(D.mlid); if (x.checked && i >= 0) st.exclus.splice(i, 1); if (!x.checked && i < 0) st.exclus.push(D.mlid); charger(); return; }
+      if ('mlde' in D) { st.de = x.value; st.rep = d.expediteurs.equipe.find(u => u.id === st.de)?.email || ''; if (st.rep === d.expediteurs.maison.email.toLowerCase()) st.rep = ''; $('[data-mldez]').innerHTML = mlDeHtml(); return mlGarder(); }
+      if ('mlrep' in D) { st.rep = x.value; return mlGarder(); }
+      if ('mlpromo' in D) { st.promoId = x.value; visible(); mlGarder(); await remplacer(); return charger(); }
+      if ('mlpj' in D) { st.parJour = +x.value; mlGarder(); cout(); return; }
+      change(e);
+    });
+    const suivre = async () => { const L = await api(A + '/promos/mailing/envois').catch(() => null), z = $('[data-mlenvois]'); if (!L || !z) return; d.envois = L; z.innerHTML = mlEnvois(L); if (L.some(e => e.etat === 'en_cours')) prochain(); };
+    const prochain = () => { clearTimeout(ML.minuteur); ML.minuteur = setTimeout(() => { if (location.hash.startsWith('#/promos/envoyer')) suivre(); }, 15000); };
+    champs(); visible(); charger(); if (d.envois.some(e => e.etat === 'en_cours')) prochain();
+  };
+  async function mlApercu(canal, message, remise) {
+    let r; try { r = await api(A + '/promos/mailing/apercu', { method: 'POST', body: { message, remise, ...mlDe() } }); } catch (e) { toast(e.message, true); return; }
+    const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="modal-in df-mail"><div class="df-mh"><div><p class="aq-eye">Ce que le client reçoit</p>${canal !== 'sms' ? `<p class="sm"><b>Objet :</b> ${esc(r.objet)}</p><p class="sm"><b>De la part de :</b> ${esc(mlDeQui())} · <b>réponses à</b> ${esc(ML.st.rep || ML.data.expediteurs.maison.email)}</p>` : ''}</div><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
+      ${canal !== 'email' && r.sms ? `<div class="ml-sms"><p class="df-bulle">${esc(r.sms.texte).replace(/\n/g, '<br>')}</p><small class="muted">${r.sms.car} caractères · ${r.sms.sms} SMS par personne</small></div>` : ''}${canal !== 'sms' ? '<div class="df-mf"><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe></div>' : ''}<p class="muted sm">Exemple avec le prénom « Alexandra ».</p></div>`;
+    document.body.append(m); const f = m.querySelector('iframe'); if (f) f.srcdoc = r.html;
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+  }
   async function promos(id) {
+    if (id === 'envoyer') return mailing();
     const d = PR.data = await api(A + '/promos');
     if (id) return fichePromo(id, d);
-    const ecrit = peut('prix');
+    const ecrit = gere('promos');
     const ligne = p => { const [lab, st] = ETAT_PROMO[p.etat] || ETAT_PROMO.brouillon; return `<article class="pr-l">
       <a class="pr-mini" href="#/promos/${esc(p.id)}">${p.photo || p.infos.photoAuto ? `<img src="${esc(p.photo || p.infos.photoAuto)}" alt="">` : ''}<b>${esc(p.infos.badge)}</b></a>
       <div class="pr-c"><a href="#/promos/${esc(p.id)}" class="pr-t">${esc(p.infos.titre)}</a><small>${esc(p.nom && p.nom !== p.infos.titre ? p.nom + ' · ' : '')}${p.debut ? `du ${datePromo(p.debut)} au ${datePromo(p.fin)}` : 'dates à choisir'} · ${p.infos.nbProduits} prestation${p.infos.nbProduits > 1 ? 's' : ''}${p.minCents ? ' · dès ' + euros(p.minCents) : ''}${p.popup === false ? ' · sans pop-up' : ` · pop-up ${({ partout: 'partout', accueil: 'sur l’accueil', concernees: 'sur les pages en promo', 'accueil-concernees': 'accueil + pages en promo' })[p.pages || 'partout']}, ${p.parVisite === 2 ? '2' : '1'}×/visite`}</small>
@@ -3443,13 +4020,14 @@ function nomPropre(v) {
       <span class="pill" style="${st}">${lab}</span>
       <span class="pr-a"><a class="btn sm ghost" href="#/promos/${esc(p.id)}">✏ Modifier</a>${ecrit ? `<button type="button" class="btn sm ${p.statut === 'active' ? 'ghost' : 'or'}" data-pract="${esc(p.id)}">${p.statut === 'active' ? '⏸ Arrêter' : '▶ Activer'}</button>` : ''}${p.etat === 'en-cours' ? `<a class="btn sm ghost" href="${esc(p.infos.lien)}" target="_blank" rel="noopener">Voir ↗</a>` : ''}</span></article>`; };
     const enLigne = d.promos.filter(p => p.etat === 'en-cours');
-    return page('🎁 Offre promo', ecrit ? '<a class="btn or" href="#/promos/nouvelle">+ Nouvelle offre promo</a>' : '', `
+    return page('🎁 Offre promo', ecrit ? '<a class="btn or" href="#/promos/nouvelle">+ Nouvelle offre promo</a>' : '', `${ongletsPromos('')}
       <section class="box pr-intro"><p>Créez une promotion (ex. <b>−10 % sur le buffet antillais jusqu’au vendredi 14</b>) : elle <b>s’applique toute seule dans la sélection du client</b> et sur son devis, et un <b>pop-up élégant</b> la présente sur le site.</p>
         <p class="muted sm">Pour ne pas gêner vos clients, je conseille (réglages par défaut, modifiables pour chaque offre) : le pop-up s’ouvre <b>une seule fois par visite, après 10 secondes</b>, <b>3 fois au plus</b> pour une même personne, et une fois fermé il ne revient pas pendant <b>3 jours</b> : une petite étiquette dorée « 🎁 −10 % » reste sur le bord de l’écran pour le rouvrir. Vous choisissez aussi les pages où il s’affiche. Il ne s’ouvre jamais sur « Ma sélection », l’espace client ni les devis. Si plusieurs offres sont en ligne, le pop-up montre la plus récente ; les remises, elles, s’appliquent toutes (une seule remise en % par prestation : la plus forte).</p>
         ${enLigne.length ? `<p class="pr-on">🟢 En ce moment sur le site : ${enLigne.map(p => `<b>${esc(p.infos.titre)}</b>`).join(', ')}</p>` : '<p class="pr-on off">Aucune offre en ligne en ce moment.</p>'}</section>
       <section class="box">${d.promos.length ? `<div class="pr-liste">${d.promos.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Aucune offre pour l’instant.</p>${ecrit ? '<p><a class="btn or" href="#/promos/nouvelle">+ Créer la première offre promo</a></p>' : ''}</div>`}</section>`);
   }
   promos.after = id => {
+    if (id === 'envoyer') return mailing.after();
     if (id) return fichePromo.after(id);
     $$('[data-pract]').forEach(b => b.addEventListener('click', async () => {
       const p = PR.data.promos.find(x => x.id === b.dataset.pract); if (!p) return;
@@ -3460,7 +4038,7 @@ function nomPropre(v) {
   function fichePromo(id, d) {
     const p = id === 'nouvelle' ? { type: 'pct', valeur: 10, portee: 'tout', cibles: [], popup: true, debut: d.aujourdhui, fin: '' } : d.promos.find(x => x.id === id);
     if (!p) return page('Offre introuvable', '<a class="btn ghost" href="#/promos">← Offre promo</a>', '<section class="box"><p>Cette offre n’existe plus.</p></section>');
-    const ecrit = peut('prix'), cib = new Set(p.cibles || []);
+    const ecrit = gere('promos'), cib = new Set(p.cibles || []);
     const coche = (v, label, extra = '') => `<label class="pr-ck"><input type="checkbox" name="cible" value="${esc(v)}"${cib.has(v) ? ' checked' : ''}><span>${label}${extra}</span></label>`;
     const parRub = {};
     for (const x of d.specialites) (parRub[x.rubriqueNom] = parRub[x.rubriqueNom] || []).push(x);
@@ -3634,7 +4212,7 @@ function nomPropre(v) {
         ${kpi('#/demandes', 'inbox', s.nouvelles, s.nouvelles > 1 ? 'nouvelles demandes' : 'nouvelle demande', s.nouvelles ? 'à traiter maintenant' : 'rien en attente', s.nouvelles ? 'hot' : '')}
         ${kpi('#/suivi', 'pen', eurosRond(s.devisEnAttenteCents), 'devis en attente de signature', pl(s.devisEnAttente || 0, 'devis envoyé', 'devis envoyés'))}
         ${kpi('#/factures', 'card', eurosRond(s.facturesImpayeesCents), 'factures à encaisser', pl(s.facturesImpayees || 0, 'facture ouverte', 'factures ouvertes'))}
-        <a class="db-k db-taux" href="#/suivi">${anneau}<b>${taux == null ? '—' : taux + ' %'}</b><span class="db-k-l">taux de signature</span><small>${s.tranches ? `${s.signes} signé${s.signes > 1 ? 's' : ''} sur ${s.tranches}` : 'pas encore de réponse'}</small></a>
+        <a class="db-k db-taux" href="#/suivi">${anneau}<b>${taux == null ? '—' : String(taux).replace('.', ',') + ' %'}</b><span class="db-k-l">taux de signature</span><small>${s.demandesRecues ? `${s.demandesSignees} signée${s.demandesSignees > 1 ? 's' : ''} sur ${pl(s.demandesRecues, 'demande reçue', 'demandes reçues')}` : 'aucune demande reçue'}</small></a>
       </div>
       <section class="db-card db-pipe"><div class="db-h"><h2>Opportunités en cours</h2><a class="db-lien" href="#/suivi">Ouvrir ${ico('arrow')}</a></div>${frise}</section>
       <div class="db-grid">
@@ -4876,7 +5454,7 @@ function nomPropre(v) {
     const redess = async v => { cache.bxt = v; $('.content').innerHTML = await boiteTicket(id); boiteTicket.after(id); plisPartout(); };
     dvxBind(async () => redess(await api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg))));
     /* client répondu + propriétaire : il est passé tout seul dans « Opportunités en cours », on dit où le retrouver */
-    const passeEnCours = r => { if (r.passe) confirmer(`<h2>✅ ${esc(r.passe.nom || 'Ce client')} est dans « Opps en cours »</h2><p>Suivi par <b>${esc(r.passe.commercial || 'l’équipe')}</b>${r.passe.ref ? ', opportunité ' + esc(r.passe.ref) : ''}. L’e-mail est rangé dans « Archivés » ; il revient dans « À traiter » si le client répond.</p>`, 'Ouvrir l’opportunité', 'Rester ici').then(ok => { if (ok) location.hash = '#/demandes/' + r.passe.demandeId; }); };
+    const passeEnCours = r => { if (r.passe) confirmer(`<h2>✅ ${esc(r.passe.nom || 'Ce client')} est dans « Opps en cours »</h2><p>Suivi par <b>${esc(r.passe.commercial || 'l’équipe')}</b>${r.passe.ref ? ', opportunité ' + esc(r.passe.ref) : ''}. L’e-mail est rangé dans « Archivés » ; il revient dans « À traiter » si le client répond. Pour le relire : bouton « ✉ E-mails du client » de l’opportunité.</p>`, 'Ouvrir l’opportunité', 'Rester ici').then(ok => { if (ok) location.hash = '#/demandes/' + r.passe.demandeId; }); };
     const agir = async (quoi, valeur, bouton) => {
       if (quoi === 'supprimer' && !confirm('Supprimer ce ticket ? Il disparaît de la boîte (rien n’est envoyé au client).')) return;
       if (quoi === 'spam' && !confirm('Classer cet e-mail en indésirable et l’archiver ?')) return;
@@ -6611,7 +7189,7 @@ function nomPropre(v) {
     const dv = (await api(A + '/devis')).filter(x => x.demandeId === d.id);
     if (d.id && d.id !== id) { history.replaceState(null, '', '#/demandes/' + d.id); } /* demande regroupée : on est sur l'opportunité gardée */
     cache.demande = d; cache.demandeDevis = dv;
-    return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
+    return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn ghost" data-opmailsv title="Relire les e-mails échangés avec ce client (boîte mail partagée, archivés compris)">✉ E-mails du client</button><button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
       ${origineTag(d)}${jointesHtml(d)}${d.type !== 'contact' ? chorusCase(d) : ''}
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite, d.provenance)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
@@ -6620,14 +7198,32 @@ function nomPropre(v) {
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${h.annule ? 'Annulé (' + esc(h.motif || '') + ')' : (h.reouverture ? '↺ Rouverte : ' : '') + (STATUTS[h.statut] || h.statut)}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
       ${d.type !== 'contact' ? '<section class="box" id="opDep"><h2>💸 Dépenses de cette opportunité</h2><div data-depz><p class="muted">Chargement…</p></div></section>' : ''}
+      ${d.type !== 'contact' ? '<section class="box" id="opMails"><h2>✉ E-mails du client</h2><div data-opmails><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.message ? `<section class="box"><h2>Message du client</h2><p class="pre">${esc(d.message)}</p></section>` : ''}
       ${(d.lignes || []).length ? `<section class="box"><h2>Sélection du client</h2><div class="table"><table><thead><tr><th>Prestation</th><th>Choix</th><th class="n">Qté</th><th class="n">Estimé</th></tr></thead><tbody>${d.lignes.map(l => `<tr><td><b>${titreHtml(l.titre)}</b>${l.variante ? `<small>${esc(l.variante)}</small>` : ''}</td><td>${esc(l.resume)}${l.personnel ? `<small>+ personnel ${l.personnel.nb} × ${l.personnel.heures} h</small>` : ''}${l.pack ? `<small>+ pack ${esc(l.pack.id)}</small>` : ''}${l.note ? `<small>Note : ${esc(l.note)}</small>` : ''}</td><td class="n">${esc(qteUnite(l.qte, l.unite))}</td><td class="n">${l.surDevis ? 'sur devis' : euros(l.totalCents)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total estimé (livraison comprise)</td><td class="n">${euros(d.totalEstimeCents)}</td></tr></tbody></table></div></section>` : ''}
       <section class="box"><h2>Devis liés</h2>${dv.length ? `<div data-dvxz><ul class="list">${dv.map(x => `<li><span class="dvx-n">${peut('effacerDevis') ? dvCase({ ...x, envoye: x.statut !== 'brouillon' }) : ''}<a href="#/devis/${x.id}"><b>${esc(x.numero)}</b></a></span><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>${dvBarre(dv)}</div>` : '<p class="muted">Pas encore de devis : « Créer le devis » reprend toutes les lignes de la sélection, avec le personnel, les packs et la livraison.</p>'}</section>
       <section class="box"><h2>Notes internes</h2><textarea rows="3" data-notes placeholder="Visible seulement par l’équipe">${esc(d.notes || '')}</textarea><button class="btn ghost sm" data-savenotes>Enregistrer la note</button></section>`);
   }
+  /* « ✉ E-mails du client » (Jean-Luc, 2026-12-27) : les e-mails de la boîte partagée reliés à l'opportunité, archivés compris */
+  const mailsBouton = id => `<a class="qs-back" href="#/demandes/${esc(id)}?mails=1" title="Relire les e-mails échangés avec ce client, archivés compris">✉ E-mails du client</a>`;
+  async function mailsOpp(id) {
+    const z = $('[data-opmails]'); if (!z) return;
+    try {
+      const { emails } = await api(`${A}/boite/opportunite/${encodeURIComponent(id)}`);
+      z.innerHTML = emails.length ? `<ul class="om-l">${emails.map(m => `<li><a href="#/boite/${esc(m.id)}"><span class="om-h"><b>${esc(m.sujet || 'Sans objet')}</b>${m.suspens && !m.archive ? '<span class="pill pill-ko">À traiter</span>' : m.archive ? '<span class="pill">🗄 Archivé</span>' : ''}</span>
+        ${m.dernier ? `<span class="om-t">${m.dernier.sens === 'sortant' ? '↩ Réponse' + (m.dernier.qui ? ' de ' + esc(m.dernier.qui) : '') : esc(m.dernier.qui)} : ${esc(m.dernier.texte)}</span>` : ''}<small>${dateH(m.at)}${m.nb > 1 ? ` · ${m.nb} messages` : ''} · Ouvrir l’e-mail</small></a></li>`).join('')}</ul>` : '<p class="muted">Aucun e-mail de la boîte partagée n’est relié à cette opportunité.</p>';
+    } catch (e) { z.innerHTML = `<p class="muted">E-mails non chargés : ${esc(e.message)}</p>`; }
+  }
+  const mailsOuvrir = id => { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opMails > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); };
   demande.after = id => {
     id = cache.demande?.id || id;
     dvxBind(() => render());
+    if ($('#opMails')) {
+      const voir = () => $('#opMails')?.scrollIntoView({ block: 'start' });
+      const direct = new URLSearchParams(location.hash.split('?')[1] || '').has('mails'); if (direct) mailsOuvrir(id);
+      mailsOpp(id).then(() => { if (direct) voir(); });
+      $('[data-opmailsv]')?.addEventListener('click', () => { plisPartout(); const b = $('#opMails'); if (b.classList.contains('bp-box')) bpMettre(b, false); voir(); });
+    }
     if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') });
       /* bouton « 💸 Dépenses » d'une carte : ce cadre-là s'ouvre ; l'adresse est nettoyée pour que la fiche soit fermée au retour */
       if (q.has('depenses')) { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opDep > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); } }
@@ -7204,7 +7800,7 @@ function nomPropre(v) {
       o.main ? btn(d.statut !== 'refuse', 'a', `href="#/devis/${esc(o.main.id)}?lignes=1"`, '✏️', 'Modifier le devis', d.statut === 'refuse' ? 'Opportunité classée' : 'Ouvrir directement les lignes du devis', o.cat === 'draft' ? ' fort' : '')
         : btn(actif, 'button', `type="button" data-qdevis="${d.id}"`, '✏️', 'Préparer le devis', actif ? 'Préparer le devis' : 'Opportunité classée', ' fort'),
       btn(true, 'button', `type="button" data-qopen="${d.id}"`, '📂', 'Ouvrir la fiche', 'Tout le détail de l’opportunité', ' vert')];
-    const autres = `${o.late ? `<button class="qs-back" type="button" data-qfait="${d.id}" title="J’ai déjà relancé ce client autrement">✓ Relance faite (noter)</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(d.statut) ? `<button class="qs-back" type="button" data-qanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${depBouton(d.id)}${d.clientId ? `<a class="qs-back" href="#/clients/${esc(d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${d.statut !== 'termine' && !d.annulee ? `<button class="qs-back" type="button" data-qnouv="${d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}${d.annulee ? '' : finCases(d)}`;
+    const autres = `${o.late ? `<button class="qs-back" type="button" data-qfait="${d.id}" title="J’ai déjà relancé ce client autrement">✓ Relance faite (noter)</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(d.statut) ? `<button class="qs-back" type="button" data-qanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${mailsBouton(d.id)}${depBouton(d.id)}${d.clientId ? `<a class="qs-back" href="#/clients/${esc(d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${d.statut !== 'termine' && !d.annulee ? `<button class="qs-back" type="button" data-qnouv="${d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}${d.annulee ? '' : finCases(d)}`;
     return `<article class="occ occ-${ton}${vRap ? ' rap' : ''}" data-open="${d.id}">
       <header class="ovc-h"><p><b>${etat}</b>${sous ? ` <span class="ovc-q">${esc(sous)}</span>` : ''}</p><label class="ovc-sel qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${d.id}"${SV.sel.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label></header>
       ${rapTag(vRap, c.tel)}
@@ -7576,7 +8172,7 @@ function nomPropre(v) {
     const a = d.annulee, c = d.cloture;
     if (a) {
       const rb = (a.remboursements || []).map(r => `${euros(r.montantCents)} remboursés le ${dateFr(r.date)} (${esc(r.moyen)})`);
-      return `<div class="fo-info ko"><b>✕ Annulée le ${esc(dateFr(a.at))}${a.par ? ' par ' + esc(a.par) : ''}</b><span>${[esc(a.motif), a.recuCents ? euros(a.recuCents) + ' réglés par le client' : '', ...rb, a.gardeCents ? `<b>${euros(a.gardeCents)} pas remboursés</b>` : '', (a.avoirs || []).length ? 'avoir ' + a.avoirs.map(x => `<a href="#/factures/${esc(x.id)}">${esc(x.numero)}</a>`).join(', ') : ''].filter(Boolean).join(' · ')}</span>${a.gardeCents ? `<button type="button" class="btn ghost sm" data-fin="rembourser" data-finid="${esc(d.id)}">↩ Noter un remboursement</button>` : ''}</div>`;
+      return `<div class="fo-info ko"><b>✕ Annulée le ${esc(dateFr(a.at))}${a.par ? ' par ' + esc(a.par) : ''}</b><span>${[esc(a.motif), a.recuCents ? euros(a.recuCents) + ' réglés par le client' : '', ...rb, a.gardeCents ? `<b>${euros(a.gardeCents)} pas remboursés</b>` : '', (a.avoirs || []).length ? 'avoir ' + a.avoirs.map(x => `<a href="#/factures/${esc(x.id)}">${esc(x.numero)}</a>`).join(', ') : ''].filter(Boolean).join(' · ')}</span>${peut('factures') && (a.factures || []).length ? `<span>${a.factures.map(x => `<a href="#/factures/${esc(x.id)}">Facture ${esc(x.numero)}</a> ${pdfFac(x)}`).join(' ')}</span>` : ''}${a.gardeCents ? `<button type="button" class="btn ghost sm" data-fin="rembourser" data-finid="${esc(d.id)}">↩ Noter un remboursement</button>` : ''}</div>`;
     }
     if (c) return `<div class="fo-info ok"><b>✓ Clôturée le ${esc(dateFr(c.at))}${c.par ? ' par ' + esc(c.par) : ''}</b><span>${[c.resteCents ? `il restait ${euros(c.resteCents)} à régler${(c.factures || []).length ? ' (facture ' + esc(c.factures.join(', ')) + ')' : ''}` : '', esc(c.note || '')].filter(Boolean).join(' · ')}</span></div>`;
     return '';
@@ -8935,9 +9531,9 @@ function nomPropre(v) {
             const ac = regleAcompte(ttc, d, cache.R?.tarifs);
             const prop = fx || tlR ? reste : ac.cents;
             const today = new Date().toISOString().slice(0, 10);
-            return `${fx ? `<p class="sm"><a href="#/factures/${fx.id}"><b>Facture ${esc(fx.numero)}</b></a> ${pillF(fx)} · réglé ${euros(fx.etat.regleCents)} · <b>reste ${euros(reste)}</b></p>${(fx.reglements || []).length ? `<ul class="histo">${fx.reglements.map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}</li>`).join('')}</ul>` : ''}` : tlR ? tlReglements(tlR, ttc) : `<p class="muted sm">Le premier règlement crée la facture dans <a href="#/factures">Factures</a> (à envoyer au client). ${ac.total ? 'Totalité attendue' : 'Acompte de ' + ac.pct + ' % attendu'} : <b>${euros(ac.cents)}</b>.</p>`}
+            return `${fx ? `<p class="sm"><a href="#/factures/${fx.id}"><b>Facture ${esc(fx.numero)}</b></a> ${pillF(fx)} · réglé ${euros(fx.etat.regleCents)} · <b>reste ${euros(reste)}</b> ${pdfFac(fx)}</p>${(fx.reglements || []).length ? `<ul class="histo">${fx.reglements.map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}</li>`).join('')}</ul>` : ''}` : tlR ? tlReglements(tlR, ttc) : `<p class="muted sm">Le premier règlement crée la facture dans <a href="#/factures">Factures</a> (à envoyer au client). ${ac.total ? 'Totalité attendue' : 'Acompte de ' + ac.pct + ' % attendu'} : <b>${euros(ac.cents)}</b>.</p>`}
             ${(fx || tlR) && !reste ? '<p class="ok sm">✓ Devis entièrement réglé.</p>' : `<div class="g2 dv-rg"><label>Montant reçu (€)<input id="rg-m" inputmode="decimal" value="${fromCents(prop)}"></label><label>Date<input type="date" id="rg-d" value="${today}" max="${today}"></label><label>Moyen<select id="rg-mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(m => `<option>${m}</option>`).join('')}</select></label><label>Note<input id="rg-n" placeholder="facultatif"></label></div><button class="btn" type="button" data-rgdv>+ Enregistrer le règlement</button>`}
-            <details class="fa-avoir"><summary>Autres factures (acompte seul, solde)</summary><div class="row"><button class="btn ghost sm" data-fac="acompte">Facture d’acompte</button><button class="btn ghost sm" data-fac="solde">Facture de solde</button><button class="btn ghost sm" data-fac="totale">Facture totale</button></div>${facsDv.filter(x => x !== fx).map(x => `<p class="sm"><a href="#/factures/${x.id}">${esc(x.numero)}</a> ${pillF(x)}</p>`).join('')}</details>`; })() : '<p class="muted">Possible dès que le client a signé.</p>'}</section>
+            <details class="fa-avoir"><summary>Autres factures (acompte seul, solde)</summary><div class="row"><button class="btn ghost sm" data-fac="acompte">Facture d’acompte</button><button class="btn ghost sm" data-fac="solde">Facture de solde</button><button class="btn ghost sm" data-fac="totale">Facture totale</button></div>${facsDv.filter(x => x !== fx).map(x => `<p class="sm"><a href="#/factures/${x.id}">${esc(x.numero)}</a> ${pillF(x)} ${pdfFac(x)}</p>`).join('')}</details>`; })() : facsDv.length ? `<p class="muted sm">${d.annulation ? 'Prestation annulée : la facture reste disponible.' : 'Facture de ce devis :'}</p>${facsDv.map(x => `<p class="sm"><a href="#/factures/${x.id}"><b>${x.type === 'avoir' ? 'Avoir' : 'Facture'} ${esc(x.numero)}</b></a> ${pillF(x)} ${pdfFac(x)}</p>`).join('')}` : '<p class="muted">Possible dès que le client a signé.</p>'}</section>
       </div>
       ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" data-bp-ferme="1" hidden></section>'}`);
   }
@@ -9543,10 +10139,12 @@ function nomPropre(v) {
   const chargerAlertesP = () => api(A + '/actions/alertes-paiement').then(l => (cache.alertesP = l)).catch(() => (cache.alertesP = []));
   const alerteP = (fn) => (cache.alertesP || []).find(fn);
   const alertePHtml = (a, cls = '') => a ? `<div class="ap-rouge${cls ? ' ' + cls : ''}" title="Règle : à ${20} jours de l’événement, le client doit avoir tout réglé (signé à moins de 10 jours de l’événement = totalité à la signature)">⚠ ${esc(a.texte)}${a.resteCents ? ` · reste ${euros(a.resteCents)}` : ''}</div>` : '';
+  /* vrai fichier PDF d'une facture ou d'un avoir, même annulé (Jean-Luc, 2026-12-27) */
+  const pdfFac = (f, lib = '⬇ PDF', cls = 'btn ghost sm') => `<a class="${cls}" href="${A}/factures/${encodeURIComponent(f.id)}/pdf" download title="Télécharger ${f.type === 'avoir' ? 'l’avoir' : 'la facture'} ${esc(f.numero || '')} en PDF">${lib}</a>`;
   const pillF = x => { const s = FSTAT[x.statutF] || ['', '']; return `<span class="pill ${s[1]}">${s[0]}</span>`; };
   function tableFactures(list) {
     if (!list.length) return `<div class="vide"><p>${FA.q ? 'Aucune facture ne correspond à « ' + esc(FA.q) + ' ».' : 'Aucune facture dans cet onglet.'}</p><p class="muted">Une facture se crée toute seule dès qu’un règlement du client est enregistré sur un devis signé (encadré « Règlements du client » du devis).</p></div>`;
-    return `<div class="table jp fa-table"><table><thead><tr><th>N°</th><th>Client</th><th>Objet</th><th class="n">Total TTC</th><th class="n">Réglé</th><th class="n">Reste dû</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>${list.map(x => { const ap = x.type !== 'avoir' && alerteP(a => a.factureIds.includes(x.id)); return `<tr data-href="#/factures/${x.id}"${ap ? ' class="fa-rouge"' : ''}><td><b>${esc(x.numero)}</b><small>${dateFr(x.date)}</small></td><td><b>${esc(x.client?.nom || '')}</b>${x.client?.societe ? `<small>${esc(x.client.societe)}</small>` : ''}${alertePHtml(ap)}</td><td>${esc(x.objet || '')}${x.devisNumero ? `<small>Devis ${esc(x.devisNumero)}</small>` : ''}</td><td class="n" data-l="Total TTC">${x.type === 'avoir' ? '− ' : ''}${euros(x.etat.dueCents)}</td><td class="n" data-l="Réglé">${x.type === 'avoir' ? '' : euros(x.etat.regleCents)}${x.etat.nb > 1 ? `<small>${x.etat.nb} règlements</small>` : ''}</td><td class="n" data-l="Reste dû"><b>${x.type === 'avoir' || x.annuleeParAvoir || x.annulation ? '—' : euros(x.etat.resteCents)}</b></td><td data-l="Échéance">${x.echeance && x.etat.resteCents && x.type !== 'avoir' ? dateFr(x.echeance) : '—'}</td><td>${pillF(x)}${x.envoyeeLe ? `<small>envoyée le ${dateFr(x.envoyeeLe)}</small>` : ''}${(x.relances || []).length ? `<small>${x.relances.length} relance${x.relances.length > 1 ? 's' : ''}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+    return `<div class="table jp fa-table"><table><thead><tr><th>N°</th><th>Client</th><th>Objet</th><th class="n">Total TTC</th><th class="n">Réglé</th><th class="n">Reste dû</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>${list.map(x => { const ap = x.type !== 'avoir' && alerteP(a => a.factureIds.includes(x.id)); return `<tr data-href="#/factures/${x.id}"${ap ? ' class="fa-rouge"' : ''}><td><b class="nw">${esc(x.numero)}</b><small>${dateFr(x.date)}</small>${pdfFac(x)}</td><td><b>${esc(x.client?.nom || '')}</b>${x.client?.societe ? `<small>${esc(x.client.societe)}</small>` : ''}${alertePHtml(ap)}</td><td>${esc(x.objet || '')}${x.devisNumero ? `<small>Devis ${esc(x.devisNumero)}</small>` : ''}</td><td class="n" data-l="Total TTC">${x.type === 'avoir' ? '− ' : ''}${euros(x.etat.dueCents)}</td><td class="n" data-l="Réglé">${x.type === 'avoir' ? '' : euros(x.etat.regleCents)}${x.etat.nb > 1 ? `<small>${x.etat.nb} règlements</small>` : ''}</td><td class="n" data-l="Reste dû"><b>${x.type === 'avoir' || x.annuleeParAvoir || x.annulation ? '—' : euros(x.etat.resteCents)}</b></td><td data-l="Échéance">${x.echeance && x.etat.resteCents && x.type !== 'avoir' ? dateFr(x.echeance) : '—'}</td><td>${pillF(x)}${x.envoyeeLe ? `<small>envoyée le ${dateFr(x.envoyeeLe)}</small>` : ''}${(x.relances || []).length ? `<small>${x.relances.length} relance${x.relances.length > 1 ? 's' : ''}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   async function factures(id) {
     if (id) return factureFiche(id);
@@ -9573,7 +10171,7 @@ function nomPropre(v) {
       $('[data-faqinfo]').textContent = FA.q.trim() ? `${l.length} facture${l.length > 1 ? 's' : ''} trouvée${l.length > 1 ? 's' : ''} dans tous les onglets.` : '';
       $('[data-fatabs]').style.opacity = FA.q.trim() ? '.55' : '';
       $('#faTable').innerHTML = tableFactures(l);
-      $$('#faTable tr[data-href]').forEach(tr => tr.addEventListener('click', () => { location.hash = tr.dataset.href; }));
+      $$('#faTable tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a')) location.hash = tr.dataset.href; }));
     };
     $('[data-faq]').addEventListener('input', e => { FA.q = e.target.value; montrer(); });
     $$('[data-fo]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); FA.onglet = a.dataset.fo; FA.q = ''; $('[data-faq]').value = ''; $$('[data-fo]').forEach(b => b.classList.toggle('on', b === a)); montrer(); }));
@@ -9598,7 +10196,7 @@ function nomPropre(v) {
       [f.createdAt, `${avoir ? 'Avoir' : 'Facture'} créé${avoir ? '' : 'e'}${f.creePar ? ' par ' + esc(f.creePar) : ''}`], /* en dernier : à la même minute, la création reste sous le 1er règlement */
     ].filter(h => h[0]).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
     const moyens = f.moyens || ['Virement', 'Carte bancaire', 'Chèque', 'Espèces'];
-    return page(`${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)} ${pillF(f)}`, `<a class="btn ghost" href="#/factures">← Factures</a><a class="btn ghost" href="${A}/factures/${f.id}/apercu" target="_blank" rel="noopener" data-apercudoc="${avoir ? 'Aperçu de l’avoir' : 'Aperçu de la facture'}">👁 Voir ${avoir ? 'l’avoir' : 'la facture'}</a>`, `
+    return page(`${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)} ${pillF(f)}`, `<a class="btn ghost" href="#/factures">← Factures</a><a class="btn ghost" href="${A}/factures/${f.id}/apercu" target="_blank" rel="noopener" data-apercudoc="${avoir ? 'Aperçu de l’avoir' : 'Aperçu de la facture'}">👁 Voir ou partager ${avoir ? 'l’avoir' : 'la facture'}</a>${pdfFac(f, '⬇ Télécharger le PDF', 'btn')}`, `
       <section class="box hl fa-tete"><div class="fa-qui"><p><b><a href="#/clients/${esc(f.clientId || '')}">${esc(f.client?.nom || '')}</a></b>${f.client?.societe ? ' · ' + esc(f.client.societe) : ''}</p><p class="muted sm">${esc(f.objet || '')}${f.devis ? ` · <a href="#/devis/${f.devis.id}">Devis ${esc(f.devis.numero)}</a>` : ''}${avoir && f.factureId ? ` · <a href="#/factures/${f.factureId}">Facture ${esc(f.factureNumero)}</a>` : ''}${f.commercial ? ' · ' + esc(f.commercial) : ''}</p></div>
         <div class="kpis qk fa-k"><div><b>${avoir ? '− ' : ''}${euros(e.dueCents)}</b><span>${avoir ? 'montant de l’avoir' : 'total de la facture (TTC)'}</span></div>${avoir ? '' : `<div><b>${euros(e.regleCents)}</b><span>déjà réglé${(f.reglements || []).length > 1 ? ` (${f.reglements.length} règlements)` : ''}</span></div><div class="${e.resteCents && f.echeance && f.echeance < today && !fermee ? 'fa-alerte' : ''}"><b>${fermee ? '—' : euros(e.resteCents)}</b><span>solde restant dû</span></div><div><b>${f.echeance && e.resteCents && !fermee ? dateFr(f.echeance) : '—'}</b><span>échéance du solde</span></div>`}</div>
         ${e.tropPercuCents ? `<p class="err">Attention : ${euros(e.tropPercuCents)} reçus en trop.</p>` : ''}</section>
@@ -10165,6 +10763,7 @@ function nomPropre(v) {
     if ((id === 'importer' || id === 'historique') && !peut('fichiers')) return sansAcces();
     if (id === 'historique') return importerHistorique();
     if (id === 'email' || id === 'sms') return diffusion(id);
+    if (id === 'effacer-fichier') return peut('effacerContacts') ? effacerFichier() : sansAcces();
     if (id === 'importer') return importerClients();
     if (id === 'appels') return appelsClients();
     const vueNouv = id === 'clients' ? 'clients' : '';
@@ -10172,7 +10771,7 @@ function nomPropre(v) {
     if (CL.vue !== vueNouv || CL.multi) { CL.vue = vueNouv; CL.page = 1; CL.sel.clear(); }
     CL.multi = false;
     const r = await api(urlClients());
-    return page(CL.vue ? 'Clients' : 'Liste des contacts', `${peut('fichiers') ? '<a class="btn ghost" href="#/clients/importer">⬆ Importer des contacts</a><a class="btn ghost" href="#/clients/historique">📜 Importer l’historique commercial</a>' : ''}<a class="btn" href="#/clients/nouveau">+ Nouveau contact</a>`, `
+    return page(CL.vue ? 'Clients' : 'Liste des contacts', `${peut('fichiers') ? '<a class="btn ghost" href="#/clients/importer">⬆ Importer des contacts</a><a class="btn ghost" href="#/clients/historique">📜 Importer l’historique commercial</a>' : ''}${peut('effacerContacts') ? '<a class="btn ghost" href="#/clients/effacer-fichier">🗑 Effacer depuis un fichier Excel</a>' : ''}<a class="btn" href="#/clients/nouveau">+ Nouveau contact</a>`, `
       ${ongletsClients('')}${bandeauClients(CL.vue, r.tous, r.entreprises, r.acheteurs)}${CL.vue ? '<p class="muted sm cl-vue-txt">🛍 Toutes les personnes qui n’ont pas d’entreprise renseignée.</p>' : ''}<div class="cl-bar"><input type="search" placeholder="🔍 Chercher dans toutes les cases des fiches : nom, téléphone, e-mail, société, ville, métier, remarque, rue…" data-q value="${esc(CL.q)}" aria-label="Rechercher un client">
         <div class="cl-f">${[['', `Tous (${(CL.vue ? r.acheteurs : r.tous).toLocaleString('fr-FR')})`], ['importes', `Fichier importé (${r.importes.toLocaleString('fr-FR')})`], ['autres', 'Site et back-office']].map(([k, l]) => `<button type="button" class="qs-own-b${CL.filtre === k ? ' on' : ''}" data-clf="${k}">${l}</button>`).join('')}</div></div>
       ${CL.dernier ? `<div class="okbox cl-remet"><span>🗑 ${CL.dernier.nb.toLocaleString('fr-FR')} contact${CL.dernier.nb > 1 ? 's' : ''} effacé${CL.dernier.nb > 1 ? 's' : ''}.</span><button type="button" class="btn ghost sm" data-clremet>↶ Remettre</button></div>` : ''}<div id="clTable">${tableClients(r)}</div>`);
@@ -10377,12 +10976,13 @@ function nomPropre(v) {
     const ckTete = ef ? `<th class="ck"><input type="checkbox" data-cltout aria-label="Cocher toute la page" title="Cocher toute la page"${libres.length && libres.every(c => CL.sel.has(c.id)) ? ' checked' : ''}></th>` : '';
     const ck = c => !ef ? '' : c.verrou ? '<td class="ck" title="A une demande, un devis ou une facture : ne peut pas être effacé">🔒</td>' : `<td class="ck"><input type="checkbox" data-clsel="${esc(c.id)}" aria-label="Cocher ${esc(c.nom || '')}"${CL.sel.has(c.id) ? ' checked' : ''}></td>`;
     return `${barreEnvoi(r)}${ef ? `<div class="row sel-bar cl-sel"><button type="button" class="btn danger sm" data-cleff${CL.sel.size ? '' : ' disabled'}>🗑 Effacer${CL.sel.size ? ' ' + CL.sel.size.toLocaleString('fr-FR') + ' contact' + (CL.sel.size > 1 ? 's' : '') : ''}</button><span class="muted sm">${CL.sel.size ? `${CL.sel.size.toLocaleString('fr-FR')} coché${CL.sel.size > 1 ? 's' : ''} · <button type="button" class="lnk" data-clnone>Tout décocher</button>` : 'Cochez les contacts à effacer.'}${r.total > libres.length ? ` · <button type="button" class="lnk" data-clall>Cocher les ${r.total.toLocaleString('fr-FR')} contacts de cette recherche</button>` : ''}</span></div>` : ''}<div class="table"><table><thead><tr>${ckTete}${[['nom', 'Nom'], ['societe', 'Société'], ['contact', 'Contact'], ['ville', 'Ville'], ['demandes', 'Demandes', 'n'], ['montant', 'Commandé (HT)', 'n'], ['activite', CL.tri === 'activite' && CL.sens === 'asc' ? 'Première activité' : 'Dernière activité']].map(([k, l, cls]) => `<th class="cl-th${cls ? ' ' + cls : ''}${CL.tri === k ? ' on' : ''}"${CL.tri === k ? ` aria-sort="${CL.sens === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" data-cltri="${k}" title="Trier par ${esc(l.toLowerCase())}">${l}<span class="cl-fl">${CL.tri === k ? (CL.sens === 'asc' ? '▲' : '▼') : '▲▼'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>
-      ${r.items.map(c => `<tr data-href="#/clients/${esc(c.id)}">${ck(c)}<td><b>${esc(c.nom || '—')}</b>${c.nePasContacter ? ' <span class="pill d-refuse" title="NE PAS CONTACTER">⛔</span>' : ''}${(c.metiers || []).length ? `<small class="cl-met">🎭 ${esc(c.metiers.join(', '))}</small>` : ''}${c.source === 'import CRM' ? '<small class="cl-imp">fichier importé</small>' : ''}${canalDe(c) && canalDe(c) !== 'Import' ? `<small class="cl-src">${pillSource(canalDe(c))}</small>` : ''}</td><td>${esc(c.societe || '')}</td><td>${esc(c.email || '')}<small>${esc(c.tel || '')}</small></td><td>${esc([c.cp, c.ville].filter(Boolean).join(' '))}</td><td class="n">${c.nbDemandes || ''}</td><td class="n cl-cmd">${c.histo?.commandes ? `<b>${eurosRond(c.histo.caHtCents)}</b><small>${c.histo.commandes} commande${c.histo.commandes > 1 ? 's' : ''} · ${esc(String(c.histo.derniere || '').slice(0, 4))}</small>` : c.histo?.perdues ? '<small class="muted">n’a pas commandé</small>' : c.fac?.factures ? `<b>${eurosRond(c.fac.netHtCents)}</b><small>${c.fac.factures} facture${c.fac.factures > 1 ? 's' : ''}</small>` : ''}${HISTO_RESTE_DU && c.fac?.duCents ? `<small class="hs-dn">reste dû ${eurosRond(c.fac.duCents)}</small>` : ''}</td><td>${dateFr(c.derniereActivite)}</td><td class="n"><a class="qs-back cl-edit" href="#/clients/${esc(c.id)}?edit=1" title="Modifier la fiche">✏ Modifier</a></td></tr>`).join('') || `<tr><td colspan="${ef ? 9 : 8}" class="muted">${r.tous ? 'Aucun client ne correspond.' : 'Aucun client pour le moment.'}</td></tr>`}</tbody></table></div>
+      ${r.items.map(c => `<tr data-href="#/clients/${esc(c.id)}">${ck(c)}<td><b>${esc(c.nom || '—')}</b>${c.nePasContacter ? ' <span class="pill d-refuse" title="' + (c.aucunEnvoi ? 'NE PLUS RIEN ENVOYER' : 'NE PAS CONTACTER') + '">⛔</span>' : ''}${(c.metiers || []).length ? `<small class="cl-met">🎭 ${esc(c.metiers.join(', '))}</small>` : ''}${c.source === 'import CRM' ? '<small class="cl-imp">fichier importé</small>' : ''}${canalDe(c) && canalDe(c) !== 'Import' ? `<small class="cl-src">${pillSource(canalDe(c))}</small>` : ''}</td><td>${esc(c.societe || '')}</td><td>${esc(c.email || '')}<small>${esc(c.tel || '')}</small></td><td>${esc([c.cp, c.ville].filter(Boolean).join(' '))}</td><td class="n">${c.nbDemandes || ''}</td><td class="n cl-cmd">${c.histo?.commandes ? `<b>${eurosRond(c.histo.caHtCents)}</b><small>${c.histo.commandes} commande${c.histo.commandes > 1 ? 's' : ''} · ${esc(String(c.histo.derniere || '').slice(0, 4))}</small>` : c.histo?.perdues ? '<small class="muted">n’a pas commandé</small>' : c.fac?.factures ? `<b>${eurosRond(c.fac.netHtCents)}</b><small>${c.fac.factures} facture${c.fac.factures > 1 ? 's' : ''}</small>` : ''}${HISTO_RESTE_DU && c.fac?.duCents ? `<small class="hs-dn">reste dû ${eurosRond(c.fac.duCents)}</small>` : ''}</td><td>${dateFr(c.derniereActivite)}</td><td class="n"><a class="qs-back cl-edit" href="#/clients/${esc(c.id)}?edit=1" title="Modifier la fiche">✏ Modifier</a></td></tr>`).join('') || `<tr><td colspan="${ef ? 9 : 8}" class="muted">${r.tous ? 'Aucun client ne correspond.' : 'Aucun client pour le moment.'}</td></tr>`}</tbody></table></div>
       ${r.total > r.par ? `<div class="cl-pages"><button type="button" class="btn ghost sm" data-clp="-1"${r.page <= 1 ? ' disabled' : ''}>‹ Précédents</button><span>${((r.page - 1) * r.par + 1).toLocaleString('fr-FR')} à ${Math.min(r.total, r.page * r.par).toLocaleString('fr-FR')} sur ${r.total.toLocaleString('fr-FR')}</span><button type="button" class="btn ghost sm" data-clp="1"${r.page >= pages ? ' disabled' : ''}>Suivants ›</button></div>` : `<p class="muted sm cl-nb">${r.total.toLocaleString('fr-FR')} ${CL.vue ? 'client' : 'contact'}${r.total > 1 ? 's' : ''}</p>`}`;
   }
   clients.after = (id, sub) => {
     if (id === 'entreprises') return sub ? ficheEntreprise.after(sub) : entreprises.after();
     if (id === 'email' || id === 'sms') return diffusion.after(id);
+    if (id === 'effacer-fichier') return effacerFichier.after?.();
     if (id === 'importer') return importerClients.after();
     if (id === 'historique') return importerHistorique.after();
     if (id === 'appels') return appelsClients.after();
@@ -10617,6 +11217,64 @@ function nomPropre(v) {
       try { const r = await api(`${A}/actions/historique/${encodeURIComponent(b.dataset.himannul)}/annuler`, { method: 'POST' }); toast(`Import annulé : ${r.affaires.toLocaleString('fr-FR')} affaire(s) et ${r.retires.toLocaleString('fr-FR')} contact(s) retirés.`); render(); }
       catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '↶ Annuler cet import'; }
     }));
+  };
+
+  /* ---------- effacer les contacts d'un fichier Excel (Jean-Luc, 2026-12-27) ---------- */
+  function effacerFichier() {
+    return page('Effacer des contacts depuis un fichier Excel', '<a class="btn ghost" href="#/clients">← Liste des contacts</a>', `
+      <p class="muted intro">Déposez la liste des contacts à effacer. Ils sont retrouvés par leur adresse e-mail. Ceux qui ont un devis signé ou une facture sont gardés, et plus aucun e-mail ni SMS ne leur est envoyé. Rien n’est effacé avant votre clic.</p>
+      <section class="box imp-step"><h2><span class="imp-n">1</span> Choisissez le fichier</h2>
+        <label class="imp-drop" id="effDrop"><input type="file" id="effFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><b>📄 Cliquez ici ou glissez le fichier</b><small>Excel (.xlsx) ou CSV · la première ligne contient les titres : Adresse e-mail, Nom, Prénom</small></label>
+        <p class="imp-err" id="effErr" hidden></p></section>
+      <div id="effSuite"></div>`);
+  }
+  effacerFichier.after = () => {
+    const n = v => (v || 0).toLocaleString('fr-FR'), s = v => (v > 1 ? 's' : '');
+    const zone = $('#effSuite'), err = m => { const e = $('#effErr'); e.textContent = m || ''; e.hidden = !m; };
+    const cle = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+    const autreNom = c => c.nomFichier && cle(c.nom) !== cle(c.nomFichier) ? `<small>dans le fichier : ${esc(c.nomFichier)}</small>` : '';
+    const table = L => `<div class="table"><table><thead><tr><th>Fiche client</th><th>Contact</th><th>Dossier</th></tr></thead><tbody>${L.map(c => `<tr><td><a class="lnk" href="#/clients/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.nom || '—')}</a>${c.societe ? `<small>${esc(c.societe)}</small>` : ''}${autreNom(c)}</td><td>${esc(c.email)}<small>${esc(c.tel)}</small></td><td>${esc((c.raisons || []).join(', ') || 'aucun')}</td></tr>`).join('')}</tbody></table></div>`;
+    const bloc = (titre, L, ouvert) => L.length ? `<details class="eff-l"${ouvert ? ' open' : ''}><summary><b>${titre}</b> (${n(L.length)})</summary>${table(L)}</details>` : '';
+    function montrer(r) {
+      const noms = r.sansEmail.flatMap(x => x.fiches);
+      const total = r.libres.length + r.signes.length + r.encours.length + noms.length;
+      zone.innerHTML = `<section class="box imp-step"><h2><span class="imp-n">2</span> Ce qui va se passer</h2>
+        <div class="kpis qk imp-k"><div><b>${n(r.libres.length)}</b><span>fiche${s(r.libres.length)} effacée${s(r.libres.length)}</span></div><div><b>${n(r.signes.length)}</b><span>gardée${s(r.signes.length)}, plus aucun envoi (devis signé ou facture)</span></div><div><b>${n(r.encours.length)}</b><span>avec une demande ou un devis non signé, laissée${s(r.encours.length)}</span></div><div><b>${n(r.absents.length)}</b><span>absent${s(r.absents.length)} du fichier client</span></div></div>
+        ${bloc('🗑 Fiches effacées', r.libres)}${bloc('⛔ Gardées, plus aucun e-mail ni SMS', r.signes, true)}${bloc('📋 Demande ou devis non signé', r.encours, true)}
+        ${r.encours.length ? '<label class="chk imp-ok"><input type="checkbox" id="effEnc"> Ne plus rien envoyer non plus à ces contacts avec une demande ou un devis non signé (leurs relances s’arrêtent)</label>' : ''}
+        ${r.sansEmail.length ? `<h3>Lignes sans adresse e-mail</h3><p class="muted sm">Un nom seul peut être celui d’une autre personne : cochez les bonnes fiches.</p>${r.sansEmail.map(x => `<p><b>${esc(x.nom)}</b>${x.fiches.length ? '' : ' : aucune fiche à ce nom'}</p>${x.fiches.map(c => `<label class="chk"><input type="checkbox" data-effnom="${esc(c.id)}"> ${esc(c.nom)} <small class="muted">${esc([c.email, c.tel, c.societe, (c.raisons || []).join(', ')].filter(Boolean).join(' · ') || 'ni e-mail ni téléphone')}</small></label>`).join('')}`).join('')}` : ''}
+        ${r.absents.length ? `<details class="eff-l"><summary><b>Absents du fichier client</b> (${n(r.absents.length)})</summary><p class="sm">${r.absents.map(x => esc(x.nom ? `${x.nom} (${x.email})` : x.email)).join('<br>')}</p></details>` : ''}
+        ${total ? '<div class="row"><button type="button" class="btn danger" id="effGo">Effacer et marquer</button></div>' : ''}</section>`;
+      $('#effGo')?.addEventListener('click', async e => {
+        const coches = $$('[data-effnom]', zone).filter(x => x.checked).map(x => x.dataset.effnom);
+        const libresNom = noms.filter(c => coches.includes(c.id) && c.ou === 'libres').length, nb = r.libres.length + libresNom;
+        if (!confirm(`Effacer définitivement ${n(nb)} fiche${s(nb)} et bloquer tous les envois vers les clients gardés ?\n\nVous avez 7 jours pour revenir en arrière avec « Remettre ». Ensuite, plus rien ne pourra être récupéré.`)) return;
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'En cours…';
+        try {
+          const f = await api(A + '/actions/effacer-fichier/executer', { method: 'POST', body: { tok: r.tok, noms: coches, marquerEncours: !!$('#effEnc')?.checked } });
+          zone.innerHTML = `<div class="okbox imp-rap"><b>✓ C’est fait.</b><ul><li><b>${n(f.effaces)}</b> fiche${s(f.effaces)} effacée${s(f.effaces)}</li><li><b>${n(f.marques)}</b> client${s(f.marques)} gardé${s(f.marques)}, plus aucun envoi</li>${f.laisses ? `<li><b>${n(f.laisses)}</b> avec une demande ou un devis non signé, laissé${s(f.laisses)} tel${s(f.laisses)} quel${s(f.laisses)}</li>` : ''}</ul><div class="row"><a class="btn sm" href="#/clients">Voir les contacts</a>${f.lot ? `<button type="button" class="btn ghost sm" id="effRemet">↶ Remettre les fiches effacées (possible ${f.jours} jours)</button>` : ''}</div></div>`;
+          $('#effRemet')?.addEventListener('click', async ev => { ev.currentTarget.disabled = true; try { const x = await api(`${A}/actions/effacer-clients/${encodeURIComponent(f.lot)}/remettre`, { method: 'POST' }); toast(`${n(x.remis)} fiche${s(x.remis)} remise${s(x.remis)}.`); render(); } catch (x) { toast(x.message, true); } });
+        } catch (x) { toast(x.message, true); b.disabled = false; b.textContent = 'Effacer et marquer'; }
+      });
+    }
+    async function historique() {
+      const h = (await api(A + '/actions/effacer-clients/historique').catch(() => [])).filter(x => x.statut === 'effacé' && x.purgeLe && x.nb);
+      if (!h.length || zone.innerHTML) return;
+      zone.innerHTML = `<section class="box"><h2>Effacements récents</h2>${h.map(x => `<p>${dateH(x.at)} · ${esc(x.fichier || '')} · <b>${n(x.nb)}</b> fiche${s(x.nb)} · récupérable jusqu’au ${dateFr(x.purgeLe.slice(0, 10))} <button type="button" class="btn ghost sm" data-efflot="${esc(x.id)}">↶ Remettre</button></p>`).join('')}</section>`;
+      $$('[data-efflot]', zone).forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(`${A}/actions/effacer-clients/${encodeURIComponent(b.dataset.efflot)}/remettre`, { method: 'POST' }); toast(`${n(x.remis)} fiche${s(x.remis)} remise${s(x.remis)}.`); render(); } catch (x) { toast(x.message, true); b.disabled = false; } }));
+    }
+    const envoyer = async file => {
+      err(''); if (!file) return;
+      zone.innerHTML = `<section class="box"><p>Lecture de « ${esc(file.name)} »…</p></section>`;
+      const fd = new FormData(); fd.append('fichier', file);
+      try { montrer(await api(A + '/actions/effacer-fichier', { method: 'POST', form: fd })); } catch (e) { zone.innerHTML = ''; err(e.message); }
+    };
+    const drop = $('#effDrop'), champ = $('#effFile');
+    champ.addEventListener('change', () => { envoyer(champ.files[0]); champ.value = ''; });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); envoyer(e.dataTransfer.files[0]); });
+    historique();
   };
 
   /* ---------- importer le fichier clients de l'ancien CRM ---------- */
@@ -11120,6 +11778,7 @@ function nomPropre(v) {
       ${(cache.alertesP || []).filter(a => a.clientId === c.id || h.devis.some(x => x.id === a.devisId)).map(a => alertePHtml(a, 'ap-bande ap-fiche')).join('')}
       <section class="box hc-head${(cache.alertesP || []).some(a => a.clientId === c.id || h.devis.some(x => x.id === a.devisId)) ? ' ap-carte' : ''}"><div class="hc-who"><span class="qs-av hc-av">${esc(initiales(c.nom))}</span><div><div class="hc-nm">${esc(c.nom || '—')} <button type="button" class="hc-pen" data-hedit title="Modifier la fiche" aria-label="Modifier la fiche">✏</button></div>${c.societe ? `<div class="hc-co">${c.entrepriseId ? `<a class="hc-ent" href="#/clients/entreprises/${esc(c.entrepriseId)}" title="Ouvrir la fiche de l’entreprise">🏢 ${esc(c.societe)} ›</a>` : esc(c.societe)}${c.fonction ? ' · ' + esc(c.fonction) : ''}</div>` : c.fonction ? `<div class="hc-co">${esc(c.fonction)}</div>` : ''}
         <div class="hc-ct">${tel ? `<a class="qs-pill" href="tel:${esc(tel)}" data-happel>📞 ${esc(c.tel)}</a>` : ''}${c.email ? `<a class="qs-pill" href="mailto:${esc(c.email)}">✉ ${esc(c.email)}</a>` : ''}</div>
+        ${c.aucunEnvoi ? '<p class="pf-npc">⛔ NE PLUS RIEN ENVOYER : tous les e-mails et SMS sont bloqués</p>' : ''}
         ${an ? `<div class="hc-anniv${an.dans <= 14 ? ' bientot' : ''}">🎂 Né(e) le ${dateFr(c.naissance, { day: 'numeric', month: 'long', year: 'numeric' })} · ${an.age - (an.dans ? 1 : 0)} ans · ${an.dans === 0 ? '<b>anniversaire aujourd’hui !</b>' : an.dans <= 14 ? `<b>anniversaire dans ${an.dans} jour${an.dans > 1 ? 's' : ''}</b>` : 'anniversaire le ' + dateFr(an.date, { day: 'numeric', month: 'long' })}${an.dans <= 14 ? ` <button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="email">✉ Souhaiter par e-mail</button><button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="sms">💬 par SMS</button>` : ''}</div>` : `<div class="hc-since"><button type="button" class="lnk" data-hedit>🎂 Ajouter sa date de naissance</button></div>`}<div class="hc-since">Client depuis le ${dateFr(c.creeLe || h.events[h.events.length - 1]?.at)}${coms.length ? ' · suivi par ' + esc(coms.join(', ')) : ''}</div><div class="hc-since hc-src">${canalDe(c) ? `${pillSource(canalDe(c))}${(() => { const a = [...new Set((h.demandes || []).filter(d => d.type !== 'contact').map(d => d.canal).filter(x => x && x !== canalDe(c)))]; return a.length ? ` <small class="muted">puis aussi : ${esc(a.join(', '))}</small>` : ''; })()}` : '<button type="button" class="lnk" data-hedit>🧭 Indiquer l’origine du contact (Site, Bouche à oreille…)</button>'}</div>${c.source === 'import CRM' || c.consentement ? `<div class="hc-since hc-cons">${c.source === 'import CRM' ? '📥 Repris du fichier clients de l’ancien CRM' : '✓ Client existant'}${c.consentement ? ` · accepte nos ${[c.consentement.email && !c.desinscrit?.email ? 'e-mails' : '', c.consentement.sms && !c.desinscrit?.sms ? 'SMS' : ''].filter(Boolean).join(' et ') || '—'}` : ''}${c.desinscrit?.email || c.desinscrit?.sms ? ` · <b>désinscrit des ${[c.desinscrit.email ? 'e-mails' : '', c.desinscrit.sms ? 'SMS' : ''].filter(Boolean).join(' et ')}</b>` : ''}${c.caCrmCents ? ` · déjà commandé (ancien CRM) : ${euros(c.caCrmCents)}` : ''}${c.derniereCommande ? ` · dernière commande le ${dateFr(c.derniereCommande)}` : ''}</div>` : ''}</div></div>
         <div class="kpis qk hc-k"><div><b>${euros(r.signeCents)}</b><span>signé (TTC)</span></div><div><b>${euros(r.regleCents)}</b><span>déjà réglé</span></div><div><b>${euros(r.aEncaisserCents)}</b><span>factures à encaisser</span></div><div><b>${r.nbSignes} / ${r.nbDevis}</b><span>devis signés</span></div></div>${resumeHisto(h.historique, h.facturesTl)}</section>
       <div class="hc-cols">
@@ -11134,7 +11793,7 @@ function nomPropre(v) {
           <section class="box hc-rdvs"><div class="hc-th"><h2>Appels et visios</h2><button type="button" class="lnk" data-hrdv>+ Programmer</button></div>${listeRdv(h.rdv || [])}</section>
           <section class="box"><h2>Devis</h2>${h.devis.length ? `<ul class="list">${[...h.devis].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b> · ${euros(x.ttcCents)}<small class="muted"> ${esc([x.evenement?.type, x.evenement?.date ? dateFr(x.evenement.date) : ''].filter(Boolean).join(' · '))}</small></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span>${peut('effacerDevis') ? (x.statut === 'accepte' || x.facture ? `<span class="hc-dvlock" title="${x.facture ? 'Devis facturé' : 'Devis signé'} : ne peut pas être effacé">🔒</span>` : `<button type="button" class="hc-dvdel" data-hcdvdel="${esc(x.id)}" title="Effacer ce devis" aria-label="Effacer le devis ${esc(x.numero)}">🗑</button>`) : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucun devis.</p>'}</section>
           ${boxHisto(h.historique)}${boxFacturesTl(h.facturesTl)}
-          <section class="box"><h2>Factures et règlements</h2>${h.factures.length ? `<ul class="list">${h.factures.map(x => `<li><a href="#/factures/${x.id}"><b>${esc(x.numero)}</b> · ${x.type === 'avoir' ? '− ' : ''}${euros(x.totalCents)}<small class="muted"> ${{ acompte: 'acompte', solde: 'solde', totale: '', avoir: 'avoir' }[x.type] || ''}${x.type !== 'avoir' && !x.annulee && x.regleCents && x.resteCents ? ` · réglé ${euros(x.regleCents)}, reste ${euros(x.resteCents)}` : ''}</small></a><span class="pill ${x.annulee ? 'd-refuse' : x.type === 'avoir' ? 'd-expire' : x.payee ? 'd-accepte' : 'd-envoye'}">${x.annulee ? 'Annulée' : x.type === 'avoir' ? 'Avoir' : x.payee ? (x.archivee ? 'Archivée' : 'Réglée') + (x.moyen ? ' · ' + esc(x.moyen) : '') : x.regleCents ? 'Acompte reçu' : 'À encaisser'}</span></li>`).join('')}</ul>` : '<p class="muted">Aucune facture.</p>'}</section>
+          <section class="box"><h2>Factures et règlements</h2>${h.factures.length ? `<ul class="list">${h.factures.map(x => `<li><a href="#/factures/${x.id}"><b>${esc(x.numero)}</b> · ${x.type === 'avoir' ? '− ' : ''}${euros(x.totalCents)}<small class="muted"> ${{ acompte: 'acompte', solde: 'solde', totale: '', avoir: 'avoir' }[x.type] || ''}${x.type !== 'avoir' && !x.annulee && x.regleCents && x.resteCents ? ` · réglé ${euros(x.regleCents)}, reste ${euros(x.resteCents)}` : ''}</small></a><span class="pill ${x.annulee ? 'd-refuse' : x.type === 'avoir' ? 'd-expire' : x.payee ? 'd-accepte' : 'd-envoye'}">${x.annulee ? 'Annulée' : x.type === 'avoir' ? 'Avoir' : x.payee ? (x.archivee ? 'Archivée' : 'Réglée') + (x.moyen ? ' · ' + esc(x.moyen) : '') : x.regleCents ? 'Acompte reçu' : 'À encaisser'}</span>${peut('factures') ? pdfFac(x) : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucune facture.</p>'}</section>
           <section class="box"><h2>Demandes</h2>${h.demandes.length ? `<ul class="list">${h.demandes.map(d => `<li><a href="#/demandes/${d.id}"><b>${esc(d.ref || '')}</b> · ${esc(d.evenement?.type || (d.type === 'contact' ? 'message' : ''))} ${d.evenement?.date ? dateFr(d.evenement.date) : ''}${d.canal ? `<small class="muted"> · 🧭 ${esc(d.canal)}</small>` : ''}${d.provenance && d.provenance !== d.canal ? `<small class="muted"> · 🌐 ${esc(d.provenance)}</small>` : ''}</a><span class="pill st-${d.statut}">${d.annulee ? 'Annulé' : d.cloture ? 'Clôturé' : STATUTS[d.statut] || ''}</span></li>`).join('')}</ul>` : '<p class="muted">Aucune demande.</p>'}</section>
         </div></div>`);
   }
@@ -11144,7 +11803,7 @@ function nomPropre(v) {
   function boxProfil(c) {
     const puce = t => `<span class="pf-p">${esc(t)}</span>`;
     const lignes = [];
-    if (c.nePasContacter) lignes.push('<p class="pf-npc">⛔ NE PAS CONTACTER <small>(aucun e-mail ni SMS d’information)</small></p>');
+    if (c.nePasContacter) lignes.push(`<p class="pf-npc">⛔ ${c.aucunEnvoi ? 'NE PLUS RIEN ENVOYER <small>(tous les e-mails et SMS sont bloqués, même un devis ou une facture ; pour débloquer, décochez « Ne pas contacter »)</small>' : 'NE PAS CONTACTER <small>(aucun e-mail ni SMS d’information)</small>'}</p>`);
     const presta = genreDe(c) === 'prestataire';
     if (presta && aProfil(c)) lignes.push(`<div class="pf-g"><p class="pf-t">🎭 Prestataire</p>${(c.metiers || []).length ? `<div class="pf-ps">${c.metiers.map(puce).join('')}</div>` : ''}<p class="sm">${[c.independant ? '✓ Indépendant(e)' : '', c.permis ? '🚗 Permis de conduire' : '', c.remuneration ? '💶 Rémunération : ' + esc(c.remuneration) : ''].filter(Boolean).join(' · ')}</p></div>`);
     if (presta && aDj(c)) lignes.push(`<div class="pf-g"><p class="pf-t">🎧 DJ</p>${(c.djStyles || []).length ? `<div class="pf-ps">${c.djStyles.map(puce).join('')}</div>` : ''}<p class="sm">${[c.djDepuis ? 'DJ depuis ' + esc(c.djDepuis) : '', c.djTarifs ? 'Tarifs : ' + esc(c.djTarifs) + ' €' : ''].filter(Boolean).join(' · ')}</p></div>`);
@@ -11371,7 +12030,7 @@ function nomPropre(v) {
     return page(titreCat, '', `
       <div class="trouve"><label for="trouveQ">🔍 Trouver un produit <small>dans toutes les rubriques</small></label><input id="trouveQ" type="search" data-q placeholder="Tapez un nom : boudin, nems, champagne, serveur…" autocomplete="off"></div><div id="qres" hidden></div>
       <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}"${x.statut === 'masque' ? ' title="Vignette et page masquées sur le site"' : ''}>${esc(x.nom)}${x.statut === 'masque' ? ' <em class="rub-off">masquée</em>' : ''}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
-      <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux</a><a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
+      <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? !gere('lieux') ? '' : `<a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux</a><a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
         ${(rub.sous || []).length ? '<details class="spe-comp spe-rub" id="speRub"><summary>📊 Marge par spécialité <small>(de la plus faible à la plus forte · recalculée à chaque ouverture)</small></summary><div data-sperub></div></details>' : ''}
         <form id="rf" class="g3"><label>Nom<input name="nom" value="${esc(rub.nom || '')}"></label><label>Accroche (sur la vignette)<input name="accroche" value="${esc(rub.accroche || '')}" placeholder="ex. Le monde entier à votre table"></label><input type="hidden" name="statut" value="${rub.statut === 'masque' ? 'masque' : 'visible'}">
         <label class="span3">Texte d’introduction<textarea name="chapo" rows="2">${esc(rub.chapo || '')}</textarea></label>
@@ -11383,7 +12042,7 @@ function nomPropre(v) {
           <p class="muted sm">Sans spécialité, la rubrique affiche directement toutes ses prestations. Chaque prestation se range dans une spécialité depuis sa fiche (liste « Spécialité »).</p>
           <label class="stylev">Style des vignettes<select name="styleVignettes"><option value="carte"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'carte' ? ' selected' : ''}>Carte du monde (pays en doré)</option><option value="photo"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'photo' ? ' selected' : ''}>Photo de chaque spécialité</option></select></label>
           <div id="sous"></div><button type="button" class="btn ghost sm" data-addsous>+ Ajouter une spécialité</button></div></div></form></section>
-      ${r === 'lieux' ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p class="row"><a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux (prix, capacités, descriptions…)</a><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>${lgBox(rub, lieuxL)}` : ''}
+      ${r === 'lieux' && gere('lieux') ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p class="row"><a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux (prix, capacités, descriptions…)</a><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>${lgBox(rub, lieuxL)}` : ''}
       ${boxOrdre(r, liste.filter(p => p.statut !== 'masque'))}
       <section class="box pliable prodbox" data-pli="prods"${r === 'lieux' ? ' hidden' : ''}><div class="plihead"><h2>Produits à l’unité <small class="muted">(${liste.length})</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
       <div class="row sousfiltre"><label class="pq">Rechercher une prestation<input type="search" data-pq placeholder="Tapez un nom : nems, mafé, paëlla…" autocomplete="off"></label><label class="vuebox">Présentation<select data-vue><option value="cartes">▦ En cartes (Kanban)</option><option value="liste">☰ En liste (prix, marge, fournisseur)</option></select></label>${(rub.sous || []).length ? `<label>Afficher<select data-sousf><option value="*">Toutes les prestations (${liste.length})</option>${[...rub.sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}">${esc(x.nom)} (${liste.filter(p => p.sous === x.slug).length})</option>`).join('')}<option value="">Sans spécialité (${liste.filter(p => !(rub.sous || []).some(x => x.slug === p.sous)).length})</option></select></label>` : ''}<label>Classement<select data-tri><option value="">Ordre du site</option><option value="az">Ordre alphabétique (A → Z)</option><option value="za">Ordre alphabétique (Z → A)</option><option value="p+">Prix croissant</option><option value="p-">Prix décroissant</option></select></label><label>Visibilité<select data-vis><option value="">Tous les produits (${liste.length})</option><option value="visible">Produits visibles (${liste.filter(p => p.statut !== 'masque').length})</option><option value="masque">Produits masqués (${liste.filter(p => p.statut === 'masque').length})</option></select></label><span class="muted sm" data-pqn></span></div>
@@ -13109,17 +13768,36 @@ function nomPropre(v) {
 
   /* ---------- avis ----------
      toute la liste est dans un seul cadre repliable, fermé au départ : replié, aucun avis ne se voit (Jean-Luc, 2026-12-23) */
+  /* une carte = nom, étoiles, date de l'événement, date de parution, « Voir l'avis en ligne » (Jean-Luc, 2026-12-27).
+     Une date inconnue est écrite « inconnue », jamais devinée ; la note d'un client ne se modifie pas, sauf sur un avis ajouté à la main (sans source). */
+  const avNom = a => a.client || String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2') || a.titre || 'Avis sans nom';
+  const avEtoiles = n => { const k = Math.max(0, Math.min(5, Math.round(+n || 0))); return k ? `<span class="av-et" role="img" aria-label="${k} étoile${k > 1 ? 's' : ''} sur 5"><b>${'★'.repeat(k)}</b><i>${'★'.repeat(5 - k)}</i></span> <b>${k}/5</b>` : '<span class="muted">Note inconnue</span>'; };
+  const avParu = a => a.dateIso || a.createdAt || '';
+  const avLong = d => dateFr(d, { day: 'numeric', month: 'long', year: 'numeric' });
+  function carteAvis(a) {
+    const attente = a.statut === 'attente', enLigne = !attente && a.statut !== 'masque', nom = avNom(a);
+    const sous = [a.societe, a.titre !== nom ? a.titre : '', a.evenement, a.lieu].filter(Boolean).join(' · ');
+    return `<div class="box av${attente ? ' hl' : ''}" data-id="${esc(a.id)}"><h2><span class="av-h">${esc(nom)}</span>${a.statut === 'vedette' ? '<span class="pill">En vedette</span>' : a.statut === 'masque' ? '<span class="pill">Masqué</span>' : attente ? '<span class="pill d-envoye">À relire</span>' : ''}</h2>
+      <p class="av-note">${avEtoiles(a.note)}</p>
+      ${sous ? `<p class="av-sous">${esc(sous)}</p>` : ''}
+      <dl class="av-d"><div><dt>Avis paru le</dt><dd>${avParu(a) ? avLong(avParu(a)) : '<span class="muted">Date inconnue</span>'}</dd></div><div><dt>Événement le</dt><dd>${a.dateEvenement ? avLong(a.dateEvenement) : '<span class="muted">Date inconnue</span>'}</dd></div></dl>
+      ${attente && a.email ? `<p class="sm"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></p>` : ''}
+      <textarea rows="3" data-t aria-label="Texte de l’avis">${esc(a.texte)}</textarea>
+      <div class="row"><label>Nom affiché sur le site<input data-a value="${esc(a.auteur || '')}" placeholder="Aucun nom affiché"></label><label>Date de l’événement<input type="date" data-e value="${esc(a.dateEvenement || '')}"></label></div>
+      <div class="row">${a.source ? '' : `<label>Étoiles<select data-n><option value="">Note inconnue</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}"${+a.note === n ? ' selected' : ''}>${n} étoile${n > 1 ? 's' : ''}</option>`).join('')}</select></label>`}<label>Sur le site<select data-s>${attente ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label></div>
+      <div class="av-b"><button class="btn sm" data-save>Enregistrer</button>${enLigne ? `<a class="btn ghost sm" href="/temoignages#avis-${encodeURIComponent(a.id)}" target="_blank" rel="noopener">👁 Voir l’avis en ligne</a>` : '<span class="muted sm">Pas en ligne</span>'}</div></div>`;
+  }
   async function avis() {
     const envoi = await envoiAvis().catch(e => `<section class="box"><p class="muted">Envoi des avis clients : ${esc(e.message)}</p></section>`);
     const list = (await api(A + '/avis')).sort((a, b) => (b.statut === 'attente') - (a.statut === 'attente') || (a.ordre ?? 0) - (b.ordre ?? 0));
     cache.avis = list;
     const aLire = list.filter(a => a.statut === 'attente').length;
-    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(a => `<div class="box av${a.statut === 'attente' ? ' hl' : ''}" data-id="${a.id}"><h2><span class="av-h">${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2') || a.titre || 'Avis sans nom')}</span>${a.statut === 'vedette' ? '<span class="pill">En vedette</span>' : a.statut === 'masque' ? '<span class="pill">Masqué</span>' : ''}</h2>${a.statut === 'attente' ? `<p class="sm"><span class="pill d-envoye">À relire</span> ${'★'.repeat(a.note || 5)} · ${esc(a.evenement || '')} · <a href="mailto:${esc(a.email || '')}">${esc(a.email || '')}</a></p>` : ''}<textarea rows="3" data-t>${esc(a.texte)}</textarea><div class="row"><input data-a value="${esc(a.auteur || '')}" placeholder="Auteur, ville · date"><select data-s>${a.statut === 'attente' ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select><button class="btn ghost sm" data-save>Enregistrer</button></div></div>`).join('')}</div></section>`);
+    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(carteAvis).join('')}</div></section>`);
   }
   avis.after = () => {
     envoiAvis.after();
-    $$('.av').forEach(b => $('[data-save]', b).addEventListener('click', async () => { await api(`${A}/avis/${b.dataset.id}`, { method: 'PUT', body: { ...(cache.avis.find(x => x.id === b.dataset.id) || {}), texte: $('[data-t]', b).value, auteur: $('[data-a]', b).value, statut: $('[data-s]', b).value } }); toast('Avis enregistré.'); render(); }));
-    $('[data-newa]').addEventListener('click', async () => { await api(A + '/avis', { method: 'POST', body: { texte: 'Nouvel avis…', auteur: '', statut: 'masque', ordre: -1, note: 5 } }); bpMettre($('.avx'), false); render(); });
+    $$('.av').forEach(b => $('[data-save]', b).addEventListener('click', async () => { await api(`${A}/avis/${b.dataset.id}`, { method: 'PUT', body: { ...(cache.avis.find(x => x.id === b.dataset.id) || {}), texte: $('[data-t]', b).value, auteur: $('[data-a]', b).value, statut: $('[data-s]', b).value, dateEvenement: $('[data-e]', b).value, ...($('[data-n]', b) ? { note: +$('[data-n]', b).value || null } : {}) } }); toast('Avis enregistré.'); render(); }));
+    $('[data-newa]').addEventListener('click', async () => { await api(A + '/avis', { method: 'POST', body: { texte: 'Nouvel avis…', auteur: '', statut: 'masque', ordre: -1, note: null } }); bpMettre($('.avx'), false); render(); });
   };
 
   /* ---------- Blog « Nos événements en reportage » (Jean-Luc, 2026-11-27) ----------
@@ -14542,6 +15220,7 @@ function nomPropre(v) {
       ${mods.map(m => `<form class="mod" data-id="${m.id}"><div class="g3"><label>Nom<input name="nom" value="${esc(m.nom)}"></label><label>Canal<select name="canal"><option value="email">E-mail</option><option value="sms"${m.canal === 'sms' ? ' selected' : ''}>SMS</option></select></label><label>Sujet<input name="sujet" value="${esc(m.sujet || '')}"></label></div><textarea name="texte" rows="5">${esc(m.texte)}</textarea><div class="row"><button class="btn ghost sm">Enregistrer</button><button type="button" class="btn ghost sm" data-delm="${m.id}">🗑 Supprimer</button><button type="button" class="btn ghost sm mod-oeil" data-apm title="Voir ce que le client recevra">👁 Voir ${m.canal === 'sms' ? 'le SMS' : 'l’e-mail'}</button></div></form>`).join('')}<button class="btn ghost" data-newm>+ Nouveau modèle</button></section>
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
       ${peut('admin') ? `<section class="box" id="diag-claude"><h2>🔎 Lecture seule pour Claude</h2><p class="muted sm">Chargement…</p></section>` : ''}
+      ${peut('admin') ? `<section class="box ed" id="sauvegarde-nuit"><h2>🛟 Sauvegarde de chaque nuit</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box ed" id="espace-disque"><h2>💾 Espace disque du serveur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
@@ -14611,6 +15290,31 @@ function nomPropre(v) {
     if (cell || row.length) { row.push(cell); rows.push(row); }
     return rows.filter(r => r.some(x => x.trim()));
   }
+  /* Outils › Sauvegarde de chaque nuit (Jean-Luc, 2026-12-27, server/sauvegarde.js) */
+  async function sauvegardeNuit() {
+    const box = $('#sauvegarde-nuit'); if (!box) return;
+    const titre = '<h2>🛟 Sauvegarde de chaque nuit</h2>';
+    let d; try { d = await api(A + '/actions/sauvegarde'); } catch (e) { box.innerHTML = `${titre}<p class="errbox">${esc(e.message)}</p>`; return; }
+    const quand = t => new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const n = x => (+x || 0).toLocaleString('fr-FR');
+    const quoi = '<p class="muted sm">Chaque nuit à partir de 3 h : contacts, devis, factures, catalogue, agenda, réglages, et tous les fichiers déposés (photos, vidéos, pièces jointes), copiés hors du serveur. Chaque copie de la base est relue après l’envoi. On garde les 30 derniers jours, puis une copie par mois pendant un an.</p>';
+    if (!d.configuree) { box.innerHTML = `${titre}${quoi}<p class="errbox">⚠ Pas encore active : l’espace de stockage n’est pas relié. Il manque dans Railway : ${d.manque.map(m => `<b translate="no">${esc(m)}</b>`).join(', ')}.</p>`; return; }
+    const ok = d.dernierOk;
+    box.innerHTML = `${titre}${quoi}
+      ${d.enCours ? `<p class="okbox">⏳ Sauvegarde en cours : ${esc(d.enCours)}</p>` : ''}
+      ${d.erreur ? `<p class="errbox">⚠ Le dernier essai a échoué (${esc(quand(d.erreur.at))}) : ${esc(d.erreur.message)}</p>` : ''}
+      ${ok ? `<p class="okbox">✓ Dernière sauvegarde réussie et relue : <b>${esc(quand(ok.at))}</b><br>${n(ok.docs)} fiches (${tailleFr(ok.octets)}) et ${n(ok.fichiers)} fichiers (${tailleFr(ok.octetsFichiers)}).</p>` : '<p>Aucune sauvegarde pour l’instant.</p>'}
+      ${ok && !d.verrou ? '<p class="muted sm">Les copies ne sont pas verrouillées : l’option Object Lock n’est pas activée sur le conteneur.</p>' : ''}
+      ${ok && d.verrou ? '<p class="muted sm">🔒 Chaque copie de la base est verrouillée 30 jours : personne ne peut l’effacer.</p>' : ''}
+      <button class="btn" data-svgo${d.enCours ? ' disabled' : ''}>🛟 Sauvegarder maintenant</button>
+      ${d.copies.length ? `<details><summary>${d.copies.length} copie${d.copies.length > 1 ? 's' : ''} gardée${d.copies.length > 1 ? 's' : ''}</summary><ul class="ed-l">${d.copies.map(c => `<li><span class="ed-n">${esc(quand(c.at))} <small class="muted">${n(c.docs)} fiches</small></span><b>${tailleFr(c.octets)}</b></li>`).join('')}</ul></details>` : ''}`;
+    $('[data-svgo]', box).addEventListener('click', async ev => {
+      ev.currentTarget.disabled = true;
+      try { await api(A + '/actions/sauvegarde', { method: 'POST', body: {} }); } catch (e) { toast(e.message, true); }
+      sauvegardeNuit();
+    });
+    if (d.enCours) setTimeout(() => { if (box.isConnected) sauvegardeNuit(); }, 4000);
+  }
   /* Outils › Espace disque (2026-12-10, server/disque.js) : place du volume, ce qui l'occupe, nettoyage sans perte */
   function tailleFr(o) { return o >= 1073741824 ? (o / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Go' : (o / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 }) + ' Mo'; }
   async function espaceDisque() {
@@ -14649,7 +15353,7 @@ function nomPropre(v) {
     });
   }
   outils.after = () => {
-    rzero(); espaceDisque(); diagClaude();
+    rzero(); sauvegardeNuit(); espaceDisque(); diagClaude();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];

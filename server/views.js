@@ -13,6 +13,7 @@ function telDe(src) { const b = String(src || '').split('?')[0]; if (!/^\/site\/
 function vSrc(src) { const t = telDe(src); return t ? { a: '', i: `<source src="${esc(versionne(t))}" type="video/mp4" media="(max-width: 700px)"><source src="${esc(src)}" type="video/mp4">` } : { a: ` src="${esc(src)}"`, i: '' }; }
 function logoExiste(src) { if (!src) return false; if (!src.startsWith('/site/')) return true; if (!_logos.has(src)) _logos.set(src, _fs.existsSync(_path.join(__dirname, '..', 'public', src))); return _logos.get(src); }
 /* Pages publiques, rendues par le serveur (rapides et bien référencées par Google). */
+const { nomFichier } = require('./facture-pdf');
 const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe, accordUnite, qteUnite } = require('./util');
 const DT_V = require('./regles-traiteur');
 const LIVR = require('../public/js/livraison-paliers');
@@ -502,6 +503,9 @@ function bandeLogos(c, { lien = false, titre = '' } = {}) {
 
 /* nombre d'avis clients publiés sur le site (recueillis par Magnolia, pas Google), arrondi : 693 → « plus de 650 » (Jean-Luc, 2026-11-28) */
 const nbAvisSite = c => { const n = (c.avis || []).filter(a => a.statut !== 'masque').length; return n >= 100 ? `plus de ${Math.floor(n / 50) * 50}` : String(n); };
+/* société du client, comme sur l'ancien site ; sans les cases mal remplies (« Particulier », « - », « 1978 »…) ni la répétition du nom */
+const societeAvis = a => { const x = String(a.societe || '').trim(); return /^(particulier|priv[ée]|perso|anniversaire|magnolia|[\W\d_]*)$/i.test(x) || x.toLowerCase() === String(a.auteur || '').toLowerCase() ? '' : x; };
+const signatureAvis = a => [a.auteur, a.evenement].filter(Boolean).join(' · ');
 function avisBloc(c, { temoignagesDabord = false } = {}) {
   const R = c.reglages, a = c.avis.filter(x => x.statut === 'vedette').slice(0, 3);
   const g = R.avisGoogle || {};
@@ -511,7 +515,7 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
     ${temoignagesDabord /* La maison (Jean-Luc 2026-12-07) : « Voir nos centaines de témoignages » au-dessus, « Lire nos avis Google » en dessous */
     ? `<p class="avis-tem"><a class="lnk" href="/temoignages">Voir nos centaines de témoignages ${icon.arrow}</a></p><p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a></p></div>`
     : `<p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a><a class="lnk" href="/temoignages">Tous les témoignages ${icon.arrow}</a></p></div>`}
-    <div class="avis-l">${a.map((x, i) => `<figure class="quote${i === 0 ? ' big' : ''}"><blockquote>« ${esc(trunc(x.texte, i === 0 ? 320 : 180))} »</blockquote><figcaption>${esc(x.auteur)}</figcaption></figure>`).join('')}</div>
+    <div class="avis-l">${a.map((x, i) => `<figure class="quote${i === 0 ? ' big' : ''}"><blockquote>« ${esc(trunc(x.texte, i === 0 ? 320 : 180))} »</blockquote><figcaption>${esc(signatureAvis(x))}</figcaption></figure>`).join('')}</div>
   </div>
   <div class="logos"><p class="eyebrow center">Ils nous font confiance</p><div class="marquee" aria-label="Clients"><div class="marquee-t">${[0, 1].map(k => (R.logosClients || []).map(l => logoExiste(l.src) ? `<img src="${esc(l.src)}" alt="${k ? '' : esc(l.nom)}" loading="lazy">` : `<span class="logo-nom"${k ? ' aria-hidden="true"' : ''}>${esc(l.nom)}</span>`).join('')).join('')}</div></div></div></section>`;
 }
@@ -1371,7 +1375,7 @@ const LANDINGS = {
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
     defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Livré, installé et repris après la fête', 'Tables, chaises, tentes, vaisselle, sono, jeux', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · fêtes'],
     /* avis du site qui parlent de location : matériel, tireuse, tentes, sono, nappes et verres, chafing-dish (ids mt_ = data/avis-magnolia.json) */
-    avis: ['mt_45427', 'mt_26635', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
+    avis: ['mt_45427', 'mt_26352', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
     avisTitre: 'Ils ont loué leur matériel chez nous',
     equipe: {
       photo: '/site/c/materiel/verres-tumbler-buffet.webp',
@@ -1532,7 +1536,7 @@ function pageLanding(c, r, x) {
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
     <div class="lp-avis-h"><div><p class="eyebrow">Avis clients</p><h2>${esc(L.avisTitre)}</h2></div>${gBouton()}</div>
-    <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote><figcaption>${esc(a.auteur || (a.lieu ? a.lieu.charAt(0).toUpperCase() + a.lieu.slice(1).toLowerCase() : 'Client Magnolia'))}${a.date ? `<small>${esc(a.date)}</small>` : ''}</figcaption></figure>`).join('')}</div>
+    <div class="lp-av">${avis.map(a => `<figure class="ent-q">${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote><figcaption>${esc(a.auteur || (a.lieu ? a.lieu.charAt(0).toUpperCase() + a.lieu.slice(1).toLowerCase() : 'Client Magnolia'))}${a.date ? `<small>${esc(a.date)}</small>` : ''}</figcaption></figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
   const equipe = E ? `<section class="wrap lp-eq${E.format === 'paysage' ? ' paysage' : ''}"><div class="lp-eq-v">${E.video ? `<video src="${esc(E.video)}" poster="${esc(E.poster)}" muted loop playsinline autoplay preload="metadata" aria-hidden="true" data-autoplay></video>` : img(E.photo, E.titre)}</div>
@@ -1753,7 +1757,7 @@ function pagePlateaux(c, r) {
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
     <div class="lp-avis-h"><div><p class="eyebrow">Avis clients</p><h2>${esc(L.avisTitre)}</h2></div>${gBadge(c)}</div>
-    <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
+    <div class="lp-av">${avis.map(a => `<figure class="ent-q">${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
   const pE = E.photoPlateau && c.bySlug?.get(E.photoPlateau), phE = pE?.photos?.find(y => y?.src);
@@ -2552,7 +2556,7 @@ function anniversaire(c) {
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
     <div class="lp-avis-h"><div><p class="eyebrow">Avis clients</p><h2>Ils ont fêté leur anniversaire avec nous</h2></div>${gBadge(c)}</div>
-    <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote><figcaption>${esc(a.auteur || 'Client Magnolia')}${a.date ? `<small>${esc(a.date)}</small>` : ''}</figcaption></figure>`).join('')}</div>
+    <div class="lp-av">${avis.map(a => `<figure class="ent-q">${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote><figcaption>${esc(a.auteur || 'Client Magnolia')}${a.date ? `<small>${esc(a.date)}</small>` : ''}</figcaption></figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const chiffres = (A.chiffres || []).filter(x => x.valeur).map(x => `<div><b>${esc(x.valeur)}</b>${/\/\s*5\s*$/.test(x.valeur || '') ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(x.label === 'prestations en ligne, prix TTC' ? 'prestations en ligne' : x.label)}</span></div>`).join('');
   const body = `${hero}${bande}
@@ -2616,7 +2620,7 @@ function temoignages(c, { retour = '' } = {}) {
   const avis = c.avis;
   const bande = bandeLogos(c);
   const PAR = 24;
-  const carte = (a, i) => `<figure class="quote" id="avis-${esc(a.id)}"${i >= PAR ? ' hidden' : ''} data-avis-item><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(a.titre)}</h3>` : ''}<blockquote>« ${esc(a.texte)} »</blockquote>${a.photo ? `<img class="quote-ph" src="${esc(a.photo)}" alt="" loading="lazy" decoding="async">` : ''}<figcaption>${[String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'), a.lieu, a.evenement, a.date].filter(Boolean).map(esc).join(' · ')}</figcaption></figure>`;
+  const carte = (a, i) => `<figure class="quote" id="avis-${esc(a.id)}"${i >= PAR ? ' hidden' : ''} data-avis-item>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(a.titre)}</h3>` : ''}<blockquote>« ${esc(a.texte)} »</blockquote>${a.photo ? `<img class="quote-ph" src="${esc(a.photo)}" alt="" loading="lazy" decoding="async">` : ''}<figcaption>${a.auteur ? `<b class="avis-nom">${esc(a.auteur)}</b>` : ''}${[societeAvis(a), a.lieu, a.evenement, a.date].filter(Boolean).map(esc).join(' · ')}</figcaption></figure>`;
   /* un seul geste pour plier ou déplier la liste (Jean-Luc 2026-12-23) : bouton en haut, et le même sous les avis pour ne pas remonter */
   const plier = (bas = false) => avis.length ? `<button class="btn btn-line avis-plier" type="button" data-avis-plier${bas ? '="bas"' : ''} aria-expanded="true" aria-controls="avis-pli"><span>Replier les avis</span> <i aria-hidden="true">▴</i></button>` : '';
   const html = `<div id="avis-pli"><div class="masonry" data-avis-liste>${avis.map(carte).join('')}</div>${avis.length > PAR ? `<p class="center"><button class="btn btn-line" type="button" data-avis-plus="${PAR}">Voir plus d’avis <small>(${avis.length - PAR})</small></button></p>` : ''}<p class="center">${plier(true)}</p></div>`;
@@ -2748,7 +2752,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
     return `<article class="esp-carte"><header><div><p class="eyebrow">${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero || '')}${f.devisNumero ? ' · devis ' + esc(f.devisNumero) : ''}</p><h3>${esc(f.objet || (avoir ? 'Avoir' : 'Facture'))}</h3></div><span class="pill p-${k}">${l}</span></header>
     <div class="esp-montant"><b>${avoir ? '− ' : ''}${esc(euros(avoir ? e.ttcCents - (f.dejaRegleCents || 0) : e.dueCents))}</b> <span>TTC</span></div>
     <p class="small">Du ${esc(dateFr(f.date))}${!avoir && !f.annuleeParAvoir && e.regleCents && e.resteCents ? ` · déjà réglé ${esc(euros(e.regleCents))} · <b>reste ${esc(euros(e.resteCents))}</b>` : ''}</p>
-    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(PC.lien({ base: R.paiement.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}?imprimer=1">Télécharger (PDF)</a></div></article>`;
+    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(PC.lien({ base: R.paiement.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}/pdf" download="${esc(nomFichier(f))}">⬇ Télécharger le PDF</a></div></article>`;
   }).join('') : vide('Aucune facture pour le moment.');
 
   const adrCl = [client.adresse, [client.cp, client.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -2867,7 +2871,7 @@ function devisAvisHtml(c, retour) {
   return `<section class="dv-avis noprint" id="avis-devis"><div class="dv-avis-h">
     <div class="dv-avis-note" aria-label="Note Google ${esc(G.note || '4,9')} sur 5"><b>${esc(G.note || '4,9')}</b><span><i aria-hidden="true">★★★★★</i><small>Note Google</small></span></div>
     <div><p class="eyebrow">Avant de signer</p><h2>${esc(nb.replace(/^p/, 'P'))} avis de nos clients</h2><p>Mariages, anniversaires, réceptions d’entreprise : ils nous ont confié leur événement et le racontent.</p></div></div>
-    ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p><blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</figcaption></figure>`).join('')}</div>` : ''}
+    ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}<blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(signatureAvis(a))}</figcaption></figure>`).join('')}</div>` : ''}
     <p class="dv-avis-go"><a class="btn btn-or dv-avis-btn" href="${esc(href)}">⭐ Voir les centaines d’avis de nos clients</a><small>Un bouton vous ramène ensuite à votre devis.</small></p></section>`;
 }
 /* bloc avis à la fin des e-mails « votre demande est bien reçue » (Jean-Luc 2026-12-17 : « même s'ils reçoivent un seul mail,
@@ -2875,7 +2879,7 @@ function devisAvisHtml(c, retour) {
 function avisMailHtml(c, site = '') {
   const G = c.reglages?.avisGoogle || {}, nb = nbAvisSite(c).replace(/^p/, 'P');
   const v = (c.avis || []).filter(a => a.statut === 'vedette' && String(a.texte || '').length >= 60).slice(0, 2);
-  const q = a => `<tr><td style="padding:10px 0 0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#33413a">« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' '), 150))} »<br><span style="font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#8a6d3b;font-style:normal">★★★★★ ${esc(String(a.auteur || 'Client Magnolia').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</span></td></tr>`;
+  const q = a => `<tr><td style="padding:10px 0 0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#33413a">« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' '), 150))} »<br><span style="font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#8a6d3b;font-style:normal">★★★★★ ${esc(signatureAvis(a) || 'Client Magnolia')}</span></td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 10px;background:#f6f1e6;border:1px solid #e6dcc6;border-radius:10px"><tr><td style="padding:18px 20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="78" valign="middle" style="font:700 34px/1 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(G.note || '4,9')}</td><td valign="middle" style="font:13px/1.4 Arial,Helvetica,sans-serif;color:#5d6661"><span style="color:#d4a017;font-size:17px;letter-spacing:1px">★★★★★</span><br>Note Google</td></tr></table>
 <p style="margin:12px 0 4px;font:700 17px/1.35 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(nb)} avis de nos clients</p>
@@ -2966,7 +2970,10 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
     <div class="tot"><dt>${e.resteCents ? 'Solde restant dû' : 'Solde'}</dt><dd>${e.resteCents ? euros(e.resteCents) : '0,00 €'}</dd></div></dl>
     ${e.resteCents || !e.payee || f.annuleeParAvoir || f.annulation ? '' : `<p class="ok">✓ Facture entièrement réglée${regs.length ? ' le ' + esc(dateFr(regs[regs.length - 1].date)) : ''}. Merci !</p>`}` : '';
   const payer = !avoir && !f.annuleeParAvoir && e.resteCents ? `<div class="virement"><p class="eyebrow">Règlement du solde${ech ? ' · au plus tard le ' + esc(dateFr(ech)) : ''}</p>${/^https:\/\//.test(P.lien || '') ? `${PC.rappelMontant(e.resteCents)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${euros(e.resteCents)} par carte</a></p>` : ''}${P.iban ? `<p>Par virement · Titulaire : <b>${esc(P.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(P.iban)}</b>${P.bic ? `<br>BIC : <b class="mono">${esc(P.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(f.numero)}</b></p>` : ''}${!/^https:\/\//.test(P.lien || '') && !P.iban ? `<p>Pour régler le solde de <b>${euros(e.resteCents)}</b>, appelez-nous au ${esc(R.telephone || '')} : nous vous envoyons le lien de paiement.</p>` : ''}</div>` : '';
-  const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
+  /* Télécharger / Partager / Imprimer (Jean-Luc, 2026-12-27) : le lien partagé est toujours celui du client, jamais l'adresse du back-office */
+  const lienF = '/facture/' + encodeURIComponent(f.token || ''), nomDoc = `${avoir ? 'Avoir' : 'Facture'} ${f.numero}`;
+  const actions = f.token ? `<div class="wrap doc-act noprint" data-docpdf="${esc(lienF)}/pdf" data-doclien="${esc(lienF)}" data-docnom="${esc(nomDoc)}" data-docfichier="${esc(nomFichier(f))}"><a class="btn btn-vert" href="${esc(lienF)}/pdf" download="${esc(nomFichier(f))}">⬇ Télécharger le PDF</a><button class="btn btn-line" type="button" data-docpartage>📤 Partager</button><button class="btn btn-line" type="button" data-docimprime>🖨 Imprimer</button></div>` : '';
+  const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}${actions}<section class="wrap doc">
   <header class="doc-h"><div>${I.logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)}</h1><p>Émis${avoir ? '' : 'e'} le ${esc(dateFr(f.date))}${f.devisNumero ? `<br>Devis ${esc(f.devisNumero)}` : ''}${avoir ? `<br>Annule la facture ${esc(f.factureNumero || '')}` : ''}${!avoir && ech && e.resteCents ? `<br>Échéance du solde : ${esc(dateFr(ech))}` : ''}</p><span class="pill p-${etiquette[0]}">${etiquette[1]}</span></div></header>
   <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(f.client?.nom || '')}</b>${f.client?.societe ? '<br>' + esc(f.client.societe) : ''}${f.client?.adresse ? '<br>' + esc(f.client.adresse).replace(/\n/g, '<br>') : ''}<br>${esc(f.client?.email || '')}</p></div><div><p class="eyebrow">Objet</p><p>${esc(f.objet || '')}</p></div></div>
@@ -2976,9 +2983,9 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
   ${reglementsHtml}
   ${payer}
   <p class="small">${esc(f.mentions || (avoir ? 'Avoir valant annulation de la facture citée ci-dessus.' : 'En cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement (clients professionnels). Pas d’escompte pour paiement anticipé.'))}</p>
-  <p class="row noprint"><button class="btn btn-line" type="button" onclick="print()">Imprimer / PDF</button><a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">Une question ? ${esc(R.telephone)}</a></p>
+  <p class="row noprint"><a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">Une question ? ${esc(R.telephone)}</a></p>
   ${I.mentions ? `<p class="doc-mentions">${esc(I.mentions)}</p>` : ''}</section>`;
-  return layout(c, { title: (avoir ? 'Avoir ' : 'Facture ') + f.numero, body, bodyClass: 'p-doc' }).replace('<head>', '<head><meta name="robots" content="noindex">');
+  return layout(c, { title: (avoir ? 'Avoir ' : 'Facture ') + f.numero, body, bodyClass: 'p-doc p-facture' }).replace('<head>', '<head><meta name="robots" content="noindex">');
 }
 
 /* Politique cookies (Jean-Luc, 2026-12-04) : ce qui est déposé, pourquoi, combien de temps, et le bouton pour changer d'avis */
@@ -3016,7 +3023,7 @@ function politiqueCookies(c) {
 
 module.exports = {
   BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, nbAvisSite, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
-  politiqueCookies, CONVERSIONS,
+  politiqueCookies, CONVERSIONS, entrepriseInfos,
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml, devisLignesHtml,
