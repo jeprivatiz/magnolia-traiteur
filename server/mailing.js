@@ -225,7 +225,7 @@ function propre(b = {}, k) {
    jamais cumulée avec une offre du site ou un bon d'achat. */
 const eur = c => (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : String(c / 100).replace(/\B(?=(\d{3})+$)/g, ' ')) + ' €';
 const pctTxt = v => String(v).replace('.', ',') + ' %';
-const remiseTexte = (o, sms) => `${o.type === 'pct' ? pctTxt(o.valeur) + ' de remise' : eur(o.valeur) + ' offerts'}${o.minCents ? ` dès ${eur(o.minCents)}${sms ? '' : ' de commande'}` : ' sur votre commande'}`;
+const remiseTexte = (o, sms) => `${o.type === 'pct' ? pctTxt(o.valeur) + ' de remise' : eur(o.valeur) + ' offerts'}${o.minCents ? ` dès ${eur(o.minCents)}${sms ? '' : ' de commande'}` : sms ? '' : ' sur votre commande'}`; /* SMS court : un seul crédit par personne */
 const PCT_MAX = 50, EUR_MAX = 1000 * 100;
 /* dernier instant du jour choisi, heure de Paris */
 const finDuJour = j => ['+01:00', '+02:00'].map(z => new Date(`${j}T23:59:59${z}`)).find(d => { const h = DIF.heureParis(d); return h.jour === j && h.heure === 23; });
