@@ -80,7 +80,7 @@ function photosDuDevis(c, d) {
 /* titre de la diapo : « Un avant-goût de · Votre mariage » */
 function legende(d) {
   const t = String(d.evenement?.type || '').trim().slice(0, 60);
-  return { sur: 'Un avant-goût de', titre: t ? 'Votre ' + t.charAt(0).toLowerCase() + t.slice(1) : 'Votre réception' };
+  return { sur: 'Un avant-goût de', titre: /^autre$/i.test(t) ? 'Votre événement' : t ? 'Votre ' + t.charAt(0).toLowerCase() + t.slice(1) : 'Votre réception' };
 }
 
 module.exports = { photosDuDevis, candidats, auto, legende, bonne, photoPermise };
