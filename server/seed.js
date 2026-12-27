@@ -304,7 +304,7 @@ async function importerAvisAncienSite(store, { log = console, fichier = path.joi
    La date affichée par l'ancien site est celle de PARUTION de l'avis (vérifié sur les 693) ; celle de l'événement n'y était pas publiée : jamais devinée.
    `client` et `societe` restent internes : la page Témoignages affiche `auteur`. Une seule fois, sans écraser une valeur déjà saisie. */
 async function completerAvis(store, { log = console, fichier = path.join(__dirname, '..', 'data', 'avis-clients.json') } = {}) {
-  if (await store.get('_migr/avisClients1')) return { fait: false };
+  if (await store.get('_migr/avisClients2')) return { fait: false };
   let data; try { data = JSON.parse(fs.readFileSync(fichier, 'utf8')); } catch { return { fait: false }; }
   const L = new Map((await store.list('avis')).map(d => [d.id, d.data]));
   if (!L.size) return { fait: false };
@@ -318,7 +318,7 @@ async function completerAvis(store, { log = console, fichier = path.join(__dirna
     if (extrait && !b.source) b.source = 'ancien-site';
     await store.set('avis/' + id, b); n++;
   }
-  await store.set('_migr/avisClients1', { at: new Date().toISOString(), n });
+  await store.set('_migr/avisClients2', { at: new Date().toISOString(), n });
   log.log?.(`[demarrage] ${n} avis complétés (nom du client, date de parution)`);
   return { fait: true, n };
 }

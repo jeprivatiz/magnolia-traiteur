@@ -20,6 +20,7 @@ test('avis de l’ancien site : nom du client et date de parution complétés un
     assert.ok(anciens.every(a => a.client && a.note === 5 && /^\d{4}-\d\d-\d\d$/.test(a.dateIso) && !a.dateEvenement));
     const v = L.find(a => a.id === 'a000');
     assert.equal(v.client, 'Gwenaël Van Acker'); assert.equal(v.dateIso, '2026-07-11');
+    assert.ok(L.every(a => a.client && a.dateIso), 'aucun avis sans nom ni date');
     /* noms repris : internes, pas sur la page publique */
     const page = await (await fetch(`http://127.0.0.1:${srv.address().port}/temoignages`)).text();
     assert.ok(page.includes('id="avis-mt_59587"')); assert.ok(!page.includes('Chantal MANDRET'));
