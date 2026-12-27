@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { completerAvis } = require('../server/seed');
+const { completerAvis, nomsAvisPublics } = require('../server/seed');
 
 test('avis de l’ancien site : nom du client et date de parution complétés une fois, date de l’événement jamais devinée', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
@@ -21,9 +21,14 @@ test('avis de l’ancien site : nom du client et date de parution complétés un
     const v = L.find(a => a.id === 'a000');
     assert.equal(v.client, 'Gwenaël Van Acker'); assert.equal(v.dateIso, '2026-07-11');
     assert.ok(L.every(a => a.client && a.dateIso), 'aucun avis sans nom ni date');
-    /* noms repris : internes, pas sur la page publique */
-    const page = await (await fetch(`http://127.0.0.1:${srv.address().port}/temoignages`)).text();
-    assert.ok(page.includes('id="avis-mt_59587"')); assert.ok(!page.includes('Chantal MANDRET'));
+    assert.ok(L.every(a => a.client && a.dateIso && a.auteur), 'aucun avis sans nom ni date');
+    /* « afficher le nom de tous les clients, comme sur l'ancien site » (Jean-Luc 2026-12-27) */
+    const url = `http://127.0.0.1:${srv.address().port}`, page = await (await fetch(url + '/temoignages')).text();
+    assert.match(page, /id="avis-mt_59587"[\s\S]*?<b class="avis-nom">Chantal MANDRET<\/b>INSEE Montrouge · 23 octobre 2026/);
+    assert.equal((page.match(/class="avis-nom"/g) || []).length, L.length);
+    assert.ok(!/AckerAnniversaire/.test(page + await (await fetch(url + '/')).text()));
+    await store.set('avis/mt_59561', { ...(await store.get('avis/mt_59561')), auteur: '' });
+    assert.equal((await nomsAvisPublics(store, { log: {} })).fait, false, 'un nom retiré par l’équipe ne revient pas');
     /* un seul passage : une correction de l'équipe reste */
     await store.set('avis/mt_59587', { ...(await store.get('avis/mt_59587')), client: 'Corrigé', dateEvenement: '2026-10-20' });
     assert.equal((await completerAvis(store, { log: {} })).fait, false);

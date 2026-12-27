@@ -302,7 +302,7 @@ async function importerAvisAncienSite(store, { log = console, fichier = path.joi
 
 /* Nom du client et date de parution de chaque avis, pour le back-office (Jean-Luc, 2026-12-27). La première reprise avait manqué les noms.
    La date affichée par l'ancien site est celle de PARUTION de l'avis (vérifié sur les 693) ; celle de l'événement n'y était pas publiée : jamais devinée.
-   `client` et `societe` restent internes : la page Témoignages affiche `auteur`. Une seule fois, sans écraser une valeur déjà saisie. */
+   La page Témoignages affiche `auteur` (rempli par nomsAvisPublics) et `societe`. Une seule fois, sans écraser une valeur déjà saisie. */
 async function completerAvis(store, { log = console, fichier = path.join(__dirname, '..', 'data', 'avis-clients.json') } = {}) {
   if (await store.get('_migr/avisClients2')) return { fait: false };
   let data; try { data = JSON.parse(fs.readFileSync(fichier, 'utf8')); } catch { return { fait: false }; }
@@ -320,6 +320,29 @@ async function completerAvis(store, { log = console, fichier = path.join(__dirna
   }
   await store.set('_migr/avisClients2', { at: new Date().toISOString(), n });
   log.log?.(`[demarrage] ${n} avis complétés (nom du client, date de parution)`);
+  return { fait: true, n };
+}
+
+/* « Il faut absolument afficher le nom de tous les clients, comme sur l'ancien site » (Jean-Luc, 2026-12-27) : le nom signé sur l'ancien site
+   devient le nom affiché, tel quel. Une seule fois : un nom changé ou vidé ensuite dans le back-office n'est plus touché.
+   Les avis reçus depuis (site, e-mail après prestation) gardent le nom que le client a lui-même choisi d'afficher. */
+const EXTRAITS_AVIS = {
+  a000: ['Gwenaël Van AckerAnniversaire · 50 ans', 'Gwenaël Van Acker', 'Anniversaire · 50 ans'],
+  a001: ['Laëtitia JulienAnniversaire', 'Laëtitia Julien', 'Anniversaire'],
+  a002: ['Sophie Jambu-MerlinRepas d’équipe', 'Sophie Jambu-Merlin', 'Repas d’équipe'],
+  a003: ['Hôpital privé Paris Essonne (Les Charmilles)Soirée d’entreprise', 'Hôpital privé Paris Essonne (Les Charmilles)', 'Soirée d’entreprise'],
+};
+async function nomsAvisPublics(store, { log = console } = {}) {
+  if (await store.get('_migr/avisNomsPublics1')) return { fait: false };
+  let n = 0;
+  for (const { id, data: a } of await store.list('avis')) {
+    const x = EXTRAITS_AVIS[id];
+    if (x) { if (a.auteur !== x[0]) continue; await store.set('avis/' + id, { ...a, auteur: x[1], evenement: a.evenement || x[2] }); n++; }
+    else if (a.source === 'ancien-site' && a.client && !a.auteur) { await store.set('avis/' + id, { ...a, auteur: a.client }); n++; }
+  }
+  if (!n) return { fait: false };
+  await store.set('_migr/avisNomsPublics1', { at: new Date().toISOString(), n });
+  log.log?.(`[demarrage] nom du client affiché sur ${n} avis`);
   return { fait: true, n };
 }
 
@@ -3471,4 +3494,4 @@ const VIGNETTES_UNIVERS = {
   'boissons': pexels(5531479), // barman qui sert un cocktail (Jean-Luc ne voulait pas d'un bar)
 };
 
-module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, completerAvis, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };
+module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, completerAvis, nomsAvisPublics, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };

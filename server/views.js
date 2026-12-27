@@ -502,6 +502,9 @@ function bandeLogos(c, { lien = false, titre = '' } = {}) {
 
 /* nombre d'avis clients publiés sur le site (recueillis par Magnolia, pas Google), arrondi : 693 → « plus de 650 » (Jean-Luc, 2026-11-28) */
 const nbAvisSite = c => { const n = (c.avis || []).filter(a => a.statut !== 'masque').length; return n >= 100 ? `plus de ${Math.floor(n / 50) * 50}` : String(n); };
+/* société du client, comme sur l'ancien site ; sans les cases mal remplies (« Particulier », « - », « 1978 »…) ni la répétition du nom */
+const societeAvis = a => { const x = String(a.societe || '').trim(); return /^(particulier|priv[ée]|perso|anniversaire|magnolia|[\W\d_]*)$/i.test(x) || x.toLowerCase() === String(a.auteur || '').toLowerCase() ? '' : x; };
+const signatureAvis = a => [a.auteur, a.evenement].filter(Boolean).join(' · ');
 function avisBloc(c, { temoignagesDabord = false } = {}) {
   const R = c.reglages, a = c.avis.filter(x => x.statut === 'vedette').slice(0, 3);
   const g = R.avisGoogle || {};
@@ -511,7 +514,7 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
     ${temoignagesDabord /* La maison (Jean-Luc 2026-12-07) : « Voir nos centaines de témoignages » au-dessus, « Lire nos avis Google » en dessous */
     ? `<p class="avis-tem"><a class="lnk" href="/temoignages">Voir nos centaines de témoignages ${icon.arrow}</a></p><p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a></p></div>`
     : `<p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a><a class="lnk" href="/temoignages">Tous les témoignages ${icon.arrow}</a></p></div>`}
-    <div class="avis-l">${a.map((x, i) => `<figure class="quote${i === 0 ? ' big' : ''}"><blockquote>« ${esc(trunc(x.texte, i === 0 ? 320 : 180))} »</blockquote><figcaption>${esc(x.auteur)}</figcaption></figure>`).join('')}</div>
+    <div class="avis-l">${a.map((x, i) => `<figure class="quote${i === 0 ? ' big' : ''}"><blockquote>« ${esc(trunc(x.texte, i === 0 ? 320 : 180))} »</blockquote><figcaption>${esc(signatureAvis(x))}</figcaption></figure>`).join('')}</div>
   </div>
   <div class="logos"><p class="eyebrow center">Ils nous font confiance</p><div class="marquee" aria-label="Clients"><div class="marquee-t">${[0, 1].map(k => (R.logosClients || []).map(l => logoExiste(l.src) ? `<img src="${esc(l.src)}" alt="${k ? '' : esc(l.nom)}" loading="lazy">` : `<span class="logo-nom"${k ? ' aria-hidden="true"' : ''}>${esc(l.nom)}</span>`).join('')).join('')}</div></div></div></section>`;
 }
@@ -2616,7 +2619,7 @@ function temoignages(c, { retour = '' } = {}) {
   const avis = c.avis;
   const bande = bandeLogos(c);
   const PAR = 24;
-  const carte = (a, i) => `<figure class="quote" id="avis-${esc(a.id)}"${i >= PAR ? ' hidden' : ''} data-avis-item>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(a.titre)}</h3>` : ''}<blockquote>« ${esc(a.texte)} »</blockquote>${a.photo ? `<img class="quote-ph" src="${esc(a.photo)}" alt="" loading="lazy" decoding="async">` : ''}<figcaption>${[String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'), a.lieu, a.evenement, a.date].filter(Boolean).map(esc).join(' · ')}</figcaption></figure>`;
+  const carte = (a, i) => `<figure class="quote" id="avis-${esc(a.id)}"${i >= PAR ? ' hidden' : ''} data-avis-item>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}${a.titre ? `<h3>${esc(a.titre)}</h3>` : ''}<blockquote>« ${esc(a.texte)} »</blockquote>${a.photo ? `<img class="quote-ph" src="${esc(a.photo)}" alt="" loading="lazy" decoding="async">` : ''}<figcaption>${a.auteur ? `<b class="avis-nom">${esc(a.auteur)}</b>` : ''}${[societeAvis(a), a.lieu, a.evenement, a.date].filter(Boolean).map(esc).join(' · ')}</figcaption></figure>`;
   /* un seul geste pour plier ou déplier la liste (Jean-Luc 2026-12-23) : bouton en haut, et le même sous les avis pour ne pas remonter */
   const plier = (bas = false) => avis.length ? `<button class="btn btn-line avis-plier" type="button" data-avis-plier${bas ? '="bas"' : ''} aria-expanded="true" aria-controls="avis-pli"><span>Replier les avis</span> <i aria-hidden="true">▴</i></button>` : '';
   const html = `<div id="avis-pli"><div class="masonry" data-avis-liste>${avis.map(carte).join('')}</div>${avis.length > PAR ? `<p class="center"><button class="btn btn-line" type="button" data-avis-plus="${PAR}">Voir plus d’avis <small>(${avis.length - PAR})</small></button></p>` : ''}<p class="center">${plier(true)}</p></div>`;
@@ -2867,7 +2870,7 @@ function devisAvisHtml(c, retour) {
   return `<section class="dv-avis noprint" id="avis-devis"><div class="dv-avis-h">
     <div class="dv-avis-note" aria-label="Note Google ${esc(G.note || '4,9')} sur 5"><b>${esc(G.note || '4,9')}</b><span><i aria-hidden="true">★★★★★</i><small>Note Google</small></span></div>
     <div><p class="eyebrow">Avant de signer</p><h2>${esc(nb.replace(/^p/, 'P'))} avis de nos clients</h2><p>Mariages, anniversaires, réceptions d’entreprise : ils nous ont confié leur événement et le racontent.</p></div></div>
-    ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}<blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</figcaption></figure>`).join('')}</div>` : ''}
+    ${vedettes.length ? `<div class="dv-avis-l">${vedettes.map(a => `<figure>${+a.note ? `<p class="stars" aria-label="${+a.note} sur 5">${'★'.repeat(+a.note)}</p>` : ''}<blockquote>« ${esc(trunc(a.texte, 170))} »</blockquote><figcaption>${esc(signatureAvis(a))}</figcaption></figure>`).join('')}</div>` : ''}
     <p class="dv-avis-go"><a class="btn btn-or dv-avis-btn" href="${esc(href)}">⭐ Voir les centaines d’avis de nos clients</a><small>Un bouton vous ramène ensuite à votre devis.</small></p></section>`;
 }
 /* bloc avis à la fin des e-mails « votre demande est bien reçue » (Jean-Luc 2026-12-17 : « même s'ils reçoivent un seul mail,
@@ -2875,7 +2878,7 @@ function devisAvisHtml(c, retour) {
 function avisMailHtml(c, site = '') {
   const G = c.reglages?.avisGoogle || {}, nb = nbAvisSite(c).replace(/^p/, 'P');
   const v = (c.avis || []).filter(a => a.statut === 'vedette' && String(a.texte || '').length >= 60).slice(0, 2);
-  const q = a => `<tr><td style="padding:10px 0 0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#33413a">« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' '), 150))} »<br><span style="font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#8a6d3b;font-style:normal">★★★★★ ${esc(String(a.auteur || 'Client Magnolia').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2'))}</span></td></tr>`;
+  const q = a => `<tr><td style="padding:10px 0 0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#33413a">« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' '), 150))} »<br><span style="font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#8a6d3b;font-style:normal">★★★★★ ${esc(signatureAvis(a) || 'Client Magnolia')}</span></td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 10px;background:#f6f1e6;border:1px solid #e6dcc6;border-radius:10px"><tr><td style="padding:18px 20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="78" valign="middle" style="font:700 34px/1 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(G.note || '4,9')}</td><td valign="middle" style="font:13px/1.4 Arial,Helvetica,sans-serif;color:#5d6661"><span style="color:#d4a017;font-size:17px;letter-spacing:1px">★★★★★</span><br>Note Google</td></tr></table>
 <p style="margin:12px 0 4px;font:700 17px/1.35 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(nb)} avis de nos clients</p>
