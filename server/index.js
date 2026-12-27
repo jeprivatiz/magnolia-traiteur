@@ -17,6 +17,7 @@ const DIAG = require('./diagnostic');
 const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, completerAvis, nomsAvisPublics, masquerAvisMaison, initSousRubriques } = require('./seed');
 const views = require('./views');
+const FPDF = require('./facture-pdf');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
 const LSIM = require('./lieux-similaires');
@@ -2480,6 +2481,17 @@ async function createApp(opts = {}) {
     await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
     res.json({ ok: true });
   }));
+  /* le vrai fichier PDF de la facture ou de l'avoir (Jean-Luc, 2026-12-27) ; ?voir=1 l'ouvre au lieu de l'enregistrer */
+  async function envoyerPdf(req, res, f) {
+    const R = (await cat.get()).reglages, b = FPDF.facturePdf(R, views.entrepriseInfos(R), f, totaux(f), { uploadDir, site: SITE });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${req.query.voir === '1' ? 'inline' : 'attachment'}; filename="${FPDF.nomFichier(f)}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' }).send(b);
+  }
+  app.get('/facture/:token/pdf', wrap(async (req, res, next) => {
+    const idx = await store.get('_facturetoken/' + sha(req.params.token));
+    const f = idx ? await store.get('factures/' + idx.id) : null;
+    if (!f) return next();
+    await envoyerPdf(req, res, f);
+  }));
   app.get('/facture/:token', wrap(async (req, res, next) => {
     const idx = await store.get('_facturetoken/' + sha(req.params.token));
     const f = idx ? await store.get('factures/' + idx.id) : null;
@@ -2780,7 +2792,7 @@ async function createApp(opts = {}) {
     [/^\/actions\/(?:rappel-traite|rappel-sms|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
-    [/^\/factures\/([^/]+)\/apercu/, 'factures'],
+    [/^\/factures\/([^/]+)\/(?:apercu|pdf)/, 'factures'],
     [/^\/actions\/(?:facture|facture-reglement|facture-reglement-retirer|facture-payee|envoyer-facture|relancer-facture|archiver-facture|avoir-facture)\/([^/]+)/, 'factures'],
     [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande|messages-client)\/([^/]+)/, 'demandes'],
   ];
@@ -4581,6 +4593,11 @@ ${texteAppel}`;
       return res.set('Cache-Control', 'no-store').send(views.devisPage(c, v, totaux(v), { apercu: true, envoi: { at: e.at, titre: e.ia ? 'Devis IA' : 'Devis ' + (e.par || 'commercial') }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
     }
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { apercu: true, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+  }));
+  A.get('/factures/:id/pdf', wrap(async (req, res) => {
+    const f = await store.get('factures/' + req.params.id);
+    if (!f) return res.status(404).send('Facture introuvable.');
+    await envoyerPdf(req, res, f);
   }));
   A.get('/factures/:id/apercu', wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);

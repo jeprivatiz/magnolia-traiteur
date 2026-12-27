@@ -257,6 +257,33 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
   }
 
 
+  /* répondre à une tâche confiée (Jean-Luc 2026-12-27) : celui qui l'a reçue écrit à celui qui l'a envoyée, et inversement ;
+     la réponse part par e-mail et reste sous la tâche des deux côtés */
+  async function repondre(ctx, id, b) {
+    const refus = (status, texte) => Object.assign(new Error(texte), { status, texte });
+    const t = await store.get('taches/' + str(id, 40));
+    if (!t || t.efface || !t.deUid || (t.uid !== ctx.uid && t.deUid !== ctx.uid)) throw refus(404, 'Tâche introuvable.');
+    const texte = str(b.texte, 3000);
+    if (!texte) throw refus(400, 'Écrivez d’abord votre réponse.');
+    const versUid = t.uid === ctx.uid ? t.deUid : t.uid;
+    const u = await store.get('_users/' + versUid);
+    const de = String(ctx.name || ctx.email || 'Un collègue').trim(), prenomDe = de.split(/\s+/)[0];
+    const prenomU = String(u?.prenom || String(u?.name || '').split(/\s+/)[0] || '').trim();
+    let mailEnvoye = false;
+    if (u?.email && !u.disabled) {
+      const lien = (site || '') + '/admin#/taches';
+      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous répond au sujet de la tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p><p style="border-left:4px solid #c9a56b;padding:8px 14px;background:#fbf7ee">${esc(texte).replace(/\r?\n/g, '<br>')}</p><p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Pour répondre à ${esc(prenomDe)} : écrivez sous la tâche dans Mes tâches, ou répondez simplement à cet e-mail.</p>`;
+      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Réponse de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous répond au sujet de la tâche : ${t.titre}\n\n${texte}\n\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
+      catch (e) { log.error?.('[tâches] e-mail réponse', e.message); }
+    }
+    const rep = { id: 'r_' + rid(8), uid: ctx.uid, nom: de, texte, at: new Date().toISOString(), mailEnvoye };
+    /* relue après l'envoi : la tâche a pu être cochée ou modifiée pendant ce temps */
+    const n = await store.get('taches/' + t.id) || t;
+    await store.set('taches/' + t.id, { ...n, reponses: [...(n.reponses || []), rep].slice(-100) });
+    return { ok: true, reponse: rep, mailEnvoye, vers: prenomU || 'votre collègue' };
+  }
+  const reponsesVues = (t, uid) => (t.reponses || []).map(r => ({ id: r.id, nom: r.nom, texte: r.texte, quand: quandParis(r.at), mailEnvoye: !!r.mailEnvoye, moi: r.uid === uid }));
+
   /* ---------- Todoist : lecture + import sans doublon ---------- */
   async function lireTodoist(token) {
     const f = fetchTodoist || fetch;
@@ -314,7 +341,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);
       const u = await store.get('_users/' + req.ctx.uid);
-      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => ({ ...t, todo: estTodo(t), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => ({ ...t, todo: estTodo(t), reponses: reponsesVues(t, req.ctx.uid), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
     /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
     A.get('/taches/equipe', wrap(async (req, res) => {
@@ -324,7 +351,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
     A.get('/taches/confiees', wrap(async (req, res) => {
       const noms = Object.fromEntries((await equipe(true)).map(u => [u.id, u.nom]));
       const l = (await store.list('taches')).map(d => d.data).filter(t => t && t.deUid === req.ctx.uid && !t.efface)
-        .map(t => ({ id: t.id, titre: t.titre, note: t.note || '', date: t.date || '', heure: t.heure || '', fait: !!t.fait, faitLe: t.faitLe || null, pour: t.uid, pourNom: noms[t.uid] || '?', createdAt: t.createdAt, smsEnvoye: !!t.smsEnvoye, mailEnvoye: !!t.mailEnvoye }))
+        .map(t => ({ id: t.id, titre: t.titre, note: t.note || '', date: t.date || '', heure: t.heure || '', fait: !!t.fait, faitLe: t.faitLe || null, pour: t.uid, pourNom: noms[t.uid] || '?', createdAt: t.createdAt, smsEnvoye: !!t.smsEnvoye, mailEnvoye: !!t.mailEnvoye, reponses: reponsesVues(t, req.ctx.uid) }))
         .sort((a, b) => (a.fait - b.fait) || String(b.createdAt).localeCompare(String(a.createdAt)));
       res.set('Cache-Control', 'no-store').json({ taches: l.slice(0, 300) });
     }));
@@ -352,6 +379,9 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       if (n.date !== t.date || n.heure !== t.heure) delete n.rappele;
       await store.set('taches/' + t.id, { ...n, updatedAt: new Date().toISOString() });
       res.json({ ok: true, tache: n });
+    }));
+    A.post('/taches/:id/repondre', sameSite, json, wrap(async (req, res) => {
+      try { res.json(await repondre(req.ctx, req.params.id, req.body || {})); } catch (e) { if (e.status) return res.status(e.status).json({ error: e.texte }); throw e; }
     }));
     /* cocher « fait » : une tâche qui se répète passe à sa prochaine date */
     A.post('/taches/:id/fait', sameSite, json, wrap(async (req, res) => {

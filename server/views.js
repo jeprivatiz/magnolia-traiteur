@@ -13,6 +13,7 @@ function telDe(src) { const b = String(src || '').split('?')[0]; if (!/^\/site\/
 function vSrc(src) { const t = telDe(src); return t ? { a: '', i: `<source src="${esc(versionne(t))}" type="video/mp4" media="(max-width: 700px)"><source src="${esc(src)}" type="video/mp4">` } : { a: ` src="${esc(src)}"`, i: '' }; }
 function logoExiste(src) { if (!src) return false; if (!src.startsWith('/site/')) return true; if (!_logos.has(src)) _logos.set(src, _fs.existsSync(_path.join(__dirname, '..', 'public', src))); return _logos.get(src); }
 /* Pages publiques, rendues par le serveur (rapides et bien référencées par Google). */
+const { nomFichier } = require('./facture-pdf');
 const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe, accordUnite, qteUnite } = require('./util');
 const DT_V = require('./regles-traiteur');
 const LIVR = require('../public/js/livraison-paliers');
@@ -2751,7 +2752,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
     return `<article class="esp-carte"><header><div><p class="eyebrow">${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero || '')}${f.devisNumero ? ' · devis ' + esc(f.devisNumero) : ''}</p><h3>${esc(f.objet || (avoir ? 'Avoir' : 'Facture'))}</h3></div><span class="pill p-${k}">${l}</span></header>
     <div class="esp-montant"><b>${avoir ? '− ' : ''}${esc(euros(avoir ? e.ttcCents - (f.dejaRegleCents || 0) : e.dueCents))}</b> <span>TTC</span></div>
     <p class="small">Du ${esc(dateFr(f.date))}${!avoir && !f.annuleeParAvoir && e.regleCents && e.resteCents ? ` · déjà réglé ${esc(euros(e.regleCents))} · <b>reste ${esc(euros(e.resteCents))}</b>` : ''}</p>
-    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(PC.lien({ base: R.paiement.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}?imprimer=1">Télécharger (PDF)</a></div></article>`;
+    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(PC.lien({ base: R.paiement.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}/pdf" download="${esc(nomFichier(f))}">⬇ Télécharger le PDF</a></div></article>`;
   }).join('') : vide('Aucune facture pour le moment.');
 
   const adrCl = [client.adresse, [client.cp, client.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -2969,7 +2970,10 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
     <div class="tot"><dt>${e.resteCents ? 'Solde restant dû' : 'Solde'}</dt><dd>${e.resteCents ? euros(e.resteCents) : '0,00 €'}</dd></div></dl>
     ${e.resteCents || !e.payee || f.annuleeParAvoir || f.annulation ? '' : `<p class="ok">✓ Facture entièrement réglée${regs.length ? ' le ' + esc(dateFr(regs[regs.length - 1].date)) : ''}. Merci !</p>`}` : '';
   const payer = !avoir && !f.annuleeParAvoir && e.resteCents ? `<div class="virement"><p class="eyebrow">Règlement du solde${ech ? ' · au plus tard le ' + esc(dateFr(ech)) : ''}</p>${/^https:\/\//.test(P.lien || '') ? `${PC.rappelMontant(e.resteCents)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${euros(e.resteCents)} par carte</a></p>` : ''}${P.iban ? `<p>Par virement · Titulaire : <b>${esc(P.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(P.iban)}</b>${P.bic ? `<br>BIC : <b class="mono">${esc(P.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(f.numero)}</b></p>` : ''}${!/^https:\/\//.test(P.lien || '') && !P.iban ? `<p>Pour régler le solde de <b>${euros(e.resteCents)}</b>, appelez-nous au ${esc(R.telephone || '')} : nous vous envoyons le lien de paiement.</p>` : ''}</div>` : '';
-  const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
+  /* Télécharger / Partager / Imprimer (Jean-Luc, 2026-12-27) : le lien partagé est toujours celui du client, jamais l'adresse du back-office */
+  const lienF = '/facture/' + encodeURIComponent(f.token || ''), nomDoc = `${avoir ? 'Avoir' : 'Facture'} ${f.numero}`;
+  const actions = f.token ? `<div class="wrap doc-act noprint" data-docpdf="${esc(lienF)}/pdf" data-doclien="${esc(lienF)}" data-docnom="${esc(nomDoc)}" data-docfichier="${esc(nomFichier(f))}"><a class="btn btn-vert" href="${esc(lienF)}/pdf" download="${esc(nomFichier(f))}">⬇ Télécharger le PDF</a><button class="btn btn-line" type="button" data-docpartage>📤 Partager</button><button class="btn btn-line" type="button" data-docimprime>🖨 Imprimer</button></div>` : '';
+  const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}${actions}<section class="wrap doc">
   <header class="doc-h"><div>${I.logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)}</h1><p>Émis${avoir ? '' : 'e'} le ${esc(dateFr(f.date))}${f.devisNumero ? `<br>Devis ${esc(f.devisNumero)}` : ''}${avoir ? `<br>Annule la facture ${esc(f.factureNumero || '')}` : ''}${!avoir && ech && e.resteCents ? `<br>Échéance du solde : ${esc(dateFr(ech))}` : ''}</p><span class="pill p-${etiquette[0]}">${etiquette[1]}</span></div></header>
   <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(f.client?.nom || '')}</b>${f.client?.societe ? '<br>' + esc(f.client.societe) : ''}${f.client?.adresse ? '<br>' + esc(f.client.adresse).replace(/\n/g, '<br>') : ''}<br>${esc(f.client?.email || '')}</p></div><div><p class="eyebrow">Objet</p><p>${esc(f.objet || '')}</p></div></div>
@@ -2979,9 +2983,9 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
   ${reglementsHtml}
   ${payer}
   <p class="small">${esc(f.mentions || (avoir ? 'Avoir valant annulation de la facture citée ci-dessus.' : 'En cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement (clients professionnels). Pas d’escompte pour paiement anticipé.'))}</p>
-  <p class="row noprint"><button class="btn btn-line" type="button" onclick="print()">Imprimer / PDF</button><a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">Une question ? ${esc(R.telephone)}</a></p>
+  <p class="row noprint"><a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">Une question ? ${esc(R.telephone)}</a></p>
   ${I.mentions ? `<p class="doc-mentions">${esc(I.mentions)}</p>` : ''}</section>`;
-  return layout(c, { title: (avoir ? 'Avoir ' : 'Facture ') + f.numero, body, bodyClass: 'p-doc' }).replace('<head>', '<head><meta name="robots" content="noindex">');
+  return layout(c, { title: (avoir ? 'Avoir ' : 'Facture ') + f.numero, body, bodyClass: 'p-doc p-facture' }).replace('<head>', '<head><meta name="robots" content="noindex">');
 }
 
 /* Politique cookies (Jean-Luc, 2026-12-04) : ce qui est déposé, pourquoi, combien de temps, et le bouton pour changer d'avis */
@@ -3019,7 +3023,7 @@ function politiqueCookies(c) {
 
 module.exports = {
   BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, nbAvisSite, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
-  politiqueCookies, CONVERSIONS,
+  politiqueCookies, CONVERSIONS, entrepriseInfos,
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml, devisLignesHtml,

@@ -113,7 +113,7 @@ function routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creer
     /* 3. devis : ils quittent le planning, les bons de commande, le stock et le chiffre signé */
     for (const v of x.devis) if (['accepte', 'envoye'].includes(v.statut)) await store.set('devis/' + v.id, { ...v, statut: 'refuse', annulation: { at, par, motif, ancien: v.statut } });
     /* 4. fiche */
-    const annulee = { ...(deja || { at, par, motif, ancien: d.statut || 'demande', recuCents: x.recuCents, rembourseCents: 0, ...(d.cloture ? { cloture: d.cloture } : {}) }), gardeCents: garde, sansAvoir, avoirs: [...(deja?.avoirs || []), ...avoirs] };
+    const annulee = { ...(deja || { at, par, motif, ancien: d.statut || 'demande', recuCents: x.recuCents, rembourseCents: 0, ...(d.cloture ? { cloture: d.cloture } : {}) }), gardeCents: garde, sansAvoir, factures: fs.length ? fs.map(f => ({ id: f.id, numero: f.numero })) : deja?.factures || [], avoirs: [...(deja?.avoirs || []), ...avoirs] };
     if (r) { annulee.rembourseCents += r.montantCents; annulee.remboursements = [...(deja?.remboursements || []), { montantCents: r.montantCents, date: r.date, moyen: r.moyen, note: r.note, par, at }]; }
     const { cloture: _c, ...reste } = d;
     await store.set('demandes/' + d.id, priseDe({ ...reste, statut: 'refuse', motifRefus: motif, motifRefusClient: false, annulee, historique: deja ? d.historique : [...(d.historique || []), { at, statut: 'refuse', annule: true, par, motif }] }, par, 'annulation'));
