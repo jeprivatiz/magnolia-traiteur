@@ -402,7 +402,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
           clientsQuiDemandentARappeler: rap.map(r => ({ client: r.nom, clientId: r.clientId, devis: r.numero, devisId: r.devisId, depuis: r.at, tel: r.tel, montant: euros(r.ttcCents), commercial: r.commercial })),
           devisARelancer: (s.aRelancer || []).sort((a, b) => b.montantCents - a.montantCents).slice(0, 12).map(x => ({ ...x, montant: euros(x.montantCents), montantCents: undefined })),
           devisEnAttente: { nombre: s.devisEnAttente, total: euros(s.devisEnAttenteCents) },
-          chiffreSigne: { mois: euros(s.caSigneMoisCents), annee: euros(s.caSigneAnneeCents), tauxSignature: s.tauxSignature == null ? 'pas assez de devis' : s.tauxSignature + ' %' },
+          chiffreSigne: { mois: euros(s.caSigneMoisCents), annee: euros(s.caSigneAnneeCents), tauxSignature: s.tauxSignature == null ? 'aucune demande reçue' : `${String(s.tauxSignature).replace('.', ',')} % (${s.demandesSignees} signées sur ${s.demandesRecues} demandes reçues)` },
           facturesImpayees: { nombre: s.facturesImpayees, reste: euros(s.facturesImpayeesCents) },
           prochainsEvenements: (s.prochains || []).map(p => ({ ...p, montant: euros(p.montantCents), montantCents: undefined })),
           anniversairesClients14Jours: (s.anniversaires || []).slice(0, 6),
