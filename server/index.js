@@ -41,6 +41,7 @@ const PROMOS = require('./promos');
 const BONSM = require('./bons-achat');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
+const PIZZ = require('../public/js/pizzaiolo.js'); /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) */
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
 const STRICT = require('./demande-stricte');
 const FCHOIX = require('./formule-choix');
@@ -1969,7 +1970,7 @@ async function createApp(opts = {}) {
     /* délai du traiteur (Jean-Luc, 2026-12-23) : 4 jours au moins, plateaux repas à part (règle ci-dessus). « Demander un devis », Entreprises
        et Anniversaire restent ouverts : ce sont des demandes, pas des commandes (la signature du devis, elle, est contrôlée) */
     if (!plat && !ent && !anniv && !conseil && b.type !== 'contact' && DELAI.tropTard(b.date, T) && DELAI.aDuTraiteur(lignesIn.map(l => s(l.slug, 120)), c.bySlug)) return res.status(400).json({ error: DELAI.message(T, c.reglages.telephone), delai: true, dateMin: DELAI.dateMin(T) });
-    const lignes = lignesIn.map(l => {
+    let lignes = lignesIn.map(l => {
       const p = c.bySlug.get(s(l.slug, 120));
       const est = estimerLigne(l, p, T);
       const choix = {};
@@ -1983,6 +1984,7 @@ async function createApp(opts = {}) {
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
     });
+    if (b.type !== 'contact' && !plat) lignes = PIZZ.demande(lignes, c.bySlug.get(PIZZ.PERS)); /* au moins un pizzaïolo avec les pizzas : même calcul que « Ma sélection » */
     /* lieu fermé ajouté à la sélection (Appartement des Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : la ligne devient celle du lieu
        de remplacement, la demande garde la trace (étiquette de Nouvelles opportunités) et le devis part avec le texte de la fiche du lieu */
     let lieuRemp = null;
@@ -4272,7 +4274,7 @@ ${texteAppel}`;
       id, numero, token, demandeId: d.id, clientId: d.clientId, clientNom: d.contact?.nom || '', statut: 'brouillon',
       evenement: { type: d.evenement?.type, date: d.evenement?.date, invites: d.evenement?.invites, ...evLivraison(d, await store.get('clients/' + d.clientId).catch(() => null)) },
       intro: `Madame, Monsieur, suite à votre demande, voici notre proposition pour votre ${String(d.evenement?.type || 'événement').toLowerCase()}.`,
-      lignes: SECTIONS.ranger(lignesDepuisDemande(d, c, T), slug => c.bySlug.get(slug)), remiseCents: 0, acomptePct: null, validiteJusquau: validite,
+      lignes: PIZZ.devis(SECTIONS.ranger(lignesDepuisDemande(d, c, T), slug => c.bySlug.get(slug)), c.bySlug.get(PIZZ.PERS), SECTIONS), remiseCents: 0, acomptePct: null, validiteJusquau: validite,
       conditions: 'Prix TTC. Acompte à la signature, solde au plus tard 7 jours avant l’événement. Nombre définitif d’invités à confirmer 7 jours avant.',
       lienPaiement: '', createdAt: new Date().toISOString(), creePar: ctx.name,
     };
@@ -4378,7 +4380,9 @@ ${texteAppel}`;
     const etat = { lignes: (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 300), evenement: req.body?.evenement || {}, remiseCents: Math.max(0, Math.round(+req.body?.remiseCents || 0)) };
     try {
       const rep = IA.json(await ia.demander(IA.promptModif({ ...etat, consigne, compact, tarifs: T }), { effort: 'medium', maxTokens: 4000 }));
-      res.json(IA.appliquerModif(rep, etat, c, compact.visibles, T));
+      const m = IA.appliquerModif(rep, etat, c, compact.visibles, T), avecPz = PIZZ.devis(m.lignes, c.bySlug.get(PIZZ.PERS), SECTIONS);
+      if (avecPz !== m.lignes && (m.changements || []).length) { const l = avecPz.find(x => x.produit === PIZZ.PERS); m.lignes = avecPz; m.changements.push({ type: 'ajoute', texte: `Pizzaïolo · ${l.detail} (toujours compté avec les pizzas)` }); }
+      res.json(m);
     } catch (e) { iaErreur(res, e); }
   }));
   /* client d'une commande prise au téléphone : celui déjà choisi, sinon retrouvé par son e-mail (seules les cases vides sont complétées), sinon créé */
@@ -4412,9 +4416,10 @@ ${texteAppel}`;
   };
   async function demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: kmIn, texte, ctx, c, T, intro, source, sauver = true }) {
     /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
-    const lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
+    let lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
       return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, unite: a.unite, qte: a.qte, prixCents: a.prixCents, supCents: 0, supplements: est.supplements,
         totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: [compositionProduit(p), sansChoix(a, choix) ? FCHOIX.aChoisir(p) : ''].filter(Boolean).join(' '), ...(sansChoix(a, choix) && FCHOIX.aChoisir(p) ? { choixAFaire: true } : {}), note: a.note, personnel: null, pack: null }; });
+    lignes = PIZZ.demande(lignes, c.bySlug.get(PIZZ.PERS));
     if (f.serveurs && lignes[0]) lignes[0].personnel = { nb: f.serveurs, heures: Math.max(T.personnel?.minHeures || 4, +f.heures || 0) };
     if (lignes[0] && f.vaisselle && (T.packs || []).some(x => x.id === f.vaisselle)) lignes[0].pack = { id: f.vaisselle, nb: +f.invites || lignes[0].qte };
     const km = Math.min(2000, Math.max(0, Math.round(+kmIn || 0)));
@@ -4569,6 +4574,7 @@ ${texteAppel}`;
     if (!src) return res.status(404).json({ error: 'Ancien devis introuvable.' });
     const c = await cat.get();
     const r = ANC.reprendre(src, { invites: +req.body?.invites || 0 }, c, c.reglages.tarifs || {});
+    r.lignes = PIZZ.devis(r.lignes, c.bySlug.get(PIZZ.PERS), SECTIONS);
     audit(req.ctx, 'ancien devis repris', 'devis/' + req.params.id, src.numero);
     res.json({ ...r, source: { id: req.params.id, numero: src.numero, titre: src.titre || '', type: src.evenement?.type || '', invites: +src.evenement?.invites || null, conditions: src.conditions || '' } });
   }));
@@ -4739,7 +4745,7 @@ ${texteAppel}`;
     return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0), courrier, parti };
   }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
-  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
+  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '', objet = '' } = {}) {
     d = await oppDuDevis(d);
     /* dernier filet (Jean-Luc 2026-12-15) : l'IA n'envoie jamais un devis sans prestation (seulement livraison ou frais) */
     if (ia && !lignesVendues(d.lignes).length) throw new Error('envoi automatique bloqué : ' + SANS_PRESTATION);
@@ -4752,7 +4758,7 @@ ${texteAppel}`;
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
+    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${objet || `Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`}`,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) } : null;
     const parti = courrier && await brevo.sendEmail(courrier);
@@ -9859,6 +9865,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* Animateur proposé sur les animations vendues au produit, sans « Personnel de service » (Jean-Luc, 2026-12-08) : server/animateurs-animations.js */
   try { const AA = require('./animateurs-animations'); if ((await AA.animateursAnimations(store)) | (await AA.animateursAnimations2(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animateurs des animations', e); }
+  try { if (await require('./pizzaiolo').textesPizzaiolo(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] textes pizzaïolo', e); }
   /* plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : textes des fiches, photo d'exemple, fiches techniques, une fois */
   try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.photoMontmartre(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store)) | (await require("./plateau-charcuteries").kyoto22(store)) | (await require("./plateau-charcuteries").valence1990(store)) | (await require("./plateau-charcuteries").softs150(store)) | (await require('./achat-manquant').softsAchat(store)) | (await require('./chauffeur').prix(store)) | (await require("./plateau-charcuteries").remuerMiChauffe(store)) | (await require("./plateau-charcuteries").caseCreoleAccras(store)) | (await require("./plateau-charcuteries").bieres3(store)) | (await require("./plateau-charcuteries").beyrouth2290(store)) | (await require("./plateau-charcuteries").kyotoDesserts(store)) | (await require("./plateau-charcuteries").beyrouthSeo(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
   try { const n = await require('./fiches-sans-texte').completerSousPhoto(store); if (n) { cat.invalidate?.(); console.log(`[demarrage] ${n} fiches : texte de droite reporté sous la photo`); } } catch (e) { console.error('[demarrage] fiches sans texte à droite', e); } /* Jean-Luc, 2026-12-27 */
@@ -10503,6 +10510,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
     setTimeout(() => require('./renvoi-perdu').renvoyer({ store, brevo }).then(r => { if (r.length) log.log?.('[renvoi devis perdu]', JSON.stringify(r)); }).catch(e => log.error?.('[renvoi devis perdu]', e)), 65e3).unref();
+    /* devis D-2026-0381 corrigé et renvoyé, e-mail seul (Jean-Luc, 2026-12-27 : « tu lui envoies le devis corrigé ») */
+    setTimeout(async () => { try { const r = await require('./pizzaiolo').devisFourClient({ store, fiche: (await cat.get()).bySlug.get(PIZZ.PERS), totaux, euros, envoyer: (d, o) => envoyerDevis(d, { ...o, canaux: ['email'], ia: true }) }); if (r) log.log?.('[devis pizzaïolo]', JSON.stringify(r)); } catch (e) { log.error?.('[devis pizzaïolo]', e); } }, 50e3).unref();
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */

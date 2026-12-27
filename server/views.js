@@ -27,6 +27,7 @@ const FAC = require('./factures');
 const PROMOS = require('./promos');
 const DPH = require('./devis-photos');
 
+const PIZZ = require('../public/js/pizzaiolo.js');
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
 /* Touche de Noël de l'accueil (Jean-Luc 2026-12-11) : petit bonnet sur le logo, fine neige dorée sur le bandeau vidéo
@@ -290,8 +291,9 @@ ${path === '/' ? '' : `<button type="button" class="retour" data-retour aria-lab
 ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" class="partage" data-partage aria-label="Partager cette page">${icon.share}<span>Partager</span></button>`}
 ${avecConseil ? conseilModal(c, { page: path, nom: conseil?.nom || '', evenement: conseil?.evenement || '', prefill: conseil?.prefill || null, offre: conseil?.offre || null }) : ''}
 ${P4.site('fenetre')}<div class="toast" data-toast role="status" aria-live="polite"></div>
-<script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs), packs: (R.tarifs?.packs || []).map(({ coutCents, ...pk }) => pk) /* prix d'achat des packs jamais côté client */ }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c) }).replace(/</g, '\\u003c')};</script>
+<script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs), packs: (R.tarifs?.packs || []).map(({ coutCents, ...pk }) => pk) /* prix d'achat des packs jamais côté client */ }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c), pizzaiolo: pizzaioloSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
+<script src="/js/pizzaiolo.js?v=${V}" defer></script>
 <script src="/js/site.js?v=${V}" defer></script>
 <script src="/js/voix.js?v=${V}" defer></script>
 <script src="/js/vocal.js?v=${V}" defer></script>
@@ -2003,11 +2005,16 @@ function fichesLiees(c, p) {
 /* Autres propositions (Jean-Luc, 2026-11-25) : encadrés choisis dans le back-office pour CE produit (ex. Bar à cocktail →
    « Mobilier pour bar à cocktail »). Le client coche les produits proposés et ils s'ajoutent à sa sélection, chacun sur sa ligne.
    Un produit proposé qui a des choix obligatoires (formules, options) renvoie vers sa fiche. Les produits masqués ne sont pas montrés. */
+/* fiche Pizzaïolo envoyée à « Ma sélection » (sans prix d'achat) : toujours ajoutée avec les pizzas (public/js/pizzaiolo.js) */
+function pizzaioloSite(c) {
+  const f = c?.produits?.find(x => x.slug === PIZZ.PERS && x.statut !== 'masque' && x.prixCents > 0);
+  return f ? { slug: f.slug, titre: f.titre, photo: f.photos?.[0]?.src || '', rubrique: f.rubrique, unite: f.unite || 'heure', min: f.min || 4, prixCents: f.prixCents } : null;
+}
 function propositionsDe(c, p, ctxPl = false) {
   const CMDP = require('./commande-plateaux');
   return require('./animation-bissap').propositionsAvecBissap(p).map(b => ({
     titre: String(b.titre || '').trim() || 'Nous vous proposons aussi',
-    ...(b.coche ? { coche: true } : {}), /* proposition déjà cochée (animateur du Buffet tout sucré) */
+    ...(p.slug === PIZZ.PIZZAS && (b.slugs || []).includes(PIZZ.PERS) ? { titre: 'Le pizzaïolo de votre animation', coche: true, requis: true } : b.coche ? { coche: true } : {}), /* requis : pizzaïolo obligatoire avec les pizzas ; proposition déjà cochée (animateur du Buffet tout sucré) */
     items: (b.slugs || []).map(sl => c.produits.find(y => y.slug === sl && y.statut !== 'masque' && y.slug !== p.slug)).filter(Boolean).map(x => {
       const rr = c.rubriques.find(y => y.slug === x.rubrique) || { nom: '' };
       return { slug: x.slug, titre: x.titre, nom: titreTexte(x.titre), photo: x.photos?.[0]?.src || x.video?.poster || '', prixCents: x.prixCents ?? null, prixAffiche: x.prixAffiche || null, unite: x.unite || '', min: x.min || 1, contenuPortion: x.contenuPortion || '', rubrique: rr.nom, href: prodHref(x),
