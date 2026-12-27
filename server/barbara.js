@@ -217,7 +217,7 @@ function resumeDevis(v, totaux) {
     evenement: [v.evenement?.type, v.evenement?.date, v.evenement?.invites ? v.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · '), commercial: nomDe(v.commercial), relances: (v.relances || []).length, derniereRelance: v.derniereRelance ? ici(v.derniereRelance) : '', vu: v.vuLe ? ici(v.vuLe) : '' };
 }
 
-function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, nomsPartage = null, estProprio = () => false, photos = null } = {}) {
+function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, nomsPartage = null, estProprio = () => false, photos = null, ongletsDe = async () => [] } = {}) {
   /* appel interne à l'API du back-office avec le cookie de la personne : mêmes droits, mêmes filtres */
   function apiPour(req) {
     const base = 'http://127.0.0.1:' + req.socket.localPort;
@@ -944,28 +944,27 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         };
       }
       case 'proposer_modif_lieu': {
-        if (!ctx.droits?.produits) return { erreur: 'Cette personne n’a pas le droit « Gérer les produits » (qui comprend les lieux) : elle ne peut pas modifier un lieu. Dis-le simplement.' };
+        if (!ctx.droits?.lieux) return { erreur: 'La gestion des lieux est réservée aux personnes choisies par Jean-Luc : cette personne ne peut pas modifier un lieu. Dis-le simplement.' };
         const M = (Array.isArray(input.modifs) ? input.modifs : [input]).slice(0, 100);
         if (!M.length) return { erreur: 'Quel lieu modifier ?' };
         const L0 = await get('/lieux'), parId = new Map(L0.map(l => [l.id, l]));
         const fmt = c => c == null ? 'vide' : eurosC(c);
-        const lignes = [], inconnus = [], refusPrix = [];
+        const lignes = [], inconnus = [];
         for (const m of M) {
           const l = parId.get(str(m?.lieuId, 120)); if (!l) { inconnus.push(str(m?.lieuId, 120)); continue; }
           const ch = [], champs = {};
           const add = (cle, label, avant, apres, val) => { ch.push({ cle, label, avant, apres }); champs[cle] = val; };
           if (str(m.nom, 120) && str(m.nom, 120) !== l.nom) add('nom', 'Nom', l.nom || '', str(m.nom, 120), str(m.nom, 120));
-          if (str(m.prixAffiche, 80) && str(m.prixAffiche, 80) !== String(l.prixTexte || '').trim()) { if (!ctx.droits.prix) refusPrix.push(l.nom); else add('prixTexte', 'Prix de vente affiché', l.prixTexte || 'pas de prix', str(m.prixAffiche, 80), str(m.prixAffiche, 80)); }
-          if (m.prixAchatHT != null && +m.prixAchatHT >= 0 && Math.round(+m.prixAchatHT * 100) !== l.coutCents) { if (!ctx.droits.prix) refusPrix.push(l.nom); else add('coutCents', 'Prix d’achat HT', fmt(l.coutCents), fmt(Math.round(+m.prixAchatHT * 100)), (Math.round(+m.prixAchatHT * 100) / 100).toFixed(2).replace('.', ',')); }
+          if (str(m.prixAffiche, 80) && str(m.prixAffiche, 80) !== String(l.prixTexte || '').trim()) { add('prixTexte', 'Prix de vente affiché', l.prixTexte || 'pas de prix', str(m.prixAffiche, 80), str(m.prixAffiche, 80)); }
+          if (m.prixAchatHT != null && +m.prixAchatHT >= 0 && Math.round(+m.prixAchatHT * 100) !== l.coutCents) { add('coutCents', 'Prix d’achat HT', fmt(l.coutCents), fmt(Math.round(+m.prixAchatHT * 100)), (Math.round(+m.prixAchatHT * 100) / 100).toFixed(2).replace('.', ',')); }
           for (const [k, lab] of [['capacite', 'Capacité max'], ['capaciteAssis', 'Assis'], ['capaciteDebout', 'Debout'], ['surface', 'Surface m²']]) if (m[k] != null && +m[k] >= 0 && Math.round(+m[k]) !== (+l[k] || 0)) add(k, lab, l[k] ? String(l[k]) : 'vide', String(Math.round(+m[k])), Math.round(+m[k]));
           if (['visible', 'masque'].includes(m.statut) && m.statut !== (l.statut === 'masque' ? 'masque' : 'visible')) add('statut', 'Sur le site', l.statut === 'masque' ? 'masqué' : 'visible', m.statut === 'masque' ? 'masqué' : 'visible', m.statut);
           if (ch.length) { lignes.push({ lieuId: l.id, slug: l.slug || l.id, nom: l.nom || '', changements: ch, champs }); vu('lieu', l.id, l.nom); }
         }
-        if (refusPrix.length && !lignes.length) return { erreur: 'Cette personne n’a pas le droit « Modifier les prix » : elle ne peut pas changer les tarifs des lieux. Dis-le simplement.' };
         if (!lignes.length) return { erreur: inconnus.length ? 'Lieu introuvable : cherche-le d’abord avec lieu ou liste_lieux.' : 'Rien ne change : les lieux ont déjà ces valeurs.' };
         actions.propositions.push({ type: 'lieux', id: 'p' + Math.random().toString(36).slice(2, 9), lieux: lignes });
         actions.montrer = lignes.length === 1 ? { lien: '#/lieux/' + lignes[0].slug, libelle: lignes[0].nom } : { lien: '#/lieux/tableau', libelle: 'Tableau des lieux' };
-        return { ok: true, nombre: lignes.length, ...(inconnus.length ? { introuvables: inconnus } : {}), ...(refusPrix.length ? { prixNonModifiables: [...new Set(refusPrix)] } : {}), info: `Carte affichée avec ${lignes.length} lieu${lignes.length > 1 ? 'x' : ''} (avant → après, une case à cocher par lieu). Rien n’est enregistré avant le oui. Demande « J’enregistre ? ».` + (refusPrix.length ? ' Les prix n’ont pas été repris : pas le droit « Modifier les prix ».' : '') };
+        return { ok: true, nombre: lignes.length, ...(inconnus.length ? { introuvables: inconnus } : {}), info: `Carte affichée avec ${lignes.length} lieu${lignes.length > 1 ? 'x' : ''} (avant → après, une case à cocher par lieu). Rien n’est enregistré avant le oui. Demande « J’enregistre ? ».` };
       }
       case 'plateaux_gestion': {
         const m = await metro(), voitAchat = !!ctx.droits?.prix;
@@ -1371,7 +1370,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
     /* point du matin : toutes les données sont déjà jointes, peu à réfléchir → effort bas (1ers mots plus tôt, 2026-12-13 : 7 s mesurées) */
     const rapide = viteR?.rapide === true, eclair = !rapide && viteR?.eclair !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0, premierMot = 0;
     const surTexte = flux ? d => { if (!premierMot) premierMot = Date.now() - tDebut; try { flux.texte(d); } catch { /* */ } } : undefined;
-    const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix };
+    const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix, lieux: (await ongletsDe(req.ctx)).includes('lieux') };
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
     let texte = '', faits = 0, lus = 0, relance = false, relanceFait = false;
     const detail = []; /* mesure (2026-12-13) : durée, jetons écrits et lus du cache de chaque appel de l'IA, outils les plus lents */
