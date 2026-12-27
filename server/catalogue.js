@@ -74,7 +74,7 @@ function createCatalogue(store) {
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {
-      if (p.statut === 'masque') continue;
+      if (p.statut === 'masque' || p.formatDe) continue; /* format vendu sur la fiche d'un autre produit (magnum, server/champagne-formats.js) : pas de vignette à part */
       for (const r of [p.rubrique, ...(p.autresRubriques || [])]) if (byRub.has(r)) byRub.get(r).push(p);
     }
     /* ordre choisi au back-office pour une rubrique (Jean-Luc, 2026-12-04 : « mettre le numéro de la prestation qui apparaîtra en premier… ») */

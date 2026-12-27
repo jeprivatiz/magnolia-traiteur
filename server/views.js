@@ -68,7 +68,7 @@ const igCouleur = (id = 'igd') => `<svg class="ig-logo" viewBox="0 0 24 24" aria
 const igCompte = url => '@' + (String(url || '').replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop() || 'magnoliatraiteur');
 const igLien = (R, cls, contenu, label = true) => R.instagram ? `<a class="${cls}" href="${esc(R.instagram)}" target="_blank" rel="noopener"${label ? ` aria-label="Instagram ${esc(igCompte(R.instagram))} (nouvel onglet)"` : ''}>${contenu}</a>` : '';
 const rubHref = r => '/' + r.slug;
-const prodHref = p => '/' + p.rubrique + '/' + p.slug;
+const prodHref = p => p.formatDe ? `/${p.rubrique}/${p.formatDe}?format=${p.slug}` : '/' + p.rubrique + '/' + p.slug;
 /* effet « vidéo » (zoom lent) sur les photos des grands bandeaux ; 3 mouvements différents selon la page. Réglage : Photos & textes du site */
 /* Jean-Luc (2026-12-02) : petit drapeau du pays à droite de l'origine, dans la parenthèse du nom des plateaux
    (« Plateau Fiesta de Valence (espagnol 🇪🇸) »). Dessinés en SVG : les drapeaux emoji ne s'affichent pas sur Windows.
@@ -383,7 +383,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', 
   if (vedette) return `<a class="card card-vedette" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${img(ph?.src, ph?.alt || titreTexte(p.titre))}</div>
     <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description || [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
-    <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
+    <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small>${require('./champagne-formats').formatsDe(c, p).filter(f => f.slug !== p.slug).map(f => `<span class="prix-fmt">${esc(euros(f.prixCents))} <small>/ ${esc(f.unite)}${f.contenance ? ` (${esc(f.contenance)})` : ''}</small></span>`).join('')}</span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card${require('./stock-plateaux').etat(p)?.epuise ? ' card-off' : ''}" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo || p.diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}${require('./stock-plateaux').etat(p)?.epuise ? '<span class="card-epuise">Tous nos plateaux ont été commandés</span>' : ''}</div>
@@ -1879,7 +1879,7 @@ function tuilesSections(r, sections) {
 }
 function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique', liste = null, fil = null, chips = '', hero = '', seo = null, intro = null, sections = null, avant = '', apres = '', scripts = '', bodyClass = '' }) {
   const rubs = c.rubriques.filter(r => r.statut !== 'masque' && r.slug !== 'lieux');
-  const prods = liste || (q ? c.search(c, q, 400) : c.produits.filter(p => p.statut !== 'masque'));
+  const prods = liste || (q ? c.search(c, q, 400) : c.produits.filter(p => p.statut !== 'masque' && !p.formatDe));
   const r = rubs.find(x => x.slug === rub);
   /* têtes de rubrique sur téléphone, sauf si la rubrique a déjà ses propres vignettes (La cave de Magnolia) */
   const rubm = !!sections && !r?.tuilesSections && rubmActif(sections);
@@ -1906,7 +1906,7 @@ ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rub
   ${intro && !avant ? introHtml(intro.titre, intro.texte) : ''}${avant ? '<h2 class="p3-titre-liste">Tous nos produits en détail</h2>' : ''}
   ${path === '/boutique' && !q ? (B => B.introTitre || B.introTexte ? `<div class="shop-intro">${B.introTitre ? `<h2>${esc(B.introTitre)}</h2>` : ''}${B.introTexte ? `<p>${esc(B.introTexte)}</p>` : ''}</div>` : '')(bandeauDe(c, 'boutique')) : ''}
   <div class="shop-bar">
-    ${chips}<div class="chips scroll-x" role="tablist"${chips ? ' hidden' : ''}>${liste ? '' : `<a class="chip${!rub ? ' on' : ''}" href="/boutique" data-filter="">Tout <small>${c.produits.filter(p => p.statut !== 'masque').length}</small></a>`}${liste ? '' : rubs.filter(x => !x.discret).map(x => /* chaque bulle d'univers ouvre la page de l'univers, jamais un simple filtre (Jean-Luc, 2026-12-13 : « Cocktails & buffets… ne s'ouvre pas, ça reste bloqué ») */ `<a class="chip${x.slug === rub ? ' on' : ''}" href="/${x.slug}" data-lien>${esc(x.nom)} <small>${c.byRub.get(x.slug)?.length || 0}</small></a>`).join('')}</div>
+    ${chips}<div class="chips scroll-x" role="tablist"${chips ? ' hidden' : ''}>${liste ? '' : `<a class="chip${!rub ? ' on' : ''}" href="/boutique" data-filter="">Tout <small>${c.produits.filter(p => p.statut !== 'masque' && !p.formatDe).length}</small></a>`}${liste ? '' : rubs.filter(x => !x.discret).map(x => /* chaque bulle d'univers ouvre la page de l'univers, jamais un simple filtre (Jean-Luc, 2026-12-13 : « Cocktails & buffets… ne s'ouvre pas, ça reste bloqué ») */ `<a class="chip${x.slug === rub ? ' on' : ''}" href="/${x.slug}" data-lien>${esc(x.nom)} <small>${c.byRub.get(x.slug)?.length || 0}</small></a>`).join('')}</div>
     <div class="shop-tools">
       <form class="shop-q" action="/boutique" role="search">${icon.search}<input type="search" name="q" value="${esc(q)}" placeholder="Paëlla, DJ, fruits de mer…" aria-label="Rechercher dans la boutique" data-shop-q></form>
       <label class="tri"><span class="sr">Trier</span><select data-sort><option value="ordre">Classement</option><option value="az">Ordre alphabétique (A à Z)</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select></label>
@@ -2055,6 +2055,8 @@ function produit(c, p, { avecPlateaux = false } = {}) {
   const gR = (p.groupes || []).find(g => g.radio && (g.options || []).length > 1);
   const prixMax = gR && p.prixCents != null ? p.prixCents + Math.max(...gR.options.map(o => o.supCents || 0)) : null;
   const prixHaut = prixMax && prixMax !== p.prixCents ? `${euros(p.prixCents)} – ${euros(prixMax)}` : prixTxt;
+  /* formats vendus sur la même fiche (champagne : bouteille, magnum, jéroboam) : un prix et un compteur par format */
+  const formats = avecPlateaux ? [] : require('./champagne-formats').formatsDe(c, p);
   const media = `
   <div class="gal${GAL_ANIMEE.includes(p.rubrique) || p.galAnimee ? ' gal-kb' : ''}" data-gal${(GAL_ANIMEE.includes(p.rubrique) || p.galAnimee) && photos.length + (p.video ? 1 : 0) > 1 ? ' data-gal-auto' : ''}>
     <div class="gal-main">${p.video ? `<video src="${esc(p.video.src)}" poster="${esc(p.video.poster || '')}" muted loop playsinline autoplay preload="metadata" data-gal-item></video>` : ''}
@@ -2064,7 +2066,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
     ${photos.length + (p.video ? 1 : 0) > 1 ? `<div class="gal-th">${p.video ? `<button type="button" data-gal-go="0" class="on vid">${icon.play}</button>` : ''}${photos.map((ph, i) => `<button type="button" data-gal-go="${i + (p.video ? 1 : 0)}"${!i && !p.video ? ' class="on"' : ''}><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
   const sections = (p.sections || []).map(s => `<section class="compo"><h2>${esc(s.titre || '')}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).length ? `<ul class="items">${s.items.map(it => `<li>${esc(avecPortion(it))}</li>`).join('')}</ul>` : ''}${(s.paragraphes || []).map(t => `<p>${esc(t)}</p>`).join('')}${s.apres ? `<p class="note">${esc(s.apres)}</p>` : ''}</section>`).join('');
-  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, ...(stk ? { stock: stk.restants } : {}), delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), ...(CMDP.aPartager(p) ? { partage: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
+  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, ...(stk ? { stock: stk.restants } : {}), delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), ...(CMDP.aPartager(p) ? { partage: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', ...(formats.length ? { formats } : {}), groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
   const body = `
 <section class="wrap fiche">
   ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
@@ -2073,7 +2075,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
     <div class="fiche-info">
       <p class="eyebrow">${rPl ? `<a href="/${esc(rPl.slug)}#coffrets-a-partager">${esc(rPl.nom)} · nos coffrets à partager</a>` : `<a href="/${esc(r.slug)}">${esc(r.nom)}</a>`}</p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
-      <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
+      ${formats.length ? formats.map(f => `<p class="fiche-prix fiche-fmt"><b>${esc(euros(f.prixCents))}</b> <span>TTC ${esc(f.article)} ${esc(f.unite)}${f.contenance ? ` <strong class="portion">de ${esc(f.contenance)}</strong>` : ''}</span></p>`).join('') : `<p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>`}
       ${p.prixCents != null && p.rubrique !== 'plateaux-repas' ? P4.site('fiche') : ''}
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
@@ -3021,7 +3023,7 @@ function politiqueCookies(c) {
   return texte(c, { titre: 'Politique cookies', chapo: 'Ce que nous déposons sur votre navigateur, pourquoi, et comment changer d’avis.', html, path: '/cookies' });
 }
 
-module.exports = {
+module.exports = { prodHref,
   BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_FORMULAIRES, avisMailHtml, nbAvisSite, ENVIES_IA, enviesDePage, ENVIES_ANCIENNES,
   politiqueCookies, CONVERSIONS, entrepriseInfos,
   pagePlateaux,
