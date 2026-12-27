@@ -1,0 +1,11 @@
+{
+ "nonce": "my5q3kwhe3071eed",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA3gB0eNjdJXmbbPU0jro7\nN/LMkKBq0KJ1fLpgsX/nOvEHjBH3bn7jR2ZjzDt4UUue/zsnbL3ZiakoO06JABKg\ncPCa5M3XNtlfYktumC7Rd/b66kRqsnOBvZpIc6SdPJKS0Ez7kQCXwlWGCKiByDK+\nfCNzQtSIvVCbtQ2AbP8c/2Jyx2JTd8/ORemmtHUaE9ulR0zvz+SUmGVUJAPb/WcM\nYBa8AgBo7gFlaND7kPxPNYjkcMmBaipOlJe/69IHPCIrObe3HD+xJBjnz03fhWY4\nyT5GhPhosuqI9se5bFOMmNASWPowgqAVDuEKj7E+4ya4LWqtVvZL1F2indTOiZa5\noKmYQLgLWRzIbO2mvlyg8bHRi/CCgIXMw+zz9N9MwllhaKxRBQXbCn6ifgJbcD92\n8w9gY7pLA13zAp+MV65xoGTv10FWW35xTTmr7dkk6MC9AXgSThhU5YJCybLPYZvx\nuDRiMQQS1RVgmgp0eRftyTJLH08OEYh+n9/0VjZlPTVURvmAhBRaCayN/UYtSZ0d\nU1Ia3aE8kAj/JSsWpOA/jnZd6/YgGiY2as611d5BXGvlQeM6gQosESeCYg412FbY\nDmhI1fLNTlIVFyUHK+l8a7jZvh3A7jTqe9p78PcDpEHN4Lg+3e110CHcTG4BEJrJ\n11jeM7639SyzVKk9sO+5H50CAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:tickets/t_Q-B_XEwjjyE",
+  "liste:lieux?n=500&champs=slug,nom,statut,prixTexte,coutCents,capacite,capaciteAssis,capaciteDebout,surface,type,departement,ville,cp,adresse,evenements,equipements,description,acces,remplacePar,maison",
+  "liste:devis?n=500&champs=numero,statut,evenement.date,evenement.lieu,clientNom",
+  "cherche:devis:2027-05-16",
+  "cherche:demandes:2027-05-16"
+ ]
+}
