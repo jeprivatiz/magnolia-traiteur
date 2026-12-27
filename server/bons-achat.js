@@ -89,12 +89,18 @@ function etat(x, now = new Date()) {
 }
 
 const tout = x => !(x.rubriques || []).length && !(x.specialites || []).length;
+/* lignes « produits précis » de « Sur quoi ? », en plus des rubriques et spécialités (Jean-Luc 2026-12-27 : « une ligne corbeille de
+   fruits frais ») : les fiches, rangées dans plusieurs rubriques, sont reconnues à leur titre ; gardées dans `specialites` */
+const FAMILLES = [
+  { slug: 'corbeilles-fruits-frais', nom: 'Corbeille de fruits frais', texte: 'les corbeilles de fruits frais', lien: '/boutique?q=corbeille',
+    est: p => /^corbeilles?\b/i.test(String(p.titre || '').replace(/\*\*/g, '').trim()) && !/pain|viennoiserie/i.test(p.titre) },
+];
 /* une fiche est-elle couverte par le bon ? (rubriques cochées, ou spécialités cochées ; rien de coché = tout le site) */
 function concerne(x, prod) {
   if (!prod || prod.lieu) return false;
   if (tout(x)) return true;
   const rubs = [prod.rubrique, ...(prod.autresRubriques || [])], sous = [prod.sous, ...(prod.autresSous || [])].filter(Boolean);
-  return rubs.some(r => x.rubriques.includes(r)) || sous.some(r => x.specialites.includes(r));
+  return rubs.some(r => x.rubriques.includes(r)) || sous.some(r => x.specialites.includes(r)) || FAMILLES.some(f => x.specialites.includes(f.slug) && f.est(prod));
 }
 /* prix d'une ligne de sélection, personnel et pack compris (comme lineTotal de public/js/site.js) */
 function totalLigne(l, T = {}) {
@@ -117,7 +123,7 @@ function specialites(c) { return (c.rubriques || []).flatMap(r => (r.sous || [])
 /* « sur toute la carte », « sur Cocktails & buffets français et le Buffet antillais » */
 function libellePortee(x, c) {
   if (tout(x)) return 'sur toute la carte';
-  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)).filter(s => s && !x.rubriques.includes(s.rubrique)).map(s => s.nom)].filter(Boolean); /* les spécialités d'une rubrique cochée sont déjà dites */
+  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)).filter(s => s && !x.rubriques.includes(s.rubrique)).map(s => s.nom), ...FAMILLES.filter(f => x.specialites.includes(f.slug)).map(f => f.texte)].filter(Boolean); /* les spécialités d'une rubrique cochée sont déjà dites */
   if (!noms.length) return 'sur toute la carte';
   return 'sur ' + (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1]);
 }
@@ -200,7 +206,7 @@ function titre(x) { return x.mode === 'pct' ? `Bon d’achat −${pctTxt(x.pct)}
 /* page où la personne choisit : la rubrique ou la spécialité cochée s'il n'y en a qu'une, sinon la boutique */
 function lienChoix(x, c) {
   if (x.rubriques.length === 1 && !x.specialites.length) return '/' + x.rubriques[0];
-  if (x.specialites.length === 1 && !x.rubriques.length) { const s = specialites(c).find(y => y.slug === x.specialites[0]); if (s) return `/${s.rubrique}/${s.slug}`; }
+  if (x.specialites.length === 1 && !x.rubriques.length) { const s = specialites(c).find(y => y.slug === x.specialites[0]); if (s) return `/${s.rubrique}/${s.slug}`; const f = FAMILLES.find(y => y.slug === x.specialites[0]); if (f) return f.lien; }
   return '/boutique';
 }
 const nomBenef = x => [x.beneficiaire?.prenom, x.beneficiaire?.nomFamille].filter(Boolean).join(' ');
@@ -258,7 +264,7 @@ function pageHtml(x, c, { etatBon }) {
     <p class="bon-fin">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
   ${x.message ? `<div class="bon-msg">${x.beneficiaire?.prenom ? `<p>Bonjour ${esc(x.beneficiaire.prenom)},</p>` : ''}${parasHtml(messageRendu(x, c))}</div>` : ''}
   ${ok ? `<p class="bon-txt">${esc(paie)} Choisissez vos prestations : le bon s’applique tout seul à votre sélection, puis à votre devis.</p>
-  <p class="center"><a class="btn btn-or" href="${esc(ps.lien)}?bon=${encodeURIComponent(x.code)}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>
+  <p class="center"><a class="btn btn-or" href="${esc(ps.lien)}${ps.lien.includes('?') ? '&amp;' : '?'}bon=${encodeURIComponent(x.code)}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
   <p class="small center">Bon valable une fois, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
 </section>`;
@@ -276,13 +282,15 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const bons = (await lire()).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || ''))).map(x => ({ ...x, infos: infos(x, c) }));
     const nb = r => (c.produits || []).filter(p => p.statut !== 'masque' && (p.rubrique === r || (p.autresRubriques || []).includes(r))).length;
     const rubriques = (c.rubriques || []).filter(r => r.statut !== 'masque').map(r => ({ slug: r.slug, nom: r.nom, nb: nb(r.slug), sous: (r.sous || []).filter(s => s.statut !== 'masque').map(s => ({ slug: s.slug, nom: s.nom || s.slug })) }));
+    let familles = FAMILLES.map(f => { const l = (c.produits || []).filter(p => p.statut !== 'masque' && f.est(p)); return { slug: f.slug, nom: f.nom, nb: l.length, produits: l.map(p => ({ titre: String(p.titre).replace(/\*\*/g, ''), prixCents: p.prixCents ?? null })) }; }).filter(f => f.nb);
     /* marges : seulement pour qui a le droit « Prix » */
     let classees = { rubriques, meilleures: [] };
     if (req.ctx.droits?.prix) {
       const estimes = new Set((await store.list('fichesTechniques')).filter(f => f.data?.estimee).map(f => f.data?.id || f.id));
       classees = require('./marges-rubriques').classer(rubriques, c.produits || [], estimes);
+      familles = familles.map(f => ({ ...f, marge: require('./marges-rubriques').margeDe((c.produits || []).filter(FAMILLES.find(y => y.slug === f.slug).est), estimes) }));
     }
-    res.set('Cache-Control', 'no-store').json({ bons, ...classees, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, lettres: LETTRES_TYPES });
+    res.set('Cache-Control', 'no-store').json({ bons, ...classees, familles, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, lettres: LETTRES_TYPES });
   }));
   A.post('/bons/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };

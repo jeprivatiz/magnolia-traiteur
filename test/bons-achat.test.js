@@ -139,6 +139,13 @@ test('la lettre, l’e-mail et la page correspondent toujours au bon : rubriques
 
   assert.equal(B.libellePortee({ rubriques: ['saveurs-du-monde'], specialites: ['x'] }, { rubriques: [{ slug: 'saveurs-du-monde', nom: 'Saveurs du monde', sous: [{ slug: 'x', nom: 'X' }] }] }), 'sur Saveurs du monde');
 
+  /* ligne « Corbeille de fruits frais » : seulement les corbeilles, quelle que soit leur rubrique */
+  const corb = bon({ rubriques: [], specialites: ['corbeilles-fruits-frais'], message: bonne });
+  assert.ok(B.concerne(corb, { titre: 'Corbeille exotique', rubrique: 'saveurs-du-monde' })); assert.ok(B.concerne(corb, { titre: 'Corbeille Love', rubrique: 'douceurs' }));
+  assert.ok(!B.concerne(corb, { titre: 'Brownie', rubrique: 'douceurs' })); assert.ok(!B.concerne(corb, { titre: 'Corbeille de pain', rubrique: 'douceurs' }));
+  for (const h of dit(corb)) assert.match(h, /utilisable sur les corbeilles de fruits frais/);
+  assert.match(B.pageHtml(corb, c, { etatBon: 'valable' }), /href="\/boutique\?q=corbeille&amp;bon=MAG-TEST-TEST"/);
+
   /* envoi bloqué, sans créer de bon ; correction par l'IA */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), prompts = [], log = { log() {}, warn() {}, error() {}, info() {} };
   const { createApp } = require('../server/index');
