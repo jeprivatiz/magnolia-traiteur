@@ -253,7 +253,7 @@ function nomPropre(v) {
   const OA_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>';
   const oaNom = k => (MENU.find(m => m[0] === k) || [, ''])[1];
   const oaMenu = (k, lien) => !session?.compteurIa || !ONGLETS_RES.includes(k) ? lien
-    : `<div class="oa-l${CRM.includes(k) ? ' oa-crm' : ''}">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="Qui peut gérer « ${esc(oaNom(k))} » ?" title="Qui peut gérer cet onglet ?">${OA_ICO}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`;
+    : `<div class="oa-l">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="Qui peut gérer « ${esc(oaNom(k))} » ?" title="Qui peut gérer cet onglet ?">${OA_ICO}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`;
   function oaDessine() {
     $$('[data-oapan]').forEach(z => {
       const k = z.dataset.oapan, L = cache.oa; if (!L) { z.innerHTML = '<p>Chargement…</p>'; return; }
@@ -278,16 +278,138 @@ function nomPropre(v) {
     } catch (err) { toast(err.message, true); }
     oaDessine();
   });
-  function shell(inner, cur) {
-    const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
+  /* ---------- ranger le menu (Jean-Luc, 2026-12-27) : les 3 petits traits à gauche de chaque onglet ----------
+     On glisse un onglet où on veut : Espace équipe, CRM ou Mon espace perso. Chacun a son rangement (server : _menuRange/<uid>), le même sur
+     tous ses appareils. Ça ne change QUE la place : qui voit quoi reste décidé par voitEcran et « Qui peut gérer ? ».
+     Un onglet absent du rangement (nouveau, ou ouvert depuis à la personne) s'affiche à sa place d'origine : il n'est jamais perdu. */
+  const MR_SECT = ['equipe', 'crm', 'perso'];
+  const MR_ORIG = { equipe: MENU.map(m => m[0]).filter(k => !PERSO.includes(k) && !CRM.includes(k)), crm: CRM, perso: PERSO };
+  const MR_ICO = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>';
+  function menuRange() {
+    const perso = session?.menu; if (!perso) return MR_ORIG;
+    const connus = new Set(MENU.map(m => m[0])), vus = new Set(), R = {};
+    for (const s of MR_SECT) R[s] = (perso[s] || []).filter(k => k === '-' ? s === 'equipe' : connus.has(k) && !vus.has(k) && (k !== 'crm' || s === 'equipe') && vus.add(k));
+    for (const s of MR_SECT) MR_ORIG[s].forEach((k, i) => {
+      if (k === '-' || vus.has(k)) return;
+      let j = -1; for (let n = i - 1; n >= 0 && j < 0; n--) if (MR_ORIG[s][n] !== '-') j = R[s].indexOf(MR_ORIG[s][n]);
+      R[s].splice(j + 1, 0, k); vus.add(k);
+    });
+    return R;
+  }
+  const dansCrm = k => menuRange().crm.includes(k);
+  let menuCur = '';
+  function menuHtml(cur) {
+    menuCur = cur;
+    const R = menuRange(), nom = k => MENU.find(m => m[0] === k)[1];
+    const open = R.crm.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
-    const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
-    const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="${CRM.filter(voitEcran).map(k => MENU.find(x => x[0] === k)[1]).join(', ')}">CRM<span>${nb}</span></button>`
-      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
+    const crm = R.crm.filter(voitEcran), perso = R.perso.filter(voitEcran);
+    const chip = m => m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="${crm.map(nom).join(', ')}">CRM<span>${nb}</span></button>`
+      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
+    const ligne = (k, sous) => k === '-' ? '<hr>' : `<div class="mr-l${sous ? ' mr-crm' : ''}" data-mr="${k}"><button type="button" class="mr-p" aria-label="Déplacer « ${esc(nom(k))} » (flèches haut et bas au clavier)" title="Maintenez et glissez pour déplacer cet onglet">${MR_ICO}</button>${chip(MENU.find(m => m[0] === k))}</div>${k === 'crm' ? crm.map(x => ligne(x, true)).join('') : ''}`;
+    const equipe = R.equipe.filter(k => k === '-' || k === 'crm' || voitEcran(k)).filter((k, i, l) => k !== '-' || (i > 0 && l[i - 1] !== '-' && l.slice(i + 1).some(x => x !== '-')));
+    return `<nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${equipe.map(k => ligne(k)).join('')}<div class="tabs-perso${perso.length ? '' : ' vide'}"><p class="tabs-lab" title="Votre coin à vous. Y glisser un onglet change seulement sa place dans votre menu, pas qui peut le voir.">🔒 Mon espace perso</p>${perso.map(k => ligne(k)).join('')}</div>${session.menu ? '<button type="button" class="mr-orig" data-mrorig>↺ Remettre le menu d’origine</button>' : ''}</nav>`;
+  }
+  /* redessine seulement le menu : l'écran ouvert à droite (formulaire en cours…) ne bouge pas */
+  function menuRedessine() { const n = $('#side nav.tabs'); if (!n) return; const h = $('#side').scrollTop; n.outerHTML = menuHtml(menuCur); bindMenu(); $('#side').scrollTop = h; }
+  let mrFile = Promise.resolve();
+  function menuEnregistre(menu, ok) {
+    const avant = session.menu; session.menu = menu; menuRedessine();
+    mrFile = mrFile.then(() => api('/api/admin/moi/menu', { method: 'POST', body: menu ? { menu } : { origine: true } })).then(() => ok && toast(ok))
+      .catch(e => { toast('Rangement non enregistré : ' + e.message, true); if (session && session.menu === menu) { session.menu = avant; menuRedessine(); } });
+  }
+  /* où tomberait l'onglet `it` par rapport à `el` (avant ou après) : { parent, ref, crm }, ou null si impossible */
+  const mrSuiv = x => { do x = x.nextElementSibling; while (x && x.matches('.mr-marque, .mr-fantome')); return x; }; /* sans compter la place en pointillés ni l'onglet en l'air */
+  function mrPlace(it, el, avant) {
+    const nav = el.closest('nav.tabs'), zone = nav.querySelector('.tabs-perso'), crmBtn = it.dataset.mr === 'crm';
+    if (el.classList.contains('tabs-perso') || el.parentElement === zone) {
+      if (crmBtn) return null; /* le groupe CRM reste dans Espace équipe */
+      if (el === zone) return zone.classList.contains('vide') ? { parent: zone, ref: null } : null;
+      return { parent: zone, ref: avant && !el.matches('.tabs-lab') ? el : mrSuiv(el) };
+    }
+    if (el.matches('.tabs-lab')) return { parent: nav, ref: mrSuiv(el) };
+    if (el.dataset.mr === 'crm') {
+      if (crmBtn) return null;
+      if (avant) return { parent: nav, ref: el };
+      return { parent: nav, ref: mrSuiv(el), crm: true }; /* posé sur « CRM », même fermé : il entre dedans, en premier */
+    }
+    if (el.classList.contains('mr-crm')) return crmBtn ? null : { parent: nav, ref: avant ? el : mrSuiv(el), crm: true };
+    return { parent: nav, ref: avant ? el : mrSuiv(el) };
+  }
+  function mrPose(it, p) {
+    const nav = it.closest('nav.tabs'), cle = it.dataset.mr, lire = () => {
+      const cles = l => [...l].map(x => x.tagName === 'HR' ? '-' : x.dataset.mr);
+      return { equipe: cles(nav.querySelectorAll(':scope > [data-mr]:not(.mr-crm), :scope > hr')), crm: cles(nav.querySelectorAll('.mr-crm')), perso: cles(nav.querySelectorAll('.tabs-perso > [data-mr]')) };
+    };
+    const avant = JSON.stringify(lire());
+    if (p.ref !== it) p.parent.insertBefore(it, p.ref);
+    it.classList.toggle('mr-crm', !!p.crm);
+    const apres = lire(); if (JSON.stringify(apres) === avant) return;
+    if (p.crm) mem.set('mg_crm', '1'); /* on voit où il est arrivé */
+    const ou = p.crm ? 'dans le CRM' : p.parent === nav ? 'dans Espace équipe' : 'dans Mon espace perso';
+    menuEnregistre(apres, `« ${oaNom(cle)} » est rangé ${ou}.`);
+  }
+  document.addEventListener('pointerdown', e => {
+    const poignee = e.target.closest?.('.mr-p'); if (!poignee || e.button || !e.isPrimary) return;
+    e.preventDefault();
+    const it = poignee.parentElement, nav = it.closest('nav.tabs'), side = $('#side'), y0 = e.clientY, dy = y0 - it.getBoundingClientRect().top;
+    let y = y0, place = null, fantome = null, marque = null, boucle = 0, ouvrir = 0;
+    poignee.setPointerCapture(e.pointerId);
+    const viser = () => {
+      const b = nav.getBoundingClientRect(), sous = document.elementFromPoint(b.left + b.width / 2, y);
+      const el = sous && nav.contains(sous) ? sous.closest('[data-mr], hr, .tabs-lab, .tabs-perso') : null;
+      if (el?.dataset.mr !== 'crm' || nav.classList.contains('crm-open') || it.dataset.mr === 'crm') { clearTimeout(ouvrir); ouvrir = 0; }
+      else if (!ouvrir) ouvrir = setTimeout(() => { nav.classList.add('crm-open'); nav.querySelector('[data-crm]').setAttribute('aria-expanded', 'true'); viser(); }, 500); /* CRM fermé : s'ouvre quand on reste dessus */
+      if (!el) return; /* entre deux onglets : on garde le dernier endroit */
+      const r = el.getBoundingClientRect();
+      place = el === it ? null : mrPlace(it, el, y < r.top + r.height * (el.dataset.mr === 'crm' ? .25 : .5));
+      marque.hidden = !place; if (!place) return;
+      marque.classList.toggle('sous', !!place.crm);
+      if (mrSuiv(marque) !== place.ref || marque.parentElement !== place.parent) place.parent.insertBefore(marque, place.ref);
+    };
+    const commence = () => {
+      nav.classList.add('mr-on'); it.classList.add('mr-tire');
+      fantome = it.cloneNode(true); fantome.removeAttribute('data-mr'); fantome.className = 'mr-l mr-fantome'; fantome.setAttribute('aria-hidden', 'true');
+      fantome.querySelector('.oa-pan')?.remove(); fantome.style.width = it.offsetWidth + 'px'; fantome.style.left = it.getBoundingClientRect().left + 'px';
+      marque = document.createElement('div'); marque.className = 'mr-marque'; marque.hidden = true;
+      nav.append(fantome, marque);
+      const pas = () => { /* près du haut ou du bas, le menu défile tout seul */
+        if (!it.isConnected) return fin(false);
+        const b = side.getBoundingClientRect(), v = y < b.top + 60 ? y - b.top - 60 : y > b.bottom - 60 ? y - b.bottom + 60 : 0;
+        if (v) { side.scrollTop += Math.max(-12, Math.min(12, v / 4)); viser(); }
+        boucle = requestAnimationFrame(pas);
+      };
+      pas();
+    };
+    const bouge = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      y = ev.clientY; if (!fantome) { if (Math.abs(y - y0) < 4) return; commence(); }
+      fantome.style.top = y - dy + 'px'; viser();
+    };
+    const fin = garde => {
+      cancelAnimationFrame(boucle); clearTimeout(ouvrir);
+      poignee.removeEventListener('pointermove', bouge); poignee.removeEventListener('pointerup', leve); poignee.removeEventListener('pointercancel', annule); document.removeEventListener('keydown', echap, true);
+      if (!fantome) return;
+      /* la marque est dans le menu : on lit l'endroit visé puis on l'enlève */
+      fantome.remove(); marque.remove(); nav.classList.remove('mr-on'); it.classList.remove('mr-tire');
+      if (garde && place && it.isConnected) mrPose(it, place);
+    };
+    const leve = ev => { if (ev.pointerId === e.pointerId) fin(true); }, annule = ev => { if (ev.pointerId === e.pointerId) fin(false); }, echap = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); fin(false); } };
+    poignee.addEventListener('pointermove', bouge); poignee.addEventListener('pointerup', leve); poignee.addEventListener('pointercancel', annule); document.addEventListener('keydown', echap, true);
+  });
+  /* au clavier : flèches haut / bas sur les 3 traits */
+  document.addEventListener('keydown', e => {
+    const poignee = e.target.closest?.('.mr-p'); if (!poignee || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const it = poignee.parentElement, cle = it.dataset.mr, haut = e.key === 'ArrowUp', L = [...it.closest('nav.tabs').querySelectorAll('[data-mr], hr, .tabs-perso.vide')].filter(x => x === it || x.offsetParent || x.matches('.vide')).filter(x => cle !== 'crm' || !x.classList.contains('mr-crm'));
+    const el = L[L.indexOf(it) + (haut ? -1 : 1)], p = el && mrPlace(it, el, haut); if (!p) return;
+    mrPose(it, p); const n = $(`#side [data-mr="${cle}"] .mr-p`); n?.focus(); n?.scrollIntoView({ block: 'nearest' });
+  });
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-mrorig]') && confirm('Remettre tous les onglets du menu à leur place d’origine ?')) menuEnregistre(null, 'Le menu est revenu à son rangement d’origine.'); });
+  function shell(inner, cur) {
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
-      <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
+      ${menuHtml(cur)}
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : session.partage?.length ? 'Commercial · ses dossiers et ceux de ' + esc(session.partage.join(', ')) : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
@@ -346,7 +468,7 @@ function nomPropre(v) {
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
-    if (CRM.includes(route)) mem.set('mg_crm_last', route);
+    if (dansCrm(route)) mem.set('mg_crm_last', route);
     if (!cache.sources) await chargerSources();
     if (cache.envoisNb == null && peut('admin')) { cache.envoisNb = 0; api(A + '/envois-a-valider/nombre').then(e => { cache.envoisNb = e.n || 0; $$('#side .chip[data-tab=envois] span').forEach(x => { x.textContent = cache.envoisNb || ''; }); }).catch(() => {}); }
     if (cache.blogDu == null && peut('admin')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
@@ -1662,11 +1784,15 @@ function nomPropre(v) {
     $('[data-monmdp]')?.addEventListener('click', monMotDePasse);
     $('[data-logout]')?.addEventListener('click', async () => { await api('/api/auth/logout', { method: 'POST' }); repereEquipe(false); session = null; render(); });
     $('[data-burger]')?.addEventListener('click', () => $('#side').classList.toggle('open'));
+    bindMenu();
+  }
+  function bindMenu() {
     $$('#side nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
     /* CRM : la flèche ouvre et referme le groupe ; un clic depuis une autre rubrique rouvre la dernière rubrique CRM utilisée */
     $('[data-crm]')?.addEventListener('click', e => {
-      const nav = e.currentTarget.parentElement, cur = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-      if (!CRM.includes(cur)) { mem.set('mg_crm', '1'); location.hash = '#/' + (mem.get('mg_crm_last') || 'suivi'); return; }
+      const nav = e.currentTarget.closest('.tabs'), cur = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+      const der = mem.get('mg_crm_last') || 'suivi', va = dansCrm(der) && voitEcran(der) ? der : menuRange().crm.find(voitEcran);
+      if (!dansCrm(cur) && va) { mem.set('mg_crm', '1'); location.hash = '#/' + va; return; }
       const open = !nav.classList.contains('crm-open');
       nav.classList.toggle('crm-open', open); e.currentTarget.setAttribute('aria-expanded', open); mem.set('mg_crm', open ? '1' : '0');
     });

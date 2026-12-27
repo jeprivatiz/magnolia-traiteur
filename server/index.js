@@ -2728,7 +2728,7 @@ async function createApp(opts = {}) {
   const nomsPartage = async ctx => (await Promise.all((ctx.partage || []).map(id => store.get('_users/' + id)))).map(u => u?.name).filter(Boolean);
   /* Offre promo, Bons d'achat, Remarketing, Relance anniversaire, Tarif partenaire, Lieux : Jean-Luc et les personnes qu'il coche (2026-12-27, server/onglets-acces.js) */
   const ONGLETS = require('./onglets-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) ? { onglets: await ONGLETS.ongletsDe(req.ctx) } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) ? { onglets: await ONGLETS.ongletsDe(req.ctx), menu: (await store.get('_menuRange/' + req.ctx.uid)) || null } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2902,6 +2902,19 @@ async function createApp(opts = {}) {
   }
   A.use('/barbara', wrap(async (req, res, next) => { const p = await barbaraPause(req.ctx); return p ? res.status(403).json({ error: p.message, pause: true, retour: p.retour }) : next(); }));
   A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : (await barbaraEteinte(req.ctx.uid)) ? res.status(403).json({ error: 'Vous avez éteint Barbara : rallumez-la dans Équipe & activité › Mon compte.' }) : next()));
+  /* rangement du menu de gauche, propre à chaque compte (Jean-Luc, 2026-12-27) : seulement la place des onglets, jamais les droits.
+     L'écran remet lui-même à leur place d'origine les onglets absents de la liste (menuRange dans admin.js). */
+  A.post('/moi/menu', sameSite, json, wrap(async (req, res) => {
+    const doc = '_menuRange/' + req.ctx.uid;
+    if (req.body?.origine === true) { await store.delete(doc); return res.json({ ok: true, menu: null }); }
+    const m = req.body?.menu, menu = {};
+    for (const s of ['equipe', 'crm', 'perso']) {
+      if (!Array.isArray(m?.[s]) || m[s].length > 100 || m[s].some(k => typeof k !== 'string' || !/^[a-z0-9-]{0,40}$/.test(k))) return res.status(400).json({ error: 'Rangement illisible.' });
+      menu[s] = m[s];
+    }
+    await store.set(doc, menu);
+    res.json({ ok: true, menu });
+  }));
   A.get('/moi/barbara', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ actif: !(await barbaraEteinte(req.ctx.uid)), coupeeParResponsable: await barbaraCoupee(req.ctx.uid) })));
   A.post('/moi/barbara', sameSite, json, wrap(async (req, res) => {
     const actif = req.body?.actif !== false;
