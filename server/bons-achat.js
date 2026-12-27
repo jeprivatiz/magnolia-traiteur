@@ -203,19 +203,27 @@ function lettreValide(v) {
 }
 const parasHtml = t => String(t).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 function titre(x) { return x.mode === 'pct' ? `Bon d’achat −${pctTxt(x.pct)} %` : `Bon d’achat de ${eur(x.montantCents)}`; }
-/* page où la personne choisit : la rubrique ou la spécialité cochée s'il n'y en a qu'une, sinon la boutique */
-function lienChoix(x, c) {
-  if (x.rubriques.length === 1 && !x.specialites.length) return '/' + x.rubriques[0];
-  if (x.specialites.length === 1 && !x.rubriques.length) { const s = specialites(c).find(y => y.slug === x.specialites[0]); if (s) return `/${s.rubrique}/${s.slug}`; const f = FAMILLES.find(y => y.slug === x.specialites[0]); if (f) return f.lien; }
-  return '/boutique';
+/* pages des produits offerts, dans l'ordre d'arrivée : rubriques cochées, puis spécialités (sauf celles d'une rubrique cochée), puis
+   lignes de FAMILLES ; vide quand le bon marche sur tout le site */
+function pagesChoix(x, c) {
+  const vu = y => y && y.statut !== 'masque', rub = s => (c.rubriques || []).find(r => r.slug === s && vu(r));
+  return [
+    ...(x.rubriques || []).map(rub).filter(Boolean).map(r => ({ nom: r.nom, lien: '/' + r.slug })),
+    ...(c.rubriques || []).filter(r => vu(r) && !(x.rubriques || []).includes(r.slug)).flatMap(r => (r.sous || []).filter(s => vu(s) && (x.specialites || []).includes(s.slug)).map(s => ({ nom: s.nom || s.slug, lien: `/${r.slug}/${s.slug}` }))),
+    ...FAMILLES.filter(f => (x.specialites || []).includes(f.slug)).map(f => ({ nom: f.nom, lien: f.lien })),
+  ];
 }
+/* page où la personne arrive : la première des pages offertes, sinon la boutique (Jean-Luc 2026-12-27 : « si on propose paëlla et
+   coffrets à partager, qu'il arrive sur coffrets à partager ») ; un clic mène aux autres (bandeau du bon, public/js/site.js) */
+const lienChoix = (x, c) => pagesChoix(x, c)[0]?.lien || '/boutique';
+const avecBon = (lien, code) => `${lien}${lien.includes('?') ? '&' : '?'}bon=${encodeURIComponent(code)}`;
 const nomBenef = x => [x.beneficiaire?.prenom, x.beneficiaire?.nomFamille].filter(Boolean).join(' ');
 
 /* ce que reçoit le navigateur (GET /api/bons/:code) : le calcul est refait à l'identique dans « Ma sélection » */
 function pourSite(x, c) {
   return {
     code: x.code, prenom: x.beneficiaire?.prenom || '', deLaPart: x.deLaPart || '', mode: x.mode, pct: x.pct, montantCents: x.montantCents,
-    fin: x.fin, finTxt: dateLongue(x.fin), duree: dureeTxt(x.dureeMois), monnaie: monnaie(x), titre: titre(x), offre: offreTxt(x), portee: libellePortee(x, c), lien: lienChoix(x, c),
+    fin: x.fin, finTxt: dateLongue(x.fin), duree: dureeTxt(x.dureeMois), monnaie: monnaie(x), titre: titre(x), offre: offreTxt(x), portee: libellePortee(x, c), lien: lienChoix(x, c), pages: pagesChoix(x, c),
     tout: tout(x), slugs: tout(x) ? null : (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).map(p => p.slug),
   };
 }
@@ -264,7 +272,8 @@ function pageHtml(x, c, { etatBon }) {
     <p class="bon-fin">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
   ${x.message ? `<div class="bon-msg">${x.beneficiaire?.prenom ? `<p>Bonjour ${esc(x.beneficiaire.prenom)},</p>` : ''}${parasHtml(messageRendu(x, c))}</div>` : ''}
   ${ok ? `<p class="bon-txt">${esc(paie)} Choisissez vos prestations : le bon s’applique tout seul à votre sélection, puis à votre devis.</p>
-  <p class="center"><a class="btn btn-or" href="${esc(ps.lien)}${ps.lien.includes('?') ? '&amp;' : '?'}bon=${encodeURIComponent(x.code)}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>
+  ${ps.pages.length > 1 ? `<p class="bon-txt bon-ou"><b>Où voulez-vous choisir ?</b></p>
+  <p class="bon-pages">${ps.pages.map(g => `<a class="btn btn-or" href="${esc(avecBon(g.lien, x.code))}">${esc(g.nom)}</a>`).join('')}</p>` : `<p class="center"><a class="btn btn-or" href="${esc(avecBon(ps.lien, x.code))}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>`}
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
   <p class="small center">Bon valable une fois, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
 </section>`;
@@ -275,6 +284,9 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   const lire = async () => (await store.list('bons')).map(r => r.data).filter(Boolean);
   const parCode = async code => { const k = codePropre(code); return k ? (await lire()).find(x => x.code === k) || null : null; };
   const lienBon = x => `${SITE}/bon/${encodeURIComponent(x.code)}`;
+  /* lien de l'e-mail et du SMS : tout droit sur la page des produits offerts, bon actif ; bon sur tout le site = page du bon.
+     L'adresse passe par /bon/<code>/choisir : elle suit le bon s'il est corrigé après l'envoi. */
+  const lienDirect = (x, c) => lienBon(x) + (pagesChoix(x, c).length ? '/choisir' : '');
   const infos = (x, c) => ({ etat: etat(x), titre: titre(x), offre: offreTxt(x), portee: libellePortee(x, c), lien: lienBon(x), finTxt: dateLongue(x.fin), nom: nomBenef(x) });
 
   A.get('/bons', wrap(async (req, res) => {
@@ -294,14 +306,14 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   }));
   A.post('/bons/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };
-    res.json({ ...infos(x, c), message: messageRendu(x, c), livraison: maj(livraisonTxt(x)), erreurs: erreurs(x), ecarts: ecarts(x, c), nbProduits: (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).length });
+    res.json({ ...infos(x, c), message: messageRendu(x, c), livraison: maj(livraisonTxt(x)), arrivee: pagesChoix(x, c).map(g => g.nom), erreurs: erreurs(x), ecarts: ecarts(x, c), nbProduits: (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).length });
   }));
   /* 👁 ce que la personne recevra (Jean-Luc 2026-12-18) : e-mail, SMS et page du bon, sans rien envoyer */
   A.post('/bons/apercu-envoi', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages || {}, b = req.body || {}, avant = b.id ? await store.get('bons/' + String(b.id).slice(0, 40)) : null;
     const x = { code: avant?.code || 'MAG-XXXX-XXXX', ...normaliser(b, avant || {}) };
     if (!x.deLaPart) x.deLaPart = 'Magnolia Traiteur';
-    const lien = lienBon(x), doc = h => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:18px;background:#f4f1ea">${h}</body></html>`;
+    const lien = lienDirect(x, c), doc = h => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:18px;background:#f4f1ea">${h}</body></html>`;
     res.json({ sujet: `🎁 ${x.beneficiaire.prenom ? x.beneficiaire.prenom + ', ' : ''}un bon d’achat Magnolia Traiteur vous est offert`, email: doc(emailHtml(x, c, { lien, R, site: SITE })), sms: smsTexte(x, c, { lien }),
       page: views.layout(c, { title: titre(x), body: pageHtml(x, c, { etatBon: 'valable' }), path: '/bon/apercu', bodyClass: 'p-bon' }), destinataire: { email: x.beneficiaire.email, tel: x.beneficiaire.tel } });
   }));
@@ -337,7 +349,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   A.post('/bons/:id/envoyer', sameSite, json, peut('prix'), wrap(async (req, res) => {
     const x = await store.get('bons/' + req.params.id); if (!x) return res.status(404).json({ error: 'Bon introuvable.' });
     if (etat(x) !== 'valable') return res.status(400).json({ error: 'Ce bon n’est plus valable : rien n’a été envoyé.' });
-    const c = await cat.get(), R = c.reglages || {}, lien = lienBon(x), b = req.body || {}, out = {};
+    const c = await cat.get(), R = c.reglages || {}, lien = lienDirect(x, c), b = req.body || {}, out = {};
     const contraire = ecarts(x, c); if (contraire.length) return res.status(400).json({ error: 'Rien n’est envoyé. ' + contraire.join(' ') + ' Corrigez la lettre.', ecarts: contraire });
     const veutMail = b.email !== false, veutSms = b.sms !== false;
     if (veutMail) {
@@ -389,6 +401,13 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
     res.send(views.layout(c, { title: titre(x) + ' · Magnolia Traiteur', body: pageHtml(x, c, { etatBon: etat(x) }), path: '/bon/' + x.code, bodyClass: 'p-bon' }));
   }));
+  app.get('/bon/:code/choisir', wrap(async (req, res, next) => {
+    const x = await parCode(req.params.code); if (!x) return next();
+    const c = await cat.get();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+    /* bon utilisé, annulé ou expiré : sa page l'explique */
+    res.redirect(302, etat(x) === 'valable' && pagesChoix(x, c).length ? avecBon(lienChoix(x, c), x.code) : '/bon/' + x.code);
+  }));
 
   /* demande du site : bon valable pour ce code, ou null */
   async function valable(code) { const x = await parCode(code); return x && etat(x) === 'valable' ? x : null; }
@@ -406,4 +425,4 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   return { valable, marquerUtilise, parCode, creer };
 }
 
-module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, ecarts, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
+module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, ecarts, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, pagesChoix, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };

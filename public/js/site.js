@@ -98,17 +98,34 @@
   };
   const bonCharger = code => fetch('/api/bons/' + encodeURIComponent(code)).then(r => r.json().then(j => ({ ok: r.ok, ...j })));
   (() => {
-    const code = new URLSearchParams(location.search).get('bon');
+    const code = new URLSearchParams(location.search).get('bon'), arrive = !!code || location.hash === '#bon';
+    /* pages des produits offerts : on passe de l'une à l'autre en un clic (Jean-Luc 2026-12-27) */
+    const ici = g => { const u = new URL(g.lien, location.origin); return u.pathname === location.pathname && [...u.searchParams].every(([k, v]) => new URLSearchParams(location.search).get(k) === v); };
     const montrer = () => {
-      const b = bonGarde();
+      const b = bonGarde(), pages = b?.pages || [];
+      if (b && pages.some(ici)) {
+        const h = document.createElement('div');
+        h.className = 'bon-bandeau'; h.setAttribute('role', 'status');
+        h.innerHTML = `<p><b>🎁 Votre bon d’achat : ${esc(b.offre)}</b>, jusqu’au ${esc(b.finTxt)}. ${pages.length > 1 ? 'Choisissez parmi :' : 'Choisissez ci-dessous : il s’applique tout seul.'}</p>${pages.length > 1 ? `<nav aria-label="Produits de votre bon d’achat">${pages.map(g => `<a href="${esc(g.lien)}#bon"${ici(g) ? ' aria-current="page"' : ''}>${esc(g.nom)}</a>`).join('')}</nav>` : ''}`;
+        $('.bon-bandeau')?.remove();
+        /* juste au-dessus des produits : là où mène le bouton doré du haut de page (« Voir nos… »), et la personne y arrive tout droit */
+        const vers = $('#contenu a.btn-or[href^="#"]')?.getAttribute('href').slice(1), produits = (vers && document.getElementById(vers)) || $('#prestations');
+        if (produits) produits.before(h); else ($('#contenu') || document.body).prepend(h);
+        if (arrive) {
+          let bouge = false; const stop = () => { bouge = true; }, va = () => { if (!bouge) h.scrollIntoView({ block: 'start', behavior: 'instant' }); };
+          ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, stop, { once: true, passive: true }));
+          va(); if (document.readyState !== 'complete') addEventListener('load', va, { once: true }); /* les photos du haut ont pu décaler la page */
+        }
+        return;
+      }
       if (!b || store.get('mg_bon_vu', '') === b.code || /^\/(ma-selection|bon\/)/.test(location.pathname)) return;
       const x = document.createElement('div');
       x.className = 'offre-anniv'; x.setAttribute('role', 'status');
-      x.innerHTML = `<span class="oa-ic" aria-hidden="true">🎁</span><p><b>Votre bon d’achat : ${esc(b.offre)}</b> ${esc(b.portee)}, jusqu’au ${esc(b.finTxt)}. Choisissez vos prestations : il s’applique tout seul dans votre sélection.</p><a class="oa-go" href="/ma-selection">Ma sélection</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      x.innerHTML = `<span class="oa-ic" aria-hidden="true">🎁</span><p><b>Votre bon d’achat : ${esc(b.offre)}</b> ${esc(b.portee)}, jusqu’au ${esc(b.finTxt)}. Choisissez vos prestations : il s’applique tout seul dans votre sélection.${pages.length ? ` <span class="oa-pages">${pages.map(g => `<a href="${esc(g.lien)}#bon">${esc(g.nom)}</a>`).join(' · ')}</span>` : ''}</p><a class="oa-go" href="/ma-selection">Ma sélection</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
       document.body.append(x);
       $('.oa-x', x).addEventListener('click', () => { store.set('mg_bon_vu', b.code); x.remove(); });
     };
-    if (!code) { montrer(); return; }
+    if (!code) { montrer(); if (arrive) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* */ } return; }
     try { const u = new URL(location.href); u.searchParams.delete('bon'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch { /* */ }
     bonCharger(code).then(j => {
       if (!j.ok || !j.bon) { toast(j.error || 'Ce bon d’achat n’est plus valable.'); return; }
