@@ -4745,7 +4745,7 @@ ${texteAppel}`;
     return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0), courrier, parti };
   }
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
-  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '', objet = '' } = {}) {
+  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '', objet = '', de = '', sansPrenom = false } = {}) {
     d = await oppDuDevis(d);
     /* dernier filet (Jean-Luc 2026-12-15) : l'IA n'envoie jamais un devis sans prestation (seulement livraison ou frais) */
     if (ia && !lignesVendues(d.lignes).length) throw new Error('envoi automatique bloqué : ' + SANS_PRESTATION);
@@ -4758,8 +4758,8 @@ ${texteAppel}`;
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${objet || `Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, ...(de ? { fromName: de } : {}), demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${objet || `Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`}`,
+      html: MRL.cadre({ contenu: `<p>Bonjour${sansPrenom ? '' : ' ' + esc((cl.nom || '').split(' ')[0])},</p>${de ? '' : FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>${de ? FCHOIX.bandeauHtml(d) : ''}` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) } : null;
     const parti = courrier && await brevo.sendEmail(courrier);
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
@@ -4769,6 +4769,11 @@ ${texteAppel}`;
     if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
     return { lien, ttcCents: t.ttcCents, courrier, parti };
   }
+  async function envoyerNouveauxDevisRomain(now) {
+    const NDR = require('./nouveaux-devis-romain'), qui = (await signataire(NDR.SIGNATAIRE)).qui, com = await commercialDuDevis({ commercial: { nom: NDR.SIGNATAIRE } });
+    return NDR.envoyerTous({ store, bySlug: (await cat.get()).bySlug, com, portable: qui?.portable ? SIG.telFr(qui.portable) : '', envoyer: envoyerDevis, totaux, controleMarge, euros, ...(now ? { now } : {}) });
+  }
+  app.locals.nouveauxDevisRomain = envoyerNouveauxDevisRomain;
   /* clé du lien interne « /devis-equipe/… » (lecture seule, ne compte pas comme une visite du client) */
   async function cleEquipeDe(d) {
     const cle = d.cleEquipe;
@@ -10506,6 +10511,13 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
         if (r) log.log?.('[message Romain]', JSON.stringify(r));
       } catch (e) { log.error?.('[message Romain]', e); }
     }, 45e3).unref();
+    /* Jean-Luc 2026-12-27 : nouveaux devis de Romain aux clients de l'ancien site, une seule fois (server/nouveaux-devis-romain.js) */
+    setTimeout(async () => {
+      try {
+        const r = await envoyerNouveauxDevisRomain();
+        if (r) log.log?.('[nouveaux devis Romain]', JSON.stringify(r));
+      } catch (e) { log.error?.('[nouveaux devis Romain]', e); }
+    }, 55e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
