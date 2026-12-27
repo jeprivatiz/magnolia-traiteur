@@ -121,3 +121,40 @@ test('rubriques classées par marge : manquants, estimés, calculés et ventes �
   assert.equal(m.d.calcules, 10);
   assert.deepEqual(r.meilleures.map(x => x.nom), ['B', 'A', 'S2']);
 });
+
+test('la lettre, l’e-mail et la page correspondent toujours au bon : rubriques et livraison', async () => {
+  const c = { rubriques: [{ slug: 'boissons', nom: 'La cave de Magnolia' }, { slug: 'saveurs-du-monde', nom: 'Saveurs du monde' }] };
+  const vieille = 'Merci pour ce repas. Voici ce bon d’achat, utilisable sur toute notre carte jusqu’au {fin}. Vous n’aurez rien à régler, livraison comprise.';
+  const bon = o => ({ code: 'MAG-TEST-TEST', ...B.normaliser({ mode: 'livraison', montant: '50', fin: '2027-12-27', rubriques: ['boissons', 'saveurs-du-monde'], beneficiaire: { prenom: 'Liam', email: 'l@example.test' }, message: vieille, ...o }) });
+  assert.equal(B.ecarts(bon(), c).length, 2, 'rubriques et livraison signalées');
+  assert.deepEqual(B.ecarts(bon({ mode: 'offert', rubriques: [] }), c), [], 'la même lettre est juste sur un bon tout offert');
+  assert.equal(B.ecarts(bon({ mode: 'offert', rubriques: [], message: 'Un bon de 50 €, la livraison reste à votre charge.' }), c).length, 1);
+  assert.equal(B.ecarts(bon({ message: 'Un bon d’une valeur de 80 €, valable jusqu’au 1er janvier 2027.' }), c).length, 2, 'montant et date');
+  for (const l of B.LETTRES_TYPES) assert.deepEqual(B.ecarts(bon({ message: l.texte }), c), [], l.nom);
+  const bonne = 'Merci pour ce repas. Voici ce bon de {montant}, utilisable {sur_quoi} ({livraison}) jusqu’au {fin}.';
+  assert.equal(B.lettreValide(vieille), '', 'l’IA ne peut plus écrire ces phrases en toutes lettres'); assert.equal(B.lettreValide(bonne), bonne);
+  const dit = x => [B.emailHtml(x, c, { lien: '#' }), B.pageHtml(x, c, { etatBon: 'valable' })];
+  for (const h of dit(bon({ message: bonne }))) { assert.match(h, /utilisable sur La cave de Magnolia et Saveurs du monde \(livraison à payer\)/); assert.match(h, /<b>Livraison à payer<\/b>/); assert.doesNotMatch(h, /livraison offerte|toute la carte/i); }
+  for (const h of dit(bon({ message: bonne, mode: 'offert', rubriques: [] }))) { assert.match(h, /utilisable sur toute la carte \(livraison offerte\)/); assert.match(h, /<b>Livraison offerte<\/b>/); assert.doesNotMatch(h, /livraison à payer/i); }
+
+  assert.equal(B.libellePortee({ rubriques: ['saveurs-du-monde'], specialites: ['x'] }, { rubriques: [{ slug: 'saveurs-du-monde', nom: 'Saveurs du monde', sous: [{ slug: 'x', nom: 'X' }] }] }), 'sur Saveurs du monde');
+
+  /* envoi bloqué, sans créer de bon ; correction par l'IA */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), prompts = [], log = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log, iaAsk: async p => { prompts.push(p); return JSON.stringify({ lettre: prompts.length === 1 ? vieille : bonne }); } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, body) => { const r = await fetch(base + u, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    const b = { mode: 'livraison', montant: '50', fin: '2099-12-27', rubriques: ['boissons'], beneficiaire: { prenom: 'Liam', email: 'l@example.test' }, message: vieille };
+    assert.equal((await call('/api/admin/bons', { ...b, envoi: true })).status, 400);
+    assert.equal((await call('/api/admin/bons')).j.bons.length, 0);
+    const g = await call('/api/admin/bons', b); assert.equal(g.status, 200, 'enregistrer sans envoyer reste possible');
+    assert.equal((await call('/api/admin/bons/' + g.j.id + '/envoyer', {})).status, 400);
+    const r = await call('/api/admin/bons/lettre-ia', { ...b, corriger: true });
+    assert.equal(r.j.lettre, bonne); assert.equal(prompts.length, 2, 'deuxième essai après une lettre refusée'); assert.match(prompts[0], /Lettre actuelle, à corriger/);
+    assert.equal((await call('/api/admin/bons', { ...b, id: g.j.id, message: r.j.lettre, envoi: true })).status, 200);
+    assert.equal((await call('/api/admin/bons/' + g.j.id + '/envoyer', {})).status, 200);
+  } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
