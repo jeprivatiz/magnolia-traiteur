@@ -29,8 +29,9 @@ const LETTRES_TYPES = [
 ];
 const monnaie = x => x.mode !== 'pct' || x.montantCents > 0;
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; /* sans O/0 ni I/1, pour une dictée au téléphone sans erreur */
-/* photo du bon (Jean-Luc 2026-12-18 : « une photo de cadeau avec un gros ruban ») : Pexels 5485173, kaboompics, licence Pexels */
-const PHOTO = '/site/bon/cadeau-ruban.jpg';
+/* photo du bon : paquets rouges au logo Magnolia sur fond blanc, image fournie par Jean-Luc (2026-12-27).
+   cadeau-ruban.jpg reste en place : les e-mails déjà envoyés l'affichent encore. */
+const PHOTO = '/site/bon/cadeaux-rouges.jpg';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 const jourParis = (now = new Date()) => new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -187,7 +188,7 @@ function pageHtml(x, c, { etatBon }) {
   const msg = { utilise: 'Ce bon d’achat a déjà été utilisé.', annule: 'Ce bon d’achat n’est plus valable.', expire: `Ce bon d’achat a expiré le ${dateLongue(x.fin)}.` }[etatBon] || '';
   const paie = x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes, dans la limite du montant du bon.' : x.mode === 'livraison' ? 'Les prestations sont offertes, dans la limite du montant du bon : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule${x.montantCents ? `, jusqu’à ${eur(x.montantCents)} offerts` : ''}.`;
   return `<section class="wrap bon-page">
-  <div class="bon-photo"><img src="${PHOTO}" alt="Un cadeau pour vous, noué d’un gros ruban" width="1600" height="720"></div>
+  <div class="bon-photo"><img src="${PHOTO}" alt="Des cadeaux pour vous, paquets rouges et rubans dorés" width="1200" height="620"></div>
   <div class="bon-carte"><p class="bon-sur">Magnolia Traiteur · Bon d’achat</p>
     ${x.beneficiaire?.prenom ? `<p class="bon-pour">Pour ${esc(x.beneficiaire.prenom)}${x.deLaPart ? `, de la part de ${esc(x.deLaPart)}` : ''}</p>` : ''}
     <p class="bon-val">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
