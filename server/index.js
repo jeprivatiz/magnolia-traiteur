@@ -1599,6 +1599,8 @@ async function createApp(opts = {}) {
     req.cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => { try { return [k, decodeURIComponent(v.join('='))]; } catch { return [k, '']; } }));
     next();
   });
+  const DOM = require('./domaine').domaine(SITE); /* nom définitif magnoliatraiteur.fr et adresse d'essai nouveau. */
+  app.use(DOM.entete);
   const setCookie = (res, name, val, maxAgeSec) => res.append('Set-Cookie', `${name}=${encodeURIComponent(val)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax${prod ? '; Secure' : ''}`);
 
   app.use(async (req, res, next) => {
@@ -1667,6 +1669,7 @@ async function createApp(opts = {}) {
   app.get('/site/c/plateaux-repas/bols-kraft/sac-kraft-barquette.webp', (req, res) => res.redirect(301, '/site/c/plateaux-repas/bols-kraft/sac-kraft-bol-magnolia.webp'));
   app.use(express.static(PUBLIC, { maxAge: prod ? '7d' : 0, index: false, setHeaders: (res, p) => { if (/\.(webp|jpe?g|png|svg|mp4|woff2?)$/.test(p)) res.set('Cache-Control', 'public, max-age=2592000'); } }));
   app.use('/media', express.static(uploadDir, { maxAge: '30d' }));
+  app.use(DOM.renvoi);
   /* pages désactivées au back-office (Pages du site, server/pages-site.js) : le visiteur arrive sur l'accueil ;
      l'équipe connectée les voit encore avec ?apercu */
   app.use(wrap(async (req, res, next) => {

@@ -235,6 +235,8 @@ function cibleAncienSite(chemin, c) {
   try { p = decodeURIComponent(String(chemin || '')); } catch { p = String(chemin || ''); }
   p = p.toLowerCase().replace(/\/+$/, '') || '/';
   if (PAGES[p]) return verifiee(cible(PAGES[p]), c);
+  if (/^\/([a-z_-]+-)?sitemap(_index)?\d*\.xml$/.test(p)) return '/sitemap.xml'; /* plans du site Yoast déclarés dans Search Console */
+  if (p === '/feed' || p === '/comments/feed') return '/blog';
   const [, a, b] = p.split('/');
   if (a === 'lieu') {
     const l = b && (c?.lieux || []).find(x => x.slug === b && x.statut !== 'masque');
