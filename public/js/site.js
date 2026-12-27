@@ -366,7 +366,8 @@
   /* ---------- ma sélection (gardée dans le navigateur) ---------- */
   const sel = {
     all: () => store.get('mg_sel', []),
-    save(list) { store.set('mg_sel', list); badge(); },
+    /* au moins un pizzaïolo avec les pizzas (Jean-Luc, 2026-12-27) : ajouté ou remonté à chaque changement, le serveur fait le même calcul */
+    save(list) { store.set('mg_sel', window.MGPizz && MG.pizzaiolo ? MGPizz.panier(list, MG.pizzaiolo) : list); badge(); },
     add(item) { const l = sel.all(); l.push({ ...item, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }); sel.save(l); conversionAjout(); },
     /* plateaux repas OU carte événementielle, jamais les deux dans la même sélection (Jean-Luc, 2026-12-08) :
        renvoie true si l'ajout peut se faire ; sinon ouvre la fenêtre de choix, et `suite` est rappelée une fois la sélection vidée */
@@ -835,11 +836,11 @@
     if (R.packs && (T.packs || []).length) html += `<details class="conf-x"><summary>Pack traiteur <small>facultatif · vaisselle et serviettes</small></summary>${T.packs.map(pk => `<label class="radio"><input type="radio" name="pack" value="${esc(pk.id)}"><span><b>${esc(pk.label)}</b> · ${euros(pk.prixCents)} TTC / pers.<small>${esc(pk.detail)}</small></span></label>`).join('')}<label class="radio"><input type="radio" name="pack" value="" checked><span>Pas de pack</span></label></details>`;
     /* autres propositions choisies dans le back-office pour ce produit (ex. Mobilier pour bar à cocktail) */
     (P.propositions || []).forEach(B => {
-      html += `<details class="conf-x conf-prop" open><summary>${esc(B.titre)} <small>${B.coche ? 'à prévoir · déjà coché, ajouté à votre sélection' : 'facultatif · à ajouter à votre sélection'}</small></summary><div class="props-l">${B.items.map(x => {
+      html += `<details class="conf-x conf-prop" open><summary>${esc(B.titre)} <small>${B.requis ? 'toujours ajouté avec les pizzas' : B.coche ? 'à prévoir · déjà coché, ajouté à votre sélection' : 'facultatif · à ajouter à votre sélection'}</small></summary><div class="props-l">${B.items.map(x => {
         const prix = x.prixCents == null ? esc(x.prixAffiche || 'Sur devis') : `${euros(x.prixCents)} TTC${x.unite ? ' / ' + esc(x.unite) : ''}`;
         const im = x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : '<span class="ph"></span>';
         if (x.horaire) { const hMin = Math.max(1, x.min || 1), hs = [...new Set([hMin, 4, 5, 6, 7, 8, 9, 10, 12].filter(n => n >= hMin))].sort((a, b) => a - b);
-          return `<div class="prop-i prop-h" data-prop="${esc(x.slug)}"><label class="prop-c"><input type="checkbox" data-prop-on aria-label="Ajouter : ${esc(x.nom)}"${B.coche ? ' checked' : ''}>${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix} · ${hMin} heures minimum par personne</small></span></label><div class="prop-hs"><label>Nombre<select data-ph-nb aria-label="Nombre : ${esc(x.nom)}">${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label><label>Heures<select data-ph-h aria-label="Heures : ${esc(x.nom)}">${hs.map(n => `<option>${n}</option>`).join('')}</select></label></div></div>`; }
+          return `<div class="prop-i prop-h" data-prop="${esc(x.slug)}"><label class="prop-c"><input type="checkbox" data-prop-on aria-label="Ajouter : ${esc(x.nom)}"${B.coche ? ' checked' : ''}${B.requis ? ' disabled data-requis' : ''}>${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix} · ${hMin} heures minimum par personne${B.requis && window.MGPizz ? ` · 1 pizzaïolo pour ${MGPizz.PAR} personnes` : ''}</small></span></label><div class="prop-hs"><label>Nombre<select data-ph-nb aria-label="Nombre : ${esc(x.nom)}">${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label><label>Heures<select data-ph-h aria-label="Heures : ${esc(x.nom)}">${hs.map(n => `<option>${n}</option>`).join('')}</select></label></div></div>`; }
         if (x.choix) return `<a class="prop-i lien" href="${esc(x.href)}" target="_blank" rel="noopener">${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix}</small></span><em>Choisir ›</em></a>`;
         return `<div class="prop-i" data-prop="${esc(x.slug)}"><label class="prop-c"><input type="checkbox" data-prop-on aria-label="Ajouter : ${esc(x.nom)}"${B.coche ? ' checked' : ''}>${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix}${x.contenuPortion ? ` (${esc(x.contenuPortion)})` : ''}${x.min > 1 ? ` · dès ${x.min}` : ''}</small></span></label><div class="qty sm"><button type="button" data-pq="-1" aria-label="Moins">−</button><input type="number" min="${x.min}" value="${x.min}" inputmode="numeric" data-pq-n aria-label="Quantité : ${esc(x.nom)}"><button type="button" data-pq="1" aria-label="Plus">+</button></div></div>`;
       }).join('')}</div></details>`;
@@ -862,10 +863,16 @@
     if (unParUn && q) q.value = 1;
     const fmts = () => F.map((x, i) => ({ x, n: Math.min(9999, Math.max(0, Math.round(+$$('[data-fn]', form)[i].value || 0))) })).filter(o => o.n > 0);
     $$('[data-fq]', form).forEach(b => b.addEventListener('click', () => { const i = $('[data-fn]', b.closest('[data-fmt]')); i.value = Math.max(0, Math.round(+i.value || 0) + (+b.dataset.fq)); refresh(); }));
+    /* pizzaïolo obligatoire : le nombre suit les personnes (1 pour 50), le client peut en prendre plus, jamais moins */
+    let pzNb = 0;
+    const requis = qte => $$('[data-requis]', form).forEach(i => { const s = $('[data-ph-nb]', i.closest('[data-prop]')), n = window.MGPizz ? MGPizz.nombre(qte) : 1; if (!s || n === pzNb) return;
+      const garde = +s.value > pzNb && +s.value > n && pzNb ? +s.value : n; pzNb = n;
+      s.innerHTML = [0, 1, 2, 3, 4, 5].map(k => `<option>${n + k}</option>`).join(''); if (garde > n + 5) s.add(new Option(garde)); s.value = garde; });
     const read = () => {
       const qte = F.length ? fmts().reduce((t, o) => t + o.n, 0) : q ? Math.min(P.stock > 0 ? P.stock : Infinity, Math.max(P.min || 1, +q.value || 0)) : 1;
       let sup = 0; const choix = {}, labels = [], supps = [];
       $$('[data-g]', form).forEach(fs => { if (fs.hidden) return; if ($('[data-oq]', fs)) { const q2 = $$('[data-oq]', fs).filter(i => +i.value > 0); if (q2.length) choix[fs.dataset.g] = q2.map(i => i.dataset.oq + ':' + Math.round(+i.value)); q2.forEach(i => { labels.push(`${i.dataset.lab} × ${Math.round(+i.value)}`); if (+i.dataset.sup) supps.push({ id: i.dataset.oq, label: i.dataset.lab, n: Math.round(+i.value), puCents: +i.dataset.sup, ...(i.dataset.ligne ? { ligne: i.dataset.ligne } : {}), ...(i.dataset.unite ? { unite: i.dataset.unite } : {}) }); }); return; } const ids = $$('input:checked, select[data-gsel] option:checked', fs).map(i => { sup += +i.dataset.sup; labels.push(i.dataset.lab || i.parentElement.querySelector('span').firstChild.textContent); return i.value; }); if (ids.length) choix[fs.dataset.g] = ids; });
+      requis(qte);
       const persNb = +(form.pers_nb?.value || 0), persH = +(form.pers_h?.value || 4);
       const pack = form.querySelector('[name=pack]:checked')?.value || '';
       let total = P.prixCents == null ? null : (F.length ? fmts().reduce((t, o) => t + o.x.prixCents * o.n, 0) : (P.prixCents + sup) * qte) + supps.reduce((t, x) => t + x.n * x.puCents, 0);
@@ -1079,11 +1086,14 @@
       if (unParUn && form.convive && !form.convive.value.trim()) { form.convive.value = ''; signalerManques(form); return; } /* prénom obligatoire : un sac au prénom par plateau (Jean-Luc, 2026-12-08) */
       if (!sel.garde({ minCmd: P.minCmd || 0, avecPl: !!P.avecPl }, () => (form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }))))) return; /* plateaux et carte événementielle : jamais ensemble */
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
+      const ajProp = ({ x, n, resume }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: resume || '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre, ...(x.slug === window.MGPizz?.PERS ? { avecPizzas: true, ...(n === MGPizz.nombre(r.qte) * MGPizz.heures(x) ? { pizzAuto: n } : {}) } : {}) });
+      const estPz = ({ x }) => P.slug === window.MGPizz?.PIZZAS && x.slug === MGPizz.PERS;
+      r.props.filter(estPz).forEach(ajProp); /* le pizzaïolo choisi ici entre avant les pizzas : pas de deuxième ligne automatique */
       if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
       /* un format = une ligne ; personnel, pack et annotation seulement sur la première */
       if (F.length) fmts().forEach(({ x, n }, k) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: P.rubrique, unite: x.unite, min: 1, minCmd: 0, minSpe: 0, speNom: '', prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: x.titre.includes(x.contenance) ? '' : `${x.unite.charAt(0).toUpperCase() + x.unite.slice(1)} de ${x.contenance}`, note: k ? '' : r.note, personnel: !k && r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: !k && r.pack ? { id: r.pack, nb: r.qte } : null, lieu: false }));
       else sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
-      r.props.forEach(({ x, n, resume }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: resume || '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
+      r.props.filter(p => !estPz(p)).forEach(ajProp);
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
@@ -1184,6 +1194,7 @@
     if (evt.invites) form.invites.value = evt.invites;
     form.date.min = new Date().toISOString().slice(0, 10);
     for (const k of ['nom', 'email', 'tel', 'societe', 'adresse', 'cp']) if (contact[k]) form[k].value = contact[k]; nomVersCases(form);
+    if (sel.all().some(l => l.slug === window.MGPizz?.PIZZAS)) sel.save(sel.all()); /* sélection gardée d'avant la règle du pizzaïolo */
     let km = 0, hors = false, zonePl = null;
     /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
        la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
@@ -1431,7 +1442,12 @@
     list.addEventListener('click', e => {
       const art = e.target.closest('[data-k]'); if (!art) return;
       const items = sel.all(), it = items.find(x => x.key === art.dataset.k); if (!it) return;
-      if (e.target.closest('[data-del]')) { sel.save(items.filter(x => x !== it)); render(); return; }
+      if (e.target.closest('[data-del]')) {
+        const L = items.filter(x => x !== it), PZ = window.MGPizz;
+        sel.save(it.slug === PZ?.PIZZAS ? PZ.sansPizzas(L) : L); render();
+        if (it.slug === PZ?.PERS && sel.all().some(x => x.slug === PZ.PERS)) toast('Les pizzas sont préparées sur place : un pizzaïolo est toujours compris dans la commande.');
+        return;
+      }
       const iv = e.target.closest('[data-inv-sel]');
       if (iv) { it.qte = Math.max(it.min || 1, +iv.dataset.invSel || it.qte); if (it.pack) it.pack.nb = it.qte; sel.save(items); render(); toast(`${String(it.titre || '').replace(/\*\*/g, '')} : ${it.qte} personnes.`); return; }
       const d = e.target.closest('[data-d]');

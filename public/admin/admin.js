@@ -9699,6 +9699,7 @@ function nomPropre(v) {
     /* en quittant une case : mise en forme (3 → 3,00), prix remisé et marge de la ligne ; la case suivante garde le curseur */
     body.addEventListener('change', e => {
       if (e.target.tagName === 'SELECT') return;
+      if (e.target.dataset?.f === 'qte' && lignes[+e.target.closest('[data-i]')?.dataset.i]?.produit === window.MGPizz?.PIZZAS && lignes.some(l => l.produit === window.MGPizz.PERS)) avecPizzaiolo();
       setTimeout(() => {
         const a = document.activeElement, tr = a?.closest?.('#lines [data-i]'), f = a?.dataset?.f;
         draw();
@@ -9778,6 +9779,8 @@ function nomPropre(v) {
       draw(); dirty();
       msg.textContent = `≈ ${km} km aller-retour × ${euros(pu)} = ${euros(km * pu)} TTC${ex ? ' (ligne mise à jour)' : ' (ligne ajoutée)'}.`;
     });
+    /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) ; suit le nombre de personnes tant que sa quantité n'est pas changée à la main */
+    const avecPizzaiolo = () => { if (window.MGPizz) lignes = window.MGPizz.devis(lignes, trouverP(window.MGPizz.PERS), MS); };
     /* ajoute la prestation (ou le lieu « lieu-<slug> ») choisie dans la liste OU dans la recherche tapée */
     const ajouterPrestation = v => {
       const lv = (cache.lieuxDevis || []).find(x => 'lieu-' + x.slug === v);
@@ -9786,6 +9789,7 @@ function nomPropre(v) {
       if (lv) { const pd = ltPrixDevis(lv.prixTexte); placer({ designation: 'Privatisation · ' + lv.nom, detail: [lv.ville, lv.capacite ? 'jusqu’à ' + lv.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pd ? pd.ttc : 0, coutCents: lv.coutCents == null || lv.coutCents === '' ? null : Math.round(+lv.coutCents * 1.2), tva: 20, produit: 'lieu-' + lv.slug }); draw(); dirty(); toast('Lieu ajouté : ses 3 photos apparaîtront sur le devis du client.'); return true; }
       const p = cache.produits.find(x => x.slug === v); if (!p) return false;
       placer({ designation: avecPortion(p.titre), detail: '', qte: p.min || 1, unite: p.unite || 'unité', puCents: p.prixCents || 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 10, produit: p.slug, ...(p.rubrique === 'personnel' || (p.autresRubriques || []).includes('personnel') ? { personnel: true } : {}) });
+      if (p.slug === window.MGPizz?.PIZZAS) { avecPizzaiolo(); toast('🍕 Pizzaïolo ajouté : toujours compté avec les pizzas (1 pour ' + window.MGPizz.PAR + ' personnes).'); }
       draw(); dirty(); return true;
     };
     $('[data-addprod]').addEventListener('change', e => { ajouterPrestation(e.target.value); e.target.value = ''; });

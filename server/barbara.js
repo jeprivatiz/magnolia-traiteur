@@ -9,6 +9,7 @@
  * - Elle n'invente rien : si un outil ne répond pas, elle le dit.
  */
 
+const PIZZ = require('../public/js/pizzaiolo.js');
 const { blocsPourIa } = require('./documents');
 const RG = require('./regimes');
 const PHOTOS = require('./barbara-photos'), NP = require('./barbara-produits');
@@ -681,6 +682,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         const permis = new Set(ex.ok.map(a => a.slug)), deja = new Set((d.lignes || []).map(l => l.produit).filter(Boolean)), refuses = [];
         r.lignes = (r.lignes || []).filter(l => { if (!l.produit || deja.has(l.produit) || permis.has(l.produit)) return true; refuses.push(l.designation); return false; });
         r.changements = (r.changements || []).filter(x => !(x.type === 'ajoute' && refuses.some(t => String(x.texte || '').startsWith(String(t).split('\n')[0].slice(0, 30)))));
+        /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) */
+        if (r.lignes.some(l => l.produit === PIZZ.PIZZAS) && ((r.changements || []).length || libresM.length || adaptM.length)) {
+          const L = PIZZ.devis(r.lignes, (await compos()).fiche(PIZZ.PERS), require('../public/js/devis-sections.js'));
+          if (L !== r.lignes) { r.lignes = L; r.changements = [...(r.changements || []).filter(x => !/^Pizza[iï]olo · .*toujours compté/.test(x.texte)), { type: 'ajoute', texte: `Pizzaïolo · ${L.find(l => l.produit === PIZZ.PERS).detail} (toujours compté avec les pizzas)` }]; }
+        }
         if (libresM.length) { r.lignes = [...(r.lignes || []), ...libresM]; r.changements = [...(r.changements || []), ...libresM.map(l => ({ type: 'ajoute', texte: texteLibre(l) }))]; }
         /* menus adaptés à une allergie ou un régime (2026-12-23) : posés sur la ligne du menu, le prix du menu ne bouge pas, un supplément dit = une ligne à part */
         const adaptes = [];
