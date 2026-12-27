@@ -382,7 +382,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', 
   /* carte « en vedette » (notre champagne André Diligent sur La cave de Magnolia) : grande photo et texte complet */
   if (vedette) return `<a class="card card-vedette" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${img(ph?.src, ph?.alt || titreTexte(p.titre))}</div>
-    <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description || [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
+    <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description?.length ? p.description : [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small>${require('./champagne-formats').formatsDe(c, p).filter(f => f.slug !== p.slug).map(f => `<span class="prix-fmt">${esc(euros(f.prixCents))} <small>/ ${esc(f.unite)}${f.contenance ? ` (${esc(f.contenance)})` : ''}</small></span>`).join('')}</span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card${require('./stock-plateaux').etat(p)?.epuise ? ' card-off' : ''}" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">

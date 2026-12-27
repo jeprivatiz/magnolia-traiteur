@@ -9588,7 +9588,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
   try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
-  try { if (await require('./champagne-formats').initChampagneFormats(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] champagne en magnum', e); } /* bouteille, magnum et jéroboam sur la même fiche (Jean-Luc, 2026-12-27) */
+  try { const CF = require('./champagne-formats'); if (await CF.initChampagneFormats(store)) cat.invalidate?.(); if (await CF.retirerTexteSousPrix(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] champagne en magnum', e); } /* bouteille, magnum et jéroboam sur la même fiche (Jean-Luc, 2026-12-27) */
   try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
   /* Plats et sauces afro-antillais, puis ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
   try { const PAA = require('./plats-afro-antillais'); if (await PAA.creerPlatsAfroAntillais(store)) cat.invalidate?.(); await PAA.ajouterAuDevis(store); await PAA.quantitesDuDevis(store); await PAA.rubriquesDuDevis(store); await PAA.quantitesFinales(store); } catch (e) { console.error('[demarrage] plats afro-antillais', e); }
