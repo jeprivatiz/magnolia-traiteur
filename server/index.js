@@ -3335,7 +3335,7 @@ ${texteAppel}`;
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
   UNAN.routes(app, A, { sameSite, json, wrap, audit, peut });
   /* Offre promo › « Envoyer une offre » par e-mail / SMS à une partie du fichier (Jean-Luc, 2026-12-27, server/mailing.js) */
-  const MAILING = require('./mailing').creerMailing({ store, cat, brevo, ia, IA, iaErreur: (...a) => iaErreur(...a), SITE, totaux, isEmail, log, lienSms, signer, lienDesinscription: id => lienDesinscription(id),
+  const MAILING = require('./mailing').creerMailing({ store, cat, brevo, ia, IA, iaErreur: (...a) => iaErreur(...a), SITE, totaux, isEmail, log, lienSms, signer, signataire, lienDesinscription: id => lienDesinscription(id),
     typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
   app.locals.mailing = MAILING;
   MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });

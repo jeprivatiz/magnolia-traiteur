@@ -51,6 +51,8 @@ test('déjà reçu : écarté par défaut, relance, délai, autre fiche de la m�
   const vieux = E('2026-11-01T10:00:00Z');
   assert.deepEqual(ids({}, vieux), ['c2', 'c3'], 'c4 a la même adresse que c1 ; un échec n’est pas reçu');
   assert.deepEqual(ids({ recu: 'ml_premier1', canal: 'sms' }, vieux), ['c1'], 'relance par SMS');
+  assert.deepEqual(ids({ recu: 'sauf_ml_premier1' }, vieux), ['c2', 'c3'], 'n’a pas reçu cette offre'); assert.deepEqual(ids({ recu: 'tous' }, vieux), ['c2', 'c3', 'c4'], 'nouvelle offre à tous, même déjà contactés');
+  assert.deepEqual(ids({ recu: 'sauf_ml_autre123' }, vieux), ['c2', 'c3', 'c4'], 'a reçu une autre offre : gardé');
   assert.deepEqual(ids({ recu: 'deja' }, E('2027-01-10T10:00:00Z')), [], 'reçu il y a 2 jours');
   assert.deepEqual(ids({ recu: 'deja', repos: 0, canal: 'sms' }, E('2027-01-10T10:00:00Z')), ['c1']);
   assert.deepEqual(ids({ recu: 'tous' }, E('2026-11-01T10:00:00Z', { etat: 'en_cours', dests: [{ id: 'c3', e: 'attente' }] })), ['c2', 'c4'], 'déjà prévu dans un envoi en cours');
@@ -119,8 +121,13 @@ test('envoi de bout en bout, avec un faux Brevo', async t => {
   const cl = await store.get('clients/' + reste[0].id); await store.set('clients/' + reste[0].id, { ...cl, desinscrit: { email: true } });
   assert.equal(await M.tour(MATIN + 24e4), 1); assert.equal((await etat()).statut, 'termine');
   assert.equal(envoyes.length, 3); assert.equal(new Set(envoyes.map(x => x.k + String(x.to).toLowerCase())).size, 3, 'jamais deux fois');
+  /* sans choix : Magnolia Traiteur et infos@, jamais la personne connectée */
+  for (const m of envoyes.filter(x => x.k === 'email')) { assert.match(m.html, /L’équipe Magnolia Traiteur/); assert.ok(!/Liam/i.test(m.html)); assert.equal(m.replyTo, 'infos@magnoliatraiteur.fr'); assert.ok(!m.fromName); }
   for (const m of envoyes.filter(x => x.k === 'email')) { assert.ok(m.headers['List-Unsubscribe']); assert.match(m.html, /utm_campaign=ml_/); }
   for (const m of envoyes.filter(x => x.k === 'sms')) assert.match(m.content, /STOP au/);
+  /* grille et liste : qui a déjà reçu quoi */
+  const g = (await call(B)).j.chiffres; assert.equal(g.grille.jour['2025-02'], 1); assert.equal(Object.values(g.recus.jour).reduce((a, b) => a + b, 0) > 0, true); assert.ok(g.dejaRecu >= 2);
+  const li = (await call(B + '/selection', { criteres: { canal: 'deux', recu: 'tous', repos: 0 }, message })).j.lignes.find(x => x.recus); assert.equal(li.offresRecues[0].nom, 'Découverte du site'); assert.ok(li.offresRecues[0].canaux.length);
   /* suivi, historique du client, relance */
   const L = (await call(B + '/envois')).j; assert.equal(L[0].etat, 'termine'); assert.equal(L[0].email.ok, 2); assert.equal(L[0].email.saute, 1); assert.equal(L[0].sms.ok, 2);
   const paul = envoyes.some(x => x.to === 'paul@ex.test') ? 'c2' : 'c3';
@@ -157,8 +164,14 @@ test('remise réservée aux destinataires, appliquée sur la demande et le devis
   assert.match((await env({ remise, message: { ...message, email: { ...message.email, bouton: null } } })).j.error, /bouton/);
   const ap = (await call(B + '/apercu', { message, remise })).j;
   assert.match(ap.html, /50 € offerts dès 500 € de commande/); assert.match(ap.sms.texte, /www\.magnoliatraiteur\.fr\/a\/AM/); assert.equal(ap.sms.sms, 1, ap.sms.car + ' caractères : ' + ap.sms.texte); assert.ok(!/\{(remise|date_fin|site)\}/.test(ap.html + ap.objet + ap.sms.texte));
-  const go = await env({ remise }); assert.equal(go.status, 200, JSON.stringify(go.j));
+  /* de la part d'un commercial : son nom, son portable, ses réponses ; une adresse inconnue est ignorée */
+  await store.set('_users/u_romain01', { email: 'romain@ex.test', name: 'Romain GOUJON', prenom: 'Romain', nomFamille: 'GOUJON', portable: '06 99 88 77 66', role: 'collab' });
+  assert.ok((await call(B)).j.expediteurs.equipe.some(x => x.nom === 'Romain GOUJON' && x.email === 'romain@ex.test'));
+  assert.match((await call(B + '/apercu', { message, remise, de: 'u_romain01' })).j.html, /Romain GOUJON[\s\S]*06 99 88 77 66/); assert.ok(!/Liam/i.test(ap.html));
+  await call(B + '/essai', { criteres: { canal: 'email' }, message, remise, email: 'moi@ex.test', de: 'u_romain01', repondre: 'pirate@ex.test' }); assert.equal(envoyes.at(-1).replyTo, 'infos@magnoliatraiteur.fr'); envoyes.length = 0;
+  const go = await env({ remise, de: 'u_romain01', repondre: 'romain@ex.test' }); assert.equal(go.status, 200, JSON.stringify(go.j));
   assert.ok(await M.tour(Date.parse(new Date().toISOString().slice(0, 10) + 'T10:00:00Z')) >= 1);
+  assert.equal(envoyes[0].fromName, 'Romain de Magnolia Traiteur'); assert.equal(envoyes[0].replyTo, 'romain@ex.test'); assert.match(envoyes[0].html, /Romain GOUJON/);
   const mail = envoyes.find(x => x.k === 'email'), code = /offre=(AM[\w-]+)/.exec(mail.html)[1];
   assert.equal(code.length, 20); assert.equal((await call('/a/' + code)).lieu, '/?offre=' + code);
   const rep = (await call('/api/paniers/reprise/' + code)).j; assert.equal(rep.offre.valeur, 5000); assert.equal(rep.offre.mailing, true); assert.equal(rep.contact.email, 'contact@acme.test');

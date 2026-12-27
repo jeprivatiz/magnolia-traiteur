@@ -25,7 +25,7 @@ const DEPOT_ID = '1467286678'; /* numéro fixe du dépôt : un dépôt renommé 
 const WORKFLOW = DEPOT + '/.github/workflows/diagnostic.yml@';
 
 /* collections jamais lues (mots de passe, sessions, liens privés, comptes reliés) */
-const INTERDITES = new Set(['_users', '_useremail', '_sessions', '_csessions', '_stsessions', '_clientpass', '_resets', '_secret', '_gmail', '_gmailBoite', '_gagenda', '_todoist', '_stripe', '_devistoken', '_facturetoken', '_annivcode', '_clinks', '_diagJournal']);
+const INTERDITES = new Set(['_users', '_useremail', '_sessions', '_csessions', '_stsessions', '_clientpass', '_resets', '_secret', '_gmail', '_gmailBoite', '_gagenda', '_todoist', '_stripe', '_devistoken', '_facturetoken', '_annivcode', '_mailings', '_clinks', '_diagJournal']);
 const CHAMP_SECRET = /pass(word)?|mot_?de_?passe|^mdp$|hash|salt|token|secret|api_?key|apikey|^cle$|cookie|^iban$|^bic$|^rib$|refresh|signature_?img/i;
 
 const RE_EMAIL = /([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
