@@ -1,5 +1,5 @@
 'use strict';
-/* Bar à sucettes, 49 sucettes Chupa Chups, 130 € TTC (Jean-Luc, 2026-12-10) */
+/* Bar à sucettes, 49 sucettes Chupa Chups, 59 € TTC, achat 40 € TTC (Jean-Luc, 2026-12-27 ; 130 € avant) */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -10,10 +10,10 @@ const B = require('../server/bar-a-sucettes');
 const silence = { log() {}, warn() {}, error() {}, info() {} };
 const envDe = dir => ({ DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' });
 
-test('Bar à sucettes : 130 € TTC, achat = support 50 € + 49 sucettes (boîte de 50 à 17,145 €) = 66,80 € TTC', () => {
+test('Bar à sucettes : 59 € TTC, achat 40 € TTC', () => {
   const f = B.fiche('2026-12-10');
-  assert.equal(f.prixCents, 13000);
-  assert.equal(f.coutCents, 6680);
+  assert.equal(f.prixCents, 5900);
+  assert.equal(f.coutCents, 4000);
   assert.equal(f.min, 1);
   assert.match(f.extrait, /49 sucettes Chupa Chups/);
   assert.equal(f.rangements.douceurs, 'location');
@@ -40,10 +40,26 @@ test('Bar à sucettes : en ligne dans Animations sucrées, prix d’achat jamais
     assert.doesNotMatch(liste, /the-best-of/);
     const h = await get('/douceurs/bar-a-sucettes');
     assert.match(h, /Bar à sucettes/);
-    assert.match(h, /130,00/);
-    assert.doesNotMatch(h, /coutCents|66,80|6680/);
+    assert.match(h, /59,00/);
+    assert.doesNotMatch(h, /130(,00)?\s*€|coutCents|40,00|33,33/);
     assert.match(await get('/mobilier-a-la-location'), /bar-a-sucettes/);
     const r = await fetch(base + '/douceurs/sucettes-chupa-chups-the-best-of-boite-de-50');
     assert.notEqual(r.status, 200);
   } finally { srv.close(); }
+});
+
+test('Bar à sucettes : la fiche déjà en ligne passe de 130 à 59 € une seule fois, textes compris, le reste gardé', async () => {
+  const m = new Map(), store = { get: async k => m.get(k), set: async (k, v) => { m.set(k, v); } };
+  const cle = 'produits/bar-a-sucettes';
+  m.set(cle, { ...B.fiche('x'), prixCents: 13000, coutCents: 6680, titre: 'Mon titre', sousPhoto: ['- **Tarif** : 130,00 € TTC le bar complet.'], seoDescription: '130 € TTC, livré' });
+  assert.equal(await B.prixBarSucettes59(store), true);
+  const p = m.get(cle);
+  assert.equal(p.prixCents, 5900);
+  assert.equal(p.coutCents, 4000);
+  assert.equal(p.titre, 'Mon titre');
+  assert.deepEqual(p.sousPhoto, ['- **Tarif** : 59,00 € TTC le bar complet.']);
+  assert.equal(p.seoDescription, '59 € TTC, livré');
+  m.set(cle, { ...p, prixCents: 6500 });
+  assert.equal(await B.prixBarSucettes59(store), false);
+  assert.equal(m.get(cle).prixCents, 6500);
 });

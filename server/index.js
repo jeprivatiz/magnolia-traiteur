@@ -9583,7 +9583,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/sorbetCocoPhoto1', { at: new Date().toISOString(), fait: !!p });
     }
   } catch (e) { console.error('[demarrage] photo sorbet coco', e); }
-  try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').photoBarSucettes2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
+  try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').photoBarSucettes2(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').prixBarSucettes59(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
