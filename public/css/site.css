@@ -3392,3 +3392,9 @@ body.p4-ouvert{overflow:hidden}
 
 /* montant jamais coupé à la ligne à côté d'un motif de remise */
 .totaux dd { white-space: nowrap; }
+
+/* Facture et avoir : Télécharger / Partager / Imprimer en haut (Jean-Luc, 2026-12-27) ; la bulle « Partager » du site y ferait double emploi */
+.doc-act { max-width: 900px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 24px; position: relative; }
+.doc-act + .doc { margin-top: 16px; }
+.p-facture .partage { display: none; }
+@media (max-width: 560px) { .doc-act .btn { flex: 1 1 40%; justify-content: center; text-align: center; } .doc-act .btn-vert { flex-basis: 100%; } }

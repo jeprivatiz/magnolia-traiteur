@@ -176,6 +176,39 @@
     toast(await copier(url) ? 'Lien copié : vous pouvez le coller dans un SMS, un e-mail ou WhatsApp.' : 'Copiez ce lien : ' + url);
   });
 
+  /* ---------- facture ou avoir : partager le vrai PDF, imprimer (Jean-Luc, 2026-12-27) ----------
+     Téléphone et tablette : le fichier part dans la fenêtre de partage (Mail, WhatsApp, Fichiers, Imprimer…). Il est chargé à l'avance :
+     iPhone refuse le partage si l'on attend le réseau après le toucher. Ordinateur : petit menu e-mail / WhatsApp / copier le lien. */
+  const barreDoc = $('[data-docpdf]');
+  if (barreDoc) {
+    const { docpdf, doclien, docnom, docfichier } = barreDoc.dataset, lien = new URL(doclien, location.href).href;
+    const tactile = matchMedia('(pointer: coarse)').matches, nom = docnom + ' · Magnolia Traiteur';
+    let fichier = null;
+    if (tactile && navigator.share) fetch(docpdf).then(r => r.ok ? r.blob() : null).then(b => { if (b) fichier = new File([b], docfichier, { type: 'application/pdf' }); }).catch(() => {});
+    const fermer = () => $$('.doc-part', barreDoc).forEach(m => m.remove());
+    const menu = b => {
+      if ($('.doc-part', barreDoc)) return fermer();
+      const txt = nom + ' : ' + lien, m = document.createElement('div');
+      m.className = 'compo-share-m doc-part'; m.setAttribute('role', 'menu');
+      m.innerHTML = `<a role="menuitem" href="mailto:?subject=${encodeURIComponent(nom)}&body=${encodeURIComponent('Bonjour,\n\n' + txt)}">✉️ E-mail</a><a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">🟢 WhatsApp</a><button type="button" role="menuitem">🔗 Copier le lien</button>`;
+      $('button', m).onclick = async () => { fermer(); toast(await copier(lien) ? 'Lien copié : collez-le dans un SMS, un e-mail ou WhatsApp.' : 'Copiez ce lien : ' + lien); };
+      b.insertAdjacentElement('afterend', m);
+      m.style.top = b.offsetTop + b.offsetHeight + 'px'; m.style.left = Math.max(8, Math.min(b.offsetLeft, barreDoc.clientWidth - m.offsetWidth - 8)) + 'px';
+    };
+    document.addEventListener('click', async e => {
+      const b = e.target.closest('[data-docpartage]');
+      if (!b) { if (!e.target.closest('.doc-part')) fermer(); return; }
+      if (tactile && navigator.share) {
+        const avecFichier = fichier && navigator.canShare?.({ files: [fichier] });
+        try { await navigator.share(avecFichier ? { files: [fichier], title: nom } : { title: nom, text: nom, url: lien }); return; }
+        catch (err) { if (err && err.name === 'AbortError') return; }
+      }
+      menu(b);
+    });
+    /* l'impression est ignorée dans les navigateurs intégrés aux applis de l'iPhone : on y ouvre le PDF (Partager › Imprimer) */
+    $('[data-docimprime]', barreDoc)?.addEventListener('click', () => { if (!tactile) print(); else if (!window.open(docpdf + '?voir=1', '_blank')) location.href = docpdf + '?voir=1'; });
+  }
+
   /* ---------- bulle « Revenir à la page précédente » (téléphone) : page d'avant sur le site, sinon l'accueil ---------- */
   document.addEventListener('click', (e) => {
     if (!e.target.closest('[data-retour]')) return;
