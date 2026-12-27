@@ -1,0 +1,13 @@
+{
+ "nonce": "my5mzzar4e5081ec",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEApD7VpEQSCvm+A4cERajN\nYSIKpLb4DQHpY9U05CJrYN7G8EJkboYBLRGRaXfkCQMVARhnGB5kXNQSdPHB4nkl\nqmBQiirVCj1mp/uuW7Nq05fa+fcW8yEb45N9ZNhL4f8FARyDZAKah2S7M97DqG9m\nVUF4ETANmRcKxrTIw1NxPsrYwcDCPLaPl+CtN7b4NdHgHandInxAIHnmVjiV5gxq\nWDpJqFnE2w+GrSAKENMztXhivGipA6Nv4UNuV66PXCQ/P9dsAAtiuegNrc3hHJup\nCuEZDTcbm1fr3yo88MR6CJqbzz+c1plRV7/wQNJwIcT94IxQ+Ge6ImGmQf3ghrqd\njdAdYv6ADoLxvfjb0ZxTs4lsEpNRY9qGt8naY+StQ94qnRyNlsCQOWK8Dcg3YlOY\nmNbh43OG9MzxEPfKKiYoJv7JxegnGaY3Jxq2Sf7xuBSUIcOuzqxzyzJiDGQw9nC3\nRzURoRgbbDjhYIcIjmn6ZHHfyuo1jt3wjXnV+U+tgO1fm+yQ3fyaebNiv/coa87X\nJI4XYYQ6Pg55ovMfc35aFOLdjp6dK8V9AO2gD+J9f1AglBs654ECnFEaoaWub+if\n2fzIfi77YkLUY8dwSoh3xTBNORBWulac7wnl6w31VXxa+aZDmDJjgd42Hn4aJIsz\nbhvpCuPUuq4Y26fsUb+EDKcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:factures/f_FeMsLykDrAI",
+  "doc:devis/v_1_n1IpTJFis",
+  "cherche:demandes:KOBANDA",
+  "cherche:devis:annulation",
+  "cherche:_audit:facture",
+  "liste:devis?n=400&champs=numero,statut,client.nom,annulation.at,annulation.motif,teamleader.payeCents,teamleader.repris",
+  "liste:demandes?n=400&champs=ref,contact.nom,nom,statut,annulee.at,annulee.recuCents,annulee.sansAvoir,cloture.at"
+ ]
+}
