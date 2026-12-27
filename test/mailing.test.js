@@ -128,3 +128,48 @@ test('envoi de bout en bout, avec un faux Brevo', async t => {
   assert.equal((await call(B + '/selection', { criteres: { canal: 'sms', recu: id, repos: 0, base: 'tous' }, message })).j.nb, 2);
   assert.equal((await call(`${B}/${id}/pause`, {})).status, 400, 'déjà fini');
 });
+
+test('remise choisie : contrôles et texte', () => {
+  const f = b => ML.lireRemise(b, '2027-01-12');
+  assert.equal(f({ type: 'pct', valeur: '12,5', fin: '2027-02-01' }).offre.valeur, 12.5); assert.equal(f({ type: 'eur', valeur: '75 €', min: '750', fin: '2027-07-01' }).offre.jusquau, '2027-07-01T21:59:59.000Z');
+  assert.match(f({ type: 'pct', valeur: 60, fin: '2027-02-01' }).erreur, /50 %/); assert.match(f({ type: 'eur', valeur: 50, fin: '2027-02-01' }).erreur, /minimum/);
+  assert.match(f({ type: 'pct', valeur: 10, fin: '2027-01-12' }).erreur, /demain/); assert.match(f({ type: 'pct', valeur: 0, fin: '2027-02-01' }).erreur, /pourcentage/); assert.deepEqual(f(null), { offre: null, erreur: '' });
+  assert.equal(ML.remiseTexte({ type: 'eur', valeur: 5000, minCents: 150000 }), '50 € offerts dès 1 500 € de commande'); assert.equal(ML.remiseTexte({ type: 'pct', valeur: 15, minCents: 0 }), '15 % de remise sur votre commande');
+});
+
+test('remise réservée aux destinataires, appliquée sur la demande et le devis', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), { createApp } = require('../server/index'), envoyes = [];
+  const brevo = { live: true, sendEmail: async m => { envoyes.push({ k: 'email', ...m }); return { messageId: 'x' }; }, sendSms: async m => { envoyes.push({ k: 'sms', ...m }); return { reference: 'y' }; } };
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', DB_HOST: '', SITE_URL: 'https://www.magnoliatraiteur.fr' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port, store = app.locals.store, M = app.locals.mailing;
+  t.after(() => new Promise(r => { srv.closeAllConnections?.(); srv.close(r); }));
+  let cookie = '';
+  const call = async (u, body) => { const r = await fetch(base + u, { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body && JSON.stringify(body) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const x = await r.text(); let j; try { j = JSON.parse(x); } catch { j = x; } return { status: r.status, j, lieu: r.headers.get('location') }; };
+  const B = '/api/admin/promos/mailing', fin = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  for (const c of CLIENTS) await store.set('clients/' + c.id, c);
+  for (const a of AFFAIRES) await store.set('affaires/' + a.id, a);
+  await call('/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+  const T = (await call(B)).j.texte, message = { email: { ...T.email, objet: T.remise.objet, titre: T.remise.titre, corps: T.email.corps.replace('{offre}', T.remise.email), bouton: { texte: 'OK', lien: '/boutique' } }, sms: { texte: T.remise.sms } };
+  const criteres = { canal: 'deux', q: 'acme' }, remise = { type: 'eur', valeur: '50', min: '500', fin };
+  const env = x => call(B + '/envoyer', { criteres, message, confirme: 1, ...x });
+  assert.match((await env({})).j.error, /choisissez-la/, 'texte avec {remise} sans remise choisie');
+  assert.match((await env({ remise: { ...remise, min: '' } })).j.error, /minimum/);
+  assert.match((await env({ remise, message: { ...message, email: { ...message.email, bouton: null } } })).j.error, /bouton/);
+  const ap = (await call(B + '/apercu', { message, remise })).j;
+  assert.match(ap.html, /50 € offerts dès 500 € de commande/); assert.match(ap.sms.texte, /www\.magnoliatraiteur\.fr\/a\/AM/); assert.equal(ap.sms.sms, 1, ap.sms.car + ' caractères : ' + ap.sms.texte); assert.ok(!/\{(remise|date_fin|site)\}/.test(ap.html + ap.objet + ap.sms.texte));
+  const go = await env({ remise }); assert.equal(go.status, 200, JSON.stringify(go.j));
+  assert.ok(await M.tour(Date.parse(new Date().toISOString().slice(0, 10) + 'T10:00:00Z')) >= 1);
+  const mail = envoyes.find(x => x.k === 'email'), code = /offre=(AM[\w-]+)/.exec(mail.html)[1];
+  assert.equal(code.length, 20); assert.equal((await call('/a/' + code)).lieu, '/?offre=' + code);
+  const rep = (await call('/api/paniers/reprise/' + code)).j; assert.equal(rep.offre.valeur, 5000); assert.equal(rep.offre.mailing, true); assert.equal(rep.contact.email, 'contact@acme.test');
+  assert.equal((await call('/api/paniers/reprise/' + code.slice(0, -1) + (code.endsWith('a') ? 'b' : 'a'))).status, 404, 'code deviné refusé');
+  /* demande par le lien : 50 € en moins dès 500 €, rien en dessous ; une seule commande signée */
+  const c = await app.locals.catalogue.get(), p = c.produits.find(x => x.prixCents > 0 && x.prixCents < 3000 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length && x.rubrique !== 'personnel' && (x.min || 1) * x.prixCents < 40000);
+  const demande = async (qte, email) => { const r = await call('/api/demandes', { nom: 'Test ACME', email, tel: '06 22 22 22 22', evenement: 'Anniversaire', date: new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10), invites: 40, cp: '75011', ville: 'Paris', adresse: '1 rue X', km: 20, reprise: code, lignes: [{ slug: p.slug, qte }] }); assert.equal(r.status, 200, JSON.stringify(r.j)); return (await store.list('demandes')).map(x => x.data).find(x => x.contact.email === email); };
+  const grand = await demande(Math.ceil(60000 / p.prixCents), 'contact@acme.test');
+  assert.match(grand.relance.panierId, /^ml:ml_/); assert.match(JSON.stringify(grand), /Offre personnelle : 50 € offerts/);
+  const dv = (await store.list('devis')).map(x => x.data).find(x => x.demandeId === grand.id); assert.ok(dv, 'devis créé'); assert.match(JSON.stringify(dv.lignes), /Offre personnelle : 50 € offerts/);
+  assert.equal((await demande(Math.floor(45000 / p.prixCents), 'petit@ex.test')).relance, undefined, 'sous le minimum');
+  await store.set('devis/' + dv.id, { ...dv, statut: 'accepte' }); assert.equal(await M.offreValable(code), null, 'déjà utilisée');
+  assert.equal(await M.offreValable(code, Date.now() + 40 * 864e5), null, 'date passée');
+});

@@ -3721,10 +3721,29 @@ function nomPropre(v) {
   const ML_K0 = () => ({ canal: 'email', base: 'commandes', dateSur: 'jour', mois: [], min: '', max: '', types: [], prestas: [], genres: [], pro: '', q: '', recu: 'jamais', repos: 15, enCours: false, nbMax: '' });
   const ML_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const mlMoisNom = m => ML_MOIS[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
-  const mlGarder = () => mem.set('mg_mailing', JSON.stringify({ k: ML.st.k, message: ML.st.message, promoId: ML.st.promoId, parJour: ML.st.parJour, nom: ML.st.nom, touche: ML.st.touche, essaiEmail: ML.st.essaiEmail, essaiTel: ML.st.essaiTel }));
+  const mlGarder = () => mem.set('mg_mailing', JSON.stringify({ k: ML.st.k, message: ML.st.message, promoId: ML.st.promoId, remise: ML.st.remise, parJour: ML.st.parJour, nom: ML.st.nom, touche: ML.st.touche, essaiEmail: ML.st.essaiEmail, essaiTel: ML.st.essaiTel }));
+  /* remise choisie ici (Jean-Luc, 2026-12-27) : en % ou en €, liste ou montant tapé, réservée aux destinataires */
+  const mlNum = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+  const mlJour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const mlRemise = () => { const r = ML.st.remise; return ['pct', 'eur'].includes(r.mode) ? { type: r.mode, valeur: r[r.mode], min: r.mode === 'eur' ? r.minEur : r.minPct, fin: r.fin } : null; };
+  const mlOffre = () => ML.st.remise.mode === 'site' ? ML.data.offres.find(x => x.id === ML.st.promoId) : null;
+  const mlPhrase = () => { const x = mlRemise(); if (!x || !mlNum(x.valeur)) return ''; const m = mlNum(x.min); return `${x.type === 'pct' ? String(mlNum(x.valeur)).replace('.', ',') + ' % de remise' : nbFr(mlNum(x.valeur)) + ' € offerts'}${m ? ` dès ${nbFr(m)} € de commande` : ' sur votre commande'}`; };
+  function mlRemiseHtml() {
+    const d = ML.data, r = ML.st.remise, chips = (L, u) => `<div class="df-chips">${L.map(v => `<button type="button" class="qs-own-b df-chip${mlNum(r[r.mode]) === v ? ' on' : ''}" data-mlval="${v}" aria-pressed="${mlNum(r[r.mode]) === v}">${v} ${u}</button>`).join('')}</div>`;
+    const modes = [['aucune', 'Pas de remise'], ['pct', 'Remise en %'], ['eur', 'Montant offert en €'], ...(d.offres.length ? [['site', 'Une offre du site']] : [])];
+    const pct = r.mode === 'pct', cle = pct ? 'minPct' : 'minEur';
+    return `<div class="df-lab">🎁 Quelle remise annoncer ?</div><div class="df-mode">${modes.map(([v, l]) => `<button type="button" class="qs-own-b df-chip${r.mode === v ? ' on' : ''}" data-mlmode="${v}" aria-pressed="${r.mode === v}">${l}</button>`).join('')}</div>
+      ${r.mode === 'site' ? `<label>Offre à annoncer<select data-mlpromo>${d.offres.map(o => `<option value="${esc(o.id)}"${o.id === ML.st.promoId ? ' selected' : ''}>${esc(o.nom)} (${({ 'en-cours': 'en ligne', 'a-venir': 'à venir', brouillon: 'brouillon' })[o.etat]})</option>`).join('')}</select></label><p class="aq-warn" data-mlbr hidden></p>` : ''}
+      ${pct || r.mode === 'eur' ? `<div class="ml-rem">${chips(pct ? [5, 10, 15, 20, 25, 30] : [50, 60, 70, 80, 90, 100, 150, 200], pct ? '%' : '€')}
+        <div class="g2"><label>${pct ? 'Ou tapez le pourcentage' : 'Ou tapez le montant (€)'}<input inputmode="decimal" data-mlr="${r.mode}" value="${esc(r[r.mode])}"></label><label>À partir de quelle commande ? <small>(€ TTC${pct ? ', vide = toutes' : ''})</small><input inputmode="numeric" data-mlr="${cle}" value="${esc(r[cle])}" placeholder="${pct ? 'vide = toutes les commandes' : 'ex. 500'}"></label></div>
+        <label>Valable jusqu’au<input type="date" data-mlr="fin" value="${esc(r.fin)}" min="${mlJour(1)}"></label>
+        <p class="ml-phrase">Le client verra : <b data-mlphrase></b></p><p class="aq-warn" data-mlmarge hidden></p>
+        <p class="muted sm">Réservée aux personnes qui reçoivent ce message : chacune a son lien, et la remise s’applique toute seule sur toute sa commande (lieu et personnel compris, hors livraison). Une seule commande signée par client, jamais cumulée avec une autre promotion.</p></div>` : ''}`;
+  }
   /* texte de départ : selon l'offre choisie et selon que les personnes ont déjà commandé ou non */
   function mlTexte() {
-    const d = ML.data, o = d.offres.find(x => x.id === ML.st.promoId), T = d.texte, corps0 = ML.st.k.base === 'commandes' ? T.email.corps : T.email.corps.replace(/^[\s\S]*?\*\*notre nouveau site\*\*\.\n\n/, T.sansCommande);
+    const d = ML.data, o = mlOffre(), R = mlRemise() && d.texte.remise, T = d.texte, corps0 = ML.st.k.base === 'commandes' ? T.email.corps : T.email.corps.replace(/^[\s\S]*?\*\*notre nouveau site\*\*\.\n\n/, T.sansCommande);
+    if (R) return { email: { ...T.email, objet: R.objet, titre: R.titre, corps: corps0.replace('{offre}', R.email), bouton: { texte: R.bouton, lien: '/boutique' } }, sms: { texte: R.sms } };
     return { email: { ...T.email, corps: corps0.replace('{offre}', o?.email || ''), photo: o?.photo || '', bouton: { texte: o ? 'J’en profite' : T.email.bouton.texte, lien: o?.lien || T.email.bouton.lien } }, sms: { texte: T.sms.texte.replace('{offre}', o?.sms || '') } };
   }
   function mlResume(k) {
@@ -3745,7 +3764,7 @@ function nomPropre(v) {
     if (!L.length) return '<p class="muted">Aucune offre envoyée pour l’instant. Après le premier envoi, vous verrez ici qui l’a reçue et ce qu’elle a rapporté.</p>';
     const barre = (c, l) => c.total ? `<p class="ml-ln">${l} : <b>${nbFr(c.ok)}</b> envoyé${c.ok > 1 ? 's' : ''} sur ${nbFr(c.total)}${c.attente ? ` · ${nbFr(c.attente)} à venir` : ''}${c.echec ? ` · <span class="err">${nbFr(c.echec)} échec${c.echec > 1 ? 's' : ''}</span>` : ''}${c.saute ? ` · ${nbFr(c.saute)} non envoyé${c.saute > 1 ? 's' : ''} (désinscrit ou fiche changée)` : ''}</p><div class="df-bar"><i style="width:${Math.round(100 * (c.total - c.attente) / c.total)}%"></i></div>` : '';
     return L.map(e => `<article class="ml-e"><div class="ml-eh"><div><b>${esc(e.nom)}</b><small>${dateH(e.at)}${e.par ? ' · ' + esc(e.par) : ''}${e.live ? '' : ' · mode essai, rien n’est parti'}</small></div><span class="pill ${ML_ETAT[e.etat][1]}">${ML_ETAT[e.etat][0]}</span></div>
-      <p class="muted sm">👥 ${nbFr(e.nb)} personne${e.nb > 1 ? 's' : ''} : ${esc(e.resume)}</p>${barre(e.email, '✉️ E-mail')}${barre(e.sms, '💬 SMS')}
+      <p class="muted sm">👥 ${nbFr(e.nb)} personne${e.nb > 1 ? 's' : ''} : ${esc(e.resume)}</p>${e.remise ? `<p class="sm">🎁 ${esc(e.remise)}</p>` : ''}${barre(e.email, '✉️ E-mail')}${barre(e.sms, '💬 SMS')}
       ${e.raison ? `<p class="aq-warn">⏸ ${esc(e.raison)}</p>` : ''}${e.erreurs.length && !e.raison ? `<p class="muted sm">Non envoyés : ${e.erreurs.map(esc).join(' ; ')}</p>` : ''}
       <p class="ml-res">Depuis : <b>${nbFr(e.demandes)}</b> demande${e.demandes > 1 ? 's' : ''} de devis de ces clients · <b>${nbFr(e.signes)}</b> signée${e.signes > 1 ? 's' : ''}${e.caCents ? ` · <b>${euros(e.caCents)}</b> TTC` : ''}</p>
       <div class="row">${e.etat === 'en_cours' ? `<button type="button" class="btn ghost sm" data-mla="pause" data-id="${esc(e.id)}">⏸ Mettre en pause</button>` : ''}${e.etat === 'pause' ? `<button type="button" class="btn or sm" data-mla="reprendre" data-id="${esc(e.id)}">▶ Reprendre</button>` : ''}${['en_cours', 'pause'].includes(e.etat) ? `<button type="button" class="btn ghost sm" data-mla="arreter" data-id="${esc(e.id)}">⏹ Arrêter définitivement</button>` : ''}${e.email.ok + e.sms.ok ? `<button type="button" class="btn ghost sm" data-mlrel="${esc(e.id)}">🔔 Relancer ces clients</button>` : ''}</div></article>`).join('');
@@ -3755,6 +3774,9 @@ function nomPropre(v) {
     let m = null; try { m = JSON.parse(mem.get('mg_mailing') || 'null'); } catch { /* */ }
     const st = ML.st = { k: { ...ML_K0(), ...(m?.k || {}) }, promoId: d.offres.some(o => o.id === m?.promoId) ? m.promoId : '', parJour: m?.parJour ?? 300, nom: m?.nom || '', touche: !!m?.touche, message: null, exclus: [], page: 0, infos: '', essaiEmail: m?.essaiEmail || d.moi.email, essaiTel: m?.essaiTel || d.moi.tel };
     if (st.k.recu.startsWith('ml_') && !d.envois.some(e => e.id === st.k.recu)) st.k.recu = 'jamais';
+    const finOk = m?.remise?.fin > mlJour(0) ? m.remise.fin : mlJour(30);
+    st.remise = { mode: st.promoId ? 'site' : 'aucune', pct: '10', eur: '50', minPct: '', minEur: '500', ...(m?.remise || {}), fin: finOk };
+    if (st.remise.mode === 'site' && !st.promoId) st.remise.mode = 'aucune';
     st.message = st.touche && m?.message ? m.message : mlTexte();
     const k = st.k, C = d.chiffres, sel = (v, x) => v === x ? ' selected' : '';
     return page('🎁 Offre promo', '', `<div class="ml">${ongletsPromos('envoyer')}
@@ -3782,9 +3804,9 @@ function nomPropre(v) {
         <label class="chk"><input type="checkbox" data-mlk="enCours"${k.enCours ? ' checked' : ''}> <span>Écrire aussi aux clients qui ont un dossier en cours ou un événement à venir</span></label>
         <ul class="df-list" data-mlliste><li class="muted">Chargement…</li></ul><div class="df-pages row" data-mlpages></div></section>
       <section class="box"><h2><span class="df-n">2</span> Le message</h2>
-        <label>Offre à annoncer<select data-mlpromo><option value="">Pas de remise : faire découvrir le nouveau site</option>${d.offres.map(o => `<option value="${esc(o.id)}"${sel(o.id, st.promoId)}>${esc(o.nom)} (${({ 'en-cours': 'en ligne', 'a-venir': 'à venir', brouillon: 'brouillon' })[o.etat]})</option>`).join('')}</select></label>
-        <p class="aq-warn" data-mlbr hidden></p>
+        <div data-mlremise>${mlRemiseHtml()}</div>
         <div class="df-ia"><p class="aq-eye">✨ Rédaction avec l’IA</p><textarea rows="2" data-mlinfos placeholder="Facultatif : dites en quelques mots ce que vous voulez annoncer, l’IA rédige."></textarea><button type="button" class="btn aq-btn" data-mlredige${d.ia ? '' : ' disabled'}>✨ Rédiger</button> <button type="button" class="lnk" data-mltexte0>Remettre le texte de départ</button><p class="df-iamsg" data-mliamsg></p></div>
+        <p class="aq-warn" data-mltok hidden>⚠ Votre texte ne parle pas de la remise. Écrivez {remise} et {date_fin} à l’endroit voulu : le site met le bon montant et la bonne date.</p>
         <div data-mlchamps></div><button type="button" class="btn voir-site" data-mlvoir>👁 Voir le message</button></section></div>
       <section class="box df-env"><h2><span class="df-n">3</span> Envoyer</h2>
         <div class="df-essai"><label data-mles="email">Mon e-mail<input type="email" data-mlessai="essaiEmail" value="${esc(st.essaiEmail)}"></label><label data-mles="sms">Mon portable<input type="tel" data-mlessai="essaiTel" value="${esc(st.essaiTel)}"></label><button type="button" class="btn ghost" data-mlessaib>Recevoir un essai</button></div>
@@ -3797,12 +3819,19 @@ function nomPropre(v) {
   mailing.after = () => {
     const d = ML.data, st = ML.st, k = st?.k, boite = $('.ml'); if (!boite || boite.dataset.pret) return; boite.dataset.pret = '1';
     let seq = 0, t0 = 0;
-    const corps = () => ({ criteres: k, exclus: st.exclus, page: st.page, message: st.message });
+    const corps = () => ({ criteres: k, exclus: st.exclus, page: st.page, message: st.message, remise: mlRemise() });
     const visible = () => {
       $('[data-mlrepos]').hidden = k.recu === 'jamais'; $('[data-mlcde]').hidden = k.base === 'sans'; const loi = $('[data-mlloi]'), ac = d.chiffres.accord; loi.hidden = k.base === 'commandes';
       loi.textContent = ({ prospects: '⚠ Ces personnes n’ont rien commandé.', sans: '⚠ L’ancien CRM n’a donné que les commandes signées : ces contacts sont peut-être des prospects, mais rien ne le prouve.', tous: '⚠ Beaucoup de ces contacts n’ont pas de commande retrouvée.' }[k.base] || '') + ` Pour un particulier qui n’est pas déjà client, la loi (CNIL) demande son accord avant une offre par e-mail ou SMS. ${ac ? nbFr(ac) + ' contact' + (ac > 1 ? 's ont' : ' a') + ' coché la case des offres sur le site.' : 'Aucun contact n’a encore coché la case des offres sur le site.'}`;
       $('[data-mles=email]').hidden = k.canal === 'sms'; $('[data-mles=sms]').hidden = k.canal === 'email';
-      const o = d.offres.find(x => x.id === st.promoId), w = $('[data-mlbr]'); w.hidden = !o || o.etat === 'en-cours'; w.textContent = o?.etat === 'brouillon' ? '⚠ Cette offre est en brouillon : la remise ne marchera pas sur le site tant que vous ne l’activez pas (onglet « Offres du site »).' : '⚠ Cette offre n’a pas encore commencé : la remise ne marchera qu’à partir de sa date de début.';
+      const o = mlOffre(), w = $('[data-mlbr]'), ph = $('[data-mlphrase]');
+      if (ph) {
+        const x = mlRemise(), v = mlNum(x.valeur), m = mlNum(x.min), g = $('[data-mlmarge]'), p = x.type === 'pct' ? v : m ? 100 * v / m : 100;
+        ph.textContent = mlPhrase() ? `${mlPhrase()}, jusqu’au ${dateFr(x.fin)}` : '…'; g.hidden = !v || p <= 20;
+        g.textContent = x.type === 'pct' ? `⚠ ${String(v).replace('.', ',')} % de remise : vérifiez qu’il vous reste une marge suffisante.` : m ? `⚠ Sur une commande de ${nbFr(m)} €, ${nbFr(v)} € offerts font ${Math.round(p)} % de remise. Pour rester à 10 %, mettez un minimum de ${nbFr(v * 10)} €.` : `⚠ Indiquez une commande minimum : sans elle, une petite commande serait vendue à perte. Pour rester à 10 %, mettez ${nbFr(v * 10)} €.`;
+      }
+      const dit = m => /\{remise\}/.test(JSON.stringify(m)); $('[data-mltok]').hidden = !mlRemise() || ((k.canal === 'sms' || dit(st.message.email)) && (k.canal === 'email' || dit(st.message.sms)));
+      if (w) w.hidden = !o || o.etat === 'en-cours'; if (w) w.textContent = o?.etat === 'brouillon' ? '⚠ Cette offre est en brouillon : la remise ne marchera pas sur le site tant que vous ne l’activez pas (onglet « Offres du site »).' : '⚠ Cette offre n’a pas encore commencé : la remise ne marchera qu’à partir de sa date de début.';
     };
     const charger = async () => {
       const my = ++seq, r = await api(A + '/promos/mailing/selection', { method: 'POST', body: corps() }).catch(e => { toast(e.message, true); return null; });
@@ -3819,18 +3848,19 @@ function nomPropre(v) {
     const cout = () => {
       const r = ML.rep, p = $('[data-mlcout]'), go = $('[data-mlgo]'); if (!r) return;
       go.disabled = !r.nb; go.textContent = r.nb ? `📣 Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''}` : 'Choisissez des destinataires';
-      p.hidden = !r.nb; p.innerHTML = [r.email ? `✉️ <b>${nbFr(r.email)}</b> e-mail${r.email > 1 ? 's' : ''}` : '', r.sms ? `💬 <b>${nbFr(r.sms)}</b> personne${r.sms > 1 ? 's' : ''} par SMS = <b>${nbFr(r.smsTotal.total)} crédit${r.smsTotal.total > 1 ? 's' : ''} SMS</b> sur Brevo` : '', jours() > 1 ? `réparti sur <b>${nbFr(jours())} jours</b>` : ''].filter(Boolean).join(' · ');
+      p.hidden = !r.nb; p.innerHTML = [r.email ? `✉️ <b>${nbFr(r.email)}</b> e-mail${r.email > 1 ? 's' : ''}` : '', r.sms ? `💬 <b>${nbFr(r.sms)}</b> personne${r.sms > 1 ? 's' : ''} par SMS = <b>${nbFr(r.smsTotal.total)} crédit${r.smsTotal.total > 1 ? 's' : ''} SMS</b> sur Brevo` : '', jours() > 1 ? `réparti sur <b>${nbFr(jours())} jours</b>` : ''].filter(Boolean).join(' · ') + (mlRemise() && mlJour(jours()) >= mlRemise().fin ? '<br>⚠ La remise sera finie avant les derniers envois : choisissez une date plus lointaine ou un rythme plus rapide.' : '');
     };
     const bientot = (ms = 200) => { st.page = 0; mlGarder(); visible(); clearTimeout(t0); t0 = setTimeout(charger, ms); };
     const champs = () => {
       const e = st.message.email, m = st.message.sms;
       $('[data-mlchamps]').innerHTML = `${k.canal !== 'sms' ? `<label>Objet de l’e-mail<input data-mlf="email.objet" value="${esc(e.objet)}" maxlength="150"></label><label>Grand titre<input data-mlf="email.titre" value="${esc(e.titre)}" maxlength="150"></label><label>Texte de l’e-mail<textarea rows="13" data-mlf="email.corps">${esc(e.corps)}</textarea></label>
-        <p class="muted sm">{prenom} = prénom du client. **mot** = en gras. La signature et « Se désinscrire » sont ajoutés tout seuls.</p>
+        <p class="muted sm">{prenom} = prénom du client.${mlRemise() ? ' {remise} et {date_fin} = la remise choisie et sa date.' : ''} **mot** = en gras. La signature et « Se désinscrire » sont ajoutés tout seuls.</p>
         <div class="df-photo"><div class="df-ph">${e.photo ? `<img src="${esc(e.photo)}" alt="">` : '<span>Pas de photo</span>'}</div><div class="row"><button type="button" class="btn ghost sm" data-mlphoto>🖼 ${e.photo ? 'Changer la photo' : 'Ajouter une photo'}</button>${e.photo ? '<button type="button" class="lnk" data-mlsansphoto>Retirer</button>' : ''}</div></div>
         <div class="g2"><label>Texte du bouton<input data-mlf="email.bouton.texte" value="${esc(e.bouton?.texte || '')}" maxlength="40"></label><label>Lien du bouton<input data-mlf="email.bouton.lien" value="${esc(e.bouton?.lien || '')}"></label></div>` : ''}
-        ${k.canal !== 'email' ? `<label>Texte du SMS<textarea rows="4" data-mlf="sms.texte">${esc(m.texte)}</textarea></label><p class="muted sm">{site} = ${esc(d.siteCourt)}. La mention « STOP au 36173 », obligatoire, est ajoutée toute seule.</p>` : ''}`;
+        ${k.canal !== 'email' ? `<label>Texte du SMS<textarea rows="4" data-mlf="sms.texte">${esc(m.texte)}</textarea></label><p class="muted sm">{site} = ${mlRemise() ? 'le lien personnel du client, avec sa remise' : esc(d.siteCourt)}. La mention « STOP au 36173 », obligatoire, est ajoutée toute seule.</p>` : ''}`;
     };
-    const remettre = () => { st.touche = false; st.message = mlTexte(); champs(); mlGarder(); };
+    const remettre = () => { st.touche = false; st.message = mlTexte(); champs(); visible(); mlGarder(); };
+    const remplacer = async () => { if (!st.touche || await confirmer('<h2>Remplacer votre texte ?</h2><p>Le message sera réécrit avec ce choix. Vous pouvez aussi garder votre texte et le modifier vous-même.</p>', 'Remplacer', 'Garder mon texte')) remettre(); };
     const app_ = $('.ml'); /* élément refait à chaque affichage : les clics ne sont jamais branchés deux fois */
     app_.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
@@ -3841,28 +3871,30 @@ function nomPropre(v) {
       if (D.mlc) { const L = k[D.mlc], i = L.indexOf(D.v); if (i < 0) L.push(D.v); else L.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0); return bientot(); }
       if (D.mlmt) { const [a, z] = D.mlmt.split('|'); k.min = a; k.max = z; $('[data-mlk=min]').value = a; $('[data-mlk=max]').value = z; return bientot(); }
       if (D.mlcanal) { k.canal = D.mlcanal; $$('[data-mlcanal]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); champs(); return bientot(); }
+      if (D.mlmode) { if (st.remise.mode === D.mlmode) return; st.remise.mode = D.mlmode; if (D.mlmode === 'site' && !st.promoId) st.promoId = d.offres[0].id; $('[data-mlremise]').innerHTML = mlRemiseHtml(); champs(); visible(); mlGarder(); await remplacer(); return charger(); }
+      if (D.mlval) { const r = st.remise; r[r.mode] = D.mlval; if (r.mode === 'eur') r.minEur = String(D.mlval * 10); $('[data-mlremise]').innerHTML = mlRemiseHtml(); visible(); mlGarder(); return charger(); }
       if (D.mlbase) { k.base = D.mlbase; k.mois = k.mois.filter(m => mlC().grille[k.dateSur][m]); $$('[data-mlbase]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('[data-mlgrille]').innerHTML = mlGrille(); for (const [c, L] of [['types', d.listes.TYPES], ['prestas', d.listes.PRESTAS], ['genres', d.listes.GENRES]]) $(`[data-mlchips=${c}]`).innerHTML = mlChips(c, L, mlC()[c]); if (!st.touche) remettre(); return bientot(); }
       if ('mlraz' in D) { Object.assign(st, { k: ML_K0() }); mlGarder(); return render(); }
       if (D.mlpg) { st.page = Math.max(0, st.page + +D.mlpg); return charger(); }
       if ('mltexte0' in D) return remettre();
       if ('mlphoto' in D) { const u = await pickMedia(); if (u) { st.message.email.photo = u; st.touche = true; champs(); mlGarder(); } return; }
       if ('mlsansphoto' in D) { st.message.email.photo = ''; st.touche = true; champs(); return mlGarder(); }
-      if ('mlvoir' in D) return mlApercu(k.canal, st.message);
+      if ('mlvoir' in D) return mlApercu(k.canal, st.message, mlRemise());
       if ('mlredige' in D) {
-        const msg = $('[data-mliamsg]'), infos = $('[data-mlinfos]').value.trim(), o = d.offres.find(x => x.id === st.promoId);
+        const msg = $('[data-mliamsg]'), infos = $('[data-mlinfos]').value.trim(), o = mlOffre();
         if (infos.length < 5) { msg.innerHTML = '<span class="err">Dites d’abord en quelques mots ce que vous voulez annoncer.</span>'; return; }
         b.disabled = true; msg.innerHTML = '<span class="muted">✨ L’IA rédige… (10 à 30 secondes)</span>';
-        try { const r = await api(A + '/promos/mailing/rediger', { method: 'POST', body: { canal: k.canal, infos: infos + (o ? '\nOffre à annoncer : ' + (o.email || '').replace(/\*\*/g, '').trim() + '\nLien du bouton : ' + o.lien : '') } }); if (r.email) st.message.email = { ...st.message.email, ...r.email }; if (r.sms) st.message.sms = r.sms; st.touche = true; champs(); mlGarder(); msg.innerHTML = '<span class="ok">✓ Proposition prête : relisez avant d’envoyer.</span>'; charger(); }
+        try { const r = await api(A + '/promos/mailing/rediger', { method: 'POST', body: { canal: k.canal, infos: infos + (mlRemise() ? '\nOffre à annoncer, à recopier exactement avec les accolades (elles seront remplacées toutes seules) : « {remise} jusqu’au {date_fin} ». N’écris jamais le montant ni la date toi-même.\nLien du bouton : /boutique' : '') + (o ? '\nOffre à annoncer : ' + (o.email || '').replace(/\*\*/g, '').trim() + '\nLien du bouton : ' + o.lien : '') } }); if (r.email) st.message.email = { ...st.message.email, ...r.email }; if (r.sms) st.message.sms = r.sms; st.touche = true; champs(); visible(); mlGarder(); msg.innerHTML = '<span class="ok">✓ Proposition prête : relisez avant d’envoyer.</span>'; charger(); }
         catch (err) { msg.innerHTML = `<span class="err">${esc(err.message)}</span>`; }
         b.disabled = false; return;
       }
       if ('mlessaib' in D) { b.disabled = true; try { const r = await api(A + '/promos/mailing/essai', { method: 'POST', body: { ...corps(), email: st.essaiEmail, tel: st.essaiTel } }); toast(r.test ? 'Mode essai : rien n’est parti (Brevo non branché).' : 'Essai envoyé par ' + r.fait.join(' et ') + '.'); } catch (err) { toast(err.message, true); } b.disabled = false; return; }
       if ('mlgo' in D) {
         const r = ML.rep; if (!r?.nb) return;
-        const o = d.offres.find(x => x.id === st.promoId);
-        if (!(await confirmer(`<h2>Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''} ?</h2><p>${esc(mlResume(k))}</p><p>${$('[data-mlcout]').innerHTML}</p>${o && o.etat !== 'en-cours' ? `<p class="aq-warn">${esc($('[data-mlbr]').textContent)}</p>` : ''}${k.base !== 'commandes' ? `<p class="aq-warn">${esc($('[data-mlloi]').textContent)}</p>` : ''}<p class="muted sm">Un message parti ne peut pas être repris, mais vous pouvez mettre l’envoi en pause ou l’arrêter à tout moment.</p>`, 'Oui, envoyer'))) return;
+        const o = mlOffre();
+        if (!(await confirmer(`<h2>Envoyer à ${nbFr(r.nb)} personne${r.nb > 1 ? 's' : ''} ?</h2><p>${esc(mlResume(k))}</p>${mlPhrase() ? `<p>🎁 <b>${esc(mlPhrase())}</b>, jusqu’au ${dateFr(mlRemise().fin)}</p>` : ''}<p>${$('[data-mlcout]').innerHTML}</p>${mlPhrase() && !$('[data-mlmarge]').hidden ? `<p class="aq-warn">${esc($('[data-mlmarge]').textContent)}</p>` : ''}${o && o.etat !== 'en-cours' ? `<p class="aq-warn">${esc($('[data-mlbr]').textContent)}</p>` : ''}${k.base !== 'commandes' ? `<p class="aq-warn">${esc($('[data-mlloi]').textContent)}</p>` : ''}<p class="muted sm">Un message parti ne peut pas être repris, mais vous pouvez mettre l’envoi en pause ou l’arrêter à tout moment.</p>`, 'Oui, envoyer'))) return;
         b.disabled = true;
-        try { await api(A + '/promos/mailing/envoyer', { method: 'POST', body: { ...corps(), confirme: r.nb, promoId: st.promoId, parJour: st.parJour, nom: st.nom, resume: mlResume(k) } }); toast('Envoi lancé. Vous pouvez quitter cette page.'); st.nom = ''; st.exclus = []; mlGarder(); await render(); $('[data-mlenvois]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        try { await api(A + '/promos/mailing/envoyer', { method: 'POST', body: { ...corps(), confirme: r.nb, promoId: o ? st.promoId : '', parJour: st.parJour, nom: st.nom, resume: mlResume(k) } }); toast('Envoi lancé. Vous pouvez quitter cette page.'); st.nom = ''; st.exclus = []; mlGarder(); await render(); $('[data-mlenvois]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         catch (err) { toast(err.message, true); b.disabled = false; charger(); }
         return;
       }
@@ -3872,7 +3904,8 @@ function nomPropre(v) {
     const change = e => {
       const x = e.target, D = x.dataset;
       if (D.mlk) { const v = x.type === 'checkbox' ? x.checked : x.value; if (k[D.mlk] === v) return; k[D.mlk] = v; if (D.mlk === 'dateSur') { const G = mlC().grille[v]; k.mois = k.mois.filter(m => G[m]); $('[data-mlgrille]').innerHTML = mlGrille(); } bientot(x.tagName === 'INPUT' ? 350 : 50); }
-      else if (D.mlf) { const p = D.mlf.split('.'); let o = st.message; for (const c of p.slice(0, -1)) o = o[c] = o[c] || {}; o[p[p.length - 1]] = x.value; st.touche = true; mlGarder(); if (p[0] === 'sms') { clearTimeout(t0); t0 = setTimeout(charger, 500); } }
+      else if (D.mlf) { const p = D.mlf.split('.'); let o = st.message; for (const c of p.slice(0, -1)) o = o[c] = o[c] || {}; o[p[p.length - 1]] = x.value; st.touche = true; mlGarder(); visible(); if (p[0] === 'sms') { clearTimeout(t0); t0 = setTimeout(charger, 500); } }
+      else if (D.mlr) { const r = st.remise; r[D.mlr] = x.value; $$('[data-mlval]').forEach(b => { const on = +b.dataset.mlval === mlNum(r[r.mode]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); visible(); mlGarder(); clearTimeout(t0); t0 = setTimeout(charger, 500); }
       else if (D.mlessai) { st[D.mlessai] = x.value.trim(); mlGarder(); }
       else if ('mlnom' in D) { st.nom = x.value; mlGarder(); }
     };
@@ -3880,7 +3913,7 @@ function nomPropre(v) {
     app_.addEventListener('change', async e => {
       const x = e.target, D = x.dataset;
       if (D.mlid) { const i = st.exclus.indexOf(D.mlid); if (x.checked && i >= 0) st.exclus.splice(i, 1); if (!x.checked && i < 0) st.exclus.push(D.mlid); charger(); return; }
-      if ('mlpromo' in D) { if (st.touche && !(await confirmer('<h2>Remplacer votre texte ?</h2><p>Le message sera réécrit avec cette offre. Vous pouvez aussi garder votre texte et y ajouter l’offre vous-même.</p>', 'Remplacer', 'Garder mon texte'))) { st.promoId = x.value; visible(); mlGarder(); return; } st.promoId = x.value; remettre(); visible(); charger(); return; }
+      if ('mlpromo' in D) { st.promoId = x.value; visible(); mlGarder(); await remplacer(); return charger(); }
       if ('mlpj' in D) { st.parJour = +x.value; mlGarder(); cout(); return; }
       change(e);
     });
@@ -3888,8 +3921,8 @@ function nomPropre(v) {
     const prochain = () => { clearTimeout(ML.minuteur); ML.minuteur = setTimeout(() => { if (location.hash.startsWith('#/promos/envoyer')) suivre(); }, 15000); };
     champs(); visible(); charger(); if (d.envois.some(e => e.etat === 'en_cours')) prochain();
   };
-  async function mlApercu(canal, message) {
-    let r; try { r = await api(A + '/promos/mailing/apercu', { method: 'POST', body: { message } }); } catch (e) { toast(e.message, true); return; }
+  async function mlApercu(canal, message, remise) {
+    let r; try { r = await api(A + '/promos/mailing/apercu', { method: 'POST', body: { message, remise } }); } catch (e) { toast(e.message, true); return; }
     const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = `<div class="modal-in df-mail"><div class="df-mh"><div><p class="aq-eye">Ce que le client reçoit</p>${canal !== 'sms' ? `<p class="sm"><b>Objet :</b> ${esc(r.objet)}</p>` : ''}</div><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
       ${canal !== 'email' && r.sms ? `<div class="ml-sms"><p class="df-bulle">${esc(r.sms.texte).replace(/\n/g, '<br>')}</p><small class="muted">${r.sms.car} caractères · ${r.sms.sms} SMS par personne</small></div>` : ''}${canal !== 'sms' ? '<div class="df-mf"><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe></div>' : ''}<p class="muted sm">Exemple avec le prénom « Alexandra ».</p></div>`;
