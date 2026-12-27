@@ -99,6 +99,7 @@ function creer({ store, estProprio }) {
       const u = uid && await store.get('_users/' + uid);
       if (!u) return res.status(404).json({ error: 'Compte introuvable.' });
       const d = await lire(), s = new Set(liste(d, k));
+      if (RESERVABLES[k] && !reserves(d).includes(k)) return res.status(400).json({ error: 'Cet onglet est ouvert à toute l’équipe.' });
       if (ok) s.add(uid); else s.delete(uid);
       await store.set(DOC, { ...d, [k]: [...s], at: new Date().toISOString() });
       audit(req.ctx, `${(ONGLETS[k] || RESERVABLES[k]).nom} : ${ok ? 'ouvert à' : 'fermé à'} ${u.name || u.email}`, '_users/' + uid);
