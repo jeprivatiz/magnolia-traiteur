@@ -7523,3 +7523,32 @@ span.dvx-c { cursor: default; }
   .side .tabs .mr-l>.chip,.side .tabs .mr-l>.oa-l>.chip{padding-left:38px}
   .side .tabs .mr-crm>.chip,.side .tabs .mr-crm>.oa-l>.chip{padding-left:44px}
 }
+
+/* Offre promo › Envoyer une offre (Jean-Luc, 2026-12-27) */
+.ml-gh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 6px; }
+.ml-gh .df-lab { margin: 0; }
+.ml-gh select { width: auto; }
+.ml-scroll { overflow-x: auto; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); padding: 6px; }
+.ml-g { border-collapse: separate; border-spacing: 3px; width: 100%; font-variant-numeric: tabular-nums; }
+.ml-g th, .ml-g td { padding: 0; text-align: center; font-weight: 500; }
+.ml-g tbody th { position: sticky; left: 0; background: var(--fond); }
+.ml-g button { width: 100%; min-width: 36px; min-height: 36px; padding: 2px; border: 1px solid transparent; border-radius: 8px; font: 500 .85rem var(--sans); color: var(--texte); background: none; cursor: pointer; }
+.ml-g thead button { font-size: .75rem; color: var(--gris); }
+.ml-g tbody th button { font-weight: 600; padding: 2px 8px; }
+.ml-g td button { background: color-mix(in srgb, var(--or) var(--f), var(--carte)); }
+.ml-g button:hover, .ml-g button:focus-visible { border-color: var(--or); }
+.ml-g td button.on { background: #1d3b2f; color: #fff; border-color: #c9a56b; }
+.ml-g td span { color: var(--gris); opacity: .5; }
+.ml-rac { margin: 4px 0 10px; }
+.ml-mt { margin: -4px 0 8px; }
+.df-t .ml-recu { color: var(--or); white-space: normal; }
+.ml-e { padding: 14px; margin: 0 0 12px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); }
+.ml-eh { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+.ml-eh small { display: block; color: var(--gris); }
+.ml-ln { margin: 8px 0 4px; font-size: .9rem; }
+.ml-res { margin: 10px 0; }
+.ml-sms { padding: 12px; }
+.ml [hidden] { display: none !important; }
+.ml .df-cols { grid-template-columns: minmax(0, 1fr); margin-bottom: 16px; }
+.ml .df-chips small { opacity: .7; }
+.ml .df-photo { flex-wrap: wrap; }
