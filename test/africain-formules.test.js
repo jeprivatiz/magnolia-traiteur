@@ -49,6 +49,6 @@ test('les 4 buffets sont dans « Nos buffets » de la page africaine, gérables 
     assert.match(page, /Le Grand Baobab<span class="formule">Excellence/);
     assert.doesNotMatch(page, />Buffet africain<span class="formule">/);
     const fiche = await get('/saveurs-du-monde/buffet-africain-le-grand-baobab');
-    assert.match(fiche, /46,90/); assert.match(fiche, /Curry d’agneau/); assert.match(fiche, /Minimum : 10 personnes|dès 10 personnes/);
+    assert.match(fiche, /46,90/); assert.match(fiche, /Curry d’agneau/); assert.match(fiche, /Minimum : 5 personnes|dès 5 personnes/);
   } finally { srv.close(); }
 });

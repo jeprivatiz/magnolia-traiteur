@@ -2518,7 +2518,7 @@ const ATOUTS_ANNIV = [
 ];
 const FAQ_ANNIV = [
   ['Combien de temps à l’avance faut-il réserver ?', 'Idéalement deux à quatre semaines avant, surtout pour un samedi soir ou si vous voulez du personnel, un DJ ou un lieu. Pour un buffet ou des coffrets livrés, quelques jours peuvent suffire selon nos disponibilités : appelez-nous.'],
-  ['À partir de combien de personnes ?', 'Nos buffets se commandent à partir de 10 personnes, et nos pièces à l’unité à partir de 5 pièces. Petit dîner en famille ou grande soirée de 150 invités : nous adaptons les quantités à votre fête.'],
+  ['À partir de combien de personnes ?', 'Nos buffets du monde (antillais, africain, libanais, italien, indien, chinois) se commandent à partir de 5 personnes, nos buffets et cocktails français à partir de 10 personnes, et nos pièces à l’unité à partir de 5 pièces. Petit dîner en famille ou grande soirée de 150 invités : nous adaptons les quantités à votre fête.'],
   ['Pouvez-vous fournir le gâteau d’anniversaire ?', 'Oui : fraisier, framboisine, gâteau au chocolat, croquembouche ou pyramide de macarons, pour 10 à 50 personnes et plus. Indiquez-nous l’âge et le prénom à fêter dans votre demande.'],
   ['Pouvez-vous aussi fournir les serveurs, le DJ et la décoration ?', 'Oui. Serveurs et maîtres d’hôtel, barmen, DJ, musiciens, photo booth, décoration, vaisselle et mobilier : nous installons et nous reprenons tout après la fête. Vous profitez de vos invités.'],
   ['Vous n’avez pas encore de salle ?', 'Nous vous proposons des péniches, lofts et salons à privatiser en Île-de-France, avec le traiteur dans la même demande.'],

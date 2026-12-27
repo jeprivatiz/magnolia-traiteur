@@ -234,7 +234,7 @@ const FRANCAIS = [
 ];
 
 const MONDE = [
-  { sous: 'buffet-antillais', titre: 'Buffet antillais', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'Les saveurs des Antilles, dans une ambiance chaleureuse.',
+  { sous: 'buffet-antillais', titre: 'Buffet antillais', tags: ['Entrée · plat · dessert', 'Dès 5 personnes'], accroche: 'Les saveurs des Antilles, dans une ambiance chaleureuse.',
     chapo: 'Colombo de poulet parfumé, spécialités créoles et buffet généreux : partagez les saveurs des Antilles. Plusieurs formules : entrées seules, plat seul, entrée et plat, ou entrée, plat et dessert.',
     compo: [['Entrées · spécialités des Antilles', '4 pièces maison par personne : accras de morue, boudins créoles, samoussas aux légumes ou au poulet. Livrées avec piment et sauces.'],
       ['Plats · 2 choix maximum', 'Colombo de poulet · Colombo de porc · Curry d’agneau · Fricassée de chatrou · Coq roussi · Cuisse de poulet grillée ou boucanée · Rougail saucisse · Dombrés aux crevettes.'],
@@ -269,7 +269,7 @@ const MONDE = [
       ['Desserts', 'Baklawa · Mohallabieh · Meghli · Halawet el jibn · Osmaliyeh.'],
       ['Pack traiteur & personnel en option', 'Installation du buffet avec tables, nappages et décoration, service à l’assiette, mise en place des desserts et rangement.']],
     vignettes: ['houmous-libanais', 'falafel-libanais'] },
-  { sous: 'buffet-chinois', titre: 'Buffet chinois', tags: ['6 pièces apéritives', 'Plat + accompagnement', 'Dès 10 personnes'], accroche: 'Une escapade gourmande aux saveurs de Chine.',
+  { sous: 'buffet-chinois', titre: 'Buffet chinois', tags: ['6 pièces apéritives', 'Plat + accompagnement', 'Dès 5 personnes'], accroche: 'Une escapade gourmande aux saveurs de Chine.',
     chapo: 'Bouchées vapeur délicates, nems croustillants et plats généreux : offrez à vos invités un buffet varié, haut en saveurs et en convivialité.',
     compo: [['Entrées apéritives · 6 pièces par personne', 'Bouchées vapeur aux crevettes · Nems au poulet · Nems aux crevettes · Samoussas au bœuf et curry · Hacao aux crevettes.'],
       ['Plats · 2 choix maximum', 'Poulet à la citronnelle · Canard laqué · Porc au caramel · Crevettes à l’ail · Porc aigre-doux · Boulettes de poulet piquantes et sucrées.'],
@@ -278,7 +278,7 @@ const MONDE = [
       ['Livraison ou pack traiteur', 'Livré en barquettes isothermes avec conseils de réchauffage, ou présenté sur buffet avec chauffe-plats en inox. Personnel de service en option.']],
     /* rangée de chafing dishes, choisie par Jean-Luc le 2026-12-23 (Adobe Stock 454103353, licence achetée) */
     photo: '/site/c/brochure/buffet-chinois-chafing-dishes.webp', vignettes: ['canard-laque-chinois', 'nems-au-poulet-chinois'] },
-  { sous: 'buffet-italien', titre: 'Buffet italien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'La dolce vita à votre table.',
+  { sous: 'buffet-italien', titre: 'Buffet italien', tags: ['Entrée · plat · dessert', 'Dès 5 personnes'], accroche: 'La dolce vita à votre table.',
     chapo: 'Tomates parfumées, mozzarella di bufala, charcuteries généreuses et fromages italiens : offrez à vos invités un buffet ensoleillé, gourmand et convivial.',
     compo: [['Entrées', 'Tomates confites aux herbes · Brochettes de mozzarella di bufala et petites tomates · Cake jambon-olives · Gressins à l’huile d’olive · Olives noires et vertes.'],
       ['Grand plateau de charcuterie', 'Jambon Label Rouge, jambon de Parme, pavé au poivre, rôti de porc, mousse de canard au porto, coppa, rôti de bœuf et Spianata, avec pain baguette et tradition.'],
@@ -287,7 +287,7 @@ const MONDE = [
       ['En option', 'Lasagnes à la bolognaise au bœuf charolais et Parmigiano Reggiano, et nos desserts.']],
     /* Vistaprint 2026-12-11 : photo HD (Pexels 4087611, antipasti, fromages, carpaccio et pâtes) à la place de l'aperçu de vidéo trop petit */
     photo: px(4087611), vignettes: ['/site/c/italien22-produits/mini-pennes.webp.webp', '/site/c/italien22-produits/buffet-menu.webp.webp'] },
-  { sous: 'buffet-indien', titre: 'Buffet indien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'L’Inde, une invitation au partage.',
+  { sous: 'buffet-indien', titre: 'Buffet indien', tags: ['Entrée · plat · dessert', 'Dès 5 personnes'], accroche: 'L’Inde, une invitation au partage.',
     chapo: 'Épices parfumées, currys onctueux et recettes généreuses : offrez à vos invités une escale haute en couleur, avec des options végétariennes.',
     compo: [['Entrées au choix', 'Samossas au poulet ou aux légumes · Oignon bhajia · Begnan pakora · Mix pakora · Chicken tandoori · Agneau tikka · Chicken tikka salade · Prawn salade · Kinkiri.'],
       ['Plats faits maison', 'Chicken tikka massala · Chicken shahi korma · Fish tikka malai · Prawn madras · Agneau shahi korma · Agneau madras · Crevettes massala.'],
@@ -296,7 +296,7 @@ const MONDE = [
       ['Toute la carte', 'Tandooris, biryanis, currys, naans… plus de quatre-vingts spécialités indiennes se commandent aussi à l’unité.']],
     /* Vistaprint 2026-12-11 : photo HD (Pexels 29850004, currys, naans, riz safrané) à la place de l'aperçu de vidéo trop petit */
     photo: px(29850004), vignettes: ['butter-chicken-indien', 'naan-indien'] },
-  { sous: 'buffet-africain', titre: 'Buffet africain', tags: ['Entrée + plat ou plat + dessert', 'Dès 10 personnes'], accroche: 'Un voyage gourmand à partager.',
+  { sous: 'buffet-africain', titre: 'Buffet africain', tags: ['Entrée + plat ou plat + dessert', 'Dès 5 personnes'], accroche: 'Un voyage gourmand à partager.',
     chapo: 'Un plaisir pour les papilles, une invitation à voyager : épices et savoir-faire révèlent toute la richesse des saveurs africaines.',
     compo: [['Entrées · 2 choix', 'Accras de morue · Samoussas aux légumes ou à la viande · Pastels au poisson · Nems · Avocat aux crevettes · Salade piémontaise · Salade composée · Plateaux de charcuterie, de crevettes ou de saumon fumé.'],
       ['Plats mijotés · 2 choix maximum', 'Thiebou dien · Yassa · Mafé · Kédjénou · Saka saka · Ndolé · Tripes à la tomate · Pépé soupe · Mijoté de poulet aux bananes plantains.'],
