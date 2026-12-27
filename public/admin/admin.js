@@ -1905,7 +1905,21 @@ function nomPropre(v) {
   /* ---------- Relance « Un an après » (Jean-Luc, 2026-12-14) : onglet de Relance anniversaire ----------
      Personnes qui nous ont DEMANDÉ un anniversaire un mois donné (janvier 2025, puis février 2025…), clients signés d'abord,
      e-mail « nous avons maintenant beaucoup plus de propositions » + champagne offert dès 300 € ; envoi à la main seulement (server/relance-un-an.js). */
-  const UA = { data: null, mois: '', coches: new Set(), vue: 'client', garder: false, essaiMail: '' };
+  /* « Ne plus relancer » les clients cochés (Jean-Luc, 2026-12-27) : même bouton dans « Anniversaires à venir » et « Un an après » */
+  const raRetirerTxt = n => `🚫 Ne plus relancer ${n > 1 ? `ces ${n} clients` : 'ce client'}`;
+  const raMajBoutons = (n, envoi, texteEnvoi) => {
+    if (envoi) { envoi.disabled = !n; envoi.textContent = texteEnvoi; }
+    const r = $('[data-ra-retirer]'); if (r) { r.disabled = !n; r.textContent = raRetirerTxt(n); }
+  };
+  async function raRetirer(L) {
+    if (!L.length) return false;
+    const n = L.length, noms = L.slice(0, 12).map(x => `<li>${esc(x.nom || x.email || 'Sans nom')}</li>`).join('') + (n > 12 ? `<li>et ${n - 12} autre${n - 12 > 1 ? 's' : ''}</li>` : '');
+    if (!(await confirmer(`<h2>Ne plus relancer ${n > 1 ? `ces ${n} clients` : 'ce client'} ?</h2><ul>${noms}</ul><p>Plus aucune relance pour ${n > 1 ? 'leur' : 'son'} anniversaire, ni automatique, ni à la main, ni « Un an après ». ${n > 1 ? 'Leurs fiches clients sont gardées' : 'Sa fiche client est gardée'}, et vous pourrez changer d’avis avec « Relancer de nouveau ».</p>`, '🚫 Ne plus relancer'))) return false;
+    const r = await api(A + '/relance-anniv/retirer', { method: 'POST', body: { ids: L.map(x => x.id) } });
+    toast(`${r.retires} client${r.retires > 1 ? 's' : ''} retiré${r.retires > 1 ? 's' : ''} des relances anniversaire.`);
+    return true;
+  }
+  const UA = { data: null, exclus: false, mois: '', coches: new Set(), vue: 'client', garder: false, essaiMail: '' };
   async function unAnApres() {
     const d = UA.garder && UA.data ? UA.data : (UA.data = await api(A + '/relance-un-an' + (UA.mois ? '?mois=' + UA.mois : ''))); UA.garder = false;
     UA.mois = d.mois;
@@ -1917,7 +1931,7 @@ function nomPropre(v) {
     const kpis = `<div class="kpis qk rk-kpis"><div><b>${st.envoyes}</b><span>e-mails « Un an après » envoyés</span></div><div><b>${st.clics}</b><span>ont ouvert leur lien</span></div><div><b>${st.demandes}</b><span>demandes reçues avec l’offre</span></div><div class="rk-or"><b>${st.signes}</b><span>devis signés avec l’offre</span></div></div>`;
     const tab = `<section class="box ua-mois"><h2>📅 Combien de personnes, mois par mois</h2><p class="muted sm">Mois de la demande d’anniversaire. « Clients » = ils ont signé ; « Demandes seules » = ils ont demandé sans signer. « À envoyer » = e-mail valable, pas désinscrit, pas « ne pas contacter », pas déjà en contact, pas encore envoyé. Cliquez sur un mois pour voir les personnes.</p>
       <div class="ua-t"><table><thead><tr><th>Mois de la demande</th><th>Clients</th><th>Demandes seules</th><th>À envoyer</th><th>Déjà envoyé</th></tr></thead><tbody>${d.resume.map(m => `<tr class="${m.mois === d.mois ? 'on' : ''}"><td><button type="button" class="ua-m" data-ua-mois="${esc(m.mois)}">${m.mois === d.mois ? '▸ ' : ''}${esc(m.texte.replace(/^./, c => c.toUpperCase()))}</button></td><td>${m.clients}</td><td>${m.demandesSeules}</td><td><b>${m.envoyables}</b></td><td>${m.envoyes ? '✓ ' + m.envoyes : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
-    const P = d.personnes, ok = P.filter(x => !x.bloque && !x.envoye?.emailAt);
+    const arretes = d.personnes.filter(x => x.arrete).length, P = d.personnes.filter(x => UA.exclus || !x.arrete), ok = P.filter(x => !x.bloque && !x.envoye?.emailAt);
     const ligne = x => {
       const peutCocher = ecrit && !x.bloque && !x.envoye?.emailAt, coche = UA.coches.has(x.id);
       return `<article class="rk-p ra-p${x.bloque ? ' ra-off' : ''}" data-ua="${esc(x.id)}">
@@ -1926,11 +1940,11 @@ function nomPropre(v) {
           <div class="rk-p-m"><span class="pill ${x.signe ? 'd-accepte' : 'd-envoye'}">${x.signe ? '✓ Client' : 'Demande seule'}</span></div></div>
         <p class="rk-p-i">Demande du ${esc(dateFr(x.jourDemande))}${x.dateFete ? ` · fête le ${esc(dateFr(x.dateFete))}` : ''}${x.montantHtCents ? ` · ${euros(x.montantHtCents)} HT` : ''} · ${esc(x.source === 'Demande du site' ? 'demande du site' : 'ancien CRM Teamleader')}${x.recommande ? ' · <b>a recommandé depuis</b>' : ''}</p>
         <p class="rk-p-r">${x.envoye?.emailAt ? `<span class="rk-env ok">✓ E-mail envoyé le ${esc(dateH(x.envoye.emailAt))}${x.envoye.par ? ' par ' + esc(x.envoye.par) : ''}</span>` : ''}${x.bloque ? `<span class="rk-env ra-bloque">⛔ ${esc(x.bloque)}</span>` : ''}</p>
-        ${/^e:/.test(x.id) ? '' : `<div class="rk-p-a"><a class="btn sm ghost" href="#/clients/${esc(x.id)}">👤 Fiche client</a></div>`}</article>`;
+        ${/^e:/.test(x.id) ? '' : `<div class="rk-p-a"><a class="btn sm ghost" href="#/clients/${esc(x.id)}">👤 Fiche client</a>${ecrit ? (x.arrete ? '<button type="button" class="btn sm ghost" data-ua-act="reprendre">▶ Relancer de nouveau</button>' : '<button type="button" class="btn sm ghost" data-ua-act="stop">⏸ Ne pas relancer ce client</button>') : ''}</div>`}</article>`;
     };
     const nbC = ok.filter(x => UA.coches.has(x.id)).length;
-    const liste = `<section class="box"><div class="rk-bar ra-bar"><h2 style="margin:0">${esc(d.moisTexte.replace(/^./, c => c.toUpperCase()))} : ${P.length} personne${P.length > 1 ? 's' : ''}</h2><span class="muted sm">${P.filter(x => x.signe).length} client${P.filter(x => x.signe).length > 1 ? 's' : ''} · ${P.filter(x => !x.signe).length} demande${P.filter(x => !x.signe).length > 1 ? 's' : ''} seule${P.filter(x => !x.signe).length > 1 ? 's' : ''} · <b>${ok.length} à envoyer</b></span></div>
-      ${ecrit && ok.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ua-tout${nbC && nbC === ok.length ? ' checked' : ''}> Tout cocher</label><button type="button" class="btn or" data-ua-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer l’e-mail à ${nbC} personne${nbC > 1 ? 's' : ''}</button></div>` : ''}
+    const liste = `<section class="box"><div class="rk-bar ra-bar"><h2 style="margin:0">${esc(d.moisTexte.replace(/^./, c => c.toUpperCase()))} : ${P.length} personne${P.length > 1 ? 's' : ''}</h2><span class="muted sm">${P.filter(x => x.signe).length} client${P.filter(x => x.signe).length > 1 ? 's' : ''} · ${P.filter(x => !x.signe).length} demande${P.filter(x => !x.signe).length > 1 ? 's' : ''} seule${P.filter(x => !x.signe).length > 1 ? 's' : ''} · <b>${ok.length} à envoyer</b></span>${arretes ? `<label class="ra-ex"><input type="checkbox" data-ua-exclus${UA.exclus ? ' checked' : ''}> Montrer aussi les clients à ne plus relancer (${arretes})</label>` : ''}</div>
+      ${ecrit && ok.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ua-tout${nbC && nbC === ok.length ? ' checked' : ''}> Tout cocher</label><div class="ra-env-b"><button type="button" class="btn ghost" data-ra-retirer${nbC ? '' : ' disabled'}>${raRetirerTxt(nbC)}</button><button type="button" class="btn or" data-ua-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer l’e-mail à ${nbC} personne${nbC > 1 ? 's' : ''}</button></div></div>` : ''}
       ${P.length ? `<div class="rk-liste ra-liste ua-liste">${P.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Personne n’a demandé d’anniversaire ce mois-là.</p><p class="muted sm">La liste vient de l’historique commercial (Contacts › « 📜 Importer l’historique commercial ») et des demandes du site. Pour voir aussi les personnes qui n’ont pas signé, importez l’export Teamleader de toutes les affaires (perdues et en cours comprises).</p></div>`}</section>`;
     const o = R.offre;
     const form = `<div class="rk-grid"><section class="box rk-form"><form id="uaf" ${ecrit ? '' : 'inert'}>
@@ -1963,8 +1977,20 @@ function nomPropre(v) {
     $('.ua-liste')?.addEventListener('change', e => {
       const c = e.target.closest('[data-ua-ck]'); if (!c) return;
       const id = c.closest('[data-ua]').dataset.ua; if (c.checked) UA.coches.add(id); else UA.coches.delete(id);
-      const n = $$('[data-ua-ck]').filter(x => x.checked).length, b = $('[data-ua-envoyer]');
-      if (b) { b.disabled = !n; b.textContent = `✉ Envoyer l’e-mail à ${n} personne${n > 1 ? 's' : ''}`; }
+      const n = $$('[data-ua-ck]').filter(x => x.checked).length;
+      raMajBoutons(n, $('[data-ua-envoyer]'), `✉ Envoyer l’e-mail à ${n} personne${n > 1 ? 's' : ''}`);
+    });
+    const recharger = async () => { UA.data = null; const y = scrollY; await render(); scrollTo(0, y); };
+    $('[data-ua-exclus]')?.addEventListener('change', e => { UA.exclus = e.target.checked; re(); });
+    $('.ua-liste')?.addEventListener('click', async e => {
+      const b = e.target.closest('[data-ua-act]'); if (!b) return;
+      const id = b.closest('[data-ua]').dataset.ua, stop = b.dataset.uaAct === 'stop'; b.disabled = true;
+      try { await api(A + '/relance-anniv/client/' + encodeURIComponent(id), { method: 'POST', body: { quoi: b.dataset.uaAct } }); toast(stop ? 'Ce client ne recevra pas de relance anniversaire.' : 'Ce client sera de nouveau relancé.'); UA.coches.delete(id); await recharger(); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    $('[data-ra-retirer]')?.addEventListener('click', async () => {
+      const ids = new Set($$('[data-ua-ck]').filter(x => x.checked).map(x => x.closest('[data-ua]').dataset.ua));
+      try { if (await raRetirer(d.personnes.filter(x => ids.has(x.id)))) { UA.coches.clear(); await recharger(); } } catch (err) { toast(err.message, true); }
     });
     $('[data-ua-envoyer]')?.addEventListener('click', async ev => {
       const ids = $$('[data-ua-ck]').filter(x => x.checked).map(x => x.closest('[data-ua]').dataset.ua);
@@ -2056,7 +2082,7 @@ function nomPropre(v) {
           <span class="muted sm">${l.length} client${l.length > 1 ? 's' : ''}</span></div>
         ${ecrit && cochables.length ? `<div class="ra-env"><label class="ra-tout"><input type="checkbox" data-ra-tout${nbC && nbC === cochables.length ? ' checked' : ''}> Tout cocher</label>
           <label>Message<select data-ra-etape>${rkOpts(R.etapes.map((e, i) => [i, `Relance ${i + 1} : « ${e.objet.replace(/\{prenom\},?\s*/i, '').slice(0, 50)} »`]), RA.envEtape)}</select></label>
-          <button type="button" class="btn or" data-ra-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer maintenant à ${nbC} client${nbC > 1 ? 's' : ''}</button></div>` : ''}
+          <div class="ra-env-b"><button type="button" class="btn ghost" data-ra-retirer${nbC ? '' : ' disabled'}>${raRetirerTxt(nbC)}</button><button type="button" class="btn or" data-ra-envoyer${nbC ? '' : ' disabled'}>✉ Envoyer maintenant à ${nbC} client${nbC > 1 ? 's' : ''}</button></div></div>` : ''}
         ${l.length ? `<div class="rk-liste ra-liste">${l.slice(0, RA.max).map(ligne).join('')}</div>${l.length > RA.max ? `<p class="center"><button type="button" class="btn ghost" data-ra-plus>Afficher les ${Math.min(200, l.length - RA.max)} suivants</button></p>` : ''}` : `<div class="db-vide"><p>Aucun anniversaire sur cette période.</p><p class="muted sm">La liste vient des fêtes d’anniversaire de l’historique commercial (Contacts › « 📜 Importer l’historique commercial »), des demandes du site et des dates de naissance des fiches.</p></div>`}</section>`;
     } else if (tab === 'reglages') {
       const e = R.etapes[RA.etape], o = R.offre;
@@ -2124,8 +2150,12 @@ function nomPropre(v) {
     $('.ra-liste')?.addEventListener('change', e => {
       const c = e.target.closest('[data-ra-ck]'); if (!c) return;
       const id = c.closest('[data-ra]').dataset.ra; if (c.checked) RA.coches.add(id); else RA.coches.delete(id);
-      const n = $$('[data-ra-ck]').filter(x => x.checked).length, b = $('[data-ra-envoyer]');
-      if (b) { b.disabled = !n; b.textContent = `✉ Envoyer maintenant à ${n} client${n > 1 ? 's' : ''}`; }
+      const n = $$('[data-ra-ck]').filter(x => x.checked).length;
+      raMajBoutons(n, $('[data-ra-envoyer]'), `✉ Envoyer maintenant à ${n} client${n > 1 ? 's' : ''}`);
+    });
+    $('[data-ra-retirer]')?.addEventListener('click', async () => {
+      const ids = new Set($$('[data-ra-ck]').filter(x => x.checked).map(x => x.closest('[data-ra]').dataset.ra));
+      try { if (await raRetirer(d.candidats.filter(x => ids.has(x.id)))) { RA.coches.clear(); RA.data = null; const y = scrollY; await render(); scrollTo(0, y); } } catch (err) { toast(err.message, true); }
     });
     $('.ra-liste')?.addEventListener('click', async e => {
       const b = e.target.closest('[data-ra-act]'); if (!b) return;

@@ -3047,7 +3047,8 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ra-env label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 600; }
 .ra-env .ra-tout { flex-direction: row; align-items: center; gap: 8px; align-self: center; }
 .ra-env select { background: #fff; border: 1.5px solid #cfc6b3; border-radius: 10px; padding: 9px 11px; font: inherit; max-width: 100%; }
-.ra-env .btn { margin-left: auto; }
+.ra-env-b { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.ra-env-b .btn.ghost { background: var(--carte); border-color: #cfc6b3; }
 .ra-p .rk-p-h { align-items: center; }
 .ra-ck { flex: none; width: 26px; display: flex; align-items: center; }
 .ra-p .rk-p-n { flex: 1; }
@@ -3058,7 +3059,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @media (max-width: 720px) {
   .ra-p .rk-p-h { flex-direction: row; flex-wrap: wrap; }
   .ra-p .rk-p-m { flex-basis: 100%; padding-left: 38px; text-align: left; }
-  .ra-env .btn { margin-left: 0; width: 100%; }
+  .ra-env-b { margin-left: 0; width: 100%; } .ra-env-b .btn { width: 100%; }
 }
 #raf textarea { resize: vertical; line-height: 1.45; }
 .ra-essai-res { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6efe2; border: 1px solid #e6d9bf; font-size: .88rem; line-height: 1.5; }
