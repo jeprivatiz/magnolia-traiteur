@@ -34,9 +34,18 @@ test('règle : 4 jours pour le traiteur, heure de Paris, plateaux repas et DJ à
   const v = { createdAt: '2026-12-24T10:00:00Z', envois: [{ ia: true }], lignes: [{ produit: 'buffet', qte: 10, puCents: 2250, puBaseCents: 2500 }, { designation: 'Livraison', unite: 'km', livraison: true, qte: 100, puCents: 100 }] };
   assert.equal(D.manqueDevis(v, bySlug, {}), 5000);
   assert.equal(D.manqueDevis({ ...v, lignes: [...v.lignes, { designation: 'Bon', bon: true, qte: 1, puCents: -5000 }] }, bySlug, {}), 0, 'bon d’achat : pas de minimum');
+  assert.equal(D.manqueDevis({ ...v, lignes: [...v.lignes, { designation: 'Bon', bon: true, avecMin: true, qte: 1, puCents: -5000 }] }, bySlug, {}), 5000, 'bon des avis : minimum normal');
   assert.equal(D.manqueDevis({ ...v, envois: [{ par: 'Liam' }] }, bySlug, {}), 0);
   assert.equal(D.manqueDevis({ ...v, createdAt: '2026-12-20T10:00:00Z' }, bySlug, {}), 0);
   assert.match(D.messageMin({}, 5000), /300 € TTC.*hors frais de livraison.*50 €/);
+  /* entreprises : 150 € */
+  assert.equal(D.manqueCents([l('buffet', 10000)], bySlug, {}, true), 5000); assert.equal(D.manqueCents([l('buffet', 15000)], bySlug, {}, true), 0);
+  assert.equal(D.manqueCents([l('plateau', 5000)], bySlug, {}, true), 0, 'plateaux repas : leur règle');
+  assert.match(D.messageMin({}, 5000, undefined, true), /150 € TTC.*entreprises/);
+  for (const x of ['', ' ', '-', 'non', 'Aucune', 'Particulier', null]) assert.equal(D.estPro(x), false, String(x));
+  for (const x of ['Dupont SARL', 'EDF', '3M', 'Privé Conseil']) assert.equal(D.estPro(x), true, x);
+  assert.match(D.blocageSignature({ ...v, evenement: { date: '2099-01-01' } }, bySlug, {}), /300 €/);
+  assert.equal(D.blocageSignature({ ...v, evenement: { date: '2099-01-01' } }, bySlug, {}, { societe: 'EDF' }), '');
   /* textes des fiches */
   assert.equal(D.corrige('Commande à passer 72 h minimum à l’avance. Minimum 5 portions.'), 'Commande à passer au moins 4 jours à l’avance. Minimum 5 portions.');
   assert.equal(D.corrige('Commande à prévoir 48 h à l’avance.'), 'Commande à prévoir 4 jours à l’avance.');
@@ -61,6 +70,12 @@ test('site : date trop proche refusée, adresse gardée, adresse demandée à la
     assert.equal((await post('/api/demandes', { ...corps, email: 'dj@example.test', date: jour(3), lignes: [{ slug: m.slug, qte: 1 }] })).status, 200, 'DJ seul : pas concerné');
     const petit = await post('/api/demandes', { ...corps, date: jour(10), lignes: [{ slug: p.slug, qte: Math.max(1, Math.floor(29900 / p.prixCents)) }] });
     assert.equal(petit.status, 400); assert.equal(petit.j.minimum, true); assert.match(petit.j.error, /300 €/);
+    const n150 = Math.max(p.min || 1, Math.ceil(15000 / p.prixCents));
+    if (n150 * p.prixCents < 30000) {
+      const corpsPro = { ...corps, email: 'pro@example.test', date: jour(10), lignes: [{ slug: p.slug, qte: n150 }] };
+      assert.equal((await post('/api/demandes', corpsPro)).j.minimum, true, 'particulier : 300 €');
+      assert.equal((await post('/api/demandes', { ...corpsPro, societe: 'Essai SARL' })).status, 200, 'entreprise : 150 €');
+    }
     /* 4 jours pile : devis exact, adresse sur la demande, le devis et la fiche client */
     const ok = await post('/api/demandes', { ...corps, date: jour(4), adresse: '12 rue de la Paix', complement: 'Bât. B' });
     assert.equal(ok.status, 200); assert.equal(ok.j.devisEnvoye, true);

@@ -2003,9 +2003,9 @@ async function createApp(opts = {}) {
     const bonA = b.type !== 'contact' && !ent && lignes.length && b.bon ? await BONS.valable(s(b.bon, 20)).catch(() => null) : null;
     if (b.bon && !bonA && b.type !== 'contact' && !ent && lignes.length) return res.status(400).json({ error: 'Votre bon d’achat n’est plus valable (déjà utilisé, expiré ou annulé). Retirez-le de votre sélection, ou appelez-nous.', bon: true });
     /* minimum de commande du traiteur, hors livraison et avant remises (Jean-Luc, 2026-12-23) ; aucun minimum, plateaux et spécialités
-       compris, quand un bon d'achat sert sur la commande (Jean-Luc, 2026-12-27) */
-    const sansMin = !!bonA && lignes.some((l, i) => !lignesIn[i]?.lieu && l.totalCents > 0 && BONSM.concerne(bonA, c.bySlug.get(l.slug)));
-    if (!sansMin && !plat && !ent && !anniv && !conseil && b.type !== 'contact') { const m = DELAI.manqueCents(lignes, c.bySlug, T); if (m) return res.status(400).json({ error: DELAI.messageMin(T, m), minimum: true, manqueCents: m }); }
+       compris, quand un bon cadeau sert sur la commande (Jean-Luc, 2026-12-27) */
+    const sansMin = !!bonA && BONSM.sansMinimum(bonA) && lignes.some((l, i) => !lignesIn[i]?.lieu && l.totalCents > 0 && BONSM.concerne(bonA, c.bySlug.get(l.slug)));
+    if (!sansMin && !plat && !ent && !anniv && !conseil && b.type !== 'contact') { const pro = DELAI.estPro(contact.societe), m = DELAI.manqueCents(lignes, c.bySlug, T, pro); if (m) return res.status(400).json({ error: DELAI.messageMin(T, m, undefined, pro), minimum: true, manqueCents: m }); }
     const promoTout = bonA ? { lignes: lignes.map(() => null), montants: [], totalCents: 0 } : PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : offre promo du site OU offre personnelle du lien (relance, anniversaire),
        jamais les deux : on garde celle qui fait gagner le plus au client */
@@ -2063,7 +2063,7 @@ async function createApp(opts = {}) {
     const bonCalc = bonA ? BONSM.calculer(bonA, lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), c, T, hz ? 0 : livC) : null;
     if (bonCalc?.totalCents) {
       const nomB = `Bon d’achat ${bonA.code} (${BONSM.offreTxt(bonA)})`;
-      if (bonCalc.produitsCents) promoMontants.push({ id: 'bon:' + bonA.id, nom: nomB, cents: bonCalc.produitsCents, tva: c.bySlug.get(lignes.find(l => BONSM.concerne(bonA, c.bySlug.get(l.slug)))?.slug)?.tva ?? 10, bon: true });
+      if (bonCalc.produitsCents) promoMontants.push({ id: 'bon:' + bonA.id, nom: nomB, cents: bonCalc.produitsCents, tva: c.bySlug.get(lignes.find(l => BONSM.concerne(bonA, c.bySlug.get(l.slug)))?.slug)?.tva ?? 10, bon: true, ...(BONSM.sansMinimum(bonA) ? {} : { avecMin: true }) });
       if (bonCalc.livraisonCents) promoMontants.push({ id: 'bon-livraison:' + bonA.id, nom: `Bon d’achat ${bonA.code} : livraison offerte`, cents: bonCalc.livraisonCents, tva: 20, bon: true });
     }
     const bonCents = bonCalc?.totalCents || 0;
@@ -2341,10 +2341,10 @@ async function createApp(opts = {}) {
     if (accepte && nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre nom.' });
     const cDv = accepte ? await cat.get() : null, CFa = require('./choix-client');
     if (accepte && CFa.aCocher(d, cDv.bySlug).length) return res.status(400).json({ error: 'Cochez d’abord tous vos choix dans le devis (entrées, plats, desserts…) : la signature sera alors possible.', choix: true });
-    /* signer = commander (Jean-Luc, 2026-12-23) : 4 jours au moins et 300 € minimum pour le traiteur, et l'adresse complète de livraison si on ne l'a pas encore */
+    /* signer = commander (Jean-Luc, 2026-12-23) : 4 jours au moins et le minimum de commande pour le traiteur, et l'adresse complète de livraison si on ne l'a pas encore */
     let adrSig = null;
     if (accepte) {
-      const e0 = d.evenement || {}, bloc = DELAI.blocageSignature(d, cDv.bySlug, cDv.reglages);
+      const e0 = d.evenement || {}, bloc = DELAI.blocageSignature(d, cDv.bySlug, cDv.reglages, await store.get('clients/' + d.clientId));
       if (bloc) return res.status(400).json({ error: bloc, bloque: true });
       if (views.adresseADemander(cDv, d)) {
         const a = [s(req.body?.adresse, 200), s(req.body?.complement, 200)], cp = e0.cp || s(req.body?.cp, 5).replace(/\D/g, ''), ville = e0.ville || s(req.body?.ville, 80);
@@ -2530,7 +2530,7 @@ async function createApp(opts = {}) {
     const page = `/${type}/${encodeURIComponent(token)}`;
     const cP = await cat.get(), R = cP.reglages;
     /* payer un devis pas encore signé le valide : mêmes règles que la signature */
-    if (type === 'devis' && doc.statut === 'envoye' && DELAI.blocageSignature(doc, cP.bySlug, R)) return res.redirect(303, page + '#bon');
+    if (type === 'devis' && doc.statut === 'envoye' && DELAI.blocageSignature(doc, cP.bySlug, R, await store.get('clients/' + doc.clientId))) return res.redirect(303, page + '#bon');
     const base = type === 'devis' ? (/^https:\/\//.test(doc.lienPaiement || '') ? doc.lienPaiement : R.paiement?.lien) : R.paiement?.lien;
     const client = type === 'devis' ? await store.get('clients/' + doc.clientId) : doc.client;
     const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
@@ -7053,7 +7053,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       envoiAvis: (await AVIS.reglages()).actif, relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
-      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2), delaiTraiteur: DELAI.delaiJours(T), minTraiteurCents: DELAI.minCents(T),
+      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2), delaiTraiteur: DELAI.delaiJours(T), minTraiteurCents: DELAI.minCents(T), minTraiteurProCents: DELAI.minCents(T, true),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },

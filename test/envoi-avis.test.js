@@ -98,6 +98,9 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.match(m1.html, /10 % offerts/); assert.match(m1.html, /que vous laissiez un avis ou non/); assert.ok(m1.text.includes(code));
     const bon = (await call('/api/bons/' + code)).j.bon;
     assert.ok(JSON.stringify(await store.list('bons')).includes(`"fin":"${EA.finBon(now)}"`), 'valable 3 mois'); assert.match(m1.html, /valable 3 mois/); assert.match(m1.text, /valable 3 mois/);
+    assert.equal(bon.sansMin, false, 'minimum de commande normal'); assert.doesNotMatch(await (await fetch(base + '/bon/' + code)).text(), /sans minimum/);
+    const petite = await call('/api/demandes', { method: 'POST', body: { nom: 'Claire ESSAI', email: 'claire@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: 2, cp: '91140', ville: 'Villebon-sur-Yvette', km: 10, bon: code, lignes: [{ slug: 'champagne-andre-diligent', qte: 1 }] } });
+    assert.equal(petite.j.minimum, true, JSON.stringify(petite.j));
     assert.equal(bon.pct, 10); assert.equal(bon.mode, 'pct'); assert.equal(bon.tout, true);
     assert.equal((await store.list('bons')).length, 2, 'un bon par client');
     const lien = m => m.html.match(/https:\/\/site\.test(\/votre-avis\/[\w-]+)\?note=5/)[1];

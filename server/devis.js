@@ -258,7 +258,7 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
   }
   /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
   for (const m of demande.promoMontants || []) {
-    if (m.cents > 0 && m.bon) out.push({ designation: '🎁 ' + m.nom, detail: demande.bonAchat?.deLaPart && demande.bonAchat.deLaPart !== 'Magnolia Traiteur' ? `Offert par ${demande.bonAchat.deLaPart}` : 'Bon d’achat offert par Magnolia Traiteur', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom }, bon: true });
+    if (m.cents > 0 && m.bon) out.push({ designation: '🎁 ' + m.nom, detail: demande.bonAchat?.deLaPart && demande.bonAchat.deLaPart !== 'Magnolia Traiteur' ? `Offert par ${demande.bonAchat.deLaPart}` : 'Bon d’achat offert par Magnolia Traiteur', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom }, bon: true, ...(m.avecMin ? { avecMin: true } : {}) });
     else if (m.cents > 0) out.push({ designation: 'Offre promo : ' + m.nom, detail: 'Remise appliquée automatiquement à la commande sur le site', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom } });
   }
   /* cadeau d'une relance (« Un an après » : bouteille de champagne offerte dès 300 €) : ligne à 0 €, pour que l'équipe le prévoie */

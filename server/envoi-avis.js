@@ -25,7 +25,7 @@ const MRL = require('./mail-relance');
 const SR = require('./sans-relance');
 const { creneauOk } = require('./relances-devis-auto');
 const { plusJours, jourParis } = require('./archive-dates');
-const { dateLongue } = require('./bons-achat');
+const { dateLongue, PAR_AVIS } = require('./bons-achat');
 
 const multer = require('multer');
 const { lireTableau } = require('./tableur');
@@ -235,7 +235,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     let bon = avant?.bon || null; /* nouvel essai après un échec : même bon */
     if (!bon) {
       const b = await creerBon({ beneficiaire: { prenom, nomFamille: cl.nomFamille || nom.slice(prenom.length).trim(), email: cl.email, tel: cl.tel, societe: cl.societe }, mode: 'pct', pct: BON.pct, dureeMois: BON.dureeMois, fin: finBon(now),
-        evenement: x.evenement, dateEvenement: x.date, note: 'Offert avec la demande d’avis' }, 'Envoi des avis clients');
+        evenement: x.evenement, dateEvenement: x.date, note: 'Offert avec la demande d’avis' }, PAR_AVIS);
       bon = { id: b.id, code: b.code, pct: b.pct, fin: b.fin, lien: b.lien };
     }
     /* la ligne est écrite AVANT l'envoi : un arrêt du serveur au mauvais moment ne peut pas faire partir deux e-mails */
