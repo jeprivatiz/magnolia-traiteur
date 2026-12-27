@@ -24,6 +24,11 @@ test('reprise : prix d’achat TTC, option des plateaux, une seule fois', async 
   docs.set('produits/' + M.MAGNUM, { ...m, prixCents: 5200 });
   assert.equal(await M.initChampagneFormats(store), false);
   assert.equal(docs.get('produits/' + M.MAGNUM).prixCents, 5200);
+  /* texte entre le paiement et la quantité retiré une fois ; retapé au back-office, il reste */
+  assert.equal(await M.retirerTexteSousPrix(store), true);
+  const s = docs.get('produits/' + M.SLUG); assert.deepEqual(s.description, []); assert.ok(s.sousPhoto.length > 5);
+  docs.set('produits/' + M.SLUG, { ...s, description: ['Retapé'] });
+  assert.equal(await M.retirerTexteSousPrix(store), false); assert.deepEqual(docs.get('produits/' + M.SLUG).description, ['Retapé']);
 });
 
 test('site : une seule fiche, trois formats, demande et lignes de devis au bon prix', async () => {
@@ -38,6 +43,7 @@ test('site : une seule fiche, trois formats, demande et lignes de devis au bon p
     assert.match(h, /59,00\s€<\/b> <span>TTC le magnum <strong class="portion">de 1,5 L/);
     assert.match(h, /199,90\s€<\/b> <span>TTC le jéroboam <strong class="portion">de 3 L/);
     assert.doesNotMatch(h, /par bouteille/); assert.doesNotMatch(h, /coutCents/);
+    assert.doesNotMatch(h, /<p class="desc">/); assert.match(h, /UNE HISTOIRE DE FAMILLE/);
     const r = await fetch(base + '/boissons/' + M.MAGNUM, { redirect: 'manual' });
     assert.equal(r.status, 302); assert.equal(r.headers.get('location'), `/boissons/${M.SLUG}?format=${M.MAGNUM}`);
     for (const u of ['/boissons', '/boutique', '/sitemap.xml']) assert.ok(!(await get(u)).includes('/boissons/' + M.MAGNUM), u);

@@ -26,6 +26,7 @@ const SUGGESTIONS_ACCUEIL = [
   { label: 'Barbecue party', lien: '/boutique?q=barbecue' },
   { label: 'Coffrets et plateaux à partager', lien: '/coffrets-plateaux' },
   { label: 'Plateau de fruits de mer', lien: '/grand-large' },
+  { label: 'Champagne André Diligent', lien: '/boissons/champagne-andre-diligent' },
   { label: 'DJ', lien: '' },
   { label: 'Les indispensables', lien: '/indispensables' },
   { label: 'Personnel de service', lien: '/personnel' },
@@ -1318,6 +1319,19 @@ async function initSousRubriques(store, { log = console } = {}) {
     let sg = (RSb8.accueil?.suggestions || []).map(x => /^louer des verres$/i.test(nom(x)) ? { label: 'Les indispensables', lien: '/indispensables' } : x);
     sg = sg.filter((x, i) => !/^les indispensables$/i.test(nom(x)) || sg.findIndex(y => /^les indispensables$/i.test(nom(y))) === i);
     await store.set('site/reglages', { ...RSb8, accueil: { ...(RSb8.accueil || {}), suggestions: sg }, bullesAccueil8: true });
+  }
+  /* Jean-Luc (2026-12-27) : bulle « Champagne André Diligent » vers la fiche aux trois formats, à la fin de la nourriture
+     (après « Plateau de fruits de mer », sinon avant « DJ », sinon à la fin). Une fois ; les autres bulles ne bougent pas. */
+  const RSb9 = await store.get('site/reglages');
+  if (RSb9 && !RSb9.bullesAccueil9) {
+    const nom = x => String(typeof x === 'string' ? x : x?.label || '').trim();
+    const sg = [...(RSb9.accueil?.suggestions || [])];
+    if (!sg.some(x => /andr[eé] diligent/i.test(nom(x)))) {
+      const mer = sg.findIndex(x => /^plateaux?\s+de\s+fruits\s+de\s+mer$/i.test(nom(x)));
+      const dj = sg.findIndex(x => /^dj$/i.test(nom(x)));
+      sg.splice(mer >= 0 ? mer + 1 : dj >= 0 ? dj : sg.length, 0, { label: 'Champagne André Diligent', lien: '/boissons/champagne-andre-diligent' });
+    }
+    await store.set('site/reglages', { ...RSb9, accueil: { ...(RSb9.accueil || {}), suggestions: sg }, bullesAccueil9: true });
   }
   /* prix corrigé par Jean-Luc (2026-11-22) : le brouillon avait repris le prix de « Entrées + plat » (21,90 €). Une fois. */
   const RSc = await store.get('site/reglages');

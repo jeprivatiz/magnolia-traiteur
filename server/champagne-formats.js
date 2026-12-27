@@ -85,4 +85,16 @@ async function initChampagneFormats(store) {
   return true;
 }
 
-module.exports = { SLUG, MAGNUM, JEROBOAM, formatsDe, initChampagneFormats };
+/* Jean-Luc (2026-12-27) : plus de texte entre le paiement en plusieurs fois et la quantité, celui sous la photo présente déjà le champagne.
+   Une seule fois ; l'ancien texte est gardé dans _migr/champagneSansTexte. Rien ne remplit ce champ tout seul (l'IA n'y écrit que sur clic). */
+async function retirerTexteSousPrix(store) {
+  if (await store.get('_migr/champagneSansTexte')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (!p) return false;
+  const at = new Date().toISOString();
+  await store.set('produits/' + SLUG, { ...p, description: [], updatedAt: at });
+  await store.set('_migr/champagneSansTexte', { at, ancien: p.description || [] });
+  return true;
+}
+
+module.exports = { SLUG, MAGNUM, JEROBOAM, formatsDe, initChampagneFormats, retirerTexteSousPrix };
