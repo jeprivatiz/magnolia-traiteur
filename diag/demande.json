@@ -1,0 +1,9 @@
+{
+ "nonce": "my5my70xf55f3821",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEApD7VpEQSCvm+A4cERajN\nYSIKpLb4DQHpY9U05CJrYN7G8EJkboYBLRGRaXfkCQMVARhnGB5kXNQSdPHB4nkl\nqmBQiirVCj1mp/uuW7Nq05fa+fcW8yEb45N9ZNhL4f8FARyDZAKah2S7M97DqG9m\nVUF4ETANmRcKxrTIw1NxPsrYwcDCPLaPl+CtN7b4NdHgHandInxAIHnmVjiV5gxq\nWDpJqFnE2w+GrSAKENMztXhivGipA6Nv4UNuV66PXCQ/P9dsAAtiuegNrc3hHJup\nCuEZDTcbm1fr3yo88MR6CJqbzz+c1plRV7/wQNJwIcT94IxQ+Ge6ImGmQf3ghrqd\njdAdYv6ADoLxvfjb0ZxTs4lsEpNRY9qGt8naY+StQ94qnRyNlsCQOWK8Dcg3YlOY\nmNbh43OG9MzxEPfKKiYoJv7JxegnGaY3Jxq2Sf7xuBSUIcOuzqxzyzJiDGQw9nC3\nRzURoRgbbDjhYIcIjmn6ZHHfyuo1jt3wjXnV+U+tgO1fm+yQ3fyaebNiv/coa87X\nJI4XYYQ6Pg55ovMfc35aFOLdjp6dK8V9AO2gD+J9f1AglBs654ECnFEaoaWub+if\n2fzIfi77YkLUY8dwSoh3xTBNORBWulac7wnl6w31VXxa+aZDmDJjgd42Hn4aJIsz\nbhvpCuPUuq4Y26fsUb+EDKcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:factures?n=100&champs=numero,type,client.nom,devisId,payee,annulation,annuleeParAvoir,totalCents,creePar,date,archivee,envoyeeLe",
+  "liste:demandes?n=60&statut=refuse&champs=ref,client.nom,annulee,statut,commercial",
+  "cherche:audit:facture"
+ ]
+}
