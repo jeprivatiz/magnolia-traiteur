@@ -6907,6 +6907,13 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .ba-val { font-size: 2.2rem; font-weight: 700; color: #fff; }
 .ba-code { font-size: 1.1rem; letter-spacing: .12em; font-weight: 700; color: #fff; font-family: ui-monospace, monospace; }
 .ba-fin { font-size: .82rem; color: #e2c495; }
+.ba-top { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--bo-tint); }
+.ba-top p { margin: 0 0 4px; } .ba-top p:last-child { margin: 0; }
+.ba-mg { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 99px; font-size: .82rem; font-weight: 700; white-space: nowrap; background: #f1ead9; color: #5b4521; }
+.ba-mg.haut { background: #d9efe0; color: #14532d; } .ba-mg.bas { background: #fbe3d3; color: #8a3a08; } .ba-mg.non { background: #e9e9e6; color: #55605a; }
+.ba-mgn { display: block; margin: 2px 0 0 28px; color: var(--gris); font-size: .8rem; line-height: 1.4; }
+.ba-so { margin-bottom: 10px; }
+.ba-rub > .ba-mgn { margin-bottom: 10px; }
 .ba-cli { margin: 0 0 14px; border: 1px solid var(--ligne); border-radius: 12px; overflow: hidden auto; max-height: 340px; background: var(--carte); }
 .ba-cli[hidden] { display: none; }
 .ba-cli .cf-r { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 0; background: none; }

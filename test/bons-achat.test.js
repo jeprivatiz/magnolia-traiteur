@@ -102,3 +102,22 @@ test('lettre rédigée par l’IA d’après des idées en vrac : repères gard�
     assert.match(page, /votre mariage du 14 novembre 2026/); assert.doesNotMatch(page, /désolés du retard/, 'les idées ne sont jamais montrées au client');
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('rubriques classées par marge : manquants, estimés, calculés et ventes à perte signalés', () => {
+  const { classer } = require('../server/marges-rubriques');
+  const p = (slug, rubrique, prix, cout, plus = {}) => ({ id: slug, slug, titre: slug, rubrique, prixCents: prix, coutCents: cout, ...plus });
+  const prods = [
+    p('a1', 'a', 1000, 700), p('a2', 'a', 1000, 600), p('a3', 'a', 1000, 1200),
+    p('b1', 'b', 1000, 400), p('b2', 'b', 1000, 500), p('b3', 'b', 1000, 10, { statut: 'masque' }),
+    p('c1', 'c', 1000, 100, { sous: 's1' }), p('c2', 'c', 1000, null, { sous: 's1' }), p('c3', 'c', 1000, null, { sous: 's1' }),
+    ...Array.from({ length: 10 }, (_, i) => p('d' + i, 'd', 1000 + i * 100, Math.round((1000 + i * 100) * 0.8), { sous: 's2' })),
+  ];
+  const r = classer([{ slug: 'a', nom: 'A' }, { slug: 'c', nom: 'C', sous: [{ slug: 's1', nom: 'S1' }] }, { slug: 'b', nom: 'B' }, { slug: 'd', nom: 'D', sous: [{ slug: 's2', nom: 'S2' }] }, { slug: 'l', nom: 'Lieux' }], prods, new Set(['b1']));
+  assert.deepEqual(r.rubriques.map(x => x.slug), ['b', 'a', 'd', 'c', 'l'], 'meilleure marge d’abord ; peu fiable ou inconnue à la fin');
+  const m = Object.fromEntries(r.rubriques.map(x => [x.slug, x.marge]));
+  assert.equal(m.b.pct, 55); assert.equal(m.b.estimes, 1);
+  assert.equal(m.a.pct, 35); assert.deepEqual(m.a.perte, ['a3']);
+  assert.equal(m.c.fiable, false); assert.equal(m.c.sansAchat, 2);
+  assert.equal(m.d.calcules, 10);
+  assert.deepEqual(r.meilleures.map(x => x.nom), ['B', 'A', 'S2']);
+});

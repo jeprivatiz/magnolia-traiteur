@@ -3381,6 +3381,20 @@ function nomPropre(v) {
     const q = $('[data-baq]'); if (!q) return;
     q.addEventListener('input', () => { const v = rechNorm(q.value); $$('[data-baliste] .ba-l').forEach(a => { a.hidden = !!v && !rechNorm(a.textContent).includes(v); }); });
   };
+  /* marge moyenne d'une rubrique, interne (Jean-Luc 2026-12-27) : server/marges-rubriques.js */
+  const baMarge = m => {
+    if (!m) return '';
+    if (m.pct == null) return '<span class="ba-mg non">marge inconnue</span>';
+    const s = m.total > 1 ? 's' : '', pc = v => String(v).replace('.', ',') + ' %';
+    const n = [
+      m.de != null && m.a - m.de >= 5 ? `la plupart entre ${m.de} et ${m.a} %` : '',
+      m.sansAchat ? `⚠ prix d’achat manquant sur ${m.sansAchat} produit${m.sansAchat > 1 ? 's' : ''} sur ${m.total}` : '',
+      m.estimes ? `⚠ prix d’achat estimé sur ${m.estimes} produit${m.estimes > 1 ? 's' : ''} sur ${m.total}` : '',
+      m.calcules ? `⚠ même marge sur ${m.calcules} produits sur ${m.total} : prix d’achat sans doute calculé` : '',
+      m.perte.length ? `⛔ vendu à perte : ${m.perte.map(esc).join(', ')}` : '',
+    ].filter(Boolean);
+    return `<span class="ba-mg${m.fiable ? m.pct >= 45 ? ' haut' : m.pct < 35 ? ' bas' : '' : ' non'}">${m.fiable ? 'marge ' + pc(m.pct) : 'marge pas fiable'}</span>${n.length ? `<small class="ba-mgn">${n.join(' · ')}</small>` : ''}`;
+  };
   function ficheBon(id, d) {
     const x = id === 'nouveau' ? { mode: 'offert', pct: 30, rubriques: [], specialites: [], fin: d.dansUnAn, dureeMois: 12, deLaPart: 'Magnolia Traiteur', beneficiaire: {}, lettre: 'merci', message: d.lettres[0].texte } : d.bons.find(y => y.id === id);
     if (!x) return page('Bon introuvable', '<a class="btn ghost" href="#/bons">← Bons d’achat</a>', '<section class="box"><p>Ce bon n’existe plus.</p></section>');
@@ -3409,7 +3423,8 @@ function nomPropre(v) {
           <p class="muted sm" data-bamodeinfo></p></section>
         <section class="box"><h2>3. Sur quoi ?</h2>
           <p class="muted sm">Cochez les rubriques ou les spécialités où le bon marche. <b>Rien de coché = tout le site.</b></p>
-          ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
+          ${d.meilleures?.length ? `<div class="ba-top"><p><b>🏆 Vos meilleures marges</b> : ${d.meilleures.map(m => `${esc(m.nom)} <b>${String(m.pct).replace('.', ',')} %</b>`).join(' · ')}</p><p class="muted sm">Rubriques classées de la meilleure à la moins bonne marge moyenne, hors taxes. 🔒 Visible par l’équipe seulement, jamais par le client.</p></div>` : ''}
+          ${d.rubriques.map(r => `<div class="ba-rub">${ck('rubrique', r.slug, `<b>${esc(r.nom)}</b>`, rub.has(r.slug), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}</small>`)}${baMarge(r.marge)}${r.sous.length ? `<div class="pr-cks ba-sous">${r.sous.map(so => so.marge ? `<div class="ba-so">${ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))}${baMarge(so.marge)}</div>` : ck('specialite', so.slug, esc(so.nom), spe.has(so.slug))).join('')}</div>` : ''}</div>`).join('')}</section>
         <section class="box"><h2>4. Durée de validité</h2><div class="g2"><label>Valable<select name="dureeMois">${d.durees.map(([m, l]) => `<option value="${m}"${+x.dureeMois === m ? ' selected' : ''}>${esc(l)}${m === 12 ? ' ★' : ''}</option>`).join('')}<option value=""${x.dureeMois ? '' : ' selected'}>Jusqu’à une date précise</option></select></label><label>Jusqu’au (inclus)<input type="date" name="fin" value="${esc(x.fin || d.dansUnAn)}" min="${esc(d.aujourdhui)}"></label></div>
           <p class="muted sm">💡 Écrit sur le bon : ${esc(d.monnaie)}</p>
           <label>Note pour l’équipe <small class="muted">(jamais montrée à la personne)</small><input name="note" value="${esc(x.note || '')}" maxlength="300" placeholder="ex. geste commercial après le mariage Dupont"></label></section>

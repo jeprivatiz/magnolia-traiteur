@@ -248,7 +248,13 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const bons = (await lire()).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || ''))).map(x => ({ ...x, infos: infos(x, c) }));
     const nb = r => (c.produits || []).filter(p => p.statut !== 'masque' && (p.rubrique === r || (p.autresRubriques || []).includes(r))).length;
     const rubriques = (c.rubriques || []).filter(r => r.statut !== 'masque').map(r => ({ slug: r.slug, nom: r.nom, nb: nb(r.slug), sous: (r.sous || []).filter(s => s.statut !== 'masque').map(s => ({ slug: s.slug, nom: s.nom || s.slug })) }));
-    res.set('Cache-Control', 'no-store').json({ bons, rubriques, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, lettres: LETTRES_TYPES });
+    /* marges : seulement pour qui a le droit « Prix » */
+    let classees = { rubriques, meilleures: [] };
+    if (req.ctx.droits?.prix) {
+      const estimes = new Set((await store.list('fichesTechniques')).filter(f => f.data?.estimee).map(f => f.data?.id || f.id));
+      classees = require('./marges-rubriques').classer(rubriques, c.produits || [], estimes);
+    }
+    res.set('Cache-Control', 'no-store').json({ bons, ...classees, aujourdhui: jourParis(), dansUnAn: dansUnAn(), modes: MODES, pcts: PCTS, durees: DUREES, monnaie: MONNAIE, lettres: LETTRES_TYPES });
   }));
   A.post('/bons/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };
