@@ -218,7 +218,16 @@ function regleAcompte(ttcCents, doc = {}, T = {}, now = new Date()) {
   return { pct, auto: !force, seuil, delai, raison, cents: Math.round(ttcCents * pct / 100), total: pct >= 100 };
 }
 
-async function prochainNumero(store, type) {
+/* un numéro à la fois (Jean-Luc, 2026-12-27) : deux demandes reçues au même instant lisaient le même compteur et prenaient
+   le même numéro ; chacune attend maintenant que la précédente ait enregistré le sien */
+const filesNumeros = new WeakMap();
+function chacunSonTour(store, fn) {
+  const r = (filesNumeros.get(store) || Promise.resolve()).then(fn);
+  filesNumeros.set(store, r.catch(() => {}));
+  return r;
+}
+const prochainNumero = (store, type) => chacunSonTour(store, () => calculerNumero(store, type));
+async function calculerNumero(store, type) {
   const an = new Date().getFullYear();
   const key = `compteurs/${type}-${an}`;
   const c = (await store.get(key)) || { n: 0 };
@@ -407,4 +416,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, chacunSonTour, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };

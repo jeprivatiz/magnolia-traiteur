@@ -463,7 +463,7 @@ function routes(app, A, deps) {
   /* ---------- enregistrement ---------- */
   let chaine = Promise.resolve();
   const plusTard = fn => { chaine = chaine.then(fn).catch(e => log.error?.('[boîte mail]', e)); return chaine; };
-  async function numero() { const c = (await store.get('compteurs/ticket')) || { n: 1000 }; c.n += 1; await store.set('compteurs/ticket', c); return c.n; }
+  const numero = () => require('./devis').chacunSonTour(store, async () => { const c = (await store.get('compteurs/ticket')) || { n: 1000 }; c.n += 1; await store.set('compteurs/ticket', c); return c.n; }); /* un numéro à la fois, comme les devis */
   const lireT = id => store.get(COL + '/' + id);
   const ecrireT = t => store.set(COL + '/' + t.id, { ...t, updatedAt: new Date().toISOString() });
   const nomFichier = n => String(n || 'piece-jointe').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(-90) || 'piece-jointe';
