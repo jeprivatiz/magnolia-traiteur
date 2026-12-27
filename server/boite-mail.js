@@ -206,6 +206,22 @@ function proteger(an, { reponse = false, connu = false } = {}) {
   return { ...an, categorie: 'autre', aRepondre: true, protege: reponse ? 'réponse à un échange' : 'correspondant connu', resume: an.resume || '' };
 }
 
+/* ---------- formulaire de l'ancien site (Jean-Luc, 2026-12-27) ----------
+   devis.magnoliatraiteur.fr envoie tout seul au client un e-mail « Voici notre devis… » avec un ancien devis en PDF (devis-MAG-…),
+   contact@jlbevent.com en copie. Cette copie est la SEULE trace de la demande chez nous : elle était prise pour un e-mail écrit par
+   Romain et archivée. C'est une demande de devis ; le client est le destinataire. Renvoie { email, pdf } ou null. */
+const ANCIEN_SITE = 'Ancien site';
+const RE_PDF_ANCIEN = /^devis-MAG-\d{4}-\d+\.pdf$/i;
+function demandeAncienSite(m, nous = new Set()) {
+  if (!m || m.sens !== 'entrant' || !/@magnoliaforevent\.fr$/i.test(m.de?.email || '') || estReponse(m)) return null;
+  const pdf = (m.pj || []).find(p => RE_PDF_ANCIEN.test(p?.nom || ''));
+  const email = (m.a || []).map(lower).find(e => isEmail(e) && !nous.has(e) && !/@magnoliaforevent\.fr$/.test(e));
+  return pdf && email ? { email, pdf } : null;
+}
+const CONSIGNE_ANCIEN_SITE = `
+
+CAS PARTICULIER : cet e-mail est parti tout seul du formulaire de devis de notre ancien site ; il est adressé AU CLIENT, et Magnolia n'est qu'en copie. C'est donc une NOUVELLE demande de devis (categorie "devis", aRepondre true). Le devis PDF joint reprend ce que le client a choisi : prends-y son nom, son prénom, son téléphone, sa société, son code postal, sa ville, le lieu choisi, et mets dans "prestations" les prestations traiteur et les options choisies, avec les quantités. Les coordonnées de Magnolia (Romain Goujon, Camille, 07 63 66 98 92, 01 59 48 03 34, magnoliaforevent.fr, Villebon-sur-Yvette) ne sont JAMAIS celles du client. Dans "resume", écris ce que le client demande, sans parler de copie d'e-mail.`;
+
 /* ---------- l'IA lit l'e-mail ---------- */
 function promptAnalyse({ de, a, replyTo = '', sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '', connu = '' }) {
   const L = (lieux || []).filter(l => l.statut !== 'masque').map(l => [l.nom, l.autresNoms ? String(l.autresNoms).replace(/\s*\n\s*/g, ', ') : '', l.ville, l.capacite ? l.capacite + ' pers.' : ''].filter(Boolean).join(' | '));
@@ -558,22 +574,27 @@ function routes(app, A, deps) {
       if (t.demandeId || t.ia?.devis) return maj({}, note);
       return maj({ categorie: 'notification', suspens: false, raison: '', statut: 'cloture', nonLu: false, archive: true }, note);
     }
+    const ancien = !t.demandeId && (t.messages || []).filter(x => x.sens !== 'systeme').length === 1 ? demandeAncienSite(m, nous) : null;
+    let pdfAncien = [];
+    if (ancien?.pdf.fichier && !ancien.pdf.manquante) { try { pdfAncien = ['pdf:' + fs.readFileSync(path.join(pjDir, t.id, ancien.pdf.fichier)).toString('base64')]; } catch (e) { log.warn?.('[boîte mail] devis de l’ancien site', e.message); } }
     let an;
     if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
     else {
       try {
-        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, replyTo: m.replyTo, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : texteMail(m), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '', connu }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
+        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, replyTo: m.replyTo, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : texteMail(m), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: !ancien && t.messages.length > 1 ? filTexte(t, m.id) : '', connu }) + (ancien ? CONSIGNE_ANCIEN_SITE : ''), { effort: 'low', maxTokens: 3000, ...(pdfAncien.length ? { images: pdfAncien } : {}) })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
       } catch (e) { log.error?.('[boîte mail] analyse', e.message); an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, erreur: e.texte || e.message }; }
     }
     an = proteger(an, { reponse, connu: !!connu });
-    const portail = t.portail || an.portail || '';
+    /* l'adresse du client est celle à qui l'ancien site a écrit, jamais une adresse lue dans le PDF */
+    if (ancien) an = { ...an, categorie: 'devis', aRepondre: true, portail: ANCIEN_SITE, client: { ...(an.client || {}), email: ancien.email } };
+    const portail = ancien ? ANCIEN_SITE : t.portail || an.portail || '';
     /* client : celui écrit dans le message (portails), sinon l'expéditeur */
     /* adresse du client : lue par l'IA, sinon retrouvée dans le message (ligne « Email : », lien, « Répondre à »…) — avant le 2026-12-17,
        pour un portail, seule l'adresse lue par l'IA comptait : une demande ABC Salles dont l'IA n'avait pas vu l'adresse restait sans e-mail */
-    const trouve = emailClient({ m, an, portail, nous });
+    const trouve = ancien ? { email: ancien.email, source: 'destinataire de l’e-mail de l’ancien site' } : emailClient({ m, an, portail, nous });
     const emailCl = trouve?.email || '';
     if (trouve && trouve.email !== lower(an.client?.email)) an = { ...an, client: { ...(an.client || {}), email: trouve.email } };
-    if (!an.client?.tel) { const tel = telDuTexte(texteMail(m)); if (tel) an = { ...an, client: { ...(an.client || {}), tel } }; }
+    if (!an.client?.tel && !ancien) { const tel = telDuTexte(texteMail(m)); if (tel) an = { ...an, client: { ...(an.client || {}), tel } }; }
     /* nouvelle demande de devis dans un fil déjà traité (autre client, autre date ou autre lieu) : nouvelle demande + nouveau devis, client à retrouver */
     const anc = t.ia?.analyse || {}, norm1 = x => String(x || '').trim().toLowerCase();
     const autreDemande = !forcerDevis && an.categorie === 'devis' && !!(t.ia?.devis || t.demandeId) && (
@@ -594,7 +615,8 @@ function routes(app, A, deps) {
       ia: { ...(t.ia || {}), resume: an.resume || t.ia?.resume || '', analyse: an, at: new Date().toISOString(), ...(an.erreur ? { erreur: an.erreur } : {}), ...(an.sansIa ? { sansIa: true } : {}) } };
     if (categorie === 'devis' && premiere) {
       let r;
-      try { r = await devisDepuisMail({ ticket: { ...t, ...patch, ...(autreDemande ? { clientId: clientId || null } : {}) }, an: { ...an, portail }, texte: texteMail(m), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false, petitBudget: c0.petitBudget || null }); }
+      try { r = await devisDepuisMail({ ticket: { ...t, ...patch, ...(autreDemande ? { clientId: clientId || null } : {}) }, an: { ...an, portail }, texte: texteMail(m), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false, petitBudget: c0.petitBudget || null,
+        ...(ancien ? { retenir: 'l’ancien site a déjà envoyé son devis automatique au client : l’appeler, puis envoyer celui-ci' } : {}) }); }
       catch (e) { log.error?.('[boîte mail] devis', e); r = { envoye: false, raisons: ['erreur pendant la préparation du devis : ' + (e.texte || e.message)] }; }
       patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r, ...(autreDemande && t.ia?.devis ? { devisPrecedents: [...(t.ia.devisPrecedents || []), t.ia.devis] } : {}) } };
       if (r.petitBudget) { const pbT = `💶 Petit budget sur ${r.petitBudget.portail} (${r.petitBudget.budgetEur} €, moins de ${r.petitBudget.seuilEur} €) : pas de devis de lieu.`;
@@ -1160,7 +1182,24 @@ function routes(app, A, deps) {
     res.json(await vue(await lireT(t.id), req));
   }));
 
-  return { reprendreMauvaisesAdresses, recevoir, traiter, config, oublierIndex: () => { indexCache = null; }, prenomDe, nomPropre, sources };
+  /* demandes de l'ancien site archivées comme « copie d'un e-mail de l'équipe » : relues une fois, rien n'est envoyé au client */
+  async function reprendreAncienSite(depuis) {
+    const cle = '_migr/ancienSite1', fait = (await store.get(cle)) || { at: new Date().toISOString(), vus: {} };
+    if (fait.fini || !ia?.actif) return null;
+    const c = await config(), nous = new Set(['infos@magnoliatraiteur.fr', ...(c.boites || []).map(b => lower(b.adresse))]);
+    for (const { data: t } of await store.list(COL)) {
+      if (!t || t.supprime || fait.vus[t.id] || t.demandeId || t.oppId || !(t.createdAt >= depuis)) continue;
+      const M = (t.messages || []).filter(x => x.sens !== 'systeme');
+      if (M.length !== 1 || !demandeAncienSite(M[0], nous)) continue;
+      fait.vus[t.id] = t.numero; await store.set(cle, fait); /* noté avant : jamais deux opportunités */
+      await ecrireT({ ...t, archive: false, archiveAuto: '' });
+      await traiter(t.id, M[0].id);
+    }
+    await store.set(cle, { ...fait, fini: true });
+    return fait.vus;
+  }
+
+  return { reprendreAncienSite, reprendreMauvaisesAdresses, recevoir, traiter, config, oublierIndex: () => { indexCache = null; }, prenomDe, nomPropre, sources };
 }
 
-module.exports = { attendSuite, copieEquipe, avisAuto, ARCHIVE_RIEN, ARCHIVE_COPIE, sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { ANCIEN_SITE, demandeAncienSite, attendSuite, copieEquipe, avisAuto, ARCHIVE_RIEN, ARCHIVE_COPIE, sansBr, CLOTURE_AUTO, ARCHIVE_INTERNE, ARCHIVE_OPP, statutApresEnvoi, ficheTicket, resumeDevis, texteAlerte, texteNet, texteMail, emailClient, telDuTexte, mailsDe, chronoTicket, estRelancePortail, estRappelAStatuer, estReponse, proteger, lieuxProposes, lieuNomme, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
