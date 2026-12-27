@@ -2724,7 +2724,9 @@ async function createApp(opts = {}) {
   }));
   /* « Voit aussi les dossiers de… » (Jean-Luc, 2026-12-23) : noms des collègues dont la personne voit les opportunités */
   const nomsPartage = async ctx => (await Promise.all((ctx.partage || []).map(id => store.get('_users/' + id)))).map(u => u?.name).filter(Boolean);
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
+  /* Offre promo, Bons d'achat, Remarketing, Relance anniversaire, Tarif partenaire, Lieux : Jean-Luc et les personnes qu'il coche (2026-12-27, server/onglets-acces.js) */
+  const ONGLETS = require('./onglets-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.partage?.length && !req.ctx.droits?.toutes ? { partage: await nomsPartage(req.ctx) } : {}), ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) ? { onglets: await ONGLETS.ongletsDe(req.ctx) } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : isTeam(req) && (await barbaraPause(req.ctx)) ? { barbara: false, barbaraPause: (await barbaraPause(req.ctx)).retour } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2737,6 +2739,7 @@ async function createApp(opts = {}) {
   /* ---------- back-office : API ---------- */
   const A = express.Router();
   A.use(team);
+  ONGLETS.garde(A, { wrap });
   /* ---------- « voir seulement ses opportunités » : demandes, devis et factures dont on est le commercial,
      plus celles sans commercial (nouvelles demandes du site pas encore prises en charge),
      plus celles des collègues cochés dans « Voit aussi les dossiers de… » (champ `partage` du compte) ---------- */
@@ -2885,7 +2888,7 @@ async function createApp(opts = {}) {
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const PHOTOS_BARBARA = require('./barbara-photos').creer({ store, cle: String(env.PEXELS_API_KEY || '').trim(), fetchFn: opts.fetchPhotos || globalThis.fetch, uploadDir, siteDir: path.join(PUBLIC, 'site'), log });
   app.locals.photosBarbara = PHOTOS_BARBARA;
-  const BARBARA = require('./barbara').createBarbara({ photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
+  const BARBARA = require('./barbara').createBarbara({ ongletsDe: ONGLETS.ongletsDe, photos: PHOTOS_BARBARA, ia, totaux, etatFacture: f => FAC.etat(f), log, nomsPartage, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
@@ -3317,6 +3320,7 @@ ${texteAppel}`;
   /* « 📊 Opportunités reçues par source » : seulement Jean-Luc et les personnes qu'il coche (2026-12-26, server/sources-acces.js) */
   const SRC_ACCES = require('./sources-acces').creer({ store, estProprio: ctx => CONSO.estProprio(ctx, env) });
   SRC_ACCES.routes(A, { sameSite, json, wrap, audit, proprio, droitsDe: DR.droitsDe });
+  ONGLETS.routes(A, { sameSite, json, wrap, audit, proprio });
   const peutDepense = wrap(async (req, res, next) => (await SRC_ACCES.voit(req.ctx)) ? next() : res.status(403).json({ error: 'Ces chiffres sont réservés aux personnes choisies par le propriétaire.' }));
   const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, peutDepense, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
   app.locals.bilanAds = BILAN_ADS;

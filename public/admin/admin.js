@@ -184,11 +184,14 @@ function nomPropre(v) {
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
+  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
   const PERSO = ['bilan-ads', 'estimation-romain', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
-  const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
+  /* onglets réservés à Jean-Luc et aux personnes qu'il coche (2026-12-27) ; c'est le serveur qui décide (server/onglets-acces.js) */
+  const ONGLETS_RES = ['promos', 'bons', 'remarketing', 'anniversaires', 'tarifs', 'lieux'];
+  const gere = k => !!session?.onglets?.includes(k);
+  const voitEcran = r => { if (ONGLETS_RES.includes(r)) return gere(r); if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
@@ -245,20 +248,50 @@ function nomPropre(v) {
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
   document.addEventListener('change', async e => { if (!e.target.matches?.('[data-mebb]')) return; try { await api('/api/admin/moi/barbara', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Barbara est activée.' : 'Barbara est désactivée.'); setTimeout(() => location.reload(), 600); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
   mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
+  /* « Qui peut gérer cet onglet ? » (Jean-Luc, 2026-12-27) : petit bouton à droite de chaque onglet réservé, dans le menu, et même liste
+     en haut de l'écran. Visible seulement par lui ; enregistré dès qu'une case change. */
+  const OA_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>';
+  const oaNom = k => (MENU.find(m => m[0] === k) || [, ''])[1];
+  const oaMenu = (k, lien) => !session?.compteurIa || !ONGLETS_RES.includes(k) ? lien
+    : `<div class="oa-l${CRM.includes(k) ? ' oa-crm' : ''}">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="Qui peut gérer « ${esc(oaNom(k))} » ?" title="Qui peut gérer cet onglet ?">${OA_ICO}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`;
+  function oaDessine() {
+    $$('[data-oapan]').forEach(z => {
+      const k = z.dataset.oapan, L = cache.oa; if (!L) { z.innerHTML = '<p>Chargement…</p>'; return; }
+      const n = L.filter(u => u.onglets.includes(k)).length;
+      z.innerHTML = `<p><b>Qui peut gérer ?</b> ${n ? `Vous et ${n} personne${n > 1 ? 's' : ''}.` : 'Vous seul.'}</p>${L.length ? `<ul>${L.map(u => `<li><label title="${esc(u.email || '')}"><input type="checkbox" data-oau="${esc(u.id)}"${u.onglets.includes(k) ? ' checked' : ''}><span>${esc(u.nom)}</span></label></li>`).join('')}</ul>` : '<p>Aucun autre compte dans l’équipe.</p>'}`;
+    });
+  }
+  async function oaCharger() { oaDessine(); try { cache.oa = await api('/api/admin/onglets-acces'); oaDessine(); } catch (e) { toast(e.message, true); } }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-oa]'); if (!b) return;
+    const z = b.parentElement.querySelector('[data-oapan]'), ouvre = z.hidden;
+    $$('#side [data-oapan]').forEach(x => { x.hidden = true; }); $$('#side [data-oa]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    z.hidden = !ouvre; b.setAttribute('aria-expanded', String(ouvre)); if (ouvre) oaCharger();
+  });
+  document.addEventListener('toggle', e => { if (e.target.matches?.('[data-oapage]') && e.target.open) oaCharger(); }, true);
+  document.addEventListener('change', async e => {
+    const c = e.target; if (!c.matches?.('[data-oau]')) return;
+    const k = c.closest('[data-oapan]').dataset.oapan, u = cache.oa.find(x => x.id === c.dataset.oau), oui = c.checked; c.disabled = true;
+    try {
+      await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: k, uid: u.id, gere: oui } });
+      u.onglets = u.onglets.filter(x => x !== k).concat(oui ? [k] : []); toast(oui ? `${u.nom} peut maintenant gérer « ${oaNom(k)} ».` : `${u.nom} ne voit plus « ${oaNom(k)} ».`);
+    } catch (err) { toast(err.message, true); }
+    oaDessine();
+  });
   function shell(inner, cur) {
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const perso = PERSO.filter(voitEcran).map(k => MENU.find(m => m[0] === k)).filter(Boolean);
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Opportunités validées, Devis, Factures, Dépenses, Contacts, Recherche multicritère, Statistiques, Bon de commande, Déroulé client, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="${CRM.filter(voitEcran).map(k => MENU.find(x => x[0] === k)[1]).join(', ')}">CRM<span>${nb}</span></button>`
+      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => !PERSO.includes(m[0]) && (m[0] === '-' || m[0] === 'crm' || voitEcran(m[0]))).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && l.slice(i + 1).some(x => x[0] !== '-'))).map(item).join('')}${perso.length ? `<div class="tabs-perso"><p class="tabs-lab" title="Seulement vous : les autres membres de l’équipe ne voient pas ces écrans">🔒 Mon espace perso</p>${perso.map(item).join('')}</div>` : ''}</nav>
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : session.partage?.length ? 'Commercial · ses dossiers et ceux de ' + esc(session.partage.join(', ')) : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
-  const sansAcces = async () => `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
+  const sansAcces = async () => ONGLETS_RES.includes(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) ? '<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Cet onglet est réservé aux personnes choisies par le propriétaire du site.</p><a class="btn" href="#/">← Tableau de bord</a></section>' : `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
   const page = (titre, actions, body) => `<div class="ph"><h1>${titre}</h1><div class="pa">${actions || ''}</div></div>${body}`;
 
   /* ---------- routeur ---------- */
@@ -332,6 +365,7 @@ function nomPropre(v) {
       $('.content').innerHTML = html;
       fn.after && fn.after(id, sub);
       plisPartout();
+      if (session.compteurIa && ONGLETS_RES.includes(route)) $('.content .ph')?.insertAdjacentHTML('afterend', `<details class="oa-page" data-oapage="${route}"><summary>${OA_ICO} Qui peut gérer « ${esc(oaNom(route))} » ?</summary><div class="oa-pan" data-oapan="${route}"></div></details>`);
     } catch (e) { $('.content').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
     scrollTo(0, 0);
   }
@@ -1677,7 +1711,7 @@ function nomPropre(v) {
   };
   async function remarketing(onglet) {
     const d = RK.garder && RK.data ? RK.data : (RK.data = await api(A + '/remarketing?jours=' + RK.jours)); RK.garder = false;
-    const ecrit = peut('diffusion'), R = d.reglages, st = d.stats;
+    const ecrit = gere('remarketing'), R = d.reglages, st = d.stats;
     const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/remarketing">📋 Sélections abandonnées</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/remarketing/reglages">⚙ Relances et offres</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/remarketing/rgpd">🔒 Règles RGPD</a></nav>`;
     const etat = `<section class="box hl rk-etat"><div><p class="rk-eye">Relances automatiques</p><h2>${R.actif ? '✅ En marche' : '⏸ Arrêtées'}</h2>
@@ -1875,7 +1909,7 @@ function nomPropre(v) {
   async function unAnApres() {
     const d = UA.garder && UA.data ? UA.data : (UA.data = await api(A + '/relance-un-an' + (UA.mois ? '?mois=' + UA.mois : ''))); UA.garder = false;
     UA.mois = d.mois;
-    const ecrit = peut('diffusion'), R = d.reglages;
+    const ecrit = gere('anniversaires'), R = d.reglages;
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab on" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
     const intro = `<section class="box hl rk-etat"><div><p class="rk-eye">Un an après</p><h2>« Vous nous aviez interrogés pour votre anniversaire… »</h2>
       <p class="muted sm">Un e-mail aux personnes qui nous ont demandé une fête d’anniversaire un mois donné, <b>selon la date de leur demande</b> (pas celle de la fête), avec <b>${esc(R.offre.cadeau)}</b> pour toute commande à partir de ${euros(R.offre.minCents)} sur le site. Rien ne part tout seul : choisissez le mois, vérifiez l’e-mail, cochez, puis « Envoyer ».${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div></section>`;
@@ -1971,7 +2005,7 @@ function nomPropre(v) {
   async function anniversaires(onglet) {
     if (onglet === 'un-an') return unAnApres();
     const d = RA.garder && RA.data ? RA.data : (RA.data = await api(A + '/relance-anniv')); RA.garder = false;
-    const ecrit = peut('diffusion'), R = d.reglages, st = d.stats, L = d.listes;
+    const ecrit = gere('anniversaires'), R = d.reglages, st = d.stats, L = d.listes;
     const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
     const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/anniversaires">🎂 Anniversaires à venir</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/anniversaires/reglages">⚙ E-mail, délais et offre</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/anniversaires/rgpd">🔒 Règles</a><a class="df-tab" href="#/anniversaires/un-an">📅 Un an après</a></nav>`;
     const delaisTxt = R.etapes.filter(e => e.actif).map(e => (L.DELAIS.find(x => x[0] === e.delaiJ) || [, ''])[1]).join(' puis ') || 'aucune relance activée';
@@ -3326,7 +3360,7 @@ function nomPropre(v) {
   async function bons(id) {
     const d = BAC.data = await api(A + '/bons');
     if (id) return ficheBon(id, d);
-    const ecrit = peut('prix');
+    const ecrit = gere('bons');
     const nb = k => d.bons.filter(x => x.infos.etat === k).length;
     const ligne = x => { const [lab, st] = BA_ETAT[x.infos.etat] || BA_ETAT.valable, env = (x.envois || []).slice(-1)[0]; return `<article class="pr-l ba-l">
       <a class="pr-mini ba-mini" href="#/bons/${esc(x.id)}"><b>${esc(x.mode === 'pct' ? '−' + x.pct + ' %' : euros(x.montantCents).replace(',00', ''))}</b></a>
@@ -3350,7 +3384,7 @@ function nomPropre(v) {
   function ficheBon(id, d) {
     const x = id === 'nouveau' ? { mode: 'offert', pct: 30, rubriques: [], specialites: [], fin: d.dansUnAn, dureeMois: 12, deLaPart: 'Magnolia Traiteur', beneficiaire: {}, lettre: 'merci', message: d.lettres[0].texte } : d.bons.find(y => y.id === id);
     if (!x) return page('Bon introuvable', '<a class="btn ghost" href="#/bons">← Bons d’achat</a>', '<section class="box"><p>Ce bon n’existe plus.</p></section>');
-    const ecrit = peut('prix') && !x.utilise, be = x.beneficiaire || {}, rub = new Set(x.rubriques || []), spe = new Set(x.specialites || []);
+    const ecrit = gere('bons') && !x.utilise, be = x.beneficiaire || {}, rub = new Set(x.rubriques || []), spe = new Set(x.specialites || []);
     const ck = (name, v, label, on, extra = '') => `<label class="pr-ck"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}${extra}</span></label>`;
     const etatB = x.infos?.etat;
     return page(id === 'nouveau' ? '🎁 Offrir un bon d’achat' : `🎁 Bon d’achat <span class="mono">${esc(x.code)}</span>`, '<a class="btn ghost" href="#/bons">← Tous les bons</a>', `<form id="baf" class="pr-grid">
@@ -3435,7 +3469,7 @@ function nomPropre(v) {
   async function promos(id) {
     const d = PR.data = await api(A + '/promos');
     if (id) return fichePromo(id, d);
-    const ecrit = peut('prix');
+    const ecrit = gere('promos');
     const ligne = p => { const [lab, st] = ETAT_PROMO[p.etat] || ETAT_PROMO.brouillon; return `<article class="pr-l">
       <a class="pr-mini" href="#/promos/${esc(p.id)}">${p.photo || p.infos.photoAuto ? `<img src="${esc(p.photo || p.infos.photoAuto)}" alt="">` : ''}<b>${esc(p.infos.badge)}</b></a>
       <div class="pr-c"><a href="#/promos/${esc(p.id)}" class="pr-t">${esc(p.infos.titre)}</a><small>${esc(p.nom && p.nom !== p.infos.titre ? p.nom + ' · ' : '')}${p.debut ? `du ${datePromo(p.debut)} au ${datePromo(p.fin)}` : 'dates à choisir'} · ${p.infos.nbProduits} prestation${p.infos.nbProduits > 1 ? 's' : ''}${p.minCents ? ' · dès ' + euros(p.minCents) : ''}${p.popup === false ? ' · sans pop-up' : ` · pop-up ${({ partout: 'partout', accueil: 'sur l’accueil', concernees: 'sur les pages en promo', 'accueil-concernees': 'accueil + pages en promo' })[p.pages || 'partout']}, ${p.parVisite === 2 ? '2' : '1'}×/visite`}</small>
@@ -3460,7 +3494,7 @@ function nomPropre(v) {
   function fichePromo(id, d) {
     const p = id === 'nouvelle' ? { type: 'pct', valeur: 10, portee: 'tout', cibles: [], popup: true, debut: d.aujourdhui, fin: '' } : d.promos.find(x => x.id === id);
     if (!p) return page('Offre introuvable', '<a class="btn ghost" href="#/promos">← Offre promo</a>', '<section class="box"><p>Cette offre n’existe plus.</p></section>');
-    const ecrit = peut('prix'), cib = new Set(p.cibles || []);
+    const ecrit = gere('promos'), cib = new Set(p.cibles || []);
     const coche = (v, label, extra = '') => `<label class="pr-ck"><input type="checkbox" name="cible" value="${esc(v)}"${cib.has(v) ? ' checked' : ''}><span>${label}${extra}</span></label>`;
     const parRub = {};
     for (const x of d.specialites) (parRub[x.rubriqueNom] = parRub[x.rubriqueNom] || []).push(x);
@@ -11371,7 +11405,7 @@ function nomPropre(v) {
     return page(titreCat, '', `
       <div class="trouve"><label for="trouveQ">🔍 Trouver un produit <small>dans toutes les rubriques</small></label><input id="trouveQ" type="search" data-q placeholder="Tapez un nom : boudin, nems, champagne, serveur…" autocomplete="off"></div><div id="qres" hidden></div>
       <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}"${x.statut === 'masque' ? ' title="Vignette et page masquées sur le site"' : ''}>${esc(x.nom)}${x.statut === 'masque' ? ' <em class="rub-off">masquée</em>' : ''}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
-      <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux</a><a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
+      <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? !gere('lieux') ? '' : `<a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux</a><a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
         ${(rub.sous || []).length ? '<details class="spe-comp spe-rub" id="speRub"><summary>📊 Marge par spécialité <small>(de la plus faible à la plus forte · recalculée à chaque ouverture)</small></summary><div data-sperub></div></details>' : ''}
         <form id="rf" class="g3"><label>Nom<input name="nom" value="${esc(rub.nom || '')}"></label><label>Accroche (sur la vignette)<input name="accroche" value="${esc(rub.accroche || '')}" placeholder="ex. Le monde entier à votre table"></label><input type="hidden" name="statut" value="${rub.statut === 'masque' ? 'masque' : 'visible'}">
         <label class="span3">Texte d’introduction<textarea name="chapo" rows="2">${esc(rub.chapo || '')}</textarea></label>
@@ -11383,7 +11417,7 @@ function nomPropre(v) {
           <p class="muted sm">Sans spécialité, la rubrique affiche directement toutes ses prestations. Chaque prestation se range dans une spécialité depuis sa fiche (liste « Spécialité »).</p>
           <label class="stylev">Style des vignettes<select name="styleVignettes"><option value="carte"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'carte' ? ' selected' : ''}>Carte du monde (pays en doré)</option><option value="photo"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'photo' ? ' selected' : ''}>Photo de chaque spécialité</option></select></label>
           <div id="sous"></div><button type="button" class="btn ghost sm" data-addsous>+ Ajouter une spécialité</button></div></div></form></section>
-      ${r === 'lieux' ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p class="row"><a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux (prix, capacités, descriptions…)</a><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>${lgBox(rub, lieuxL)}` : ''}
+      ${r === 'lieux' && gere('lieux') ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p class="row"><a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux (prix, capacités, descriptions…)</a><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>${lgBox(rub, lieuxL)}` : ''}
       ${boxOrdre(r, liste.filter(p => p.statut !== 'masque'))}
       <section class="box pliable prodbox" data-pli="prods"${r === 'lieux' ? ' hidden' : ''}><div class="plihead"><h2>Produits à l’unité <small class="muted">(${liste.length})</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
       <div class="row sousfiltre"><label class="pq">Rechercher une prestation<input type="search" data-pq placeholder="Tapez un nom : nems, mafé, paëlla…" autocomplete="off"></label><label class="vuebox">Présentation<select data-vue><option value="cartes">▦ En cartes (Kanban)</option><option value="liste">☰ En liste (prix, marge, fournisseur)</option></select></label>${(rub.sous || []).length ? `<label>Afficher<select data-sousf><option value="*">Toutes les prestations (${liste.length})</option>${[...rub.sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}">${esc(x.nom)} (${liste.filter(p => p.sous === x.slug).length})</option>`).join('')}<option value="">Sans spécialité (${liste.filter(p => !(rub.sous || []).some(x => x.slug === p.sous)).length})</option></select></label>` : ''}<label>Classement<select data-tri><option value="">Ordre du site</option><option value="az">Ordre alphabétique (A → Z)</option><option value="za">Ordre alphabétique (Z → A)</option><option value="p+">Prix croissant</option><option value="p-">Prix décroissant</option></select></label><label>Visibilité<select data-vis><option value="">Tous les produits (${liste.length})</option><option value="visible">Produits visibles (${liste.filter(p => p.statut !== 'masque').length})</option><option value="masque">Produits masqués (${liste.filter(p => p.statut === 'masque').length})</option></select></label><span class="muted sm" data-pqn></span></div>

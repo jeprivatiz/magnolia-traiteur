@@ -59,18 +59,17 @@ test('Barbara : lire et mettre à jour les tarifs des lieux, avec les droits de 
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'julie@magnolia.test', password: 'mot-de-passe-3-essai' } }, julie)).status, 200);
     await parle('Le loft Orion', outil('lieu', { texte: 'Orion' }), julie);
     assert.equal(retour.lieux[0].prixAchatHT, undefined, 'prix d’achat jamais montré sans le droit');
-    r = await parle('Mets-le à 3000', outil('proposer_modif_lieu', { modifs: [{ lieuId: 'loft-test', prixAffiche: '3 000 € HT', prixAchatHT: 2000 }] }), julie);
-    assert.equal(r.propositions?.length || 0, 0); assert.match(retour.erreur, /Modifier les prix/);
-    r = await parle('Passe sa capacité à 100', outil('proposer_modif_lieu', { modifs: [{ lieuId: 'loft-test', capacite: 100 }] }), julie);
-    assert.equal(r.propositions[0].lieux[0].champs.capacite, 100);
-    assert.equal((await call('/api/admin/lieux-tableau', { method: 'POST', body: { lignes: [{ id: 'loft-test', champs: { prixTexte: '1 €' } }] } }, julie)).status, 403);
-    assert.equal((await call('/api/admin/lieux-tableau', { method: 'POST', body: { lignes: [{ id: 'loft-test', champs: { capacite: 100 } }] } }, julie)).status, 200);
-    /* sans le droit « Gérer les produits » : rien */
-    assert.equal((await call('/api/admin/actions/equipe', { method: 'POST', body: { email: 'paul@magnolia.test', prenom: 'Paul', nomFamille: 'DURAND', password: 'mot-de-passe-4-essai', droits: { diffusion: true } } })).status, 200);
-    const paul = { c: '' };
-    await call('/api/auth/login', { method: 'POST', body: { email: 'paul@magnolia.test', password: 'mot-de-passe-4-essai' } }, paul);
-    r = await parle('Passe sa capacité à 100', outil('proposer_modif_lieu', { modifs: [{ lieuId: 'loft-test', capacite: 110 }] }), paul);
-    assert.match(retour.erreur, /Gérer les produits/);
-    assert.equal((await call('/api/admin/lieux-tableau', { method: 'POST', body: { lignes: [{ id: 'loft-test', champs: { capacite: 110 } }] } }, paul)).status, 403);
+    /* Lieux réservés (Jean-Luc, 2026-12-27) : même avec « Gérer les produits », rien tant qu'il n'a pas coché la personne */
+    const modif = { modifs: [{ lieuId: 'loft-test', capacite: 100, prixAffiche: '3 000 € HT' }] };
+    const tableau = () => call('/api/admin/lieux-tableau', { method: 'POST', body: { lignes: [{ id: 'loft-test', champs: { capacite: 100, prixTexte: '3 000 € HT' } }] } }, julie);
+    r = await parle('Mets-le à 3000', outil('proposer_modif_lieu', modif), julie);
+    assert.equal(r.propositions?.length || 0, 0); assert.match(retour.erreur, /réservée aux personnes choisies/);
+    assert.equal((await tableau()).status, 403);
+    /* cochée : capacité et tarif, sans le droit « Modifier les prix » */
+    const uid = (await S.list('_users')).find(u => u.data.email === 'julie@magnolia.test').id;
+    assert.equal((await call('/api/admin/onglets-acces', { method: 'POST', body: { uid, onglet: 'lieux', gere: true } })).status, 200);
+    r = await parle('Mets-le à 3000', outil('proposer_modif_lieu', modif), julie);
+    assert.equal(r.propositions[0].lieux[0].champs.capacite, 100); assert.equal(r.propositions[0].lieux[0].champs.prixTexte, '3 000 € HT');
+    assert.equal((await tableau()).status, 200);
   } finally { srv.close(); }
 });
