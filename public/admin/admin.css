@@ -7600,3 +7600,8 @@ span.dvx-c { cursor: default; }
 .om-h b, .om-t { min-width: 0; overflow-wrap: anywhere; }
 .om-l small { color: #6b7770; }
 #opMails { scroll-margin-top: 72px; }
+.oa-pan .btn{margin-top:4px}
+.oa-pan li small{color:var(--bo-soft)}
+.mr-avis{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:90;box-sizing:border-box;width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border:1px solid var(--bo-gold);border-radius:14px;background:var(--bo-card);color:var(--bo-ink);box-shadow:0 12px 34px -10px #0007}
+.mr-avis p{flex:1;margin:0;font-size:14px;line-height:1.4}
+.mr-avis .btn,.mr-avis .x{flex:none}
