@@ -3291,7 +3291,7 @@ ${texteAppel}`;
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
   /* Bons d'achat offerts (Jean-Luc, 2026-12-18) : CRM › Bons d'achat, page /bon/<code>, code dans « Ma sélection » (server/bons-achat.js) */
-  const BONS = require('./bons-achat').routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, isEmail, log });
+  const BONS = require('./bons-achat').routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, ia, iaLimit: uid => iaLimit(uid), iaErreur: (res, e) => iaErreur(res, e), isEmail, log });
   /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
   const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
     affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });

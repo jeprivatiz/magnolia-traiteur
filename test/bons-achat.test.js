@@ -75,3 +75,30 @@ test('bon créé au back-office : page du bon, appliqué à la demande puis au d
     assert.equal(l2.infos.etat, 'utilise'); assert.equal(l2.utilise.demandeId, dem.id);
   } finally { srv.close(); }
 });
+
+test('lettre rédigée par l’IA d’après des idées en vrac : repères gardés, rien d’enregistré ni d’envoyé', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), prompts = [];
+  let rep = { lettre: 'Bonjour Marie,\n\nMerci pour votre {evenement}{date_evenement}.\n\nVoici un bon de {montant}, à utiliser jusqu’au {fin}.' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log, iaAsk: async p => { prompts.push(p); return JSON.stringify(rep); } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, body) => { const r = await fetch(base + u, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    const b = { mode: 'offert', montant: '200', fin: '2099-12-18', evenement: 'mariage', dateEvenement: '2026-11-14', beneficiaire: { prenom: 'Marie' }, idees: 'merci mariage, désolés du retard' };
+    assert.equal((await call('/api/admin/bons/lettre-ia', b)).status, 401, 'réservé au back-office');
+    await call('/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    assert.equal((await call('/api/admin/bons/lettre-ia', { ...b, idees: ' ' })).status, 400);
+    const r = await call('/api/admin/bons/lettre-ia', b);
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    assert.match(r.j.lettre, /^Merci pour votre \{evenement\}/, 'le « Bonjour » est ajouté par l’e-mail');
+    assert.match(prompts.at(-1), /désolés du retard/); assert.match(prompts.at(-1), /200 €/);
+    assert.equal((await call('/api/admin/bons')).j.bons.length, 0, 'rien d’enregistré');
+    rep = { lettre: 'Une lettre avec un repère inconnu {nom_du_chien}, qui ne serait jamais rempli.' };
+    assert.equal((await call('/api/admin/bons/lettre-ia', b)).status, 502);
+    const cr = await call('/api/admin/bons', { ...b, message: r.j.lettre });
+    assert.equal(cr.j.bon.idees, b.idees, 'idées gardées avec le bon');
+    const page = await (await fetch(base + '/bon/' + cr.j.bon.code)).text();
+    assert.match(page, /votre mariage du 14 novembre 2026/); assert.doesNotMatch(page, /désolés du retard/, 'les idées ne sont jamais montrées au client');
+  } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

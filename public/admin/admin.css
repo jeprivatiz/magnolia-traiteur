@@ -6907,6 +6907,15 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .ba-val { font-size: 2.2rem; font-weight: 700; color: #fff; }
 .ba-code { font-size: 1.1rem; letter-spacing: .12em; font-weight: 700; color: #fff; font-family: ui-monospace, monospace; }
 .ba-fin { font-size: .82rem; color: #e2c495; }
+.ba-cli { margin: 0 0 14px; border: 1px solid var(--ligne); border-radius: 12px; overflow: hidden auto; max-height: 340px; background: var(--carte); }
+.ba-cli[hidden] { display: none; }
+.ba-cli .cf-r { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 0; background: none; }
+.ba-cli .cf-r + .cf-r { border-top: 1px solid var(--ligne); }
+.ba-cli .cf-r:hover, .ba-cli .cf-r:focus-visible { background: var(--bo-tint); }
+.ba-cli .cf-t small { display: block; overflow-wrap: anywhere; }
+/* Barbara ouverte à droite : la colonne de gauche n'est plus écrasée */
+@media (max-width: 1650px) { body.bb-cote .pr-grid { grid-template-columns: minmax(0, 1fr); } body.bb-cote .pr-side { position: static; } }
+.ba-ia-lettre { margin: 12px 0 16px; padding: 14px 16px 6px; border: 1px solid #c9a46a; border-radius: 12px; background: color-mix(in srgb, var(--or) 8%, transparent); }
 .ba-lettre-t { padding: 12px 14px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--fond); font-size: .93rem; line-height: 1.55; }
 .ba-env { margin: 0; padding-left: 18px; font-size: .85rem; }
 .ba-util { border-left: 4px solid var(--bleu, #3a6ea5); }

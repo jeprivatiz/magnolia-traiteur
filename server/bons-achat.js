@@ -62,7 +62,7 @@ function normaliser(b = {}, avant = {}) {
   return {
     ...avant,
     beneficiaire: { prenom: s(be.prenom, 60), nomFamille: s(be.nomFamille, 60).toUpperCase(), email: s(be.email, 160).toLowerCase(), tel: s(be.tel, 30), societe: s(be.societe, 120) },
-    deLaPart: s(b.deLaPart, 80), message: s(b.message, 1500), lettre: LETTRES_TYPES.some(l => l.id === b.lettre) ? b.lettre : '',
+    deLaPart: s(b.deLaPart, 80), message: s(b.message, 1500), idees: s(b.idees === undefined ? avant.idees : b.idees, 3000), lettre: LETTRES_TYPES.some(l => l.id === b.lettre) ? b.lettre : '',
     evenement: s(b.evenement, 80), dateEvenement: dateOk(b.dateEvenement) ? b.dateEvenement : '',
     montantCents: Math.max(0, Math.min(5000000, Math.round(num(b.montant) * 100))),
     mode, pct: mode === 'pct' ? Math.min(100, Math.max(1, Math.round(num(b.pct)) || 30)) : null,
@@ -134,6 +134,39 @@ function messageRendu(x) {
     .replace(/\{montant\}/g, x.mode === 'pct' ? `${pctTxt(x.pct)} % sur votre prochaine commande${x.montantCents ? ` (jusqu’à ${eur(x.montantCents)})` : ''}` : eur(x.montantCents || 0))
     .replace(/\{fin\}/g, dateLongue(x.fin)).replace(/[ \t]+\n/g, '\n').trim();
 }
+/* ✨ lettre rédigée par l'IA d'après des idées en vrac (Jean-Luc 2026-12-27 : « on le met en vrac et l'IA la rédige ») :
+   le montant et la date restent des repères {…}, pour suivre le bon s'il est corrigé ensuite */
+const REPERES = ['prenom', 'evenement', 'date_evenement', 'montant', 'fin'];
+function promptLettre(x, c) {
+  const val = x.mode === 'pct' || x.montantCents > 0;
+  return `Tu rédiges, pour Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette), la lettre qui accompagne un bon d'achat offert à un client. Elle est lue dans un e-mail et sur la page du bon.
+Règles strictes :
+- Français impeccable, vouvoiement, ton chaleureux, élégant et sincère. 2 à 4 courts paragraphes séparés par une ligne vide, 1100 caractères au maximum en tout.
+- Reprends toutes les idées de l'équipe, remises en ordre et bien écrites. N'invente RIEN : aucun fait, souvenir, plat, prix, remise, date ou promesse qui n'est pas donné ci-dessous.
+- Ne commence pas par « Bonjour » et ne termine ni par une formule de politesse ni par une signature : elles sont ajoutées automatiquement. Le code du bon et le bouton pour l'utiliser sont affichés sous la lettre : n'en parle pas.
+- Repères à recopier tels quels, accolades comprises, jamais remplacés par leur valeur :
+${val ? `  {montant} : ce qui est offert, il sera remplacé par « ${messageRendu({ ...x, message: '{montant}' })} » (construis la phrase pour que ce texte s'y lise bien)` : '  (le montant du bon n’est pas encore choisi : ne parle d’aucun montant)'}
+  {fin} : date de fin de validité, à écrire « jusqu'au {fin} »
+${x.evenement ? `  {evenement}{date_evenement} : l'événement remercié, collés l'un à l'autre, à écrire « votre {evenement}{date_evenement} » ; il sera remplacé par « ${messageRendu({ ...x, message: 'votre {evenement}{date_evenement}' })} »
+` : ''}- Cite ${val ? '{montant} et {fin}' : '{fin}'} une seule fois. Si les idées donnent un autre montant ou une autre date de validité que le bon, c'est le bon qui a raison.
+- Pas d'emoji, pas de markdown, pas de titre, pas de liste.
+Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"lettre":"les paragraphes séparés par \\n\\n"}
+
+Le bon :
+prénom du client : ${x.beneficiaire?.prenom || '-'}
+offert par : ${x.deLaPart || 'Magnolia Traiteur'}
+utilisable : ${libellePortee(x, c)}
+ce que la personne paie : ${x.mode === 'offert' ? 'rien, livraison comprise, dans la limite du montant' : x.mode === 'livraison' ? 'seulement la livraison' : 'le reste après la remise'}
+
+Idées de l'équipe, en vrac :
+"""${x.idees}"""`;
+}
+/* lettre prête à poser dans la case, ou '' si la réponse ne convient pas */
+function lettreValide(v) {
+  const t = String(v ?? '').replace(/\r/g, '').replace(/\*\*/g, '').replace(/^\s*bonjour[^\n]{0,80}(\n+|$)/i, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (t.length < 40 || t.length > 1500) return '';
+  return [...t.matchAll(/\{([^}]*)\}/g)].every(m => REPERES.includes(m[1])) ? t : '';
+}
 const parasHtml = t => String(t).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 function titre(x) { return x.mode === 'pct' ? `Bon d’achat −${pctTxt(x.pct)} %` : `Bon d’achat de ${eur(x.montantCents)}`; }
 /* page où la personne choisit : la rubrique ou la spécialité cochée s'il n'y en a qu'une, sinon la boutique */
@@ -204,7 +237,7 @@ function pageHtml(x, c, { etatBon }) {
 }
 
 /* ---------- routes ---------- */
-function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v || ''), log = console }) {
+function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, peut, limiter, views, ia, iaLimit = () => true, iaErreur, isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v || ''), log = console }) {
   const lire = async () => (await store.list('bons')).map(r => r.data).filter(Boolean);
   const parCode = async code => { const k = codePropre(code); return k ? (await lire()).find(x => x.code === k) || null : null; };
   const lienBon = x => `${SITE}/bon/${encodeURIComponent(x.code)}`;
@@ -229,6 +262,18 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const lien = lienBon(x), doc = h => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:18px;background:#f4f1ea">${h}</body></html>`;
     res.json({ sujet: `🎁 ${x.beneficiaire.prenom ? x.beneficiaire.prenom + ', ' : ''}un bon d’achat Magnolia Traiteur vous est offert`, email: doc(emailHtml(x, c, { lien, R, site: SITE })), sms: smsTexte(x, c, { lien }),
       page: views.layout(c, { title: titre(x), body: pageHtml(x, c, { etatBon: 'valable' }), path: '/bon/apercu', bodyClass: 'p-bon' }), destinataire: { email: x.beneficiaire.email, tel: x.beneficiaire.tel } });
+  }));
+  /* ✨ rédige la lettre (rien n'est enregistré ni envoyé : elle est posée dans la case, à relire) */
+  A.post('/bons/lettre-ia', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const x = normaliser(req.body || {});
+    if (x.idees.length < 5) return res.status(400).json({ error: 'Écrivez ou dictez d’abord vos idées en vrac.' });
+    if (!iaLimit(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });
+    try {
+      const rep = require('./ia').json(await ia.demander(promptLettre(x, await cat.get()), { effort: 'medium', maxTokens: 6000, usage: 'Bons d’achat : lettre' }));
+      const lettre = lettreValide(rep?.lettre);
+      if (!lettre) return res.status(502).json({ error: 'La lettre proposée par l’IA ne convenait pas. Réessayez.' });
+      res.json({ lettre });
+    } catch (e) { iaErreur(res, e); }
   }));
   A.post('/bons', sameSite, json, peut('prix'), wrap(async (req, res) => {
     const b = req.body || {}, id = /^bon_[\w-]{6,30}$/.test(b.id || '') ? b.id : 'bon_' + crypto.randomBytes(5).toString('hex');
@@ -314,4 +359,4 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   return { valable, marquerUtilise, parCode, creer };
 }
 
-module.exports = { LETTRES_TYPES, messageRendu, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
+module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
