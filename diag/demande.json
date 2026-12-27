@@ -1,0 +1,16 @@
+{
+ "nonce": "my5tqprt441aebcf",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAo+UaF844r5RiFLby/06N\ndXP4Pt9mT2mpdCLbA2hX+gZ7roNH4uSfHOASajlb8a9nvVw2xB9+xjUGXeD2paQx\nLrUv4AjAg2fnVc2kzBzhLxbq2UTpyvjpcqrQsg0su1vcEDfOt5rPFxKg8CQzkEfO\nNpPLc7//M8Dykv3zQkhSJWq9cyXdRFxTUknHXutapqkYdLvMT3b196PfHU3XjR7k\nxLkCIDdgR+KiafLOz5wuZZVMHm1jAEkUb4NJBqUZYu1Ln9kiYlsTnA/LPNkqSzw9\nDCzo6H2ZQ4bZOrfcHbI6bQI2NTacZQ33KaUcAZApBty1q1DWwDjmuuEmyYrMNDGG\n82y1pcaEu2mkqCBoMedxgghT2ObJa+roaE4goaWDbMoPcXzMBhq1T/2UC7ieUluy\nZZP0vcQ/pFohdYqb9aciPaM5UhKceWHheV0oCkvIe9wICFc5rxyI6L9CkqLKNlTQ\nucwf4ppggOeGktud1hLy0DmozCKAOOFIZ/LJHH5f6/kDt382hxcYKDSpi17IXc5Z\nDWHNkqXR28mRYjhxFsu3XzKt7L3EH7zaUmtYjwd19zFex1//eAdMMjn7OzJLt7lR\n/209VJ9jxxJlf0ogO8iq3C4TbeYsqhbhvchSsVAvWF49ghvqiS3WkfMlCVP/DrEe\nxkqKAwiroA8WgKUI11K702MCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "sante",
+  "liste:tickets?n=500&champs=createdAt,numero,boite,categorie,portail,de.email,de.nom,sujet,supprime,messages.0.a,messages.0.cc,messages.0.at,messages.1.a,messages.1.cc,messages.1.sens,messages.0.sens",
+  "liste:tickets?n=500&tri=createdAt&champs=createdAt,numero,boite,categorie,portail,de.email,de.nom,sujet,supprime,messages.0.a,messages.0.cc,messages.0.at,messages.1.a,messages.1.cc,messages.1.sens,messages.0.sens",
+  "liste:tickets?n=500&tri=sujet&champs=createdAt,numero,boite,categorie,portail,de.email,de.nom,sujet,supprime,messages.0.a,messages.0.cc,messages.0.at,messages.1.a,messages.1.cc,messages.1.sens,messages.0.sens",
+  "liste:tickets?n=500&tri=id&champs=createdAt,numero,boite,categorie,portail,de.email,de.nom,sujet,supprime,messages.0.a,messages.0.cc,messages.0.at,messages.1.a,messages.1.cc,messages.1.sens,messages.0.sens",
+  "liste:tickets?n=500&tri=categorie&champs=createdAt,numero,boite,categorie,portail,de.email,de.nom,sujet,supprime,messages.0.a,messages.0.cc,messages.0.at,messages.1.a,messages.1.cc,messages.1.sens,messages.0.sens",
+  "cherche:tickets:\"a\":[\"contact@magnoliaforevent.fr\"",
+  "cherche:tickets:\"cc\":[\"contact@magnoliaforevent.fr\"",
+  "cherche:tickets:\"email\":\"contact@magnoliaforevent.fr\"",
+  "doc:_boite/config"
+ ]
+}
