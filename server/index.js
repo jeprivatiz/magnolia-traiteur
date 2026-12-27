@@ -1983,8 +1983,6 @@ async function createApp(opts = {}) {
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
     });
-    /* minimum de commande du traiteur, hors livraison et avant remises (Jean-Luc, 2026-12-23) */
-    if (!plat && !ent && !anniv && !conseil && b.type !== 'contact') { const m = DELAI.manqueCents(lignes, c.bySlug, T); if (m) return res.status(400).json({ error: DELAI.messageMin(T, m), minimum: true, manqueCents: m }); }
     /* lieu fermé ajouté à la sélection (Appartement des Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : la ligne devient celle du lieu
        de remplacement, la demande garde la trace (étiquette de Nouvelles opportunités) et le devis part avec le texte de la fiche du lieu */
     let lieuRemp = null;
@@ -2004,6 +2002,10 @@ async function createApp(opts = {}) {
     /* bon d'achat offert (Jean-Luc 2026-12-18, server/bons-achat.js) : jamais cumulable, il passe devant l'offre promo et l'offre du lien */
     const bonA = b.type !== 'contact' && !ent && lignes.length && b.bon ? await BONS.valable(s(b.bon, 20)).catch(() => null) : null;
     if (b.bon && !bonA && b.type !== 'contact' && !ent && lignes.length) return res.status(400).json({ error: 'Votre bon d’achat n’est plus valable (déjà utilisé, expiré ou annulé). Retirez-le de votre sélection, ou appelez-nous.', bon: true });
+    /* minimum de commande du traiteur, hors livraison et avant remises (Jean-Luc, 2026-12-23) ; aucun minimum, plateaux et spécialités
+       compris, quand un bon d'achat sert sur la commande (Jean-Luc, 2026-12-27) */
+    const sansMin = !!bonA && lignes.some((l, i) => !lignesIn[i]?.lieu && l.totalCents > 0 && BONSM.concerne(bonA, c.bySlug.get(l.slug)));
+    if (!sansMin && !plat && !ent && !anniv && !conseil && b.type !== 'contact') { const m = DELAI.manqueCents(lignes, c.bySlug, T); if (m) return res.status(400).json({ error: DELAI.messageMin(T, m), minimum: true, manqueCents: m }); }
     const promoTout = bonA ? { lignes: lignes.map(() => null), montants: [], totalCents: 0 } : PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     /* PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : offre promo du site OU offre personnelle du lien (relance, anniversaire),
        jamais les deux : on garde celle qui fait gagner le plus au client */
@@ -2053,7 +2055,7 @@ async function createApp(opts = {}) {
     const seulsPR = !!(lignes.length && lignes.every(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)) > 0) && !LIVR.horsZone(b.cp));
     const fpRaw = seulsPR ? LIVR.fraisPlateaux(km, sousTotal) : null, fp = fpRaw && !fpRaw.devis ? fpRaw : null;
     if (plat && fpRaw?.devis) return res.status(400).json({ error: `Votre adresse est à plus de ${fpRaw.de} km de notre laboratoire : la livraison des plateaux repas s’y fait sur devis. Faites-nous une demande, ou appelez-nous.` });
-    if (plat && fp && fp.minCents && sousTotal < fp.minCents) return res.status(400).json({ error: `À cette distance (de ${fp.de} à ${fp.a} km de notre laboratoire), les plateaux repas sont livrés dès ${euros(fp.minCents).replace(',00', '')} de commande : il manque ${euros(fp.minCents - sousTotal)}.` });
+    if (plat && !sansMin && fp && fp.minCents && sousTotal < fp.minCents) return res.status(400).json({ error: `À cette distance (de ${fp.de} à ${fp.a} km de notre laboratoire), les plateaux repas sont livrés dès ${euros(fp.minCents).replace(',00', '')} de commande : il manque ${euros(fp.minCents - sousTotal)}.` });
     const zonePR = !!(fp && fp.zone === 0);
     const hz = LIVR.horsZone(b.cp), kmC = hz || livR || fp ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && (fp ? fp.offerte || livR : kmC === 0)); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
     const livC = fp ? (livR ? 0 : fp.fraisCents) : km * kmC;
@@ -2109,11 +2111,11 @@ async function createApp(opts = {}) {
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
     { const ps = lignes.map(l => c.bySlug.get(l.slug)).filter(p => +p?.minCommandeSpeCents > 0).sort((a, b) => b.minCommandeSpeCents - a.minCommandeSpeCents)[0];
-      if (!plat && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
+      if (!plat && !sansMin && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
     /* minimum : 3 plateaux OU 100 € de commande (Jean-Luc, 2026-12-03) ; les coffrets pris avec les plateaux comptent dans les 100 €,
        pas dans les 3 plateaux (seuls les vrais plateaux repas comptent) */
     { const minC = Math.max(0, ...lignes.map(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)))), nbPl = lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(c.bySlug.get(l.slug)?.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
-      if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande${lignes.some(l => l.avecPlateaux) ? ' (coffrets compris)' : ''} : il manque ${euros(minC - sousTotal)}.` }); }
+      if (plat && !sansMin && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande${lignes.some(l => l.avecPlateaux) ? ' (coffrets compris)' : ''} : il manque ${euros(minC - sousTotal)}.` }); }
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
     if (bonA) await BONS.marquerUtilise(bonA.id, { demandeId: id, ref, cents: bonCents, client: contact.nom });
@@ -2339,7 +2341,7 @@ async function createApp(opts = {}) {
     if (accepte && nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre nom.' });
     const cDv = accepte ? await cat.get() : null, CFa = require('./choix-client');
     if (accepte && CFa.aCocher(d, cDv.bySlug).length) return res.status(400).json({ error: 'Cochez d’abord tous vos choix dans le devis (entrées, plats, desserts…) : la signature sera alors possible.', choix: true });
-    /* signer = commander (Jean-Luc, 2026-12-23) : 4 jours au moins et 400 € minimum pour le traiteur, et l'adresse complète de livraison si on ne l'a pas encore */
+    /* signer = commander (Jean-Luc, 2026-12-23) : 4 jours au moins et 300 € minimum pour le traiteur, et l'adresse complète de livraison si on ne l'a pas encore */
     let adrSig = null;
     if (accepte) {
       const e0 = d.evenement || {}, bloc = DELAI.blocageSignature(d, cDv.bySlug, cDv.reglages);
