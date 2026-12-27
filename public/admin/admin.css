@@ -7533,3 +7533,18 @@ span.dvx-c { cursor: default; }
   .side .tabs .mr-l>.chip,.side .tabs .mr-l>.oa-l>.chip{padding-left:38px}
   .side .tabs .mr-crm>.chip,.side .tabs .mr-crm>.oa-l>.chip{padding-left:44px}
 }
+/* Mes tâches : réponses sous une tâche confiée + précision lisible en entier (Jean-Luc 2026-12-27) */
+.tc-t { min-width: 0; }
+.tc-t > small { white-space: pre-line; overflow-wrap: anywhere; }
+.tc-note { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding-right: 46px; font: inherit; line-height: 1.45; resize: none; overflow: hidden; }
+.tc-rep { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.tc-msg { background: #fff; border: 1px solid #e4dac4; border-left: 4px solid var(--tc-c, #c9a56b); border-radius: 10px; padding: 7px 12px; font-size: .92rem; color: #24382e; }
+.tc-msg.moi { border-left-color: #1f3d2b; background: #f1f6f2; }
+.tc-msg i { font-style: normal; font-size: .78rem; color: #6b7770; }
+.tc-msg p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.tc-l.fait .tc-msg b { text-decoration: none; color: inherit; opacity: 1; }
+.tc-repf { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: flex-end; }
+.tc-repf textarea { flex: 1 1 280px; min-width: 0; width: auto; margin: 0; box-sizing: border-box; min-height: 42px; font: inherit; font-size: 1rem; line-height: 1.4; padding: 9px 46px 9px 12px; resize: none; overflow: hidden; }
+.tc-repf .btn { flex: 0 0 auto; white-space: nowrap; min-height: 42px; }
+@media (max-width: 640px) { .tc-repf { flex-direction: column; align-items: stretch; } .tc-repf textarea { flex: 0 0 auto; width: 100%; } .tc-repf .btn { justify-content: center; } }
+@media (prefers-color-scheme: dark) { .tc-msg, .tc-msg.moi { background: #1d2a25; border-color: #33463d; color: #ece6d8; } .tc-msg i, .tc-t > small { color: #a9b5ae; } }

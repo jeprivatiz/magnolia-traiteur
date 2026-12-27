@@ -497,7 +497,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         const { taches = [] } = await get('/taches/confiees');
         const q = net(str(input.personne, 80)).trim();
         const l = taches.filter(t => !q || net(t.pourNom).includes(q));
-        const f = t => ({ pour: t.pourNom, titre: t.titre, pourLe: [t.date, t.heure].filter(Boolean).join(' '), etat: t.fait ? 'faite' + (t.faitLe ? ' le ' + ici(t.faitLe) : '') : 'pas encore faite', confieeLe: t.createdAt ? ici(t.createdAt) : '' });
+        const f = t => ({ pour: t.pourNom, titre: t.titre, pourLe: [t.date, t.heure].filter(Boolean).join(' '), etat: t.fait ? 'faite' + (t.faitLe ? ' le ' + ici(t.faitLe) : '') : 'pas encore faite', confieeLe: t.createdAt ? ici(t.createdAt) : '', ...(t.reponses?.length ? { reponses: t.reponses.slice(-5).map(r => `${r.nom} le ${r.quand} : ${r.texte.slice(0, 500)}`) } : {}) });
         return { pasEncoreFaites: l.filter(t => !t.fait).slice(0, 40).map(f), faites: l.filter(t => t.fait).slice(0, 20).map(f) };
       }
       case 'proposer_tache_faite': {
