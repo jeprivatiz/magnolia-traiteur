@@ -25,7 +25,7 @@ test('un seul e-mail, au compte de Romain, avec les clients, prix, téléphones 
   const [x] = mails;
   assert.deepEqual([x.to, x.equipe], ['romain@exemple.fr', true]);
   assert.match(x.html, /Ada &lt;ESSAI&gt;/); assert.match(x.html, /Événement, le 1er février 2027, 31 personnes/);
-  assert.match(x.html, /Ancien devis : 1033\.9 € · <b>Nouveau : 1143\.9 € TTC/); assert.match(x.html, /tel:0600000001/);
+  assert.match(x.html, /Ancien devis : 1033\.9 €<br><b[^>]*>Nouveau : 1143\.9 € TTC/); assert.match(x.html, /tel:0600000001/);
   assert.match(x.html, /x\.test\/admin#\/demandes\/d1/); assert.match(x.html, /Pas de téléphone chez nous.*bob@exemple\.fr/);
   assert.doesNotMatch(x.text, /undefined|<b>/);
   assert.equal(await RR.envoyer(args), null, 'jamais deux fois'); assert.equal(mails.length, 1);

@@ -83,7 +83,7 @@ function message(r, { prenom, euros, siteUrl }) {
     r.anciens.some(x => x.urgent) ? p(`<b>À appeler en premier</b>, car leur événement est mi-janvier : ${esc(r.anciens.filter(x => x.urgent).map(x => x.nom).join(' et '))} (partie 2).`) : '',
     h(`1. ${r.devis.length} nouveaux devis envoyés ce soir à 19 h 46`),
     p('Ces clients avaient reçu un devis automatique de l’ancien site. Ils ont maintenant un nouveau devis, avec un mot d’excuse signé de vous. Les dossiers sont à votre nom.'),
-    ...r.devis.map(x => carte(x, [`Ancien devis : ${euros(x.avant)} · <b>Nouveau : ${euros(x.ttc)} TTC</b>`, x.livraison ? 'Livraison à ajouter' : 'Livraison comprise'])),
+    ...r.devis.map(x => carte(x, [`Ancien devis : ${euros(x.avant)}`, `<b style="white-space:nowrap">Nouveau : ${euros(x.ttc)} TTC</b>`, x.livraison ? 'Livraison à ajouter' : 'Livraison comprise'])),
     p(`<b>À savoir avant d’appeler</b><br>• La livraison reste à ajouter${livrees.length ? ` pour tous, sauf ${esc(livrees.join(', '))}` : ''} : il nous faut l’adresse. Les clients peuvent déjà signer leur devis sans attendre.<br>• Le service n’est pas compris, et c’est écrit sur chaque devis.`),
     r.non.length ? p('<b>N’ont rien reçu</b><br>' + r.non.map(([n, q]) => `• ${esc(n)} : ${esc(q)}`).join('<br>')) : '',
     h(`2. ${r.anciens.length} clients à qui vous proposez de vous appeler`),
