@@ -10759,6 +10759,7 @@ function nomPropre(v) {
     if ((id === 'importer' || id === 'historique') && !peut('fichiers')) return sansAcces();
     if (id === 'historique') return importerHistorique();
     if (id === 'email' || id === 'sms') return diffusion(id);
+    if (id === 'effacer-fichier') return peut('effacerContacts') ? effacerFichier() : sansAcces();
     if (id === 'importer') return importerClients();
     if (id === 'appels') return appelsClients();
     const vueNouv = id === 'clients' ? 'clients' : '';
@@ -10766,7 +10767,7 @@ function nomPropre(v) {
     if (CL.vue !== vueNouv || CL.multi) { CL.vue = vueNouv; CL.page = 1; CL.sel.clear(); }
     CL.multi = false;
     const r = await api(urlClients());
-    return page(CL.vue ? 'Clients' : 'Liste des contacts', `${peut('fichiers') ? '<a class="btn ghost" href="#/clients/importer">⬆ Importer des contacts</a><a class="btn ghost" href="#/clients/historique">📜 Importer l’historique commercial</a>' : ''}<a class="btn" href="#/clients/nouveau">+ Nouveau contact</a>`, `
+    return page(CL.vue ? 'Clients' : 'Liste des contacts', `${peut('fichiers') ? '<a class="btn ghost" href="#/clients/importer">⬆ Importer des contacts</a><a class="btn ghost" href="#/clients/historique">📜 Importer l’historique commercial</a>' : ''}${peut('effacerContacts') ? '<a class="btn ghost" href="#/clients/effacer-fichier">🗑 Effacer depuis un fichier Excel</a>' : ''}<a class="btn" href="#/clients/nouveau">+ Nouveau contact</a>`, `
       ${ongletsClients('')}${bandeauClients(CL.vue, r.tous, r.entreprises, r.acheteurs)}${CL.vue ? '<p class="muted sm cl-vue-txt">🛍 Toutes les personnes qui n’ont pas d’entreprise renseignée.</p>' : ''}<div class="cl-bar"><input type="search" placeholder="🔍 Chercher dans toutes les cases des fiches : nom, téléphone, e-mail, société, ville, métier, remarque, rue…" data-q value="${esc(CL.q)}" aria-label="Rechercher un client">
         <div class="cl-f">${[['', `Tous (${(CL.vue ? r.acheteurs : r.tous).toLocaleString('fr-FR')})`], ['importes', `Fichier importé (${r.importes.toLocaleString('fr-FR')})`], ['autres', 'Site et back-office']].map(([k, l]) => `<button type="button" class="qs-own-b${CL.filtre === k ? ' on' : ''}" data-clf="${k}">${l}</button>`).join('')}</div></div>
       ${CL.dernier ? `<div class="okbox cl-remet"><span>🗑 ${CL.dernier.nb.toLocaleString('fr-FR')} contact${CL.dernier.nb > 1 ? 's' : ''} effacé${CL.dernier.nb > 1 ? 's' : ''}.</span><button type="button" class="btn ghost sm" data-clremet>↶ Remettre</button></div>` : ''}<div id="clTable">${tableClients(r)}</div>`);
@@ -10971,12 +10972,13 @@ function nomPropre(v) {
     const ckTete = ef ? `<th class="ck"><input type="checkbox" data-cltout aria-label="Cocher toute la page" title="Cocher toute la page"${libres.length && libres.every(c => CL.sel.has(c.id)) ? ' checked' : ''}></th>` : '';
     const ck = c => !ef ? '' : c.verrou ? '<td class="ck" title="A une demande, un devis ou une facture : ne peut pas être effacé">🔒</td>' : `<td class="ck"><input type="checkbox" data-clsel="${esc(c.id)}" aria-label="Cocher ${esc(c.nom || '')}"${CL.sel.has(c.id) ? ' checked' : ''}></td>`;
     return `${barreEnvoi(r)}${ef ? `<div class="row sel-bar cl-sel"><button type="button" class="btn danger sm" data-cleff${CL.sel.size ? '' : ' disabled'}>🗑 Effacer${CL.sel.size ? ' ' + CL.sel.size.toLocaleString('fr-FR') + ' contact' + (CL.sel.size > 1 ? 's' : '') : ''}</button><span class="muted sm">${CL.sel.size ? `${CL.sel.size.toLocaleString('fr-FR')} coché${CL.sel.size > 1 ? 's' : ''} · <button type="button" class="lnk" data-clnone>Tout décocher</button>` : 'Cochez les contacts à effacer.'}${r.total > libres.length ? ` · <button type="button" class="lnk" data-clall>Cocher les ${r.total.toLocaleString('fr-FR')} contacts de cette recherche</button>` : ''}</span></div>` : ''}<div class="table"><table><thead><tr>${ckTete}${[['nom', 'Nom'], ['societe', 'Société'], ['contact', 'Contact'], ['ville', 'Ville'], ['demandes', 'Demandes', 'n'], ['montant', 'Commandé (HT)', 'n'], ['activite', CL.tri === 'activite' && CL.sens === 'asc' ? 'Première activité' : 'Dernière activité']].map(([k, l, cls]) => `<th class="cl-th${cls ? ' ' + cls : ''}${CL.tri === k ? ' on' : ''}"${CL.tri === k ? ` aria-sort="${CL.sens === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" data-cltri="${k}" title="Trier par ${esc(l.toLowerCase())}">${l}<span class="cl-fl">${CL.tri === k ? (CL.sens === 'asc' ? '▲' : '▼') : '▲▼'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>
-      ${r.items.map(c => `<tr data-href="#/clients/${esc(c.id)}">${ck(c)}<td><b>${esc(c.nom || '—')}</b>${c.nePasContacter ? ' <span class="pill d-refuse" title="NE PAS CONTACTER">⛔</span>' : ''}${(c.metiers || []).length ? `<small class="cl-met">🎭 ${esc(c.metiers.join(', '))}</small>` : ''}${c.source === 'import CRM' ? '<small class="cl-imp">fichier importé</small>' : ''}${canalDe(c) && canalDe(c) !== 'Import' ? `<small class="cl-src">${pillSource(canalDe(c))}</small>` : ''}</td><td>${esc(c.societe || '')}</td><td>${esc(c.email || '')}<small>${esc(c.tel || '')}</small></td><td>${esc([c.cp, c.ville].filter(Boolean).join(' '))}</td><td class="n">${c.nbDemandes || ''}</td><td class="n cl-cmd">${c.histo?.commandes ? `<b>${eurosRond(c.histo.caHtCents)}</b><small>${c.histo.commandes} commande${c.histo.commandes > 1 ? 's' : ''} · ${esc(String(c.histo.derniere || '').slice(0, 4))}</small>` : c.histo?.perdues ? '<small class="muted">n’a pas commandé</small>' : c.fac?.factures ? `<b>${eurosRond(c.fac.netHtCents)}</b><small>${c.fac.factures} facture${c.fac.factures > 1 ? 's' : ''}</small>` : ''}${HISTO_RESTE_DU && c.fac?.duCents ? `<small class="hs-dn">reste dû ${eurosRond(c.fac.duCents)}</small>` : ''}</td><td>${dateFr(c.derniereActivite)}</td><td class="n"><a class="qs-back cl-edit" href="#/clients/${esc(c.id)}?edit=1" title="Modifier la fiche">✏ Modifier</a></td></tr>`).join('') || `<tr><td colspan="${ef ? 9 : 8}" class="muted">${r.tous ? 'Aucun client ne correspond.' : 'Aucun client pour le moment.'}</td></tr>`}</tbody></table></div>
+      ${r.items.map(c => `<tr data-href="#/clients/${esc(c.id)}">${ck(c)}<td><b>${esc(c.nom || '—')}</b>${c.nePasContacter ? ' <span class="pill d-refuse" title="' + (c.aucunEnvoi ? 'NE PLUS RIEN ENVOYER' : 'NE PAS CONTACTER') + '">⛔</span>' : ''}${(c.metiers || []).length ? `<small class="cl-met">🎭 ${esc(c.metiers.join(', '))}</small>` : ''}${c.source === 'import CRM' ? '<small class="cl-imp">fichier importé</small>' : ''}${canalDe(c) && canalDe(c) !== 'Import' ? `<small class="cl-src">${pillSource(canalDe(c))}</small>` : ''}</td><td>${esc(c.societe || '')}</td><td>${esc(c.email || '')}<small>${esc(c.tel || '')}</small></td><td>${esc([c.cp, c.ville].filter(Boolean).join(' '))}</td><td class="n">${c.nbDemandes || ''}</td><td class="n cl-cmd">${c.histo?.commandes ? `<b>${eurosRond(c.histo.caHtCents)}</b><small>${c.histo.commandes} commande${c.histo.commandes > 1 ? 's' : ''} · ${esc(String(c.histo.derniere || '').slice(0, 4))}</small>` : c.histo?.perdues ? '<small class="muted">n’a pas commandé</small>' : c.fac?.factures ? `<b>${eurosRond(c.fac.netHtCents)}</b><small>${c.fac.factures} facture${c.fac.factures > 1 ? 's' : ''}</small>` : ''}${HISTO_RESTE_DU && c.fac?.duCents ? `<small class="hs-dn">reste dû ${eurosRond(c.fac.duCents)}</small>` : ''}</td><td>${dateFr(c.derniereActivite)}</td><td class="n"><a class="qs-back cl-edit" href="#/clients/${esc(c.id)}?edit=1" title="Modifier la fiche">✏ Modifier</a></td></tr>`).join('') || `<tr><td colspan="${ef ? 9 : 8}" class="muted">${r.tous ? 'Aucun client ne correspond.' : 'Aucun client pour le moment.'}</td></tr>`}</tbody></table></div>
       ${r.total > r.par ? `<div class="cl-pages"><button type="button" class="btn ghost sm" data-clp="-1"${r.page <= 1 ? ' disabled' : ''}>‹ Précédents</button><span>${((r.page - 1) * r.par + 1).toLocaleString('fr-FR')} à ${Math.min(r.total, r.page * r.par).toLocaleString('fr-FR')} sur ${r.total.toLocaleString('fr-FR')}</span><button type="button" class="btn ghost sm" data-clp="1"${r.page >= pages ? ' disabled' : ''}>Suivants ›</button></div>` : `<p class="muted sm cl-nb">${r.total.toLocaleString('fr-FR')} ${CL.vue ? 'client' : 'contact'}${r.total > 1 ? 's' : ''}</p>`}`;
   }
   clients.after = (id, sub) => {
     if (id === 'entreprises') return sub ? ficheEntreprise.after(sub) : entreprises.after();
     if (id === 'email' || id === 'sms') return diffusion.after(id);
+    if (id === 'effacer-fichier') return effacerFichier.after?.();
     if (id === 'importer') return importerClients.after();
     if (id === 'historique') return importerHistorique.after();
     if (id === 'appels') return appelsClients.after();
@@ -11211,6 +11213,64 @@ function nomPropre(v) {
       try { const r = await api(`${A}/actions/historique/${encodeURIComponent(b.dataset.himannul)}/annuler`, { method: 'POST' }); toast(`Import annulé : ${r.affaires.toLocaleString('fr-FR')} affaire(s) et ${r.retires.toLocaleString('fr-FR')} contact(s) retirés.`); render(); }
       catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '↶ Annuler cet import'; }
     }));
+  };
+
+  /* ---------- effacer les contacts d'un fichier Excel (Jean-Luc, 2026-12-27) ---------- */
+  function effacerFichier() {
+    return page('Effacer des contacts depuis un fichier Excel', '<a class="btn ghost" href="#/clients">← Liste des contacts</a>', `
+      <p class="muted intro">Déposez la liste des contacts à effacer. Ils sont retrouvés par leur adresse e-mail. Ceux qui ont un devis signé ou une facture sont gardés, et plus aucun e-mail ni SMS ne leur est envoyé. Rien n’est effacé avant votre clic.</p>
+      <section class="box imp-step"><h2><span class="imp-n">1</span> Choisissez le fichier</h2>
+        <label class="imp-drop" id="effDrop"><input type="file" id="effFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><b>📄 Cliquez ici ou glissez le fichier</b><small>Excel (.xlsx) ou CSV · la première ligne contient les titres : Adresse e-mail, Nom, Prénom</small></label>
+        <p class="imp-err" id="effErr" hidden></p></section>
+      <div id="effSuite"></div>`);
+  }
+  effacerFichier.after = () => {
+    const n = v => (v || 0).toLocaleString('fr-FR'), s = v => (v > 1 ? 's' : '');
+    const zone = $('#effSuite'), err = m => { const e = $('#effErr'); e.textContent = m || ''; e.hidden = !m; };
+    const cle = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+    const autreNom = c => c.nomFichier && cle(c.nom) !== cle(c.nomFichier) ? `<small>dans le fichier : ${esc(c.nomFichier)}</small>` : '';
+    const table = L => `<div class="table"><table><thead><tr><th>Fiche client</th><th>Contact</th><th>Dossier</th></tr></thead><tbody>${L.map(c => `<tr><td><a class="lnk" href="#/clients/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.nom || '—')}</a>${c.societe ? `<small>${esc(c.societe)}</small>` : ''}${autreNom(c)}</td><td>${esc(c.email)}<small>${esc(c.tel)}</small></td><td>${esc((c.raisons || []).join(', ') || 'aucun')}</td></tr>`).join('')}</tbody></table></div>`;
+    const bloc = (titre, L, ouvert) => L.length ? `<details class="eff-l"${ouvert ? ' open' : ''}><summary><b>${titre}</b> (${n(L.length)})</summary>${table(L)}</details>` : '';
+    function montrer(r) {
+      const noms = r.sansEmail.flatMap(x => x.fiches);
+      const total = r.libres.length + r.signes.length + r.encours.length + noms.length;
+      zone.innerHTML = `<section class="box imp-step"><h2><span class="imp-n">2</span> Ce qui va se passer</h2>
+        <div class="kpis qk imp-k"><div><b>${n(r.libres.length)}</b><span>fiche${s(r.libres.length)} effacée${s(r.libres.length)}</span></div><div><b>${n(r.signes.length)}</b><span>gardée${s(r.signes.length)}, plus aucun envoi (devis signé ou facture)</span></div><div><b>${n(r.encours.length)}</b><span>avec une demande ou un devis non signé, laissée${s(r.encours.length)}</span></div><div><b>${n(r.absents.length)}</b><span>absent${s(r.absents.length)} du fichier client</span></div></div>
+        ${bloc('🗑 Fiches effacées', r.libres)}${bloc('⛔ Gardées, plus aucun e-mail ni SMS', r.signes, true)}${bloc('📋 Demande ou devis non signé', r.encours, true)}
+        ${r.encours.length ? '<label class="chk imp-ok"><input type="checkbox" id="effEnc"> Ne plus rien envoyer non plus à ces contacts avec une demande ou un devis non signé (leurs relances s’arrêtent)</label>' : ''}
+        ${r.sansEmail.length ? `<h3>Lignes sans adresse e-mail</h3><p class="muted sm">Un nom seul peut être celui d’une autre personne : cochez les bonnes fiches.</p>${r.sansEmail.map(x => `<p><b>${esc(x.nom)}</b>${x.fiches.length ? '' : ' : aucune fiche à ce nom'}</p>${x.fiches.map(c => `<label class="chk"><input type="checkbox" data-effnom="${esc(c.id)}"> ${esc(c.nom)} <small class="muted">${esc([c.email, c.tel, c.societe, (c.raisons || []).join(', ')].filter(Boolean).join(' · ') || 'ni e-mail ni téléphone')}</small></label>`).join('')}`).join('')}` : ''}
+        ${r.absents.length ? `<details class="eff-l"><summary><b>Absents du fichier client</b> (${n(r.absents.length)})</summary><p class="sm">${r.absents.map(x => esc(x.nom ? `${x.nom} (${x.email})` : x.email)).join('<br>')}</p></details>` : ''}
+        ${total ? '<div class="row"><button type="button" class="btn danger" id="effGo">Effacer et marquer</button></div>' : ''}</section>`;
+      $('#effGo')?.addEventListener('click', async e => {
+        const coches = $$('[data-effnom]', zone).filter(x => x.checked).map(x => x.dataset.effnom);
+        const libresNom = noms.filter(c => coches.includes(c.id) && c.ou === 'libres').length, nb = r.libres.length + libresNom;
+        if (!confirm(`Effacer définitivement ${n(nb)} fiche${s(nb)} et bloquer tous les envois vers les clients gardés ?\n\nVous avez 7 jours pour revenir en arrière avec « Remettre ». Ensuite, plus rien ne pourra être récupéré.`)) return;
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'En cours…';
+        try {
+          const f = await api(A + '/actions/effacer-fichier/executer', { method: 'POST', body: { tok: r.tok, noms: coches, marquerEncours: !!$('#effEnc')?.checked } });
+          zone.innerHTML = `<div class="okbox imp-rap"><b>✓ C’est fait.</b><ul><li><b>${n(f.effaces)}</b> fiche${s(f.effaces)} effacée${s(f.effaces)}</li><li><b>${n(f.marques)}</b> client${s(f.marques)} gardé${s(f.marques)}, plus aucun envoi</li>${f.laisses ? `<li><b>${n(f.laisses)}</b> avec une demande ou un devis non signé, laissé${s(f.laisses)} tel${s(f.laisses)} quel${s(f.laisses)}</li>` : ''}</ul><div class="row"><a class="btn sm" href="#/clients">Voir les contacts</a>${f.lot ? `<button type="button" class="btn ghost sm" id="effRemet">↶ Remettre les fiches effacées (possible ${f.jours} jours)</button>` : ''}</div></div>`;
+          $('#effRemet')?.addEventListener('click', async ev => { ev.currentTarget.disabled = true; try { const x = await api(`${A}/actions/effacer-clients/${encodeURIComponent(f.lot)}/remettre`, { method: 'POST' }); toast(`${n(x.remis)} fiche${s(x.remis)} remise${s(x.remis)}.`); render(); } catch (x) { toast(x.message, true); } });
+        } catch (x) { toast(x.message, true); b.disabled = false; b.textContent = 'Effacer et marquer'; }
+      });
+    }
+    async function historique() {
+      const h = (await api(A + '/actions/effacer-clients/historique').catch(() => [])).filter(x => x.statut === 'effacé' && x.purgeLe && x.nb);
+      if (!h.length || zone.innerHTML) return;
+      zone.innerHTML = `<section class="box"><h2>Effacements récents</h2>${h.map(x => `<p>${dateH(x.at)} · ${esc(x.fichier || '')} · <b>${n(x.nb)}</b> fiche${s(x.nb)} · récupérable jusqu’au ${dateFr(x.purgeLe.slice(0, 10))} <button type="button" class="btn ghost sm" data-efflot="${esc(x.id)}">↶ Remettre</button></p>`).join('')}</section>`;
+      $$('[data-efflot]', zone).forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(`${A}/actions/effacer-clients/${encodeURIComponent(b.dataset.efflot)}/remettre`, { method: 'POST' }); toast(`${n(x.remis)} fiche${s(x.remis)} remise${s(x.remis)}.`); render(); } catch (x) { toast(x.message, true); b.disabled = false; } }));
+    }
+    const envoyer = async file => {
+      err(''); if (!file) return;
+      zone.innerHTML = `<section class="box"><p>Lecture de « ${esc(file.name)} »…</p></section>`;
+      const fd = new FormData(); fd.append('fichier', file);
+      try { montrer(await api(A + '/actions/effacer-fichier', { method: 'POST', form: fd })); } catch (e) { zone.innerHTML = ''; err(e.message); }
+    };
+    const drop = $('#effDrop'), champ = $('#effFile');
+    champ.addEventListener('change', () => { envoyer(champ.files[0]); champ.value = ''; });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); envoyer(e.dataTransfer.files[0]); });
+    historique();
   };
 
   /* ---------- importer le fichier clients de l'ancien CRM ---------- */
@@ -11714,6 +11774,7 @@ function nomPropre(v) {
       ${(cache.alertesP || []).filter(a => a.clientId === c.id || h.devis.some(x => x.id === a.devisId)).map(a => alertePHtml(a, 'ap-bande ap-fiche')).join('')}
       <section class="box hc-head${(cache.alertesP || []).some(a => a.clientId === c.id || h.devis.some(x => x.id === a.devisId)) ? ' ap-carte' : ''}"><div class="hc-who"><span class="qs-av hc-av">${esc(initiales(c.nom))}</span><div><div class="hc-nm">${esc(c.nom || '—')} <button type="button" class="hc-pen" data-hedit title="Modifier la fiche" aria-label="Modifier la fiche">✏</button></div>${c.societe ? `<div class="hc-co">${c.entrepriseId ? `<a class="hc-ent" href="#/clients/entreprises/${esc(c.entrepriseId)}" title="Ouvrir la fiche de l’entreprise">🏢 ${esc(c.societe)} ›</a>` : esc(c.societe)}${c.fonction ? ' · ' + esc(c.fonction) : ''}</div>` : c.fonction ? `<div class="hc-co">${esc(c.fonction)}</div>` : ''}
         <div class="hc-ct">${tel ? `<a class="qs-pill" href="tel:${esc(tel)}" data-happel>📞 ${esc(c.tel)}</a>` : ''}${c.email ? `<a class="qs-pill" href="mailto:${esc(c.email)}">✉ ${esc(c.email)}</a>` : ''}</div>
+        ${c.aucunEnvoi ? '<p class="pf-npc">⛔ NE PLUS RIEN ENVOYER : tous les e-mails et SMS sont bloqués</p>' : ''}
         ${an ? `<div class="hc-anniv${an.dans <= 14 ? ' bientot' : ''}">🎂 Né(e) le ${dateFr(c.naissance, { day: 'numeric', month: 'long', year: 'numeric' })} · ${an.age - (an.dans ? 1 : 0)} ans · ${an.dans === 0 ? '<b>anniversaire aujourd’hui !</b>' : an.dans <= 14 ? `<b>anniversaire dans ${an.dans} jour${an.dans > 1 ? 's' : ''}</b>` : 'anniversaire le ' + dateFr(an.date, { day: 'numeric', month: 'long' })}${an.dans <= 14 ? ` <button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="email">✉ Souhaiter par e-mail</button><button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="sms">💬 par SMS</button>` : ''}</div>` : `<div class="hc-since"><button type="button" class="lnk" data-hedit>🎂 Ajouter sa date de naissance</button></div>`}<div class="hc-since">Client depuis le ${dateFr(c.creeLe || h.events[h.events.length - 1]?.at)}${coms.length ? ' · suivi par ' + esc(coms.join(', ')) : ''}</div><div class="hc-since hc-src">${canalDe(c) ? `${pillSource(canalDe(c))}${(() => { const a = [...new Set((h.demandes || []).filter(d => d.type !== 'contact').map(d => d.canal).filter(x => x && x !== canalDe(c)))]; return a.length ? ` <small class="muted">puis aussi : ${esc(a.join(', '))}</small>` : ''; })()}` : '<button type="button" class="lnk" data-hedit>🧭 Indiquer l’origine du contact (Site, Bouche à oreille…)</button>'}</div>${c.source === 'import CRM' || c.consentement ? `<div class="hc-since hc-cons">${c.source === 'import CRM' ? '📥 Repris du fichier clients de l’ancien CRM' : '✓ Client existant'}${c.consentement ? ` · accepte nos ${[c.consentement.email && !c.desinscrit?.email ? 'e-mails' : '', c.consentement.sms && !c.desinscrit?.sms ? 'SMS' : ''].filter(Boolean).join(' et ') || '—'}` : ''}${c.desinscrit?.email || c.desinscrit?.sms ? ` · <b>désinscrit des ${[c.desinscrit.email ? 'e-mails' : '', c.desinscrit.sms ? 'SMS' : ''].filter(Boolean).join(' et ')}</b>` : ''}${c.caCrmCents ? ` · déjà commandé (ancien CRM) : ${euros(c.caCrmCents)}` : ''}${c.derniereCommande ? ` · dernière commande le ${dateFr(c.derniereCommande)}` : ''}</div>` : ''}</div></div>
         <div class="kpis qk hc-k"><div><b>${euros(r.signeCents)}</b><span>signé (TTC)</span></div><div><b>${euros(r.regleCents)}</b><span>déjà réglé</span></div><div><b>${euros(r.aEncaisserCents)}</b><span>factures à encaisser</span></div><div><b>${r.nbSignes} / ${r.nbDevis}</b><span>devis signés</span></div></div>${resumeHisto(h.historique, h.facturesTl)}</section>
       <div class="hc-cols">
@@ -11738,7 +11799,7 @@ function nomPropre(v) {
   function boxProfil(c) {
     const puce = t => `<span class="pf-p">${esc(t)}</span>`;
     const lignes = [];
-    if (c.nePasContacter) lignes.push('<p class="pf-npc">⛔ NE PAS CONTACTER <small>(aucun e-mail ni SMS d’information)</small></p>');
+    if (c.nePasContacter) lignes.push(`<p class="pf-npc">⛔ ${c.aucunEnvoi ? 'NE PLUS RIEN ENVOYER <small>(tous les e-mails et SMS sont bloqués, même un devis ou une facture ; pour débloquer, décochez « Ne pas contacter »)</small>' : 'NE PAS CONTACTER <small>(aucun e-mail ni SMS d’information)</small>'}</p>`);
     const presta = genreDe(c) === 'prestataire';
     if (presta && aProfil(c)) lignes.push(`<div class="pf-g"><p class="pf-t">🎭 Prestataire</p>${(c.metiers || []).length ? `<div class="pf-ps">${c.metiers.map(puce).join('')}</div>` : ''}<p class="sm">${[c.independant ? '✓ Indépendant(e)' : '', c.permis ? '🚗 Permis de conduire' : '', c.remuneration ? '💶 Rémunération : ' + esc(c.remuneration) : ''].filter(Boolean).join(' · ')}</p></div>`);
     if (presta && aDj(c)) lignes.push(`<div class="pf-g"><p class="pf-t">🎧 DJ</p>${(c.djStyles || []).length ? `<div class="pf-ps">${c.djStyles.map(puce).join('')}</div>` : ''}<p class="sm">${[c.djDepuis ? 'DJ depuis ' + esc(c.djDepuis) : '', c.djTarifs ? 'Tarifs : ' + esc(c.djTarifs) + ' €' : ''].filter(Boolean).join(' · ')}</p></div>`);

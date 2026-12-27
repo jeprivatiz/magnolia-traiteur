@@ -54,6 +54,7 @@ const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dat
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
+const EFF = require('./effacer-fichier');
 const IA = require('./ia');
 const CONSO = require('./ia-conso');
 const HORAIRES = require('./barbara-horaires');
@@ -157,7 +158,7 @@ async function createApp(opts = {}) {
   const cat = createCatalogue(store);
   /* Envois à valider (Jean-Luc, 2026-12-17) : pendant le démarrage, les reprises (_migr) n'envoient rien aux clients ;
      leurs e-mails / SMS sont retenus dans « 📨 Envois à valider » jusqu'au clic « Envoyer » (server/envois-a-valider.js) */
-  const GARDE = EAV.creerGarde({ brevo: opts.brevo || createBrevo({ env, store, log }), store, log });
+  const GARDE = EAV.creerGarde({ brevo: EFF.creerBlocage({ brevo: opts.brevo || createBrevo({ env, store, log }), store, log }), store, log }); /* « ne plus rien envoyer » (Jean-Luc, 2026-12-27) : bloqué au plus près de Brevo, envois retenus compris */
   const brevo = GARDE.brevo;
   GARDE.demarrer();
   if (!store._getBrut) {
@@ -3315,6 +3316,9 @@ ${texteAppel}`;
   /* ---------- import du fichier clients (Excel / CSV) ---------- */
   const importClients = creerImportClients({ store, log });
   importClients.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
+  /* effacer les contacts d'un fichier Excel, garder et marquer ceux qui ont un devis signé ou une facture (Jean-Luc, 2026-12-27) */
+  const EFFACER = EFF.creer({ store, log, rid, apres: () => { profilsCache = null; } });
+  EFFACER.routes(A, { sameSite, droit: peut('effacerContacts'), wrap, audit, json, upload: multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }) });
   /* ---------- historique commercial de l'ancien CRM (Teamleader) : affaires depuis 2017 (server/historique.js) ---------- */
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
@@ -4068,7 +4072,7 @@ ${texteAppel}`;
       if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
     }
     if (coll === 'clients' && data.enCompte && !data.compte?.code) data.compte = { ...(data.compte || {}), code: codeCompte() }; /* code à taper sur le site pour payer « en compte » */
-    if (coll === 'clients') { await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
+    if (coll === 'clients') { await EFF.suivreFiche(store, id, data, before); await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
     data.updatedAt = new Date().toISOString();
@@ -10465,6 +10469,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */
     setTimeout(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 40e3).unref();
+    setTimeout(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 90e3).unref(); setInterval(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 36e5).unref();
     setInterval(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 36e5).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
