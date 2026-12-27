@@ -134,7 +134,7 @@ test('remise choisie : contrôles et texte', () => {
   assert.equal(f({ type: 'pct', valeur: '12,5', fin: '2027-02-01' }).offre.valeur, 12.5); assert.equal(f({ type: 'eur', valeur: '75 €', min: '750', fin: '2027-07-01' }).offre.jusquau, '2027-07-01T21:59:59.000Z');
   assert.match(f({ type: 'pct', valeur: 60, fin: '2027-02-01' }).erreur, /50 %/); assert.match(f({ type: 'eur', valeur: 50, fin: '2027-02-01' }).erreur, /minimum/);
   assert.match(f({ type: 'pct', valeur: 10, fin: '2027-01-12' }).erreur, /demain/); assert.match(f({ type: 'pct', valeur: 0, fin: '2027-02-01' }).erreur, /pourcentage/); assert.deepEqual(f(null), { offre: null, erreur: '' });
-  assert.equal(ML.remiseTexte({ type: 'eur', valeur: 5000, minCents: 150000 }), '50 € offerts dès 1 500 € de commande'); assert.equal(ML.remiseTexte({ type: 'pct', valeur: 15, minCents: 0 }), '15 % de remise sur votre commande');
+  assert.equal(ML.remiseTexte({ type: 'eur', valeur: 5000, minCents: 150000 }), '50 € offerts dès 1 500 € de commande'); assert.equal(ML.remiseTexte({ type: 'pct', valeur: 15, minCents: 0 }), '15 % de remise sur votre commande'); assert.equal(ML.remiseTexte({ type: 'pct', valeur: 15, minCents: 0 }, true), '15 % de remise');
 });
 
 test('remise réservée aux destinataires, appliquée sur la demande et le devis', async t => {
