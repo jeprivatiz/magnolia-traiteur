@@ -2,7 +2,7 @@
 /* Barbara ajoute des produits au catalogue (Jean-Luc, 2026-12-25 : « que Barbara soit capable de rajouter des produits dans le catalogue
    quand on lui demandera »). Ici : vérifier ce qu'on lui a donné, trouver la rubrique, éviter les doublons et préparer les fiches de la carte.
    Rien n'est créé ici : c'est le « oui » de la personne qui enregistre (POST /api/admin/produits, avec ses droits).
-   Règles : jamais de prix inventé ; fiche MASQUÉE sauf demande expresse avec prix ET photo ; minimum 5 à la pièce / portion, 10 par personne. */
+   Règles : jamais de prix inventé ; fiche MASQUÉE sauf demande expresse avec prix ET photo ; minimum 5 à la pièce / portion, 10 par personne (5 pour les spécialités du monde). */
 const { RANGEMENTS, rangementDe } = require('./seed');
 const { ORDRE: ALLERGENES } = require('./allergenes');
 
@@ -12,6 +12,7 @@ const ALCOOL = new Set(['champagne', 'bieres', 'vins-rouges', 'vins-blancs', 'vi
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const cle = s => net(String(s || '').replace(/\*\*/g, '')).split(' ').map(m => m.replace(/[sx]$/, '')).join(' ');
+const MONDE5 = require('./monde-min5');
 const cents = v => (v != null && v !== '' && Number.isFinite(+v) && +v > 0 ? Math.round(+v * 100) : null);
 const euros = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
@@ -94,7 +95,7 @@ function preparer({ input, rubriques, produits, images = [], trouvees = () => []
     const vus = new Set(), photos = (Array.isArray(m.photos) ? m.photos : []).map(n => images[+n - 1]).filter(d => d && !vus.has(d.id) && vus.add(d.id)).map(d => ({ docId: d.id, nom: d.nom }));
     if (titre) photos.push(...trouvees(titre, m.photosTrouvees)); /* photos trouvées par Barbara (server/barbara-photos.js) */
     const ecart = photos.length ? str(m.photosEcart, 200) : '';
-    const min = +m.min >= 1 ? Math.round(+m.min) : ['pièce', 'portion'].includes(unite) ? 5 : unite === 'personne' ? 10 : 1;
+    const min = +m.min >= 1 ? Math.round(+m.min) : ['pièce', 'portion'].includes(unite) ? 5 : unite === 'personne' ? (MONDE5.SPECIALITES.includes(R?.s?.slug) ? MONDE5.MIN : 10) : 1;
     const enLigne = m.statut === 'visible' && prix != null && photos.length > 0 && !ecart;
     if (m.statut === 'visible' && !enLigne) notes.push(ecart && prix != null ? `« ${qui} » sera créé MASQUÉ : les photos ne montrent pas exactement le plat, à valider sur la fiche avant de la mettre en ligne.` : `« ${qui} » sera créé MASQUÉ : il manque ${[prix == null ? 'le prix' : '', photos.length ? '' : 'la photo'].filter(Boolean).join(' et ')} pour le mettre en ligne.`);
     if (!droitPrix && [m.prixTTC, m.prixVenteHT, m.prixAchatHT].some(v => cents(v) != null)) notes.push(`Prix de « ${qui} » non repris : cette personne n’a pas le droit « Modifier les prix ».`);

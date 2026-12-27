@@ -68,7 +68,7 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
     const call = async (u, o = {}) => { const x = await fetch(base + u, { method: o.method || 'GET', headers: { cookie, 'content-type': 'application/json', 'x-mg': '1' }, body: o.body ? JSON.stringify(o.body) : undefined }); return x.json(); };
     const p = await call('/api/admin/produits/buffet-antillais-boucane');
-    assert.equal(p.coutCents, 1424); assert.equal(p.min, 10); assert.equal(p.statut, 'visible');
+    assert.equal(p.coutCents, 1424); assert.equal(p.min, 5); assert.equal(p.statut, 'visible');
     await call('/api/admin/produits/buffet-antillais-boucane', { method: 'PUT', body: { ...p, statut: 'masque' } });
     assert.doesNotMatch(await get('/saveurs-du-monde/buffet-antillais'), /buffet-antillais-boucane"/);
     const js = fs.readFileSync(path.join(__dirname, '../public/admin/admin.js'), 'utf8');
