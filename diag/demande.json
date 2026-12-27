@@ -1,8 +1,0 @@
-{
- "nonce": "my5lecw5c7b52080",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAoqhl2QSZOi1V9JS5Xvxy\ntZpVy8nfn3WaPrl20pM5NaND8n4OWXOU/kULcnKp/o2sP6o2Tb7UCBrtI0l4A2xQ\nElvssCYL0yx55PsMm7aaASituDQs6xcW6g8jd5GrtWPxQ0PpGktDqgiK/V3cLRnA\nYhxI3Ea5het815sOBTgDTHdU9kMlGC6MpJOsGtohi+RvWkFqXdkLshjRdFLLI01D\nf0Mk4xht2Ar9xEWLD12MlGMuuT7tcBs0H4JZMj6mgux9g8dtamz0eCTFm5cWgM/V\ngWv3AU3TXHboSPGiA2CY0bzKPXQPkweJgCKA/5kh2QNW25wF6xYjUra3epVB30bl\nlnYG8DqBCtCzbLxX7JObQcMfHvFmSh+P+kNegUF70EGOX/muefVZ2MuFCloufA38\nj0DyicajylzEx8g9lXFpBu9q2PfQ63/YIt+fsFcBIpcavTidIM8PDbIilSm3mH8i\nDnRK8sash5djvVtJMWVSjqT+1sjchN/1wPem0X+PwTY2n33ffzWbq9r1PP8fu3hP\nOxot+DsYlLhAkkz1VNycqRQI8op3gRmvvBDqN69mAzV4VXfKd4SRcdRUF46UgskS\nys7CNKVghpa1i+fEHjAEu9B256hGNkeCflbMHYY1CKhHuBljIoUtOfg7j3D+N0bz\nAUeh3xLvlMMDio/6TIXZe70CAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:produits?n=2000&champs=slug,titre,prixCents,coutCents,tva,statut,sous,autresSous,rangement,unite,groupes,fournisseurs,prixTexte,rubrique",
-  "migr"
- ]
-}
