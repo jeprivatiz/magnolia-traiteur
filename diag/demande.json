@@ -1,0 +1,9 @@
+{
+ "nonce": "my66n9zx940d4297",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEArRYi2TXseuesw9clwnBs\n1xgiM2gBwwwmA7+74azO53HdnOQfZWMBm1UojSdRNnUWWY1e3eyUklLmOCTHqK/E\nNdQCsOJDhDoDp4IArIc+nV0/xbFSDBKwja+qq2Ly2ChfaP01uvRsp3YX/BuqQmqu\nWFiq4lY00ZHtBeuxc3f5ztoPwSZZ/h9Y9BxWiBnG+cwPNa8BJ6RRJe8cUQXIbcqS\nnSLTsVPN4aLhQI338wixRDpoyvweqU8n+u+TvwLIbGL9cNDbGHrpK4hqetldsl5K\nHCZXbmkIfm9BrAtNXWRiZNBBB88vaV4zkb4I70zmQn+Z3ISFK19pkiW6oHSgPmzt\n3RepZa/xTMB24dvyAss3t4ZGumML+CNC6tHsHtc02rGcVdoGRpQlMol6EyjqyXWa\nYoEagh0XhcQiZBLhyIe8Ko4Zm6BGlY3tHy1XPSArvRUpzsxLdkKJ14Ce5d+Ywk8A\nh7QjXMpKR0AE3dUlq9DksLjTBizNIowHryBMZ9HXadVmZC/LMknqLR866VoUyBp8\n+UbOzPEAY3W4Td5QfXYcf3ghAkfKosDmk5lkRSpaCsZKpddA/WxC+srzgmD4iZHw\nkvh8nwP6HAomI06XaWymSf2dNWPyVvA9HPLMbDyteIqr1jhkRKvMq0vd75JCPJVX\nmAOZBFQuQy70FgCG4AtDCScCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:demandes?n=150&tri=createdAt&champs=ref,createdAt,client.nom,client.email,evenement.cp,evenement.ville,evenement.date,livraison,statut,canal,devisAuto,priseEnCharge,estimatif",
+  "liste:devis?n=150&tri=createdAt&champs=numero,createdAt,demandeId,clientId,client.nom,statut,evenement.cp,evenement.ville,totalCents,envoyeLe,signeLe,ia",
+  "outbox:60"
+ ]
+}
