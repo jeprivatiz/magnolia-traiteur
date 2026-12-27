@@ -1584,6 +1584,13 @@ async function createApp(opts = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  /* formulaire de l'ancien site (Jean-Luc, 2026-12-27) : dès que devis.magnoliatraiteur.fr pointe ici, ses visiteurs arrivent sur
+     « Demander un devis » du nouveau site, avec leurs paramètres de publicité (gclid, utm…) */
+  app.use((req, res, next) => {
+    if (String(req.hostname || '').toLowerCase() !== 'devis.magnoliatraiteur.fr') return next();
+    const i = req.originalUrl.indexOf('?');
+    res.redirect(302, SITE + '/' + (i >= 0 ? req.originalUrl.slice(i) : '') + '#demander-un-devis');
+  });
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -5001,14 +5008,14 @@ ${texteAppel}`;
   /* lieu demandé dans un e-mail : un de nos lieux, sinon un lieu fermé masqué qui a une règle de remplacement */
   const lieuDuMail = (c, nom) => nom ? (BM.trouverLieu(c.lieux, nom) || BM.trouverLieu((c.lieux || []).filter(l => l.remplacePar).map(l => ({ ...l, statut: 'visible' })), nom)) : null;
   /* `reprendre` : demande déjà enregistrée (« nom du lieu introuvable ») à compléter avec son devis, au lieu d'en créer une deuxième */
-  async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false, petitBudget = null, reprendre = null }) {
+  async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false, petitBudget = null, reprendre = null, retenir = '' }) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const evts = R.evenements || [];
     const f = IA.nettoyerFiche(BM.ficheDe(an), evts);
     if (an.evenement?.type && !f.type) f.type = s(an.evenement.type, 80);
     if (!f.email && email) f.email = email;
     if (f.email && !isEmail(f.email)) f.email = '';
-    const canal = an.portail || 'E-mail';
+    const canal = an.portail || 'E-mail', recuePar = an.portail && an.portail !== BM.ANCIEN_SITE ? ' reçue par ' + an.portail : '';
     if (an.portail) await SOURCES.ajouter(an.portail).catch(() => {});
     const nom = nomPropre(f.prenom || '', f.nom || '');
     if (!nom && !f.email && !ticket.clientId) return { envoye: false, raisons: ['ni nom ni e-mail du client dans le message'] };
@@ -5110,7 +5117,7 @@ ${texteAppel}`;
     if (reprendre) { const { lieuIntrouvable: _l, ...anc } = reprendre; demande = { ...anc, lignes: demande.lignes, livraison: demande.livraison, sousTotalCents: demande.sousTotalCents, totalEstimeCents: demande.totalEstimeCents }; await store.set('demandes/' + demande.id, demande); }
     const devisId = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true,
       ...(lieuRemplace ? { lieuRemplace } : {}),
-      intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. ${rmp ? `« ${LREMP.nomCourt(rmp.de.nom)} » n’étant pas disponible actuellement, voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()} à « ${lieu.nom} ».` : `Voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()}${lieu ? ' à « ' + lieu.nom + ' »' : ''}.`}` });
+      intro: `Madame, Monsieur, merci pour votre demande${recuePar}. ${rmp ? `« ${LREMP.nomCourt(rmp.de.nom)} » n’étant pas disponible actuellement, voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()} à « ${lieu.nom} ».` : `Voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()}${lieu ? ' à « ' + lieu.nom + ' »' : ''}.`}` });
     const d = await store.get('devis/' + devisId);
     let lignes = d.lignes || [];
     if (!articles.length) {
@@ -5141,7 +5148,7 @@ ${texteAppel}`;
       const id2 = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, titre: DSEP.titres(lieu, indicatif).traiteur, separe: 'traiteur',
         intro: indicatif
           ? `Madame, Monsieur, en complément de la location de « ${lieu.nom} », voici, simplement à titre indicatif, un devis traiteur adapté à ${+f.invites ? f.invites + ' invités' : 'votre ' + typeEv}, au cas où vous auriez besoin d’un traiteur. Il est entièrement facultatif et peut être modifié selon vos envies.`
-          : `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition traiteur pour votre ${typeEv} à « ${lieu.nom} ». La location du lieu fait l’objet d’un devis séparé, envoyé en même temps.` });
+          : `Madame, Monsieur, merci pour votre demande${recuePar}. Voici notre proposition traiteur pour votre ${typeEv} à « ${lieu.nom} ». La location du lieu fait l’objet d’un devis séparé, envoyé en même temps.` });
       const d2 = await store.get('devis/' + id2);
       /* cadeau du devis complémentaire (Jean-Luc 2026-12-16) : moins de 1 000 € TTC → une bouteille de champagne offerte, sinon un magnum,
          sur une ligne à 0 € « offert(e) », annoncé dans la présentation du devis */
@@ -5156,6 +5163,7 @@ ${texteAppel}`;
     if (comp.length) dv = pen.principal;
     /* ce qui empêche l'envoi automatique */
     const r = [];
+    if (retenir) r.push(retenir);
     if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
     if (!isEmail(cl?.email)) r.push('pas d’e-mail du client dans le message');
     const e = demande.evenement || {}, jours = Math.max(+(T.devisAutoDelaiJours ?? 2), DELAI.aDuTraiteur(articles.map(a => a.slug), c.bySlug) ? DELAI.delaiJours(T) : 0); /* du traiteur : 4 jours au moins */
@@ -5203,7 +5211,7 @@ ${texteAppel}`;
     };
     if (dv2) return envoyerDeux();
     const { lien, ttcCents } = await envoyerAvecPeniches(dv, comp, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], essaiA,
-      message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
+      message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${recuePar}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ...deux, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
     const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
@@ -10397,6 +10405,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   }
   app.locals.archiverDatesPassees = archiverDatesPassees;
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
+    /* demandes de l'ancien site arrivées depuis l'arrêt du transfert vers Teamleader (24/12, 5 h 47) et archivées par erreur : une seule fois, rien n'est envoyé (Jean-Luc, 2026-12-27) */
+    setTimeout(() => BOITE.reprendreAncienSite('2026-12-24T04:45:00Z').then(r => { if (r) log.log?.('[ancien site] demandes reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 50e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
