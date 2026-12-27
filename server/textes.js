@@ -58,7 +58,7 @@ const sousPhotoTexte = v => (Array.isArray(v) ? v : String(v || '').split('\n'))
    d'accroche qui donne envie de commander, écrite d'après la « Description sous la photo » (la description complète du produit). */
 function promptDescription(info, sousPhoto, lignes) {
   const sp = sousPhotoTexte(sousPhoto);
-  return `Tu rédiges la « Description » de la fiche produit « ${info.nom} » du site de Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 dans toute l'Île-de-France). Ce texte s'affiche juste sous le prix, à côté du bouton de commande.
+  return `Tu rédiges la « Description » de la fiche produit « ${info.nom} » du site de Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 dans toute l'Île-de-France). Ce texte sert à présenter le produit dans la recherche du site et sur les devis.
 But : UNE phrase (deux au maximum, 260 caractères maximum en tout) qui donne envie au client de commander ce produit : ce qui le rend appétissant ou pratique, et pour quelle occasion.
 Source principale : la « Description sous la photo » ci-dessous, qui décrit tout le produit. Appuie-toi d'abord sur elle ; n'en recopie pas la liste, résume-la en une accroche. Les autres infos de la fiche servent seulement de complément.
 ${REGLES}
