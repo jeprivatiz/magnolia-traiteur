@@ -1374,7 +1374,7 @@ const LANDINGS = {
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
     defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Livré, installé et repris après la fête', 'Tables, chaises, tentes, vaisselle, sono, jeux', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · fêtes'],
     /* avis du site qui parlent de location : matériel, tireuse, tentes, sono, nappes et verres, chafing-dish (ids mt_ = data/avis-magnolia.json) */
-    avis: ['mt_45427', 'mt_26635', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
+    avis: ['mt_45427', 'mt_26352', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
     avisTitre: 'Ils ont loué leur matériel chez nous',
     equipe: {
       photo: '/site/c/materiel/verres-tumbler-buffet.webp',
