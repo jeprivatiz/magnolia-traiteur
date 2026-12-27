@@ -798,6 +798,17 @@ function routes(app, A, deps) {
       compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(aFaire).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(SEGMENTS.en_cours).length, archives: L.filter(SEGMENTS.archives).length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
       config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
   }));
+  /* « ✉ E-mails du client » dans l'opportunité (Jean-Luc, 2026-12-27, cas Rafi MELLUL : e-mail archivé après la réponse, introuvable depuis l'opportunité).
+     Archivés compris ; nos propres alertes « Interne » et les e-mails supprimés n'y sont pas. Lecture seule : rien n'est marqué lu. */
+  A.get('/boite/opportunite/:id', wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const emails = !idOk(id) ? [] : (await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime && t.categorie !== 'interne' && (t.demandeId || t.oppId) === id).map(t => {
+      const M = (t.messages || []).filter(m => m.sens === 'entrant' || m.sens === 'sortant' && !m.test), der = M[M.length - 1];
+      return { id: t.id, sujet: t.sujet || '', archive: !!t.archive, suspens: !!t.suspens, nb: M.length, at: der?.at || t.createdAt || '',
+        dernier: der ? { sens: der.sens, qui: der.sens === 'sortant' ? der.par || '' : der.de?.nom || der.de?.email || '', texte: str(texteMail(der).replace(/\s+/g, ' '), 220) } : null };
+    }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    res.set('Cache-Control', 'no-store').json({ emails });
+  }));
   A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(aFaire).length, nonlus: L.filter(t => t.nonLu).length }); }));
   A.get('/boite/stats', wrap(async (req, res) => {
     const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';

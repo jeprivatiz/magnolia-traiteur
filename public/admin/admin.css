@@ -7592,3 +7592,10 @@ span.dvx-c { cursor: default; }
 .ml-rem .df-chips { margin-bottom: 12px; }
 .ml-g td button small { display: block; color: #8a6530; font-size: .68rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .ml-g td button.on small { color: #e3c48f; }
+/* « ✉ E-mails du client » d'une opportunité (Jean-Luc 2026-12-27) */
+.om-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.om-l a { display: grid; gap: 3px; padding: 10px 14px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); color: inherit; text-decoration: none; }
+.om-l a:hover, .om-l a:focus-visible { border-color: var(--or); }
+.om-h { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.om-h b, .om-t { min-width: 0; overflow-wrap: anywhere; }
+.om-l small { color: #6b7770; }

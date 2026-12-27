@@ -87,6 +87,14 @@ test('boîte mail : la liste = le compteur, rangement automatique, passage en op
     assert.ok((await lire('interne')).archive);
     r = await call('/boite/interne/en-cours', {}); assert.equal(r.j.deja, true);
 
+    /* « ✉ E-mails du client » dans l'opportunité : archivés compris, sans nos alertes internes, sans rien marquer lu */
+    await t('dina', { categorie: 'reponse', archive: true, oppId: 'd1' }, ent('dina@exemple.test', 'C’est au-dessus de mon budget'), { id: 's1', at: new Date(Date.now() + 1000).toISOString(), sens: 'sortant', type: 'reponse', par: 'Camille TESTEUR', texte: 'Quel est votre budget ?' });
+    await t('efface', { categorie: 'reponse', supprime: true, oppId: 'd1' }, ent('dina@exemple.test', 'x'));
+    r = await call('/boite/opportunite/d1');
+    assert.deepEqual(r.j.emails.map(x => x.id), ['dina']);
+    assert.equal(r.j.emails[0].archive, true); assert.equal(r.j.emails[0].nb, 2); assert.equal(r.j.emails[0].dernier.qui, 'Camille TESTEUR');
+    assert.equal((await lire('dina')).nonLu, true); assert.deepEqual((await call('/boite/opportunite/inconnue')).j.emails, []);
+
     /* client sans opportunité : on demande, puis une seule est créée */
     const avant = (await st.list('demandes')).length;
     r = await call('/boite/vrai/en-cours', {}); assert.equal(r.j.aCreer, true); assert.equal((await st.list('demandes')).length, avant);
