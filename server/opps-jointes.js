@@ -170,7 +170,30 @@ function creer({ store, log = console, lieuxDe = async () => [], prevenir = asyn
     await store.set(cle, { at: new Date().toISOString(), statut: 'terminé', faits, laisses });
     return { faits, laisses };
   }
-  return { joindre, separer, principalDe, tour, reprise };
+  /* clients suivis par deux commerciaux : Jean-Luc choisit qui les garde (2026-12-27 : « À Romain, les deux »). L'opportunité `garde` reçoit
+     les autres et ses devis en attente passent au nom de son commercial ; l'ancien nom reste noté dans `cle`. Une seule fois. */
+  async function reprisePartagee(groupes, nom, cle = '_migr/doublonsPartages') {
+    if (await store.get(cle)) return null;
+    await store.set(cle, { at: new Date().toISOString(), statut: 'en cours' });
+    const L = await tous('demandes'), faits = [], laisses = [], avant = [], de = ref => L.find(d => d.ref === ref);
+    for (const { garde, autres } of groupes) {
+      const p = de(garde);
+      if (!p || !memeNom(comDe(p), nom)) { laisses.push(garde + ' : n’est plus à ' + nom); continue; }
+      for (const ref of autres) {
+        const n = de(ref), r = n ? await joindre(p.id, n.id, { par: 'Jean-Luc (accord du 27/12)' }).catch(e => ({ error: e.message })) : { error: 'introuvable' };
+        (r.error ? laisses : faits).push(r.error ? `${ref} : ${r.error}` : `${ref} → ${garde}`);
+      }
+      for (const v of (await tous('devis')).filter(v => v.demandeId === p.id && ['envoye', 'brouillon'].includes(v.statut))) {
+        const c = typeof v.commercial === 'string' ? v.commercial : v.commercial?.nom || '';
+        if (c && memeNom(c, nom)) continue;
+        avant.push({ devis: v.numero, commercial: c });
+        await store.set('devis/' + v.id, { ...await store.get('devis/' + v.id), commercial: p.commercial });
+      }
+    }
+    await store.set(cle, { at: new Date().toISOString(), statut: 'terminé', faits, laisses, avant });
+    return { faits, laisses, avant };
+  }
+  return { joindre, separer, principalDe, tour, reprise, reprisePartagee };
 }
 
 /* demandes REÇUES (statistiques par source) : chaque demande jointe compte encore, à sa date et avec sa propre source */
@@ -178,5 +201,7 @@ const recues = demandes => demandes.flatMap(d => d ? [d, ...(d.jointes || []).ma
 
 /* 15 clients, 31 opportunités (numéros seulement : le dépôt est public) */
 const ACCEPTES = [144, 145, 174, 177, 178, 91, 92, 89, 90, 204, 206, 175, 176, 193, 194, 160, 159, 126, 127, 117, 118, 114, 115, 110, 111, 108, 109, 73, 74, 69, 70].map(n => 'R-2026-' + String(n).padStart(4, '0'));
+const ref = n => 'R-2026-' + String(n).padStart(4, '0');
+const PARTAGES = [{ garde: ref(166), autres: [162, 163, 164, 165].map(ref) }, { garde: ref(83), autres: [84, 85].map(ref) }];
 
-module.exports = { ACCEPTES, COL, creer, doublons, memeDate, memeDossier, memeClient, ouverte, choisir, recues, comDe };
+module.exports = { ACCEPTES, PARTAGES, COL, creer, doublons, memeDate, memeDossier, memeClient, ouverte, choisir, recues, comDe };

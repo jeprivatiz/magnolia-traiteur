@@ -118,3 +118,16 @@ test('reprise des doublons acceptés : une seule fois, jamais deux commerciaux n
   assert.equal(mails.length + sms.length, 0);
   assert.equal((await app.locals.oppsJointes.separer('b')).ok, true); assert.equal((await store.get('demandes/b')).classee, true);
 });
+
+test('client suivi par deux commerciaux : regroupé chez celui que Jean-Luc a choisi, une seule fois', async () => {
+  const { app, store, mails, sms, dem, dv } = await appli(), J = app.locals.oppsJointes;
+  await dem('t', { commercial: 'Taylor', statut: 'discussion' }, 90); await dem('r', { commercial: 'Romain' }); await dv('1', 't', { commercial: 'Taylor' }); await dv('2', 'r');
+  await dem('x', { contact: { email: 'x@x.fr' }, commercial: 'Liam' }); await dem('y', { contact: { email: 'x@x.fr' }, commercial: 'Taylor' });
+  const r = await J.reprisePartagee([{ garde: 'R-r', autres: ['R-t'] }, { garde: 'R-x', autres: ['R-y'] }], 'Romain');
+  assert.deepEqual(r.faits, ['R-t → R-r']); assert.equal(r.laisses.length, 1); assert.deepEqual(r.avant, [{ devis: 'D-1', commercial: 'Taylor' }, { devis: 'D-2', commercial: '' }]);
+  const p = await store.get('demandes/r'); assert.equal(p.commercial, 'Romain'); assert.equal(p.statut, 'discussion');
+  const v = await store.get('devis/1'); assert.equal(v.demandeId, 'r'); assert.equal(v.commercial, 'Romain');
+  assert.ok(await store.get('demandes/y'));
+  assert.equal(await J.reprisePartagee([{ garde: 'R-x', autres: ['R-y'] }], 'Liam'), null);
+  assert.equal(mails.length + sms.length, 0);
+});
