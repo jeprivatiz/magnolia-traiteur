@@ -1,0 +1,8 @@
+{
+ "nonce": "my61cas66ffdbbe0",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAycloWkpMLdKFMX4DidSd\nRLgb/aT4SNlErZUDCMnlw4e2jtErZZjyZDorWm3Me3MgXQLGZV3UvwQlCX8420Js\noLnFYhmPWx3yw5LJb36/O2Ex8Jdp69pIg47h8hnpCyiEsGEag0/MBBrOeflSMHDn\n5cuHftXA1GEbDHEt9k4XIcD5W09VSLokFnhHzm+LB4Pxi23YBtXyYHJFApfiw+BL\nFkKmWgr2w162xGx8oaaZPc//Ma770TlKtb8KA9xqboucH3FuJ9z/sK1SP/qbvo4u\nm8vPlRwlzZ+r6LQyhLwgTxuzjWX3F6zpe4cEmSIVcae/eQQlh81cMcE03pZPk0Nx\neCjvANBxNf2FcchKTyjgPhSq7K4L7az0EMJ4E0JQg9S7rhA8s7iJZBTdz/eSNak9\nOM4J5cD920bzP7M9CHaUFwUult2JhEJN5VIxNzji9vDOQXfIof0TpUVM6UFyHg9o\npCMMNYqBoPB8JLMvHfU2HVhcE8wrukpkfmCSs67Szcupc7KGhzV69LhmDKUfQD09\n/72RWebhlaaFjsY1XfzSlB3sUFg7uqxzLZzlKNXiloFq4r1+hLGcNBpbVnFTlaH/\n7zqoWC7Gx51AP+bPaMSkqIq+/kOViisLa+Epwv/hCIhhpJnooLfugSTo8CeNGA+H\nQXfE0Owk+N2FwScnetoNiV0CAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:produits?n=500&champs=slug,titre,sous,rubrique,rangement,unite,min,minimumTexte,statut,minCommandeSpeCents",
+  "liste:produits?n=500&debut=500&champs=slug,min"
+ ]
+}
