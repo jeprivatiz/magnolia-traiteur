@@ -10410,6 +10410,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
     /* demandes de l'ancien site arrivées depuis l'arrêt du transfert vers Teamleader (24/12, 5 h 47) et archivées par erreur : une seule fois, rien n'est envoyé (Jean-Luc, 2026-12-27) */
     setTimeout(() => BOITE.reprendreAncienSite('2026-12-24T04:45:00Z').then(r => { if (r) log.log?.('[ancien site] demandes reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 50e3).unref();
+    /* six demandes du 18 au 22/12, retrouvées dans les archives : même reprise, une seule fois, devis en brouillon, rien n'est envoyé (2026-12-27) */
+    setTimeout(() => BOITE.reprendreAncienSite('', { cle: '_migr/ancienSite2', numeros: [1309, 1351, 1400, 1405, 1535, 1572] }).then(r => { if (r) log.log?.('[ancien site] demandes de décembre reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 90e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
