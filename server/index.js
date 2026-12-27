@@ -15,7 +15,7 @@ const { createBrevo, isEmail, normPhone } = require('./brevo');
 const EAV = require('./envois-a-valider');
 const DIAG = require('./diagnostic');
 const { createCatalogue } = require('./catalogue');
-const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
+const { seed, importerAvisAncienSite, completerAvis, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
 const LREMP = require('./lieu-remplace');
@@ -149,6 +149,7 @@ async function createApp(opts = {}) {
     if (n) log.info?.(`Rubrique « Personnel » créée sur ${n} devis en préparation.`);
   }
   await importerAvisAncienSite(store, { log });
+  await completerAvis(store, { log });
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);
   /* Envois à valider (Jean-Luc, 2026-12-17) : pendant le démarrage, les reprises (_migr) n'envoient rien aux clients ;

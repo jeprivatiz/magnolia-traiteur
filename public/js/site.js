@@ -1966,7 +1966,10 @@ function bandeauCookies(perso = false) {
     const id = decodeURIComponent(location.hash.slice(1));
     if (!id.startsWith('avis-') || id === 'avis-pli') return;
     const el = document.getElementById(id); if (!el) return;
-    plier(false); montrer(el); maj(); requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    plier(false); montrer(el); maj(); requestAnimationFrame(() => el.scrollIntoView({ block: 'center' }));
+    /* les photos des avis au-dessus arrivent après coup et décalent la page : on reste sur l'avis demandé jusqu'au premier geste (6 s au plus) */
+    const ro = new ResizeObserver(() => el.scrollIntoView({ block: 'center' })), fin = () => ro.disconnect();
+    ro.observe(pli || el); ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(t => window.addEventListener(t, fin, { once: true, passive: true })); setTimeout(fin, 6000);
   };
   window.addEventListener('hashchange', cible); cible();
 })();

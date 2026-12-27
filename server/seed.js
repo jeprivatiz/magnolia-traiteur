@@ -300,6 +300,29 @@ async function importerAvisAncienSite(store, { log = console, fichier = path.joi
   return { fait: true, avis: n, logos: logos.length };
 }
 
+/* Nom du client et date de parution de chaque avis, pour le back-office (Jean-Luc, 2026-12-27). La première reprise avait manqué les noms.
+   La date affichée par l'ancien site est celle de PARUTION de l'avis (vérifié sur les 693) ; celle de l'événement n'y était pas publiée : jamais devinée.
+   `client` et `societe` restent internes : la page Témoignages affiche `auteur`. Une seule fois, sans écraser une valeur déjà saisie. */
+async function completerAvis(store, { log = console, fichier = path.join(__dirname, '..', 'data', 'avis-clients.json') } = {}) {
+  if (await store.get('_migr/avisClients1')) return { fait: false };
+  let data; try { data = JSON.parse(fs.readFileSync(fichier, 'utf8')); } catch { return { fait: false }; }
+  const L = new Map((await store.list('avis')).map(d => [d.id, d.data]));
+  if (!L.size) return { fait: false };
+  let anciens = []; try { anciens = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'avis-magnolia.json'), 'utf8')).avis || []; } catch { /* sans dates */ }
+  const dates = new Map(anciens.map(a => [a.id, dateIso(a.date)]));
+  let n = 0;
+  for (const [id, a] of L) {
+    const extrait = !!data.extraits[id], num = extrait ? data.extraits[id] : id.startsWith('mt_') ? id.slice(3) : '';
+    const c = data.clients[num]; if (!c) continue;
+    const b = { ...a, client: a.client || c[0], societe: a.societe || c[1] || '', dateIso: a.dateIso || dates.get(num) || '' };
+    if (extrait && !b.source) b.source = 'ancien-site';
+    await store.set('avis/' + id, b); n++;
+  }
+  await store.set('_migr/avisClients1', { at: new Date().toISOString(), n });
+  log.log?.(`[demarrage] ${n} avis complétés (nom du client, date de parution)`);
+  return { fait: true, n };
+}
+
 /* Sous-rubriques (« spécialités ») d'un univers : Saveurs du monde → Paëlla, Libanais, Chinois…
    Créées une seule fois au démarrage, avec un premier classement des prestations ; tout se règle ensuite dans le back-office. */
 /* textes des pages d'atterrissage des spécialités (modifiables dans le back-office) : [titre de la page, texte du bandeau] */
@@ -3448,4 +3471,4 @@ const VIGNETTES_UNIVERS = {
   'boissons': pexels(5531479), // barman qui sert un cocktail (Jean-Luc ne voulait pas d'un bar)
 };
 
-module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };
+module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, completerAvis, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };

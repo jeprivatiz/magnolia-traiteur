@@ -13109,17 +13109,36 @@ function nomPropre(v) {
 
   /* ---------- avis ----------
      toute la liste est dans un seul cadre repliable, fermé au départ : replié, aucun avis ne se voit (Jean-Luc, 2026-12-23) */
+  /* une carte = nom, étoiles, date de l'événement, date de parution, « Voir l'avis en ligne » (Jean-Luc, 2026-12-27).
+     Une date inconnue est écrite « inconnue », jamais devinée ; la note d'un client ne se modifie pas, sauf sur un avis ajouté à la main (sans source). */
+  const avNom = a => a.client || String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2') || a.titre || 'Avis sans nom';
+  const avEtoiles = n => { const k = Math.max(0, Math.min(5, Math.round(+n || 0))); return k ? `<span class="av-et" role="img" aria-label="${k} étoile${k > 1 ? 's' : ''} sur 5"><b>${'★'.repeat(k)}</b><i>${'★'.repeat(5 - k)}</i></span> <b>${k}/5</b>` : '<span class="muted">Note inconnue</span>'; };
+  const avParu = a => a.dateIso || a.createdAt || '';
+  const avLong = d => dateFr(d, { day: 'numeric', month: 'long', year: 'numeric' });
+  function carteAvis(a) {
+    const attente = a.statut === 'attente', enLigne = !attente && a.statut !== 'masque', nom = avNom(a);
+    const sous = [a.societe, a.titre !== nom ? a.titre : '', a.evenement, a.lieu].filter(Boolean).join(' · ');
+    return `<div class="box av${attente ? ' hl' : ''}" data-id="${esc(a.id)}"><h2><span class="av-h">${esc(nom)}</span>${a.statut === 'vedette' ? '<span class="pill">En vedette</span>' : a.statut === 'masque' ? '<span class="pill">Masqué</span>' : attente ? '<span class="pill d-envoye">À relire</span>' : ''}</h2>
+      <p class="av-note">${avEtoiles(a.note)}</p>
+      ${sous ? `<p class="av-sous">${esc(sous)}</p>` : ''}
+      <dl class="av-d"><div><dt>Avis paru le</dt><dd>${avParu(a) ? avLong(avParu(a)) : '<span class="muted">Date inconnue</span>'}</dd></div><div><dt>Événement le</dt><dd>${a.dateEvenement ? avLong(a.dateEvenement) : '<span class="muted">Date inconnue</span>'}</dd></div></dl>
+      ${attente && a.email ? `<p class="sm"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></p>` : ''}
+      <textarea rows="3" data-t aria-label="Texte de l’avis">${esc(a.texte)}</textarea>
+      <div class="row"><label>Nom affiché sur le site<input data-a value="${esc(a.auteur || '')}" placeholder="Aucun nom affiché"></label><label>Date de l’événement<input type="date" data-e value="${esc(a.dateEvenement || '')}"></label></div>
+      <div class="row">${a.source ? '' : `<label>Étoiles<select data-n><option value="">Note inconnue</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}"${+a.note === n ? ' selected' : ''}>${n} étoile${n > 1 ? 's' : ''}</option>`).join('')}</select></label>`}<label>Sur le site<select data-s>${attente ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label></div>
+      <div class="av-b"><button class="btn sm" data-save>Enregistrer</button>${enLigne ? `<a class="btn ghost sm" href="/temoignages#avis-${encodeURIComponent(a.id)}" target="_blank" rel="noopener">👁 Voir l’avis en ligne</a>` : '<span class="muted sm">Pas en ligne</span>'}</div></div>`;
+  }
   async function avis() {
     const envoi = await envoiAvis().catch(e => `<section class="box"><p class="muted">Envoi des avis clients : ${esc(e.message)}</p></section>`);
     const list = (await api(A + '/avis')).sort((a, b) => (b.statut === 'attente') - (a.statut === 'attente') || (a.ordre ?? 0) - (b.ordre ?? 0));
     cache.avis = list;
     const aLire = list.filter(a => a.statut === 'attente').length;
-    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(a => `<div class="box av${a.statut === 'attente' ? ' hl' : ''}" data-id="${a.id}"><h2><span class="av-h">${esc(String(a.auteur || '').replace(/([a-zà-ÿ])([A-ZÀ-Ý][a-zà-ÿ])/g, '$1 · $2') || a.titre || 'Avis sans nom')}</span>${a.statut === 'vedette' ? '<span class="pill">En vedette</span>' : a.statut === 'masque' ? '<span class="pill">Masqué</span>' : ''}</h2>${a.statut === 'attente' ? `<p class="sm"><span class="pill d-envoye">À relire</span> ${'★'.repeat(a.note || 5)} · ${esc(a.evenement || '')} · <a href="mailto:${esc(a.email || '')}">${esc(a.email || '')}</a></p>` : ''}<textarea rows="3" data-t>${esc(a.texte)}</textarea><div class="row"><input data-a value="${esc(a.auteur || '')}" placeholder="Auteur, ville · date"><select data-s>${a.statut === 'attente' ? '<option value="attente" selected>À relire</option>' : ''}<option value="visible">Visible</option><option value="vedette"${a.statut === 'vedette' ? ' selected' : ''}>En vedette</option><option value="masque"${a.statut === 'masque' ? ' selected' : ''}>Masqué</option></select><button class="btn ghost sm" data-save>Enregistrer</button></div></div>`).join('')}</div></section>`);
+    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(carteAvis).join('')}</div></section>`);
   }
   avis.after = () => {
     envoiAvis.after();
-    $$('.av').forEach(b => $('[data-save]', b).addEventListener('click', async () => { await api(`${A}/avis/${b.dataset.id}`, { method: 'PUT', body: { ...(cache.avis.find(x => x.id === b.dataset.id) || {}), texte: $('[data-t]', b).value, auteur: $('[data-a]', b).value, statut: $('[data-s]', b).value } }); toast('Avis enregistré.'); render(); }));
-    $('[data-newa]').addEventListener('click', async () => { await api(A + '/avis', { method: 'POST', body: { texte: 'Nouvel avis…', auteur: '', statut: 'masque', ordre: -1, note: 5 } }); bpMettre($('.avx'), false); render(); });
+    $$('.av').forEach(b => $('[data-save]', b).addEventListener('click', async () => { await api(`${A}/avis/${b.dataset.id}`, { method: 'PUT', body: { ...(cache.avis.find(x => x.id === b.dataset.id) || {}), texte: $('[data-t]', b).value, auteur: $('[data-a]', b).value, statut: $('[data-s]', b).value, dateEvenement: $('[data-e]', b).value, ...($('[data-n]', b) ? { note: +$('[data-n]', b).value || null } : {}) } }); toast('Avis enregistré.'); render(); }));
+    $('[data-newa]').addEventListener('click', async () => { await api(A + '/avis', { method: 'POST', body: { texte: 'Nouvel avis…', auteur: '', statut: 'masque', ordre: -1, note: null } }); bpMettre($('.avx'), false); render(); });
   };
 
   /* ---------- Blog « Nos événements en reportage » (Jean-Luc, 2026-11-27) ----------
