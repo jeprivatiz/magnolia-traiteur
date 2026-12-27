@@ -103,6 +103,7 @@ const PUCE = /^[-•]\s+/;
 const plurUnite = (u, n) => accordUnite(n, u);
 /* contenu de portion qui n'est qu'un poids (« 250 g ») : « par portion de 250 g » après le prix ; sinon entre parenthèses */
 const poidsSeul = t => /^\d+(,\d+)?\s*(g|kg|gr|cl|l)$/i.test(String(t || '').trim());
+const { texteSousPhoto } = require('./fiches-sans-texte');
 function sousPhotoHtml(lignes) {
   const fort = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*\*/g, '');
   let h = '', puces = [];
@@ -2031,8 +2032,7 @@ function apercuProduit(c, p) {
     <h2 id="apz-titre">${titreHtml(p.titre)}</h2>${regimeTag(p, 'regime-fiche')}
     <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` de ${esc(p.contenuPortion)}` : ` (${esc(p.contenuPortion)})`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
     ${p.prixCents != null && p.rubrique !== 'plateaux-repas' ? P4.site('fiche') : ''}
-    ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
-    ${(p.sousPhoto || []).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div></div>` : ''}
+    ${texteSousPhoto(p).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(texteSousPhoto(p))}</div></div>` : ''}
     ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
     ${allergenesHtml(p)}
   </div>`;
@@ -2071,13 +2071,12 @@ function produit(c, p, { avecPlateaux = false } = {}) {
 <section class="wrap fiche">
   ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
   <div class="fiche-g">
-    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${ctxPl ? require('./plateaux-repas').matinHtml() : ''}</div>
+    <div class="fiche-media">${media}${/* aucun texte entre le paiement et la quantité (Jean-Luc, 2026-12-27) : tout est sous la photo (server/fiches-sans-texte.js) */ texteSousPhoto(p).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(texteSousPhoto(p))}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${ctxPl ? require('./plateaux-repas').matinHtml() : ''}</div>
     <div class="fiche-info">
       <p class="eyebrow">${rPl ? `<a href="/${esc(rPl.slug)}#coffrets-a-partager">${esc(rPl.nom)} · nos coffrets à partager</a>` : `<a href="/${esc(r.slug)}">${esc(r.nom)}</a>`}</p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
       ${formats.length ? formats.map(f => `<p class="fiche-prix fiche-fmt"><b>${esc(euros(f.prixCents))}</b> <span>TTC ${esc(f.article)} ${esc(f.unite)}${f.contenance ? ` <strong class="portion">de ${esc(f.contenance)}</strong>` : ''}</span></p>`).join('') : `<p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>`}
       ${p.prixCents != null && p.rubrique !== 'plateaux-repas' ? P4.site('fiche') : ''}
-      ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
       ${stockHtml(p, 'stk stk-fiche')}${epuise ? `<div class="bientot stk-fin"><p><b>Tous nos plateaux ont été commandés.</b> Ce plateau n’est plus disponible pour le moment : revenez très vite, ou choisissez un autre de nos plateaux repas.</p><p>Une question ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
@@ -2157,12 +2156,12 @@ function lieu(c, l) {
   const conf = { slug: 'lieu-' + l.slug, titre: l.nom, prixCents: null, unite: 'location', min: 1, groupes: [], variantes: [], regles: {}, photo: l.photos?.[0] || '', rubrique: 'Lieux de réception', lieu: true };
   const body = `<section class="wrap fiche">${crumbs([['Lieux de réception', '/lieux'], [l.nom]])}
   <div class="fiche-g"><div class="fiche-media"><div class="gal" data-gal><div class="gal-main">${(l.photos || []).map((s, i) => `<img src="${esc(s)}" alt="${esc(l.nom)}" ${i ? 'loading="lazy" hidden' : ''} data-gal-item>`).join('')}${(l.photos || []).length > 1 ? '<button class="gal-nav prev" type="button" data-gal-prev aria-label="Photo précédente">‹</button><button class="gal-nav next" type="button" data-gal-next aria-label="Photo suivante">›</button>' : ''}</div>
-  ${(l.photos || []).length > 1 ? `<div class="gal-th">${l.photos.map((s, i) => `<button type="button" data-gal-go="${i}"${!i ? ' class="on"' : ''}><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div></div>
+  ${(l.photos || []).length > 1 ? `<div class="gal-th">${l.photos.map((s, i) => `<button type="button" data-gal-go="${i}"${!i ? ' class="on"' : ''}><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>${String(l.description || '').trim() ? `<div class="sous-photo" data-sp><div class="sp-txt">${String(l.description).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}</div>
   <div class="fiche-info"><p class="eyebrow"><a href="/lieux">Lieux de réception</a></p><h1>${esc(l.nom)}</h1>
   <p class="fiche-prix"><b>${esc(l.prixTexte || 'Sur devis')}</b>${l.capacite ? `<span class="min">· jusqu’à ${l.capacite} personnes</span>` : ''}</p>
   ${P4.site('fiche')}
   ${[+l.capaciteAssis && `${l.capaciteAssis} places assises`, +l.capaciteDebout && `${l.capaciteDebout} debout`, +l.surface && `${l.surface} m²`].filter(Boolean).length ? `<p class="small">${[+l.capaciteAssis && `${l.capaciteAssis} places assises`, +l.capaciteDebout && `${l.capaciteDebout} debout`, +l.surface && `${l.surface} m²`].filter(Boolean).join(' · ')}</p>` : ''}
-  ${String(l.description || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p class="desc">${esc(x)}</p>`).join('')}<p class="small">${esc(l.ville || '')}</p>
+  <p class="small">${esc(l.ville || '')}</p>
   <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate><div data-conf-body></div><div class="conf-act"><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter ce lieu à ma demande</button></div></form>
   ${(l.equipements || []).length ? `<h2 class="h3">Sur place</h2><ul class="tags">${l.equipements.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
   </div></div>
