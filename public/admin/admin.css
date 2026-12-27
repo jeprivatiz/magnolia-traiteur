@@ -7599,3 +7599,4 @@ span.dvx-c { cursor: default; }
 .om-h { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .om-h b, .om-t { min-width: 0; overflow-wrap: anywhere; }
 .om-l small { color: #6b7770; }
+#opMails { scroll-margin-top: 72px; }
