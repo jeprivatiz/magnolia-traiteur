@@ -117,7 +117,7 @@ function specialites(c) { return (c.rubriques || []).flatMap(r => (r.sous || [])
 /* « sur toute la carte », « sur Cocktails & buffets français et le Buffet antillais » */
 function libellePortee(x, c) {
   if (tout(x)) return 'sur toute la carte';
-  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)?.nom)].filter(Boolean);
+  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)).filter(s => s && !x.rubriques.includes(s.rubrique)).map(s => s.nom)].filter(Boolean); /* les spécialités d'une rubrique cochée sont déjà dites */
   if (!noms.length) return 'sur toute la carte';
   return 'sur ' + (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1]);
 }
@@ -126,46 +126,74 @@ function offreTxt(x) {
   if (x.mode === 'pct') return `${pctTxt(x.pct)} % offerts${x.montantCents ? ` (jusqu’à ${eur(x.montantCents)})` : ''}`;
   return `${eur(x.montantCents)} offerts${x.mode === 'offert' ? ', livraison comprise' : ' (la livraison reste à votre charge)'}`;
 }
-/* le petit mot ou la lettre type, repères remplis : {prenom} {evenement} {date_evenement} {montant} {fin} */
-function messageRendu(x) {
+/* ce que la personne paie : la même phrase dans l'e-mail et sur la page, la même mention sur le bon (Jean-Luc 2026-12-27 : « si on marque
+   livraison offerte, il faut marquer livraison offerte ; livraison à payer, livraison à payer ») */
+const paieTxt = x => x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes, dans la limite du montant du bon.' : x.mode === 'livraison' ? 'Les prestations sont offertes, dans la limite du montant du bon : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule${x.montantCents ? `, jusqu’à ${eur(x.montantCents)} offerts` : ''}.`;
+const livraisonTxt = x => (x.mode === 'offert' ? 'livraison offerte' : 'livraison à payer');
+const maj = t => t.charAt(0).toUpperCase() + t.slice(1);
+/* le petit mot ou la lettre type, repères remplis : {prenom} {evenement} {date_evenement} {montant} {fin} {sur_quoi} {livraison} */
+function messageRendu(x, c = {}) {
   const ev = x.evenement ? x.evenement.replace(/^(votre|vos|le|la|les|un|une)\s+/i, '') : 'événement';
   return String(x.message || '').replace(/\{prenom\}/g, x.beneficiaire?.prenom || '').replace(/\{evenement\}/g, ev)
     .replace(/\{date_evenement\}/g, x.dateEvenement ? ' du ' + dateLongue(x.dateEvenement) : '')
     .replace(/\{montant\}/g, x.mode === 'pct' ? `${pctTxt(x.pct)} % sur votre prochaine commande${x.montantCents ? ` (jusqu’à ${eur(x.montantCents)})` : ''}` : eur(x.montantCents || 0))
-    .replace(/\{fin\}/g, dateLongue(x.fin)).replace(/[ \t]+\n/g, '\n').trim();
+    .replace(/\{fin\}/g, dateLongue(x.fin)).replace(/\{sur_quoi\}/g, libellePortee(x, c)).replace(/\{livraison\}/g, livraisonTxt(x)).replace(/[ \t]+\n/g, '\n').trim();
 }
 /* ✨ lettre rédigée par l'IA d'après des idées en vrac (Jean-Luc 2026-12-27 : « on le met en vrac et l'IA la rédige ») :
    le montant et la date restent des repères {…}, pour suivre le bon s'il est corrigé ensuite */
-const REPERES = ['prenom', 'evenement', 'date_evenement', 'montant', 'fin'];
-function promptLettre(x, c) {
+const REPERES = ['prenom', 'evenement', 'date_evenement', 'montant', 'fin', 'sur_quoi', 'livraison'];
+/* phrases écrites en toutes lettres (et non par un repère) sur ce que couvre le bon ou sur la livraison : elles ne suivent pas
+   le bon quand il est corrigé ensuite (cas du 2026-12-27 : « sur toute notre carte » sur un bon limité à deux rubriques) */
+const DIT_TOUT = /\b(?:toute|toutes|tout|ensemble de)\s+(?:l['’]\s*)?(?:notre|nos|votre|vos|la|le|les)?\s*(?:carte|site|catalogue|prestations|rubriques|spécialités|produits)\b/i;
+const DIT_OFFERTE = /livraison\s+(?:(?:est|sera|étant|aussi|également|vous|t['’]est|y)\s+){0,3}(?:comprise|offerte|incluse|gratuite)|rien\s+(?:du tout\s+)?à\s+(?:régler|payer|débourser)/i;
+const DIT_PAYER = /livraison\s+(?:(?:est|sera|reste|restera|étant)\s+)?(?:à\s+(?:votre|ta)\s+charge|à\s+(?:payer|régler)|en\s+(?:plus|supplément)|non\s+(?:comprise|offerte|incluse))|(?:hors|sauf|excepté)\s+(?:la\s+)?livraison/i;
+/* ce que la lettre dit de contraire au bon : signalé dans le formulaire, bloque l'envoi */
+function ecarts(x, c) {
+  const t = String(x.message || ''), e = [];
+  if (!tout(x) && DIT_TOUT.test(t)) e.push(`La lettre dit « ${t.match(DIT_TOUT)[0]} », mais le bon marche seulement ${libellePortee(x, c)}.`);
+  if (x.mode !== 'offert' && DIT_OFFERTE.test(t)) e.push(`La lettre dit « ${t.match(DIT_OFFERTE)[0]} », mais sur le bon la livraison est à payer${x.mode === 'pct' ? ', et le reste après la remise' : ''}.`);
+  if (x.mode === 'offert' && DIT_PAYER.test(t)) e.push(`La lettre dit « ${t.match(DIT_PAYER)[0]} », mais sur le bon la livraison est offerte.`);
+  const j = t.match(/jusqu['’]au\s+(\d{1,2}(?:er)?\s+[a-zéû]+\s+\d{4})/i);
+  if (j && j[1].toLowerCase() !== dateLongue(x.fin)) e.push(`La lettre dit « ${j[0]} », mais le bon est valable jusqu’au ${dateLongue(x.fin)}.`);
+  const m = t.match(/(?:bon|valeur|montant)[^.\n{}]{0,40}?\b(\d[\d\s]*(?:,\d{1,2})?)\s*(?:€|euros)/i);
+  if (m && x.mode !== 'pct' && Math.round(parseFloat(m[1].replace(/\s/g, '').replace(',', '.')) * 100) !== x.montantCents) e.push(`La lettre dit « ${m[1].trim()} € », mais le bon est de ${eur(x.montantCents)}.`);
+  return e;
+}
+const figee = t => DIT_TOUT.test(t) || DIT_OFFERTE.test(t) || DIT_PAYER.test(t);
+function promptLettre(x, c, { corriger = false } = {}) {
   const val = x.mode === 'pct' || x.montantCents > 0;
   return `Tu rédiges, pour Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette), la lettre qui accompagne un bon d'achat offert à un client. Elle est lue dans un e-mail et sur la page du bon.
 Règles strictes :
-- Français impeccable, vouvoiement, ton chaleureux, élégant et sincère. 2 à 4 courts paragraphes séparés par une ligne vide, 1100 caractères au maximum en tout.
+- Français impeccable, vouvoiement (tutoiement seulement si l'équipe tutoie la personne dans ses idées), ton chaleureux, élégant et sincère. 2 à 4 courts paragraphes séparés par une ligne vide, 1100 caractères au maximum en tout.
 - Reprends toutes les idées de l'équipe, remises en ordre et bien écrites. N'invente RIEN : aucun fait, souvenir, plat, prix, remise, date ou promesse qui n'est pas donné ci-dessous.
 - Ne commence pas par « Bonjour » et ne termine ni par une formule de politesse ni par une signature : elles sont ajoutées automatiquement. Le code du bon et le bouton pour l'utiliser sont affichés sous la lettre : n'en parle pas.
 - Repères à recopier tels quels, accolades comprises, jamais remplacés par leur valeur :
 ${val ? `  {montant} : ce qui est offert, il sera remplacé par « ${messageRendu({ ...x, message: '{montant}' })} » (construis la phrase pour que ce texte s'y lise bien)` : '  (le montant du bon n’est pas encore choisi : ne parle d’aucun montant)'}
   {fin} : date de fin de validité, à écrire « jusqu'au {fin} »
+  {sur_quoi} : ce que le bon permet de commander, à écrire « utilisable {sur_quoi} » ; il sera remplacé par exemple par « ${libellePortee(x, c)} »
+  {livraison} : la livraison est-elle offerte, à écrire par exemple « utilisable {sur_quoi} ({livraison}) » ; il sera remplacé par « ${livraisonTxt(x)} »
 ${x.evenement ? `  {evenement}{date_evenement} : l'événement remercié, collés l'un à l'autre, à écrire « votre {evenement}{date_evenement} » ; il sera remplacé par « ${messageRendu({ ...x, message: 'votre {evenement}{date_evenement}' })} »
-` : ''}- Cite ${val ? '{montant} et {fin}' : '{fin}'} une seule fois. Si les idées donnent un autre montant ou une autre date de validité que le bon, c'est le bon qui a raison.
+` : ''}- Cite ${val ? '{montant} et {fin}' : '{fin}'} une seule fois, {sur_quoi} et {livraison} une fois au plus.
+- Le bon peut encore changer après ta lettre. N'écris donc JAMAIS en toutes lettres ce que le bon couvre (« toute notre carte », le nom des rubriques où il marche…), ni si la livraison est offerte, comprise ou à payer, ni « rien à régler » : seulement les repères {sur_quoi} et {livraison}. Une phrase juste sous le bon explique déjà ce que la personne paie.
+- Si les idées donnent un autre montant, une autre date, d'autres rubriques ou une autre règle de livraison que le bon, c'est le bon qui a raison.
 - Pas d'emoji, pas de markdown, pas de titre, pas de liste.
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"lettre":"les paragraphes séparés par \\n\\n"}
 
 Le bon :
 prénom du client : ${x.beneficiaire?.prenom || '-'}
 offert par : ${x.deLaPart || 'Magnolia Traiteur'}
-utilisable : ${libellePortee(x, c)}
-ce que la personne paie : ${x.mode === 'offert' ? 'rien, livraison comprise, dans la limite du montant' : x.mode === 'livraison' ? 'seulement la livraison' : 'le reste après la remise'}
 
 Idées de l'équipe, en vrac :
-"""${x.idees}"""`;
+"""${x.idees}"""${corriger ? `
+
+Lettre actuelle, à corriger : garde son texte et son ton, change seulement ce qui parle du montant, de la validité, de ce que couvre le bon et de la livraison, avec les repères ci-dessus.
+"""${x.message}"""` : ''}`;
 }
 /* lettre prête à poser dans la case, ou '' si la réponse ne convient pas */
 function lettreValide(v) {
   const t = String(v ?? '').replace(/\r/g, '').replace(/\*\*/g, '').replace(/^\s*bonjour[^\n]{0,80}(\n+|$)/i, '').replace(/\n{3,}/g, '\n\n').trim();
   if (t.length < 40 || t.length > 1500) return '';
-  return [...t.matchAll(/\{([^}]*)\}/g)].every(m => REPERES.includes(m[1])) ? t : '';
+  return [...t.matchAll(/\{([^}]*)\}/g)].every(m => REPERES.includes(m[1])) && !figee(t) ? t : '';
 }
 const parasHtml = t => String(t).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 function titre(x) { return x.mode === 'pct' ? `Bon d’achat −${pctTxt(x.pct)} %` : `Bon d’achat de ${eur(x.montantCents)}`; }
@@ -189,15 +217,15 @@ function pourSite(x, c) {
 /* ---------- messages au bénéficiaire ---------- */
 function emailHtml(x, c, { lien, R = {}, site = '' }) {
   const p = x.beneficiaire?.prenom || '', de = x.deLaPart || 'Magnolia Traiteur', portee = libellePortee(x, c);
-  const paie = x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes.' : x.mode === 'livraison' ? 'Les prestations sont offertes : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule à votre commande.`;
+  const paie = paieTxt(x);
   return `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.55;max-width:560px;margin:0 auto">
 <img src="${esc(site + PHOTO)}" alt="Un cadeau pour vous" width="560" style="display:block;width:100%;max-width:560px;height:auto;border-radius:14px;margin:0 0 18px">
 <p>Bonjour${p ? ' ' + esc(p) : ''},</p>
-${x.message ? parasHtml(messageRendu(x)) : `<p><b>${esc(de)}</b> vous offre un bon d’achat chez Magnolia Traiteur.</p>`}
+${x.message ? parasHtml(messageRendu(x, c)) : `<p><b>${esc(de)}</b> vous offre un bon d’achat chez Magnolia Traiteur.</p>`}
 <div style="border:2px solid #b8913a;border-radius:14px;padding:22px;margin:18px 0;background:#1d3b2f;color:#f7f1e3;text-align:center">
 <p style="margin:0;letter-spacing:.18em;font-size:12px;color:#d9bf7f">MAGNOLIA TRAITEUR · BON D’ACHAT</p>
 <p style="margin:10px 0 4px;font-size:30px;font-weight:700;color:#fff">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
-<p style="margin:0 0 12px;font-size:15px">${esc(portee.charAt(0).toUpperCase() + portee.slice(1))}</p>
+<p style="margin:0 0 12px;font-size:15px">${esc(portee.charAt(0).toUpperCase() + portee.slice(1))}<br><b>${maj(livraisonTxt(x))}</b></p>
 <p style="margin:0;font-size:13px;color:#d9bf7f">Code</p><p style="margin:2px 0 10px;font-size:22px;font-weight:700;letter-spacing:.12em;color:#fff">${esc(x.code)}</p>
 <p style="margin:0;font-size:13px">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
 <p>${esc(paie)} Choisissez vos prestations sur notre site : le bon s’applique tout seul à votre sélection.</p>
@@ -219,16 +247,16 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp
 function pageHtml(x, c, { etatBon }) {
   const ok = etatBon === 'valable', ps = ok ? pourSite(x, c) : null;
   const msg = { utilise: 'Ce bon d’achat a déjà été utilisé.', annule: 'Ce bon d’achat n’est plus valable.', expire: `Ce bon d’achat a expiré le ${dateLongue(x.fin)}.` }[etatBon] || '';
-  const paie = x.mode === 'offert' ? 'Vous n’avez rien à payer : les prestations et la livraison sont offertes, dans la limite du montant du bon.' : x.mode === 'livraison' ? 'Les prestations sont offertes, dans la limite du montant du bon : seule la livraison reste à votre charge.' : `La remise de ${pctTxt(x.pct)} % s’applique toute seule${x.montantCents ? `, jusqu’à ${eur(x.montantCents)} offerts` : ''}.`;
+  const paie = paieTxt(x);
   return `<section class="wrap bon-page">
   <div class="bon-photo"><img src="${PHOTO}" alt="Des cadeaux pour vous, paquets rouges et rubans dorés" width="1200" height="620"></div>
   <div class="bon-carte"><p class="bon-sur">Magnolia Traiteur · Bon d’achat</p>
     ${x.beneficiaire?.prenom ? `<p class="bon-pour">Pour ${esc(x.beneficiaire.prenom)}${x.deLaPart ? `, de la part de ${esc(x.deLaPart)}` : ''}</p>` : ''}
     <p class="bon-val">${esc(x.mode === 'pct' ? '−' + pctTxt(x.pct) + ' %' : eur(x.montantCents))}</p>
-    <p class="bon-portee">${esc(libellePortee(x, c).replace(/^sur /, 'Sur '))}</p>
+    <p class="bon-portee">${esc(libellePortee(x, c).replace(/^sur /, 'Sur '))}<br><b>${maj(livraisonTxt(x))}</b></p>
     <p class="bon-code"><small>Code</small><b>${esc(x.code)}</b></p>
     <p class="bon-fin">Valable ${x.dureeMois ? esc(dureeTxt(x.dureeMois)) + ', ' : ''}jusqu’au ${esc(dateLongue(x.fin))}</p></div>
-  ${x.message ? `<div class="bon-msg">${x.beneficiaire?.prenom ? `<p>Bonjour ${esc(x.beneficiaire.prenom)},</p>` : ''}${parasHtml(messageRendu(x))}</div>` : ''}
+  ${x.message ? `<div class="bon-msg">${x.beneficiaire?.prenom ? `<p>Bonjour ${esc(x.beneficiaire.prenom)},</p>` : ''}${parasHtml(messageRendu(x, c))}</div>` : ''}
   ${ok ? `<p class="bon-txt">${esc(paie)} Choisissez vos prestations : le bon s’applique tout seul à votre sélection, puis à votre devis.</p>
   <p class="center"><a class="btn btn-or" href="${esc(ps.lien)}?bon=${encodeURIComponent(x.code)}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
@@ -258,7 +286,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   }));
   A.post('/bons/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), x = { code: 'MAG-XXXX-XXXX', ...normaliser(req.body || {}) };
-    res.json({ ...infos(x, c), message: messageRendu(x), erreurs: erreurs(x), nbProduits: (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).length });
+    res.json({ ...infos(x, c), message: messageRendu(x, c), livraison: maj(livraisonTxt(x)), erreurs: erreurs(x), ecarts: ecarts(x, c), nbProduits: (c.produits || []).filter(p => p.statut !== 'masque' && concerne(x, p)).length });
   }));
   /* 👁 ce que la personne recevra (Jean-Luc 2026-12-18) : e-mail, SMS et page du bon, sans rien envoyer */
   A.post('/bons/apercu-envoi', sameSite, json, wrap(async (req, res) => {
@@ -271,12 +299,14 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   }));
   /* ✨ rédige la lettre (rien n'est enregistré ni envoyé : elle est posée dans la case, à relire) */
   A.post('/bons/lettre-ia', sameSite, json, peut('prix'), wrap(async (req, res) => {
-    const x = normaliser(req.body || {});
-    if (x.idees.length < 5) return res.status(400).json({ error: 'Écrivez ou dictez d’abord vos idées en vrac.' });
+    const x = normaliser(req.body || {}), corriger = req.body?.corriger === true && x.message.length > 20;
+    if (!corriger && x.idees.length < 5) return res.status(400).json({ error: 'Écrivez ou dictez d’abord vos idées en vrac.' });
     if (!iaLimit(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });
     try {
-      const rep = require('./ia').json(await ia.demander(promptLettre(x, await cat.get()), { effort: 'medium', maxTokens: 6000, usage: 'Bons d’achat : lettre' }));
-      const lettre = lettreValide(rep?.lettre);
+      const c = await cat.get(), prompt = promptLettre(x, c, { corriger });
+      let lettre = '';
+      /* deuxième essai si la lettre écrit en toutes lettres ce qui doit rester un repère */
+      for (let i = 0; i < 2 && !lettre; i++) lettre = lettreValide(require('./ia').json(await ia.demander(i ? prompt + '\n\nAttention : ta réponse précédente ne respectait pas les règles sur les repères ou sur la longueur.' : prompt, { effort: 'medium', maxTokens: 6000, usage: 'Bons d’achat : lettre' }))?.lettre);
       if (!lettre) return res.status(502).json({ error: 'La lettre proposée par l’IA ne convenait pas. Réessayez.' });
       res.json({ lettre });
     } catch (e) { iaErreur(res, e); }
@@ -290,6 +320,8 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const x = { ...normaliser(b, avant || {}), id, code, statut: avant?.statut || 'actif', creeLe: avant?.creeLe || new Date().toISOString(), creePar: avant?.creePar || req.ctx.name, majLe: new Date().toISOString(), majPar: req.ctx.name };
     if (!x.deLaPart) x.deLaPart = 'Magnolia Traiteur';
     const e = erreurs(x); if (e.length) return res.status(400).json({ error: e.join(' ') });
+    /* « Enregistrer et envoyer » : une lettre qui contredit le bon ne part pas (Jean-Luc 2026-12-27 : « il faut que le mail corresponde à l'offre ») */
+    if (b.envoi === true) { const k = ecarts(x, await cat.get()); if (k.length) return res.status(400).json({ error: 'Rien n’est envoyé. ' + k.join(' ') + ' Corrigez la lettre.', ecarts: k }); }
     await store.set('bons/' + id, x);
     audit(req.ctx, avant ? 'bon d’achat modifié' : 'bon d’achat créé', 'bons/' + id, `${x.code} · ${nomBenef(x)}`);
     res.json({ ok: true, id, bon: { ...x, infos: infos(x, await cat.get()) } });
@@ -298,6 +330,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const x = await store.get('bons/' + req.params.id); if (!x) return res.status(404).json({ error: 'Bon introuvable.' });
     if (etat(x) !== 'valable') return res.status(400).json({ error: 'Ce bon n’est plus valable : rien n’a été envoyé.' });
     const c = await cat.get(), R = c.reglages || {}, lien = lienBon(x), b = req.body || {}, out = {};
+    const contraire = ecarts(x, c); if (contraire.length) return res.status(400).json({ error: 'Rien n’est envoyé. ' + contraire.join(' ') + ' Corrigez la lettre.', ecarts: contraire });
     const veutMail = b.email !== false, veutSms = b.sms !== false;
     if (veutMail) {
       if (!isEmail(x.beneficiaire.email)) out.email = 'pas d’e-mail';
@@ -365,4 +398,4 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
   return { valable, marquerUtilise, parCode, creer };
 }
 
-module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };
+module.exports = { LETTRES_TYPES, messageRendu, promptLettre, lettreValide, ecarts, MODES, PCTS, DUREES, MONNAIE, monnaie, dureeTxt, nouveauCode, codePropre, normaliser, erreurs, etat, concerne, calculer, totalLigne, libellePortee, offreTxt, titre, lienChoix, pourSite, emailHtml, smsTexte, pageHtml, dateLongue, routes };

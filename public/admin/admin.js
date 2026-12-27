@@ -3665,8 +3665,9 @@ function nomPropre(v) {
           <div class="ba-ia-lettre"><label>Vos idées en vrac <small class="muted">(dites ce que vous voulez, dans le désordre : l’IA en fait une vraie lettre)</small><textarea name="idees" rows="4" maxlength="3000" placeholder="ex. merci pour le mariage de sa fille, super ambiance, désolés pour le petit retard, on veut lui faire découvrir le buffet antillais">${esc(x.idees || '')}</textarea></label>
           ${ecrit ? '<div class="row"><button type="button" class="btn or" data-baredige>✨ Rédiger la lettre avec l’IA</button><button type="button" class="btn ghost sm" data-baavant hidden>↺ Remettre la lettre d’avant</button></div><p class="muted sm" data-baiamsg role="status"></p>' : ''}</div>
           <label>Ou partir d’une lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
-          <label>La lettre <small class="muted">(vous pouvez la corriger ; les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom})</small><textarea name="message" rows="11" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <label>La lettre <small class="muted">(vous pouvez la corriger ; les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom}, {sur_quoi}, {livraison})</small><textarea name="message" rows="11" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
           <p><button type="button" class="btn ghost" data-baoeil-l>👁 Voir la lettre comme le client la recevra</button></p>
+          <div class="ba-ecart" data-baecart role="alert" hidden><p><b>⚠ La lettre ne correspond pas au bon</b><br><span data-baecartt></span></p>${ecrit ? '<button type="button" class="btn or sm" data-bacorrige>✨ Corriger la lettre avec l’IA</button>' : ''}</div>
           <div class="ba-lettre" data-balettre></div></section>
         <section class="box"><h2>2. Le montant et ce que la personne paie</h2>
           <label>Ce que la personne paie<select name="mode">${d.modes.map(([k, l]) => `<option value="${k}"${x.mode === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -3724,19 +3725,20 @@ function nomPropre(v) {
     /* ✨ idées en vrac → lettre rédigée par l'IA, posée dans la case du dessous (Jean-Luc 2026-12-27) ; rien n'est envoyé */
     const bIa = $('[data-baredige]'), bAvant = $('[data-baavant]'), msgIa = $('[data-baiamsg]');
     let avantIa = null;
-    bIa?.addEventListener('click', async () => {
-      if (form.idees.value.trim().length < 5) { toast('Écrivez ou dictez d’abord vos idées en vrac.', true); form.idees.focus(); return; }
-      const lib = bIa.textContent; bIa.disabled = true; bIa.textContent = '✨ L’IA rédige…'; form.message.readOnly = true; msgIa.textContent = 'Quelques secondes…';
+    const redige = async corriger => {
+      if (!corriger && form.idees.value.trim().length < 5) { toast('Écrivez ou dictez d’abord vos idées en vrac.', true); form.idees.focus(); return; }
+      const lib = bIa.textContent, bCor = $('[data-bacorrige]'); bIa.disabled = bCor.disabled = true; bIa.textContent = '✨ L’IA rédige…'; form.message.readOnly = true; msgIa.textContent = 'Quelques secondes…';
       try {
-        const r = await api(A + '/bons/lettre-ia', { method: 'POST', body: lire() });
+        const r = await api(A + '/bons/lettre-ia', { method: 'POST', body: { ...lire(), corriger } });
         if (!form.isConnected) return;
         avantIa = { message: form.message.value, lettre: form.lettre.value };
         form.message.value = r.lettre; form.lettre.value = ''; bAvant.hidden = false;
         msgIa.textContent = '✓ Lettre rédigée, juste en dessous. Relisez-la : rien n’est envoyé au client.';
         apercu();
       } catch (err) { msgIa.textContent = ''; toast(err.message, true); }
-      finally { bIa.disabled = false; bIa.textContent = lib; form.message.readOnly = false; }
-    });
+      finally { bIa.disabled = bCor.disabled = false; bIa.textContent = lib; form.message.readOnly = false; }
+    };
+    bIa?.addEventListener('click', () => redige(false)); $('[data-bacorrige]')?.addEventListener('click', () => redige(true));
     bAvant?.addEventListener('click', () => { if (!avantIa) return; form.message.value = avantIa.message; form.lettre.value = avantIa.lettre; avantIa = null; bAvant.hidden = true; msgIa.textContent = 'La lettre d’avant est remise.'; apercu(); });
     let n = 0;
     const apercu = async () => {
@@ -3747,7 +3749,8 @@ function nomPropre(v) {
       try {
         const r = await api(A + '/bons/apercu', { method: 'POST', body: b }); if (k !== n) return;
         const nom = [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ');
-        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        $('[data-baprev]').innerHTML = `<div class="ba-carte"><p class="ba-sur">Magnolia Traiteur · Bon d’achat</p>${nom ? `<p>Pour ${esc(b.beneficiaire.prenom || nom)}${b.deLaPart ? ', de la part de ' + esc(b.deLaPart) : ''}</p>` : ''}<p class="ba-val">${esc(pct ? '−' + b.pct + ' %' : (b.montant ? String(b.montant).replace('.', ',') + ' €' : '— €'))}</p><p>${esc(r.portee.replace(/^sur /, 'Sur '))}</p><p><b>${esc(r.livraison)}</b></p><p class="ba-code">${esc(x0.code || 'MAG-····-····')}</p><p class="ba-fin">Valable jusqu’au ${esc(r.finTxt)}</p></div>`;
+        const ec = $('[data-baecart]'); ec.hidden = !r.ecarts.length || !!x0.utilise; $('[data-baecartt]').innerHTML = r.ecarts.map(esc).join('<br>');
         $('[data-balettre]').innerHTML = r.message ? `<p class="pr-grp">La lettre telle que la personne la lira</p><div class="ba-lettre-t"><p>Bonjour${b.beneficiaire.prenom ? ' ' + esc(b.beneficiaire.prenom) : ''},</p>${r.message.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '';
         $('[data-bainfo]').innerHTML = `${r.erreurs.length ? `<span class="pr-warn">⚠ ${r.erreurs.map(esc).join('<br>⚠ ')}</span><br>` : ''}En clair : <b>${esc(r.offre)}</b> ${esc(r.portee)} (${r.nbProduits} prestation${r.nbProduits > 1 ? 's' : ''} du site). Une seule utilisation, non cumulable avec une offre promo.`;
       } catch { /* aperçu indisponible */ }
@@ -3765,7 +3768,7 @@ function nomPropre(v) {
       /* une rubrique cochée : ses spécialités n'ont pas besoin d'être envoyées en plus */
       const rubs = new Set(b.rubriques); b.specialites = b.specialites.filter(sl => !d.rubriques.some(r => rubs.has(r.slug) && r.sous.some(so => so.slug === sl)));
       try {
-        const r = await api(A + '/bons', { method: 'POST', body: b });
+        const r = await api(A + '/bons', { method: 'POST', body: { ...b, envoi: go === 'envoyer' } });
         if (go === 'envoyer') { const e2 = await api(A + '/bons/' + r.id + '/envoyer', { method: 'POST', body: { email: !!b.beneficiaire.email, sms: !!b.beneficiaire.tel } }); toast(`Bon ${r.bon.code} envoyé · e-mail : ${e2.email || 'non'} · SMS : ${e2.sms || 'non'}.`, /non parti/.test((e2.email || '') + (e2.sms || ''))); }
         else toast(`Bon ${r.bon.code} enregistré (pas encore envoyé).`);
         location.hash = '#/bons/' + r.id; if (id === r.id) render();

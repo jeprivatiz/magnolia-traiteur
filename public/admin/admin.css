@@ -6918,6 +6918,8 @@ html.pl-neuf .mms-liv.inconnu button { border-radius: 8px; padding: 2px 7px; }
 .ba-val { font-size: 2.2rem; font-weight: 700; color: #fff; }
 .ba-code { font-size: 1.1rem; letter-spacing: .12em; font-weight: 700; color: #fff; font-family: ui-monospace, monospace; }
 .ba-fin { font-size: .82rem; color: #e2c495; }
+.ba-ecart { margin: 0 0 14px; padding: 12px 14px; border: 2px solid var(--rouge); border-radius: 12px; background: color-mix(in srgb, var(--rouge) 8%, transparent); }
+.ba-ecart[hidden] { display: none; } .ba-ecart p { margin: 0 0 8px; }
 .ba-top { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--bo-tint); }
 .ba-top p { margin: 0 0 4px; } .ba-top p:last-child { margin: 0; }
 .ba-mg { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 99px; font-size: .82rem; font-weight: 700; white-space: nowrap; background: #f1ead9; color: #5b4521; }
