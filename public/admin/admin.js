@@ -191,7 +191,13 @@ function nomPropre(v) {
   /* onglets réservés à Jean-Luc et aux personnes qu'il coche (2026-12-27) ; c'est le serveur qui décide (server/onglets-acces.js) */
   const ONGLETS_RES = ['promos', 'bons', 'remarketing', 'anniversaires', 'tarifs', 'lieux'];
   const gere = k => !!session?.onglets?.includes(k);
-  const voitEcran = r => { if (ONGLETS_RES.includes(r)) return gere(r); if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
+  /* onglet glissé dans « Mon espace perso » par Jean-Luc = réservé à lui (2026-12-27) ; mêmes listes dans server/onglets-acces.js (RESERVABLES).
+     SEULS : leurs informations ne servent nulle part ailleurs, réservés sans question ; les autres servent à l'équipe, on le prévient avant. */
+  const RESERVABLES = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois', 'deroules', 'plateaux', 'gplateaux', 'stocks', 'boite', 'depenses', 'agenda', 'planning', 'demandes', 'suivi', 'validees', 'devis', 'appel', 'factures', 'clients', 'recherche', 'prepa', 'catalogue', 'medias', 'outils'];
+  const RES_SEULS = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois'];
+  const reserve = k => !!session?.reserves?.includes(k);
+  const ferme = r => !!session?.fermes?.includes({ produit: 'catalogue', achats: 'catalogue' }[r] || r);
+  const voitEcran = r => { if (ferme(r)) return false; if (ONGLETS_RES.includes(r)) return gere(r); if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
@@ -252,13 +258,19 @@ function nomPropre(v) {
      en haut de l'écran. Visible seulement par lui ; enregistré dès qu'une case change. */
   const OA_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>';
   const oaNom = k => (MENU.find(m => m[0] === k) || [, ''])[1];
-  const oaMenu = (k, lien) => !session?.compteurIa || !ONGLETS_RES.includes(k) ? lien
+  const OA_OEIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+  /* bouton à droite : onglets réservés, et onglets de l'équipe rangés dans Mon espace perso (œil = l'équipe le voit encore) */
+  const oaMenu = (k, lien) => !session?.compteurIa ? lien
+    : RESERVABLES.includes(k) && !reserve(k) ? (!menuRange().perso.includes(k) ? lien : `<div class="oa-l">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="« ${esc(oaNom(k))} » est visible par l’équipe" title="Visible par l’équipe">${OA_OEIL}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`)
+    : !ONGLETS_RES.includes(k) && !reserve(k) ? lien
     : `<div class="oa-l">${lien}<button type="button" class="oa-b" data-oa="${k}" aria-expanded="false" aria-label="Qui peut gérer « ${esc(oaNom(k))} » ?" title="Qui peut gérer cet onglet ?">${OA_ICO}<i>▾</i></button><div class="oa-pan" data-oapan="${k}" hidden></div></div>`;
   function oaDessine() {
     $$('[data-oapan]').forEach(z => {
-      const k = z.dataset.oapan, L = cache.oa; if (!L) { z.innerHTML = '<p>Chargement…</p>'; return; }
+      const k = z.dataset.oapan, L = cache.oa, prive = reserve(k);
+      if (RESERVABLES.includes(k) && !prive) { z.innerHTML = `<p><b>L’équipe voit cet onglet.</b></p><button type="button" class="btn sm" data-oares="1">🔒 Me le réserver</button>`; return; }
+      if (!L) { z.innerHTML = '<p>Chargement…</p>'; return; }
       const n = L.filter(u => u.onglets.includes(k)).length;
-      z.innerHTML = `<p><b>Qui peut gérer ?</b> ${n ? `Vous et ${n} personne${n > 1 ? 's' : ''}.` : 'Vous seul.'}</p>${L.length ? `<ul>${L.map(u => `<li><label title="${esc(u.email || '')}"><input type="checkbox" data-oau="${esc(u.id)}"${u.onglets.includes(k) ? ' checked' : ''}><span>${esc(u.nom)}</span></label></li>`).join('')}</ul>` : '<p>Aucun autre compte dans l’équipe.</p>'}`;
+      z.innerHTML = `<p><b>Qui peut gérer ?</b> ${n ? `Vous et ${n} personne${n > 1 ? 's' : ''}.` : 'Vous seul.'}</p>${L.length ? `<ul>${L.map(u => { const sans = prive && DROIT_ECRAN[k] && ![].concat(DROIT_ECRAN[k]).some(d => u.droits?.[d]); return `<li><label title="${esc(u.email || '')}"><input type="checkbox" data-oau="${esc(u.id)}"${sans ? ' disabled' : u.onglets.includes(k) ? ' checked' : ''}><span>${esc(u.nom)}${sans ? ' <small>(n’a pas ce droit dans Équipe &amp; activité)</small>' : ''}</span></label></li>`; }).join('')}</ul>` : '<p>Aucun autre compte dans l’équipe.</p>'}${prive ? '<button type="button" class="btn ghost sm" data-oares="0">Le rendre à toute l’équipe</button>' : ''}`;
     });
   }
   async function oaCharger() { oaDessine(); try { cache.oa = await api('/api/admin/onglets-acces'); oaDessine(); } catch (e) { toast(e.message, true); } }
@@ -280,7 +292,8 @@ function nomPropre(v) {
   });
   /* ---------- ranger le menu (Jean-Luc, 2026-12-27) : les 3 petits traits à gauche de chaque onglet ----------
      On glisse un onglet où on veut : Espace équipe, CRM ou Mon espace perso. Chacun a son rangement (server : _menuRange/<uid>), le même sur
-     tous ses appareils. Ça ne change QUE la place : qui voit quoi reste décidé par voitEcran et « Qui peut gérer ? ».
+     tous ses appareils. Ça ne change QUE la place, sauf pour Jean-Luc : un onglet de l'équipe glissé dans SON espace perso lui est réservé
+     (mrReserver), et rendu à l'équipe quand il le ressort.
      Un onglet absent du rangement (nouveau, ou ouvert depuis à la personne) s'affiche à sa place d'origine : il n'est jamais perdu. */
   const MR_SECT = ['equipe', 'crm', 'perso'];
   const MR_ORIG = { equipe: MENU.map(m => m[0]).filter(k => !PERSO.includes(k) && !CRM.includes(k)), crm: CRM, perso: PERSO };
@@ -308,7 +321,7 @@ function nomPropre(v) {
       : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
     const ligne = (k, sous) => k === '-' ? '<hr>' : `<div class="mr-l${sous ? ' mr-crm' : ''}" data-mr="${k}"><button type="button" class="mr-p" aria-label="Déplacer « ${esc(nom(k))} » (flèches haut et bas au clavier)" title="Maintenez et glissez pour déplacer cet onglet">${MR_ICO}</button>${chip(MENU.find(m => m[0] === k))}</div>${k === 'crm' ? crm.map(x => ligne(x, true)).join('') : ''}`;
     const equipe = R.equipe.filter(k => k === '-' || k === 'crm' || voitEcran(k)).filter((k, i, l) => k !== '-' || (i > 0 && l[i - 1] !== '-' && l.slice(i + 1).some(x => x !== '-')));
-    return `<nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${equipe.map(k => ligne(k)).join('')}<div class="tabs-perso${perso.length ? '' : ' vide'}"><p class="tabs-lab" title="Votre coin à vous. Y glisser un onglet change seulement sa place dans votre menu, pas qui peut le voir.">🔒 Mon espace perso</p>${perso.map(k => ligne(k)).join('')}</div>${session.menu ? '<button type="button" class="mr-orig" data-mrorig>↺ Remettre le menu d’origine</button>' : ''}</nav>`;
+    return `<nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${equipe.map(k => ligne(k)).join('')}<div class="tabs-perso${perso.length ? '' : ' vide'}"><p class="tabs-lab" title="Votre coin à vous. ${session.compteurIa ? 'Un onglet de l’équipe glissé ici vous est réservé ; ressortez-le pour le rendre à l’équipe.' : 'Y glisser un onglet change seulement sa place dans votre menu, pas qui peut le voir.'}">🔒 Mon espace perso</p>${perso.map(k => ligne(k)).join('')}</div>${session.menu ? '<button type="button" class="mr-orig" data-mrorig>↺ Remettre le menu d’origine</button>' : ''}</nav>`;
   }
   /* redessine seulement le menu : l'écran ouvert à droite (formulaire en cours…) ne bouge pas */
   function menuRedessine() { const n = $('#side nav.tabs'); if (!n) return; const h = $('#side').scrollTop; n.outerHTML = menuHtml(menuCur); bindMenu(); $('#side').scrollTop = h; }
@@ -336,8 +349,39 @@ function nomPropre(v) {
     if (el.classList.contains('mr-crm')) return crmBtn ? null : { parent: nav, ref: avant ? el : mrSuiv(el), crm: true };
     return { parent: nav, ref: avant ? el : mrSuiv(el) };
   }
-  function mrPose(it, p) {
-    const nav = it.closest('nav.tabs'), cle = it.dataset.mr, lire = () => {
+  /* ce qui vient de changer pour l'équipe : reste affiché, avec Annuler */
+  function mrAvis(html, annuler) {
+    $('.mr-avis')?.remove(); if (!html) return;
+    const b = document.createElement('div'); b.className = 'mr-avis'; b.setAttribute('role', 'status');
+    b.innerHTML = `<p>${html}</p><button type="button" class="btn sm" data-ann>Annuler</button><button type="button" class="x" data-x aria-label="Fermer">×</button>`;
+    b.addEventListener('click', e => { const a = e.target.closest('[data-ann]'); if (a || e.target.closest('[data-x]')) b.remove(); if (a) annuler(); });
+    document.body.append(b);
+  }
+  /* réserve ou rend un onglet (et range le menu si `menu` est donné) ; en cas d'échec, tout reste comme avant */
+  async function mrReserver(cle, oui, menu, garder) {
+    const menuAvant = session.menu, nom = esc(oaNom(cle));
+    try { session.reserves = (await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: cle, reserve: oui, garder: !!garder } })).reserves; }
+    catch (e) { toast(e.message, true); menuRedessine(); return; }
+    if (menu !== undefined) menuEnregistre(menu); else menuRedessine();
+    oaCharger();
+    mrAvis(oui ? `🔒 <b>« ${nom} » est réservé${garder ? '' : ' à vous seul'}.</b> ${garder ? 'Comme avant.' : 'Les autres comptes ne peuvent plus l’ouvrir, administrateurs compris.'}` : `👥 <b>« ${nom} » est rendu à l’équipe.</b> Chacun retrouve l’accès qu’il avait avant.`,
+      () => mrReserver(cle, !oui, menu !== undefined ? menuAvant : undefined, true));
+  }
+  /* onglet dont l'équipe se sert : on prévient avant. → 'oui' (réserver), 'ranger' (l'équipe le garde) ou '' (rien ne bouge) */
+  const mrDemande = (cle, range) => RES_SEULS.includes(cle) ? Promise.resolve('oui') : new Promise(res => {
+    const m = document.createElement('div'), nom = esc(oaNom(cle)); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Réserver cet onglet');
+    m.innerHTML = `<div class="modal-in df-conf"><h2>L’équipe se sert de « ${nom} »</h2><p>Si vous vous le réservez, <b>plus personne d’autre ne pourra ouvrir cet onglet</b>, sauf les personnes que vous cocherez ensuite.</p><p>Les informations qui apparaissent aussi dans d’autres écrans (devis, fiches clients…) y restent visibles.</p><div class="row df-cf"><button type="button" class="btn ghost" data-r="">Annuler</button><button type="button" class="btn ghost" data-r="oui">🔒 Me le réserver</button>${range ? '<button type="button" class="btn" data-r="ranger">Le ranger, l’équipe le garde</button>' : ''}</div></div>`;
+    const fin = v => { m.remove(); document.removeEventListener('keydown', echap, true); res(v); }, echap = e => { if (e.key === 'Escape') { e.stopPropagation(); fin(''); } };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) fin(b.dataset.r); else if (e.target === m) fin(''); });
+    document.addEventListener('keydown', echap, true); document.body.append(m); m.querySelector('.df-cf .btn:last-child').focus();
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-oares]'); if (!b) return;
+    const cle = b.closest('[data-oapan]').dataset.oapan, oui = b.dataset.oares === '1';
+    if (!oui || await mrDemande(cle, false) === 'oui') mrReserver(cle, oui);
+  });
+  async function mrPose(it, p) {
+    const nav = it.closest('nav.tabs'), cle = it.dataset.mr, etaitPerso = !!it.closest('.tabs-perso'), lire = () => {
       const cles = l => [...l].map(x => x.tagName === 'HR' ? '-' : x.dataset.mr);
       return { equipe: cles(nav.querySelectorAll(':scope > [data-mr]:not(.mr-crm), :scope > hr')), crm: cles(nav.querySelectorAll('.mr-crm')), perso: cles(nav.querySelectorAll('.tabs-perso > [data-mr]')) };
     };
@@ -347,6 +391,17 @@ function nomPropre(v) {
     const apres = lire(); if (JSON.stringify(apres) === avant) return;
     if (p.crm) mem.set('mg_crm', '1'); /* on voit où il est arrivé */
     const ou = p.crm ? 'dans le CRM' : p.parent === nav ? 'dans Espace équipe' : 'dans Mon espace perso';
+    const perso = p.parent !== nav;
+    mrAvis('');
+    if (session.compteurIa && RESERVABLES.includes(cle) && perso !== etaitPerso) {
+      if (!perso && reserve(cle)) return mrReserver(cle, false, apres);
+      if (perso && !reserve(cle)) {
+        const r = await mrDemande(cle, true);
+        if (!r) return menuRedessine();
+        if (r === 'oui') return mrReserver(cle, true, apres);
+        return menuEnregistre(apres, `« ${oaNom(cle)} » est rangé chez vous, et l’équipe le voit toujours.`);
+      }
+    }
     menuEnregistre(apres, `« ${oaNom(cle)} » est rangé ${ou}.`);
   }
   document.addEventListener('pointerdown', e => {
@@ -398,14 +453,21 @@ function nomPropre(v) {
     poignee.addEventListener('pointermove', bouge); poignee.addEventListener('pointerup', leve); poignee.addEventListener('pointercancel', annule); document.addEventListener('keydown', echap, true);
   });
   /* au clavier : flèches haut / bas sur les 3 traits */
-  document.addEventListener('keydown', e => {
+  document.addEventListener('keydown', async e => {
     const poignee = e.target.closest?.('.mr-p'); if (!poignee || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
     const it = poignee.parentElement, cle = it.dataset.mr, haut = e.key === 'ArrowUp', L = [...it.closest('nav.tabs').querySelectorAll('[data-mr], hr, .tabs-perso.vide')].filter(x => x === it || x.offsetParent || x.matches('.vide')).filter(x => cle !== 'crm' || !x.classList.contains('mr-crm'));
     const el = L[L.indexOf(it) + (haut ? -1 : 1)], p = el && mrPlace(it, el, haut); if (!p) return;
-    mrPose(it, p); const n = $(`#side [data-mr="${cle}"] .mr-p`); n?.focus(); n?.scrollIntoView({ block: 'nearest' });
+    await mrPose(it, p); const n = $(`#side [data-mr="${cle}"] .mr-p`); n?.focus(); n?.scrollIntoView({ block: 'nearest' });
   });
-  document.addEventListener('click', e => { if (e.target.closest?.('[data-mrorig]') && confirm('Remettre tous les onglets du menu à leur place d’origine ?')) menuEnregistre(null, 'Le menu est revenu à son rangement d’origine.'); });
+  document.addEventListener('click', async e => {
+    if (!e.target.closest?.('[data-mrorig]')) return;
+    const L = session.reserves || [];
+    if (!confirm('Remettre tous les onglets du menu à leur place d’origine ?' + (L.length ? `\n\nLes onglets que vous vous étiez réservés (${L.map(oaNom).join(', ')}) seront rendus à l’équipe.` : ''))) return;
+    mrAvis('');
+    if (L.length) try { session.reserves = (await api('/api/admin/onglets-acces', { method: 'POST', body: { onglet: L, reserve: false } })).reserves; } catch (err) { return toast(err.message, true); }
+    menuEnregistre(null, 'Le menu est revenu à son rangement d’origine.');
+  });
   function shell(inner, cur) {
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -413,7 +475,7 @@ function nomPropre(v) {
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : session.partage?.length ? 'Commercial · ses dossiers et ceux de ' + esc(session.partage.join(', ')) : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
-  const sansAcces = async () => ONGLETS_RES.includes(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) ? '<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Cet onglet est réservé aux personnes choisies par le propriétaire du site.</p><a class="btn" href="#/">← Tableau de bord</a></section>' : `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
+  const sansAcces = async () => (k => ONGLETS_RES.includes(k) || ferme(k))(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) ? '<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Cet onglet est réservé aux personnes choisies par le propriétaire du site.</p><a class="btn" href="#/">← Tableau de bord</a></section>' : `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
   const page = (titre, actions, body) => `<div class="ph"><h1>${titre}</h1><div class="pa">${actions || ''}</div></div>${body}`;
 
   /* ---------- routeur ---------- */
@@ -487,7 +549,7 @@ function nomPropre(v) {
       $('.content').innerHTML = html;
       fn.after && fn.after(id, sub);
       plisPartout();
-      if (session.compteurIa && ONGLETS_RES.includes(route)) $('.content .ph')?.insertAdjacentHTML('afterend', `<details class="oa-page" data-oapage="${route}"><summary>${OA_ICO} Qui peut gérer « ${esc(oaNom(route))} » ?</summary><div class="oa-pan" data-oapan="${route}"></div></details>`);
+      if (session.compteurIa && (ONGLETS_RES.includes(route) || reserve(route))) $('.content .ph')?.insertAdjacentHTML('afterend', `<details class="oa-page" data-oapage="${route}"><summary>${OA_ICO} Qui peut gérer « ${esc(oaNom(route))} » ?</summary><div class="oa-pan" data-oapan="${route}"></div></details>`);
     } catch (e) { $('.content').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
     scrollTo(0, 0);
   }
