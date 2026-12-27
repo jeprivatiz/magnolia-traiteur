@@ -1,0 +1,15 @@
+{
+ "nonce": "my5ebftx77036882",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsZCjZ0zcY5bPScfUnPlG\n/K/oYwC5SJeECgST0UdkIuw16bwJF9wto6CVd3bVqVFkNUz7kTHS1IW0vmqVct+7\nRSA/oNcOE1vLJqkyL/7/2Hn62mXeUVCkM8NAia7Fsm8T5t+6pMXcw4B9rFOVWjDM\nJ/qROMu9hZify8dmXo+imC52UU2FBneoDcdBIMjoM4zXOsRi+Zvk6ZydLLjYdpRZ\nD197s19TAsy9yIG6TOgzlPqwqKfCoSfAy09Lwj5UsbR/2OzC659XnOv7vi0b+3cO\n3Qc8cq5tQrZ/N4VRwzDASSRvg+r3HPJ7P+rNBPpn33oMqvAuqqNTZ+KGDbIKY9sB\n02jlbnLc813TsVx8E6ojJNR3DppeFWlz9SVSlAXDZy0dtp+NpVBN1dCM9pF2pTYG\nFnFzFIuoC8CdJC8X+0NANWuhPqoVKyYauqequvgZ2HO8qiHNnAx0KAzgRO7aOdnS\nlkB1OEiDSCFT8RJInr8dsmFEyUllVD1l+yDB7jcHAkug1+XLkIrUIZAT9rLldqlp\npsxp2o8FPeTjX2CdWainu0EkRDW+Qb0ht5/U0giMhdICIXwbpgVSpvntMxNQbNQH\nFRudm0Xir0QPUJng8xfrzpfWxRdWuIJRXMzL2LhNgIko2fvb5ViXNbOdKap/zjaX\nqPUciYlMx/mpH9VRnhen9oUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:tickets/t_d6nPqpMpfws",
+  "doc:tickets/t_-7RKV6Y3c4Y",
+  "doc:tickets/t_gDTc1RL0H4U",
+  "doc:tickets/t_HSRdriPGPbA",
+  "doc:tickets/t_yp1AjQLcPXA",
+  "doc:tickets/t_GB1I_mwlAZY",
+  "doc:tickets/t_vgTP_tJg5wQ",
+  "liste:tickets?n=500&champs=numero,sujet,createdAt,statut,categorie,boite,demandeId&tri=createdAt",
+  "cherche:demandes:R-2026-0243"
+ ]
+}
