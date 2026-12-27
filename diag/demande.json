@@ -1,0 +1,7 @@
+{
+ "nonce": "my5kqysa986f8cac",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA4z8lIFteaQ6H1ln1i5Zi\n60RJ0WZsl7RpXNzV3uwNjG3gI5rdx+05ueq+eA0ZjaIOELdnIq36QNDiTw7vp1nF\n6SgAyAfb5gdqp4+QG1FyaO0fpXq5BgIM9oNwOOlW2ws1kQwJWLSkGG+Oc08yQaP1\nhWoU4rLlUNBwVpt3Du0eqA1k4NBuyjFoMVR3WcP9j8gnFFNSZW+ZwoNt0El3Hz3N\nu2MAie33JnaEeELovhr4icj+CJvItDESf9cO2t5NqlxVJBlPin1yAEL742ftk8wt\nKc3EjhA7sLjYZuUq4dAf+tzMYE4rtmmGaOtfDC7ZkGNe9TCxQIBeHfHaQ1gCXyvx\n9YkV+uwR46AHOOE9Owx7lP2zfH+cRgYFwr9SakcVNXJELD+/kpPfHV874i2hIIoi\nmZS9a13tEyNf6z2RIR8kX1ATcTwulScpqNKmzJg+J58WEcf/3Z+ewDNnf9bxNvXl\nbcXc0Ma7pS+yVliXU1XYosb0pjkuzzEX91fpudCvzOM+cu+MO5BMYNyI5Rsj7Lwv\nIHx85EwNkeC9lGMVTR0uhdh0cQJA78pFqpjCCB5XVPeaRQSpQpIHZqZ2y6R7NmMs\nUa/6BSa2b0e24Za9+DiZxyEamRCJ4wT4ksb/7aVJKluhWBfW8Vi0EsXZACs19Big\nDbxGRFEvQk3Y2JJ7Lee+k4cCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:fichesTechniques?n=100&champs=id,estimee,majLe"
+ ]
+}
