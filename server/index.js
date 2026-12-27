@@ -10548,6 +10548,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }
 
+  /* devis parti sans livraison (Jean-Luc, 2026-12-27) : e-mail déposé dans « Envois à valider », avant la fin du démarrage */
+  try { await require('./message-livraison').proposer({ store, brevo, R: (await cat.get()).reglages || {}, siteUrl: SITE }); } catch (e) { log.error?.('[message livraison]', e); }
   GARDE.terminer(); /* fin du démarrage : les envois redeviennent normaux */
   store._surMigr = null;
   app.locals.store = store;
