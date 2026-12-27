@@ -4208,7 +4208,7 @@ function nomPropre(v) {
         ${kpi('#/demandes', 'inbox', s.nouvelles, s.nouvelles > 1 ? 'nouvelles demandes' : 'nouvelle demande', s.nouvelles ? 'à traiter maintenant' : 'rien en attente', s.nouvelles ? 'hot' : '')}
         ${kpi('#/suivi', 'pen', eurosRond(s.devisEnAttenteCents), 'devis en attente de signature', pl(s.devisEnAttente || 0, 'devis envoyé', 'devis envoyés'))}
         ${kpi('#/factures', 'card', eurosRond(s.facturesImpayeesCents), 'factures à encaisser', pl(s.facturesImpayees || 0, 'facture ouverte', 'factures ouvertes'))}
-        <a class="db-k db-taux" href="#/suivi">${anneau}<b>${taux == null ? '—' : taux + ' %'}</b><span class="db-k-l">taux de signature</span><small>${s.tranches ? `${s.signes} signé${s.signes > 1 ? 's' : ''} sur ${s.tranches}` : 'pas encore de réponse'}</small></a>
+        <a class="db-k db-taux" href="#/suivi">${anneau}<b>${taux == null ? '—' : String(taux).replace('.', ',') + ' %'}</b><span class="db-k-l">taux de signature</span><small>${s.demandesRecues ? `${s.demandesSignees} signée${s.demandesSignees > 1 ? 's' : ''} sur ${pl(s.demandesRecues, 'demande reçue', 'demandes reçues')}` : 'aucune demande reçue'}</small></a>
       </div>
       <section class="db-card db-pipe"><div class="db-h"><h2>Opportunités en cours</h2><a class="db-lien" href="#/suivi">Ouvrir ${ico('arrow')}</a></div>${frise}</section>
       <div class="db-grid">

@@ -2841,7 +2841,16 @@ async function createApp(opts = {}) {
     /* chiffre d'affaires signé des 6 derniers mois (petit graphique) */
     const n0 = new Date(aujourdHui + 'T12:00:00');
     const serie = [...Array(6)].map((_, i) => { const d = new Date(n0.getFullYear(), n0.getMonth() - 5 + i, 15); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); return { mois: k, cents: signes.filter(x => moisSigne(x) === k).reduce((t, x) => t + totaux(x).ttcCents, 0) }; });
-    const tranches = devis.filter(d => d.statut === 'accepte' || (d.statut === 'refuse' && !d.complementaire));
+    /* taux de signature = opportunités signées ÷ TOUTES les demandes reçues, avec ou sans réponse, nouvelles comprises (Jean-Luc, 2026-12-27 :
+       « 100 % » venait des seuls devis signés ou refusés). Comme dans Opportunités en cours : celles archivées toutes seules (date passée) restent
+       comptées, celles archivées à la main (essais) non. */
+    const recues = dem.map(d => d.data).filter(d => {
+      if (!d || d.type === 'contact' || d.supprime || (d.archive && d.archive.auto !== 'date') || (vis && !vis.demandes.has(d.id))) return false;
+      if (!com || !d.archive) return ok(comDem(d));
+      const l = dv.map(x => x.data).filter(v => v?.demandeId === d.id), m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0];
+      return ok(nomDe(d.commercial) || nomDe(m?.commercial)); /* ses devis sont hors de devisTous */
+    });
+    const recuesSignees = recues.filter(d => ['accord', 'reserve', 'termine'].includes(d.statut));
     const enAttente = devis.filter(d => d.statut === 'envoye' && !d.complementaire); /* péniches en complément : une seule sera signée */
     const persos = ((reg || {}).alertes?.personnes || []).map(x => nomDe(x));
     const commerciaux = vis ? [req.ctx.name, ...partage].filter(Boolean) : [...new Set([...us.map(u => u.data).filter(u => u && !u.disabled).map(u => nomDe(u.name)), ...persos, ...demandesTous.map(comDem), ...devisTous.map(comDevis)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
@@ -2859,8 +2868,8 @@ async function createApp(opts = {}) {
       devisEnAttente: enAttente.length,
       facturesImpayeesCents: factures.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((t, f) => t + FAC.etat(f).resteCents, 0),
       facturesImpayees: factures.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir && FAC.etat(f).resteCents > 0).length,
-      tauxSignature: tranches.length ? Math.round(100 * signes.length / tranches.length) : null,
-      signes: signes.length, tranches: tranches.length,
+      tauxSignature: recues.length ? Math.round(1000 * recuesSignees.length / recues.length) / 10 : null, /* une décimale : 1,2 % */
+      demandesSignees: recuesSignees.length, demandesRecues: recues.length,
       prochains: demandes.filter(d => d.evenement?.date >= aujourdHui && ['accord', 'reserve'].includes(d.statut)).sort((a, b) => a.evenement.date.localeCompare(b.evenement.date)).slice(0, 6).map(d => { const m = devisDe(d.id).find(x => x.statut === 'accepte'); return { id: d.id, date: d.evenement.date, nom: d.contact?.nom, type: d.evenement.type || '', ville: d.evenement.ville || '', invites: d.evenement.invites, statut: d.statut, montantCents: m ? totaux(m).ttcCents : d.totalEstimeCents || null, commercial: comDem(d) }; }),
       anniversaires: await anniversaires(14),
       rdvJour: rdvDuJour.sort((a, b) => a.heure.localeCompare(b.heure)).map(r => ({ id: r.id, clientId: r.clientId, clientNom: r.clientNom, type: r.type, heure: r.heure, motif: r.motif, lien: r.lien, commerciaux: r.commerciaux })),
