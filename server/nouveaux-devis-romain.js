@@ -97,4 +97,4 @@ async function envoyerTous({ store, bySlug, com, portable, envoyer, totaux, cont
   return refs;
 }
 
-module.exports = { envoyerTous, completer, message, CIBLES, CLE, SIGNATAIRE };
+module.exports = { envoyerTous, completer, message, livraisonAVenir, CIBLES, CLE, SIGNATAIRE };
