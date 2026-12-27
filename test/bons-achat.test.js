@@ -55,7 +55,7 @@ test('bon créé au back-office : page du bon, appliqué à la demande puis au d
     assert.equal(v.status, 200); assert.ok(v.j.bon.slugs.includes(p.slug));
     assert.equal((await call('/api/bons/MAG-AAAA-AAAA')).status, 404);
     /* demande avec le bon : tout offert (livraison comprise) */
-    const qte = Math.max(10, p.min || 1, Math.ceil(40000 / p.prixCents)); /* minimum 400 € du traiteur */
+    const qte = Math.max(10, p.min || 1, Math.ceil(30000 / p.prixCents));
     const d = await call('/api/demandes', { method: 'POST', body: { nom: 'Zoé BON', email: 'zoe@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: qte, cp: '91140', ville: 'Villebon-sur-Yvette', km: 24, lignes: [{ slug: p.slug, qte }], bon: code } });
     assert.equal(d.status, 200, JSON.stringify(d.j));
     const dem = (await store.list('demandes')).map(x => x.data).find(x => x.bonAchat);
@@ -196,6 +196,12 @@ test('lien du bon : tout droit sur la page des produits offerts, les autres en u
     assert.equal(await va(code), '/boissons/champagne-andre-diligent?bon=' + code);
     assert.deepEqual((await call('/api/bons/' + code)).j.bon.slugs.sort(), ['champagne-andre-diligent', 'jeroboam-champagne-andre-diligent', 'magnum-champagne-andre-diligent']);
     assert.equal((await call('/api/admin/bons')).j.familles.find(f => f.slug === 'champagne-andre-diligent').nb, 3);
+    /* une seule bouteille avec le bon : pas de minimum ; sans bon, ou bon qui ne sert pas : 300 € */
+    const dem = (slug, plus) => call('/api/demandes', { nom: 'Tara ESSAI', email: 't@example.test', tel: '06 11 22 33 44', evenement: 'Anniversaire', date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), invites: 2, cp: '91140', ville: 'Villebon-sur-Yvette', km: 10, lignes: [{ slug, qte: 1 }], ...plus });
+    assert.match((await dem('champagne-andre-diligent')).j.error, /300 €/);
+    const pas = await dem('corbeille-love', { bon: code }); assert.equal(pas.j.minimum, true, JSON.stringify(pas.j));
+    const une = await dem('champagne-andre-diligent', { bon: code }); assert.equal(une.status, 200, JSON.stringify(une.j));
+    await call(`/api/admin/bons/${g.id}/statut`, { statut: 'actif' });
     /* bon annulé : sa page l'explique ; bon sur tout le site : page du bon, comme avant */
     await call(`/api/admin/bons/${g.id}/statut`, { statut: 'annule' });
     assert.equal(await va(code), '/bon/' + code);

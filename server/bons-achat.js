@@ -250,7 +250,7 @@ ${x.message ? parasHtml(messageRendu(x, c)) : `<p><b>${esc(de)}</b> vous offre u
 <p>${esc(paie)} Choisissez vos prestations sur notre site : le bon s’applique tout seul à votre sélection.</p>
 <p style="text-align:center;margin:22px 0"><a href="${esc(lien)}" style="background:#b8913a;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700">Utiliser mon bon d’achat</a></p>
 ${monnaie(x) ? `<p style="background:#fbf8f1;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;font-size:14px">${esc(MONNAIE)}</p>` : ''}
-<p style="font-size:13px;color:#5d6b63">Bon valable une fois, non remboursable et non cumulable avec d’autres promotions. Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
+<p style="font-size:13px;color:#5d6b63">Bon valable une fois, sans minimum de commande, non remboursable et non cumulable avec d’autres promotions. Une question ? Appelez-nous${R.telephone ? ' au ' + esc(R.telephone) : ''}.</p>
 <p>À très vite,<br>L’équipe Magnolia Traiteur</p></div>`;
 }
 function emailTexte(x, c, { lien }) {
@@ -280,7 +280,7 @@ function pageHtml(x, c, { etatBon }) {
   ${ps.pages.length > 1 ? `<p class="bon-txt bon-ou"><b>Où voulez-vous choisir ?</b></p>
   <p class="bon-pages">${ps.pages.map(g => `<a class="btn btn-or" href="${esc(avecBon(g.lien, x.code))}">${esc(g.nom)}</a>`).join('')}</p>` : `<p class="center"><a class="btn btn-or" href="${esc(avecBon(ps.lien, x.code))}" data-bon-go="${esc(x.code)}">Choisir mes prestations</a></p>`}
   ${monnaie(x) ? `<p class="bon-monnaie">💡 ${esc(MONNAIE)}</p>` : ''}
-  <p class="small center">Bon valable une fois, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
+  <p class="small center">Bon valable une fois, sans minimum de commande, non remboursable, non cumulable avec d’autres promotions.</p>` : `<p class="bon-txt bon-ko">${esc(msg)} Appelez-nous${c.reglages?.telephone ? ` au <a href="tel:${esc(String(c.reglages.telephone).replace(/\s/g, ''))}">${esc(c.reglages.telephone)}</a>` : ''} : nous trouverons une solution.</p>`}
 </section>`;
 }
 

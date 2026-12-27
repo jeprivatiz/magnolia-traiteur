@@ -1,5 +1,5 @@
 'use strict';
-/* Règles de commande du traiteur (Jean-Luc, 2026-12-23) : délai de 4 jours et minimum de 400 € TTC hors frais de livraison (plus bas).
+/* Règles de commande du traiteur (Jean-Luc, 2026-12-23) : délai de 4 jours et minimum de 300 € TTC hors frais de livraison (plus bas).
    Délai : « il ne peut pas passer la commande la veille pour le lendemain, sauf pour les
    plateaux repas ; pour le reste, en traiteur, il nous faut au moins 4 jours ». Commande le lundi → livraison le vendredi au plus tôt.
    - concernés : tout ce qui se mange ou se boit. Les plateaux repas gardent leur propre règle (la veille avant midi, commande-plateaux.js) ;
@@ -37,9 +37,9 @@ function signatureTropTard(d, bySlug, T, now = Date.now()) {
   return !(d.envois || []).some(e => e && !e.ia && !e.essai && e.at && tropTard(date, T, Date.parse(e.at)));
 }
 
-/* MINIMUM DE COMMANDE : 400 € TTC hors frais de livraison dès qu'il y a du traiteur (tout le reste de la commande compte), calculé AVANT les
-   remises et bons d'achat. Plateaux repas : leur propre minimum. Une prestation « sur devis » : total inconnu, pas de blocage. */
-const MIN_CENTS = 40000, DEPUIS = '2026-12-23';
+/* MINIMUM DE COMMANDE : 300 € TTC (Jean-Luc 2026-12-27 ; 400 € du 23 au 27 décembre) hors frais de livraison dès qu'il y a du traiteur (tout le reste de la commande compte), calculé AVANT les
+   remises. Aucun minimum avec un bon d'achat (Jean-Luc 2026-12-27 : « on laisse ouvert pour les clients qui ont un cadeau »). Plateaux repas : leur propre minimum. Une prestation « sur devis » : total inconnu, pas de blocage. */
+const MIN_CENTS = 30000, DEPUIS = '2026-12-23';
 const minCents = (T = {}) => Math.max(0, Math.round(+(T.minTraiteurCents ?? MIN_CENTS)));
 const eur = n => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 /* lignes d'une demande chiffrées par estimerLigne (avant offre promo) : ce qui manque, en centimes (0 = bon) */
@@ -53,7 +53,7 @@ function manqueDevis(d, bySlug, T) {
   if (d?.commandeDirecte || String(d?.createdAt || '') < DEPUIS || (d.envois || []).some(e => e && !e.ia && !e.essai)) return 0;
   const { estLivraison } = require('./devis');
   const L = (d.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l));
-  if (!aDuTraiteur(L.map(l => l.produit), bySlug)) return 0;
+  if (L.some(l => l.bon) || !aDuTraiteur(L.map(l => l.produit), bySlug)) return 0; /* bon d'achat : pas de minimum */
   return Math.max(0, minCents(T) - L.reduce((t, l) => t + Math.max(0, Math.round((l.puBaseCents || l.puCents || 0) * (+l.qte || 0))), 0));
 }
 /* ce qui empêche le client de signer en ligne : message, ou '' */
