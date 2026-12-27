@@ -11,6 +11,7 @@
  * - clients qui ont signé et personnes qui ont seulement demandé sont séparés (deux textes, deux compteurs) ;
  * - jamais aux désinscrits, aux fiches « ne pas contacter », aux personnes sans e-mail valable, ni deux fois pour le même mois ;
  *   pas non plus à quelqu'un qui a déjà une demande récente ou un événement à venir (l'équipe est déjà en contact) ;
+ * - ni aux clients retirés des relances anniversaire (`relanceAnnivStop`, « Ne plus relancer », Jean-Luc 2026-12-27) ;
  * - RIEN ne part tout seul : envoi à la main, mois par mois, après confirmation dans le back-office ;
  * - l'offre suit le lien personnel /a/<code> (même mécanisme que la Relance anniversaire, `_annivcode` avec `unAn`) ;
  *   sur la demande, elle devient `demande.cadeau` et une ligne « 🍾 … offerte » à 0 € sur le devis.
@@ -107,13 +108,14 @@ function calculerMois({ clients, affaires = [], demandes = [], devis = [], mois,
     const deja = c?.relanceUnAn?.[mois] || null;
     const bloque = !c ? 'Pas de fiche client (importez l’historique commercial)'
       : c.nePasContacter ? 'Ne pas contacter'
+      : c.relanceAnnivStop ? 'Relance arrêtée pour ce client' /* même exclusion que l'onglet « Anniversaires à venir » */
       : c.desinscrit?.email ? 'Désinscrit des e-mails'
       : !isEmail(email) ? 'Pas d’e-mail valable'
       : deja?.emailAt ? '' : enContact.get(x.clientId) || '';
     out.push({
       id: x.clientId || k, nom, prenom: c?.prenom || DIF.prenomDe(nom), societe: c?.societe || '', email, tel: c?.tel || x.tel || '',
       signe: !!x.signe, jourDemande: x.jour, dateFete: x.dateFete, montantHtCents: x.montantHtCents, demandes: x.demandes, source: x.source,
-      recommande: !!(x.clientId && apres(x.clientId, x.jour)), bloque, envoye: deja,
+      recommande: !!(x.clientId && apres(x.clientId, x.jour)), bloque, arrete: !!c?.relanceAnnivStop, envoye: deja,
     });
   }
   return out.sort((a, b) => (b.signe - a.signe) || String(a.nom).localeCompare(String(b.nom), 'fr'));
@@ -163,7 +165,7 @@ function creerRelanceUnAn({ store, cat, brevo, SITE, isEmail, lienDesinscription
     const to = essai ? essai.email : x.email;
     if (!to || !isEmail(to)) return { email: 'pas d’e-mail' };
     const c0 = essai ? null : await store.get('clients/' + x.id);
-    if (!essai && (!c0 || c0.nePasContacter || c0.desinscrit?.email)) return { email: 'désinscrit ou à ne pas contacter' };
+    if (!essai && (!c0 || c0.nePasContacter || c0.relanceAnnivStop || c0.desinscrit?.email)) return { email: 'désinscrit ou à ne pas contacter' };
     if (!essai && c0.relanceUnAn?.[mois]?.emailAt) return { email: 'déjà envoyé pour ce mois' };
     const lStop = essai ? SITE + '/desinscription' : await lienDesinscription(x.id);
     const res = await brevo.sendEmail({ to, name: x.nom, subject: (essai ? '[ESSAI] ' : '') + m.objet, replyTo: Rs.email, tags: ['relance-un-an'],

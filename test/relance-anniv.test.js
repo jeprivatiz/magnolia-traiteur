@@ -127,6 +127,19 @@ test('parcours : liste, essai, envoi à la main, lien de l’offre, demande avec
     await call('/api/admin/relance-anniv/client/c_paul', { method: 'POST', body: { quoi: 'stop' } });
     assert.equal((await call('/api/admin/relance-anniv')).j.candidats.find(x => x.id === 'c_paul').bloque, 'Relance arrêtée pour ce client');
     await call('/api/admin/relance-anniv/client/c_paul', { method: 'POST', body: { quoi: 'reprendre' } });
+    /* « Ne plus relancer » les clients cochés (Jean-Luc, 2026-12-27) */
+    const nbAvant = (await outbox()).length;
+    await store.set('clients/c_mal', { id: 'c_mal', nom: 'Marc PETIT', email: 'marc@exemple.fr' });
+    await store.set('affaires/a9', { id: 'a9', clientId: 'c_mal', evenement: 'Anniversaire', statut: 'gagnee', ajouteLe: '2025-01-10', dateEvt: ilYa(28, 1) });
+    assert.equal((await call('/api/admin/relance-anniv/retirer', { method: 'POST', body: { ids: [] } })).status, 400);
+    assert.equal((await call('/api/admin/relance-anniv/retirer', { method: 'POST', body: { ids: ['c_mal', 'c_mal', 'inconnu'] } })).j.retires, 1);
+    const mal = await store.get('clients/c_mal');
+    assert.equal(mal.nom, 'Marc PETIT', 'la fiche client reste'); assert.equal(mal.relanceAnnivStop, true); assert.match(mal.journal[0].texte, /Retiré des relances anniversaire/);
+    assert.equal((await call('/api/admin/relance-anniv/envoyer', { method: 'POST', body: { ids: ['c_mal'], etape: 0 } })).j.envoyes, 0);
+    const ua = (await call('/api/admin/relance-un-an?mois=2025-01')).j.personnes.find(x => x.id === 'c_mal');
+    assert.equal(ua.arrete, true); assert.equal(ua.bloque, 'Relance arrêtée pour ce client');
+    assert.equal((await call('/api/admin/relance-un-an/envoyer', { method: 'POST', body: { mois: '2025-01', ids: ['c_mal'] } })).j.envoyes, 0);
+    assert.equal((await outbox()).length, nbAvant, 'aucun message parti');
     /* envoi automatique en marche : un nouveau client à 30 jours reçoit la relance 1, une seule fois */
     await store.set('clients/c_lea', { id: 'c_lea', nom: 'Léa PETIT', email: 'lea@exemple.fr' });
     await store.set('affaires/a3', { id: 'a3', clientId: 'c_lea', evenement: 'ANNIVERSAIRE', statut: 'gagnee', dateEvt: ilYa(30, 1) });
