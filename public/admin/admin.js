@@ -3392,11 +3392,15 @@ function nomPropre(v) {
         ${x.utilise ? `<section class="box ba-util"><p>🛒 <b>Utilisé le ${esc(new Date(x.utilise.at).toLocaleDateString('fr-FR'))}</b> par ${esc(x.utilise.client || '')} : demande <a href="#/demandes/${esc(x.utilise.demandeId)}">${esc(x.utilise.ref || '')}</a>, ${euros(x.utilise.cents)} offerts. Le bon ne peut plus être modifié.</p>${peut('prix') ? '<p><button type="button" class="btn sm ghost" data-bareact>↺ Rendre le bon à nouveau utilisable</button> <small class="muted">(si la demande est abandonnée)</small></p>' : ''}</section>` : ''}
         <section class="box"><h2>1. À qui ?</h2>
           <div class="g2"><label>Prénom<input name="prenom" value="${esc(be.prenom || '')}" maxlength="60" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(be.nomFamille || '')}" maxlength="60" autocomplete="off"></label></div>
+          ${ecrit ? '<p class="muted sm">💡 Tapez le prénom ou le nom : les clients déjà enregistrés apparaissent, un clic remplit tout. Sinon, remplissez à la main.</p><div class="ba-cli" data-bacli role="group" aria-label="Clients trouvés" hidden></div>' : ''}
           <div class="g2"><label>E-mail<input type="email" name="email" value="${esc(be.email || '')}" maxlength="160" autocomplete="off"></label><label>Portable<input type="tel" name="tel" value="${esc(be.tel || '')}" maxlength="30" autocomplete="off"></label></div>
           <label>De la part de <small class="muted">(écrit sur le bon)</small><input name="deLaPart" value="${esc(x.deLaPart || '')}" maxlength="80" placeholder="Magnolia Traiteur"></label>
-          <label>Lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
           <div class="g2"><label>Événement remercié <small class="muted">(ex. mariage, cocktail d’entreprise)</small><input name="evenement" value="${esc(x.evenement || '')}" maxlength="80" placeholder="événement"></label><label>Date de l’événement<input type="date" name="dateEvenement" value="${esc(x.dateEvenement || '')}"></label></div>
-          <label>Texte de la lettre <small class="muted">(les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom})</small><textarea name="message" rows="7" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <div class="ba-ia-lettre"><label>Vos idées en vrac <small class="muted">(dites ce que vous voulez, dans le désordre : l’IA en fait une vraie lettre)</small><textarea name="idees" rows="4" maxlength="3000" placeholder="ex. merci pour le mariage de sa fille, super ambiance, désolés pour le petit retard, on veut lui faire découvrir le buffet antillais">${esc(x.idees || '')}</textarea></label>
+          ${ecrit ? '<div class="row"><button type="button" class="btn or" data-baredige>✨ Rédiger la lettre avec l’IA</button><button type="button" class="btn ghost sm" data-baavant hidden>↺ Remettre la lettre d’avant</button></div><p class="muted sm" data-baiamsg role="status"></p>' : ''}</div>
+          <label>Ou partir d’une lettre type<select name="lettre"><option value="">Texte libre (je l’écris moi-même)</option>${d.lettres.map(l => `<option value="${esc(l.id)}"${x.lettre === l.id ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></label>
+          <label>La lettre <small class="muted">(vous pouvez la corriger ; les mots entre accolades se remplissent tout seuls : {evenement}, {date_evenement}, {montant}, {fin}, {prenom})</small><textarea name="message" rows="11" maxlength="1500" placeholder="ex. Merci pour votre fidélité, avec toute l’équipe Magnolia !">${esc(x.message || '')}</textarea></label>
+          <p><button type="button" class="btn ghost" data-baoeil-l>👁 Voir la lettre comme le client la recevra</button></p>
           <div class="ba-lettre" data-balettre></div></section>
         <section class="box"><h2>2. Le montant et ce que la personne paie</h2>
           <label>Ce que la personne paie<select name="mode">${d.modes.map(([k, l]) => `<option value="${k}"${x.mode === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -3420,7 +3424,7 @@ function nomPropre(v) {
     const form = $('#baf'); if (!form) return;
     const d = BAC.data, x0 = d.bons.find(y => y.id === id) || {};
     if (x0.utilise) $$('input,select,textarea', form).forEach(i => { i.disabled = true; });
-    const lire = () => { const f = new FormData(form); return { id: id === 'nouveau' ? '' : id, beneficiaire: { prenom: f.get('prenom'), nomFamille: f.get('nomFamille'), email: f.get('email'), tel: f.get('tel') }, deLaPart: f.get('deLaPart'), message: f.get('message'), mode: f.get('mode'), pct: f.get('pct'), montant: f.get('montant'), rubriques: f.getAll('rubrique'), specialites: f.getAll('specialite'), fin: f.get('fin'), dureeMois: f.get('dureeMois'), lettre: f.get('lettre'), evenement: f.get('evenement'), dateEvenement: f.get('dateEvenement'), note: f.get('note') }; };
+    const lire = () => { const f = new FormData(form); return { id: id === 'nouveau' ? '' : id, beneficiaire: { prenom: f.get('prenom'), nomFamille: f.get('nomFamille'), email: f.get('email'), tel: f.get('tel') }, deLaPart: f.get('deLaPart'), message: f.get('message'), idees: f.get('idees'), mode: f.get('mode'), pct: f.get('pct'), montant: f.get('montant'), rubriques: f.getAll('rubrique'), specialites: f.getAll('specialite'), fin: f.get('fin'), dureeMois: f.get('dureeMois'), lettre: f.get('lettre'), evenement: f.get('evenement'), dateEvenement: f.get('dateEvenement'), note: f.get('note') }; };
     /* durée choisie → date de fin (à partir d'aujourd'hui, ou de la création du bon) ; date tapée à la main → « date précise » */
     const depart = x0.creeLe ? x0.creeLe.slice(0, 10) : d.aujourdhui;
     const plusMois = (j, m) => { const t = new Date(j + 'T12:00:00Z'); t.setUTCMonth(t.getUTCMonth() + m); return t.toISOString().slice(0, 10); };
@@ -3428,6 +3432,45 @@ function nomPropre(v) {
     form.fin.addEventListener('change', () => { form.dureeMois.value = ''; });
     /* lettre type choisie → son texte dans la case (repères {…} remplis à l'envoi) */
     form.lettre.addEventListener('change', () => { const l = d.lettres.find(y => y.id === form.lettre.value); if (l) form.message.value = l.texte; });
+    /* prénom / nom tapés → clients déjà enregistrés ; un clic remplit prénom, nom, e-mail et portable (Jean-Luc 2026-12-27) */
+    const cli = $('[data-bacli]');
+    if (cli) {
+      let trouves = [], nCli = 0, tCli;
+      const cherche = async () => {
+        const q = [form.prenom.value, form.nomFamille.value].map(v => v.trim()).filter(Boolean).join(' '), k = ++nCli;
+        if (q.length < 2) { cli.hidden = true; return; }
+        let rep; try { rep = await api(`${A}/clients?par=10&page=1&q=${encodeURIComponent(q)}`); } catch { return; }
+        if (k !== nCli) return;
+        trouves = rep.items || []; cli.hidden = false;
+        cli.innerHTML = trouves.length ? trouves.map((c, i) => `<button type="button" class="cf-r" data-bacl="${i}"><span class="qs-av">${esc(initiales(c.nom))}</span><span class="cf-t"><b>${esc(c.nom || '—')}</b><small>${esc([c.societe, c.ville].filter(Boolean).join(' · '))}</small><small>${esc([c.email || 'pas d’e-mail', c.tel || 'pas de portable'].join(' · '))}</small>${c.nePasContacter ? '<small class="pr-warn">⛔ Ne souhaite pas être contacté</small>' : ''}</span><span class="cf-go">Choisir ›</span></button>`).join('') + (rep.total > trouves.length ? `<p class="cf-none">${rep.total - trouves.length} autre${rep.total - trouves.length > 1 ? 's' : ''} : précisez le prénom ou le nom.</p>` : '') : '<p class="cf-none">Aucun client de ce nom : continuez à la main.</p>';
+      };
+      [form.prenom, form.nomFamille].forEach(i => i.addEventListener('input', () => { clearTimeout(tCli); tCli = setTimeout(cherche, 300); }));
+      cli.addEventListener('click', e => {
+        const c = trouves[e.target.closest('[data-bacl]')?.dataset.bacl]; if (!c) return;
+        const p = partiesNomClient(c); clearTimeout(tCli); nCli++;
+        form.prenom.value = p.prenom || ''; form.nomFamille.value = p.nomFamille || ''; form.email.value = c.email || ''; form.tel.value = c.tel || '';
+        cli.hidden = true; apercu();
+        const manque = [!c.email && 'e-mail', !c.tel && 'portable'].filter(Boolean);
+        toast(manque.length ? `Client repris. Sa fiche n’a pas de ${manque.join(' ni de ')}.` : 'Client repris : e-mail et portable remplis.');
+      });
+    }
+    /* ✨ idées en vrac → lettre rédigée par l'IA, posée dans la case du dessous (Jean-Luc 2026-12-27) ; rien n'est envoyé */
+    const bIa = $('[data-baredige]'), bAvant = $('[data-baavant]'), msgIa = $('[data-baiamsg]');
+    let avantIa = null;
+    bIa?.addEventListener('click', async () => {
+      if (form.idees.value.trim().length < 5) { toast('Écrivez ou dictez d’abord vos idées en vrac.', true); form.idees.focus(); return; }
+      const lib = bIa.textContent; bIa.disabled = true; bIa.textContent = '✨ L’IA rédige…'; form.message.readOnly = true; msgIa.textContent = 'Quelques secondes…';
+      try {
+        const r = await api(A + '/bons/lettre-ia', { method: 'POST', body: lire() });
+        if (!form.isConnected) return;
+        avantIa = { message: form.message.value, lettre: form.lettre.value };
+        form.message.value = r.lettre; form.lettre.value = ''; bAvant.hidden = false;
+        msgIa.textContent = '✓ Lettre rédigée, juste en dessous. Relisez-la : rien n’est envoyé au client.';
+        apercu();
+      } catch (err) { msgIa.textContent = ''; toast(err.message, true); }
+      finally { bIa.disabled = false; bIa.textContent = lib; form.message.readOnly = false; }
+    });
+    bAvant?.addEventListener('click', () => { if (!avantIa) return; form.message.value = avantIa.message; form.lettre.value = avantIa.lettre; avantIa = null; bAvant.hidden = true; msgIa.textContent = 'La lettre d’avant est remise.'; apercu(); });
     let n = 0;
     const apercu = async () => {
       const b = lire(), k = ++n, pct = b.mode === 'pct';
@@ -3444,7 +3487,7 @@ function nomPropre(v) {
     };
     form.addEventListener('input', () => { clearTimeout(form._t); form._t = setTimeout(apercu, 250); });
     form.addEventListener('change', apercu);
-    $('[data-baoeil-f]')?.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); });
+    $$('[data-baoeil-f],[data-baoeil-l]').forEach(o => o.addEventListener('click', () => { const b = x0.utilise ? corpsBon(x0) : lire(); apercuBon(b, [b.beneficiaire.prenom, b.beneficiaire.nomFamille].filter(Boolean).join(' ')); }));
     /* cocher une rubrique coche ses spécialités (et inversement, tout décocher) */
     form.addEventListener('change', e => { const i = e.target; if (i.name !== 'rubrique') return; $$('input[name=specialite]', i.closest('.ba-rub')).forEach(c => { c.checked = i.checked; }); });
     apercu();
