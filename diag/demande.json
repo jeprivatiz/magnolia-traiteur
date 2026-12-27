@@ -1,0 +1,8 @@
+{
+ "nonce": "my5s7h20dbe95085",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEApmuFcaysb8AR1+7veLQ8\nwl753nN/Be3QzR99bS4cOmQIJKkSnNZP9iiaRrp6XPmuvdq3S4+9PW7H49pAh2k/\n+C9XD90zPw7UsQPsNPVhxu/p5JW4K3mUn7oocbWFPZrC+Az7z55Q7OvYRyiR+AGB\nBOyqElttqHJW6lDJRgD8W4Lp72H2bqpN/Vpc4uX2yfOzeRo+B8ANsmSzgVZtVZcZ\n+xdQ88v36eGyMX3lg811uCd6pyk91nkl/1m9NcuDWBEEQIfbYp4t7EaCh9GOAhb5\nTlHg3QIqytehKALoeumdMIzODSeEEMrcIppws1zp6clTubjPTkyQNTeH/z8D/0Gn\nXLAhWYTpRW6OR+aJRlGYnQzAeHYoEaiVyl6Z7Xctvo02W/S9pLmQ2PkcMQlnt/J+\nMssCJezjZZp7OjZruqJJ/YIzKwORmY0+ksH8BJC2iYB8WgxusnFA8nR4RL+5+2Xu\nXRbXnAKIp8Lulo72C7gd5V61imYZHh01fTNxNEl6Lgbpn8zd8X7SUjGIY059xCbR\naZs3Gr5yju3KUFKUR5ZVVOX8rf7B7PhF5On6/phaP17olJnCn0e3SNxruPr6L+ac\n6QLu0B2N55yJK/2vaUahEGV8W5AM12vzHvDSki7fnI+GUPwSs8b8z/eFUMt3bTgW\nG2ohkQ6JrmNHwMoqKsR5QaECAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:demandes?n=500&tri=createdAt&champs=type,statut,archive.at,archive.auto,archive.par,classee,priseEnCharge.at,remiseNouvelle,devisAuto.envoye,supprime,annulee.at,createdAt,commercial,canal,teamleader.numero,demandeOrigine",
+  "liste:devis?n=500&tri=createdAt&champs=statut,demandeId,auto,complementaire,teamleader.numero,demandeOrigine,commercial,createdAt,signature.at"
+ ]
+}
