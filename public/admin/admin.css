@@ -476,11 +476,11 @@ body { background: var(--bo-bg); }
 .side .tabs.crm-open .chip.crm-btn { background: var(--bo-tint); color: var(--bo-green); border-radius: 10px 10px 0 0; }
 .side .tabs.crm-open .chip.crm-btn:after { transform: rotate(45deg); }
 .side .tabs.crm-open .chip.crm-btn span { display: none; }
-.side .tabs .chip.crm-sub { display: none; }
-.side .tabs.crm-open .chip.crm-sub { display: flex; background: var(--bo-tint); border-radius: 0; padding-left: 30px; font-size: 13.5px; }
-.side .tabs.crm-open .chip.crm-sub.on { background: var(--bo-green); border-radius: 10px; }
-.side .tabs.crm-open .chip.crm-sub[data-tab=prepa] { border-radius: 0 0 10px 10px; margin-bottom: 8px; }
-.side .tabs.crm-open .chip.crm-sub[data-tab=prepa].on { border-radius: 10px; }
+.side .tabs .mr-crm { display: none; }
+.side .tabs.crm-open .mr-crm { display: block; background: var(--bo-tint); }
+.side .tabs .mr-crm .chip { border-radius: 0; padding-left: 32px; font-size: 13.5px; }
+.side .tabs .mr-crm .chip.on { border-radius: 10px; }
+.side .tabs.crm-open .mr-crm:not(:has(+ .mr-crm)) { border-radius: 0 0 10px 10px; margin-bottom: 8px; }
 .me { border-top: 1px solid var(--bo-line); }
 .me span small, .me .lnk { color: var(--bo-soft); }
 .me a { color: var(--bo-gold); }
@@ -7475,8 +7475,6 @@ span.dvx-c { cursor: default; }
 /* « Qui peut gérer cet onglet ? » (Jean-Luc, 2026-12-27) : bouton à droite des onglets réservés + liste à cocher, menu et haut d'écran */
 .oa-l{position:relative}
 .side .tabs .oa-l>.chip{padding-right:48px}
-.side .oa-crm{display:none}
-.side .tabs.crm-open .oa-crm{display:block;background:var(--bo-tint)}
 .oa-b{position:absolute;right:3px;top:3px;width:42px;height:34px;display:flex;align-items:center;justify-content:center;gap:2px;padding:0;border:0;border-radius:9px;background:none;color:var(--bo-gold);cursor:pointer}
 .oa-b:hover,.oa-b[aria-expanded=true]{background:#fff;box-shadow:0 0 0 1px var(--bo-line,#e4ddcc)}
 .oa-b:focus-visible{outline:2px solid var(--bo-gold);outline-offset:1px}
@@ -7494,3 +7492,34 @@ span.dvx-c { cursor: default; }
 .oa-page .oa-pan p b{display:none}
 .oa-page .oa-pan{padding:0 14px 12px}
 .oa-page .oa-pan ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 16px}
+
+/* ranger le menu (Jean-Luc, 2026-12-27) : 3 petits traits à gauche de chaque onglet, à glisser où on veut */
+.mr-l{position:relative}
+.side .tabs .mr-l>.chip,.side .tabs .mr-l>.oa-l>.chip{padding-left:25px}
+.side .tabs .mr-crm>.chip,.side .tabs .mr-crm>.oa-l>.chip{padding-left:35px}
+.mr-p{position:absolute;z-index:1;left:2px;top:0;width:22px;height:38px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:none;color:var(--bo-soft);opacity:.55;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mr-crm>.mr-p{left:11px}
+.mr-l:not(:has(.oa-l))>.mr-p{height:100%}
+.side .tabs .mr-l .chip{gap:8px}
+.side .tabs .mr-l>.chip{padding-right:7px}
+.side .tabs .mr-l .ia-badge{white-space:nowrap}
+.mr-l:hover>.mr-p{opacity:1}
+.mr-p:focus-visible{opacity:1;outline:2px solid var(--bo-gold);outline-offset:-1px}
+.mr-l:has(.chip.on)>.mr-p{color:var(--bo-on-green);opacity:.8}
+.tabs.mr-on,.tabs.mr-on *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.mr-tire{opacity:.35}
+.mr-fantome{position:fixed;z-index:60;pointer-events:none;background:var(--bo-card);border-radius:10px;box-shadow:0 0 0 1px var(--bo-gold),0 10px 24px -8px #0006;opacity:.92;transform:translateX(14px)}
+.mr-marque{box-sizing:border-box;height:38px;border:1.5px dashed var(--bo-gold);border-radius:10px;background:var(--bo-tint);pointer-events:none}
+.mr-marque[hidden]{display:none}
+.mr-marque.sous{margin-left:28px}
+.side .tabs-perso.vide{display:none}
+.side .tabs.mr-on .tabs-perso.vide{display:flex}
+.tabs-perso.vide::after{content:"Déposez un onglet ici";padding:12px;border:1.5px dashed var(--bo-gold);border-radius:10px;font-size:13px;color:var(--bo-soft);text-align:center}
+.mr-orig{margin:10px 2px 4px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--bo-soft);font:500 13px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer}
+.mr-orig:hover{background:var(--bo-tint);color:var(--bo-ink)}
+@media (pointer:coarse){
+  .mr-p{left:0;width:38px;height:40px}
+  .mr-crm>.mr-p{left:6px}
+  .side .tabs .mr-l>.chip,.side .tabs .mr-l>.oa-l>.chip{padding-left:38px}
+  .side .tabs .mr-crm>.chip,.side .tabs .mr-crm>.oa-l>.chip{padding-left:44px}
+}
