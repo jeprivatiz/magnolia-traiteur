@@ -165,3 +165,35 @@ test('la lettre, l’e-mail et la page correspondent toujours au bon : rubriques
     assert.equal((await call('/api/admin/bons/' + g.j.id + '/envoyer', {})).status, 200);
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('lien du bon : tout droit sur la page des produits offerts, les autres en un clic', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), log = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, body) => { const r = await fetch(base + u, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  const va = async code => (await fetch(`${base}/bon/${code}/choisir`, { redirect: 'manual' })).headers.get('location');
+  try {
+    await call('/api/auth/login', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    const b = { mode: 'livraison', montant: '50', fin: '2099-12-27', beneficiaire: { prenom: 'Tara', email: 't@example.test' }, message: '' };
+    const creer = async plus => (await call('/api/admin/bons', { ...b, ...plus })).j;
+    const envoi = async plus => (await call('/api/admin/bons/apercu-envoi', { ...b, ...plus })).j;
+    /* paëlla + coffrets à partager : arrivée sur les coffrets, la paëlla à un clic */
+    const deux = { rubriques: ['coffrets-plateaux'], specialites: ['paella-party'] }, g = await creer(deux), code = g.bon.code;
+    assert.equal(await va(code), '/coffrets-plateaux?bon=' + code);
+    const { bon } = (await call('/api/bons/' + code)).j;
+    assert.deepEqual(bon.pages.map(p => p.lien), ['/coffrets-plateaux', '/saveurs-du-monde/paella-party']);
+    for (const p of bon.pages) assert.equal((await fetch(base + p.lien + '?bon=' + code, { redirect: 'manual' })).status, 200, p.lien);
+    const e = await envoi(deux);
+    assert.match(e.email, /\/bon\/MAG-XXXX-XXXX\/choisir"/); assert.match(e.sms, /\/choisir$/);
+    assert.match(e.page, /Où voulez-vous choisir/);
+    assert.equal((await call('/api/admin/bons/apercu', { ...b, ...deux })).j.arrivee.length, 2);
+    /* le lien déjà envoyé suit le bon corrigé */
+    await creer({ id: g.id, rubriques: [], specialites: ['corbeilles-fruits-frais'] });
+    assert.equal(await va(code), '/boutique?q=corbeille&bon=' + code);
+    /* bon annulé : sa page l'explique ; bon sur tout le site : page du bon, comme avant */
+    await call(`/api/admin/bons/${g.id}/statut`, { statut: 'annule' });
+    assert.equal(await va(code), '/bon/' + code);
+    assert.doesNotMatch((await envoi({})).email, /\/choisir/);
+  } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
