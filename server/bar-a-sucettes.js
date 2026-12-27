@@ -2,8 +2,9 @@
 /* Bar à sucettes (Jean-Luc, 2026-12-10) : « bar à sucettes de 49 sucettes vendu 130 € TTC avec le support, prix d'achat 50 € ;
    les sucettes, c'est des Chupa Chups multi-parfums ». Rubrique Animations sucrées & desserts, section « En location »
    (juste après le Candy bar), et aussi dans Mobilier et matériel à la location (même section).
-   - Prix d'achat (coutCents, stocké TTC, 🔒 jamais montré au client) = support en bois 50 € TTC
-     + 49 sucettes : boîte de 50 « The Best of » achetée par lot de 2 à 34,29 € TTC (17,145 € TTC la boîte, 0,3429 € la sucette).
+   - Depuis le 2026-12-27 (Jean-Luc) : vendu 59 € TTC, prix d'achat 40 € TTC le bar complet (coutCents, stocké TTC, 🔒 jamais
+     montré au client). Avant : 130 € TTC, achat 66,80 € TTC. Fiche en ligne reprise une fois (_migr/barSucettesPrix59).
+   - Les sucettes seules : boîte de 50 « The Best of » achetée par lot de 2 à 34,29 € TTC (17,145 € TTC la boîte, 0,3429 € la sucette).
    - Les sucettes entrent aussi au stock (Gestion des stocks › Épicerie sèche), avec la photo de la boîte, reliées à la fiche :
      un bar vendu = 0,98 boîte (49 sucettes sur 50). Le nom du magasin n'est écrit nulle part.
    - Photos du site : vraies photos libres, sans marque ni texte (sources dans data/credits-photos.md).
@@ -16,11 +17,10 @@ const SLUG = 'bar-a-sucettes';
 const NOM = 'Bar à sucettes (49 sucettes Chupa Chups)';
 const R = 'douceurs';
 const LOC = 'mobilier-a-la-location';
-const PRIX = 13000;
+const PRIX = 5900;
 const SUCETTES = 49;
-const ACHAT_SUPPORT = 5000;          /* TTC */
 const ACHAT_BOITE_50 = 1714.5;       /* TTC : lot de 2 boîtes de 50 à 34,29 € */
-const ACHAT = Math.round(ACHAT_SUPPORT + SUCETTES * ACHAT_BOITE_50 / 50); /* 6680 = 66,80 € TTC */
+const ACHAT = 4000;                  /* TTC, le bar complet */
 
 /* photo envoyée par Jean-Luc le 2026-12-13 (« mets cette photo à la place de celle qui existe ») : remplace la photo Unsplash */
 const PHOTO_MUR = '/site/c/douceurs/bar-a-sucettes-mur.webp';
@@ -40,7 +40,7 @@ const SOUS_PHOTO = [
   `- **Le support en bois « Bar à sucettes »** de ${SUCETTES} emplacements, posé sur pied.`,
   '',
   '**INFOS CLÉS**',
-  '- **Tarif** : 130,00 € TTC le bar complet.',
+  '- **Tarif** : 59,00 € TTC le bar complet.',
   '- **Livraison** : en supplément.',
 ];
 
@@ -50,7 +50,7 @@ function fiche(now) {
     titre: NOM, prixCents: PRIX, coutCents: ACHAT, prixTexte: null, unite: 'bar', min: 1, minimumTexte: `Un bar = ${SUCETTES} sucettes et son support`,
     extrait: EXTRAIT, description: [EXTRAIT],
     seoTitre: 'Bar à sucettes Chupa Chups 49 sucettes | Magnolia Traiteur',
-    seoDescription: `Bar à sucettes : ${SUCETTES} sucettes Chupa Chups multi-parfums sur un support en bois. 130 € TTC, livré en Île-de-France.`,
+    seoDescription: `Bar à sucettes : ${SUCETTES} sucettes Chupa Chups multi-parfums sur un support en bois. 59 € TTC, livré en Île-de-France.`,
     sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
     photos: PHOTOS.map(p => ({ ...p })), video: null,
     groupes: [], variantes: [], sections: [], details: [],
@@ -125,4 +125,18 @@ async function photoBarSucettes2(store) {
   return fait;
 }
 
-module.exports = { photoBarSucettes2, PHOTO_MUR, SLUG_BOITE, ficheBoite, SLUG, NOM, PRIX, ACHAT, SUCETTES, ARTICLE_ID, fiche, article, creerBarSucettes };
+/* 59 € TTC, achat 40 € TTC (Jean-Luc, 2026-12-27), UNE fois ; le prix écrit dans les textes de la fiche suit, le reste est gardé */
+const textePrix = v => typeof v === 'string' ? v.replace(/\b130(,00)?(?=\s*€)/g, '59$1') : Array.isArray(v) ? v.map(textePrix) : v;
+async function prixBarSucettes59(store) {
+  if (await store.get('_migr/barSucettesPrix59')) return false;
+  const p = await store.get('produits/' + SLUG), at = new Date().toISOString();
+  if (p) {
+    const q = { ...p, prixCents: PRIX, coutCents: ACHAT, updatedAt: at };
+    for (const k of ['extrait', 'description', 'sousPhoto', 'seoTitre', 'seoDescription']) if (p[k] != null) q[k] = textePrix(p[k]);
+    await store.set('produits/' + SLUG, q);
+  }
+  await store.set('_migr/barSucettesPrix59', { at, fait: !!p, avant: p ? { prixCents: p.prixCents, coutCents: p.coutCents } : null });
+  return !!p;
+}
+
+module.exports = { prixBarSucettes59, photoBarSucettes2, PHOTO_MUR, SLUG_BOITE, ficheBoite, SLUG, NOM, PRIX, ACHAT, SUCETTES, ARTICLE_ID, fiche, article, creerBarSucettes };
