@@ -205,6 +205,13 @@ tr.new td:first-child { box-shadow: inset 3px 0 var(--or); font-weight: 600; }
 .totbox .neg dd, .totbox .neg dt { color: var(--rouge); font-weight: 600; }
 .totbox .pos dd { color: var(--vert-ok); }
 .actions.sticky { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 14px; background: color-mix(in srgb, var(--fond) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 12px 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--ligne); margin-top: 6px; }
+/* téléphone : pendant qu'on tape (classe « tape », admin.js), les barres de boutons du bas reprennent leur place en fin de formulaire :
+   collées au-dessus du clavier, elles cachaient les cases (Jean-Luc 2026-12-27, bon d'achat sur iPhone) */
+@media (max-width: 900px) {
+  html.tape .actions.sticky, html.tape .aq-f, html.tape .eav-bt, html.tape .bx-nr .bx-nr-lot { position: static; }
+  html.tape .stk-tb-bar { visibility: hidden; }
+  .actions.sticky.pr-act { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
 #dirty { color: var(--orange); font-size: .85rem; }
 .histo { list-style: none; padding: 0; margin: 12px 0 0; font-size: .83rem; color: var(--gris); border-left: 2px solid var(--ligne); }
 .histo li { padding: 3px 0 3px 12px; position: relative; }
@@ -7607,3 +7614,4 @@ span.dvx-c { cursor: default; }
 .mr-avis{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:90;box-sizing:border-box;width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border:1px solid var(--bo-gold);border-radius:14px;background:var(--bo-card);color:var(--bo-ink);box-shadow:0 12px 34px -10px #0007}
 .mr-avis p{flex:1;margin:0;font-size:14px;line-height:1.4}
 .mr-avis .btn,.mr-avis .x{flex:none}
+[data-bainfo] .pr-warn { display: block; }
