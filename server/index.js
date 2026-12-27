@@ -4774,6 +4774,12 @@ ${texteAppel}`;
     return NDR.envoyerTous({ store, bySlug: (await cat.get()).bySlug, com, portable: qui?.portable ? SIG.telFr(qui.portable) : '', envoyer: envoyerDevis, totaux, controleMarge, euros, ...(now ? { now } : {}) });
   }
   app.locals.nouveauxDevisRomain = envoyerNouveauxDevisRomain;
+  /* récapitulatif envoyé à Romain lui-même (Jean-Luc, 2026-12-27), une seule fois */
+  async function envoyerRecapRomain(now) {
+    const R = (await cat.get()).reglages;
+    return require('./recap-romain').envoyer({ store, brevo, parEmail: clientParEmail, telFr: SIG.telFr, nomCle, euros, siteUrl: SITE, cadre: contenu => MRL.cadre({ contenu, R, siteUrl: SITE }), log, ...(now ? { now } : {}) });
+  }
+  app.locals.recapRomain = envoyerRecapRomain;
   /* clé du lien interne « /devis-equipe/… » (lecture seule, ne compte pas comme une visite du client) */
   async function cleEquipeDe(d) {
     const cle = d.cleEquipe;
@@ -10518,6 +10524,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
         if (r) log.log?.('[nouveaux devis Romain]', JSON.stringify(r));
       } catch (e) { log.error?.('[nouveaux devis Romain]', e); }
     }, 55e3).unref();
+    setTimeout(() => envoyerRecapRomain().then(r => { if (r) log.log?.('[récap Romain]', JSON.stringify(r)); }).catch(e => log.error?.('[récap Romain]', e)), 58e3).unref();
     setTimeout(() => envoyerBrouillonsLieu().catch(e => log.error?.('[reprise brouillons lieu]', e)), 85e3).unref();
     setTimeout(() => envoyerAutreLieu().catch(e => log.error?.('[devis autre lieu]', e)), 70e3).unref();
     setTimeout(() => renvoyerPenicheChamps().catch(e => log.error?.('[reprise péniche Champs]', e)), 80e3).unref();
