@@ -7552,3 +7552,13 @@ span.dvx-c { cursor: default; }
 .ml .df-cols { grid-template-columns: minmax(0, 1fr); margin-bottom: 16px; }
 .ml .df-chips small { opacity: .7; }
 .ml .df-photo { flex-wrap: wrap; }
+.ml-base { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.ml-base button { display: grid; gap: 2px; text-align: left; align-content: start; padding: 10px 14px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); color: var(--texte); font: 400 .95rem var(--sans); cursor: pointer; }
+.ml-base button:hover, .ml-base button:focus-visible { border-color: var(--or); }
+.ml-base button span { font-size: 1.35rem; font-weight: 600; color: var(--or); font-variant-numeric: tabular-nums; }
+.ml-base button.on { background: #1d3b2f; color: #fff; border-color: #c9a56b; }
+.ml-base button.on span { color: #e3c48f; }
+@media (max-width: 1500px) { .ml-base { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .ml-base button { padding: 8px 10px; font-size: .88rem; } }
+.ml .df-compte { background: #1d3b2f; color: #fff; }
+.ml .df-essai { margin-bottom: 12px; }

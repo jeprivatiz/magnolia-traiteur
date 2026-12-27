@@ -3,10 +3,12 @@
  * Envoyer une offre par e-mail et/ou SMS à une partie du fichier (Jean-Luc, 2026-12-27) : CRM > Offre promo > « 📣 Envoyer une offre ».
  * « On a 40 000 clients, je ne veux pas l'envoyer aux 40 000 […] sélectionner les clients par mois de commande […] savoir qui a déjà
  *   reçu la première offre […] relancer soit par mail, soit par SMS, soit par les deux », puis « le montant validé, traiteur / lieu /
- *   les deux, homme ou femme, le profil de l'événement ».
+ *   les deux, homme ou femme, le profil de l'événement », puis « un ancien client qui a commandé ou un prospect qui n'a pas validé ».
  *
  * - Commandes = affaires signées de l'ancien CRM (`affaires`), devis signés sur le site, et factures de l'ancien CRM pour les clients
  *   qui n'ont aucune affaire. Tous les critères de commande (mois, montant, événement, prestation) portent sur LA MÊME commande.
+ * - Ancien client = au moins une commande. Prospect = une demande ou un devis sur le site, sans aucune commande. Les autres contacts
+ *   importés sont « aucune commande retrouvée » : l'ancien CRM n'a donné que les affaires signées, rien ne dit s'ils ont demandé un devis.
  * - Ce qui n'est pas écrit dans le fichier est rangé dans « pas précisé », jamais deviné.
  * - Jamais : désinscrits, « ne pas contacter », prestataires ; une adresse ou un portable présent sur deux fiches ne reçoit qu'un message,
  *   et une désinscription vaut pour toutes les fiches qui ont la même adresse.
@@ -59,8 +61,8 @@ function prestaAffaire(a, factures = []) {
 /* une personne par fiche : { …profil, genre, prenom, commandes: [{ jour, evt, ht, type, presta }], contact } */
 function personnes({ clients, demandes = [], devis = [], factures = [], affaires = [], facturesTl = [], avisTl = [], totaux, typeDevis = () => '', aujourdHui }) {
   const profils = DIF.profils({ clients, demandes, devis, factures, totaux });
-  const cde = new Map(), enCours = new Map(), factDe = new Map(), demDe = new Map(demandes.map(d => [d.id, d]));
-  const ajoute = (id, c) => { if (!id) return; if (!cde.has(id)) cde.set(id, []); cde.get(id).push(c); };
+  const cde = new Map(), dems = new Map(), enCours = new Map(), factDe = new Map(), demDe = new Map(demandes.map(d => [d.id, d]));
+  const ajoute = (id, c, dans = cde) => { if (!id) return; if (!dans.has(id)) dans.set(id, []); dans.get(id).push(c); };
   const occupe = (id, quoi) => { if (id && !enCours.has(id)) enCours.set(id, quoi); };
   const limite = new Date(Date.parse(aujourdHui + 'T12:00:00Z') - RECENT_J * J).toISOString().slice(0, 10);
   for (const f of facturesTl) if (f.clientId) { if (!factDe.has(f.clientId)) factDe.set(f.clientId, []); factDe.get(f.clientId).push(f); }
@@ -75,14 +77,18 @@ function personnes({ clients, demandes = [], devis = [], factures = [], affaires
     const t = net(f.oppTitre);
     ajoute(id, { jour: jourOk(f.date), evt: '', ht: f.netHtCents, type: typeDe(t), presta: /^traiteur/.test(t) ? 'T' : 'inconnu' });
   }
+  const avecDevis = new Set();
   for (const v of devis) {
     const d = demDe.get(v.demandeId), id = v.clientId || d?.clientId;
     if (!id) continue;
     const evt = jourOk(v.evenement?.date || d?.evenement?.date);
-    if (v.statut === 'accepte' && !estRepris(v)) ajoute(id, { jour: jourParis(v.signature?.at || v.accordManuel?.at || v.createdAt), evt, ht: totaux(v).htCents, type: typeDe(v.evenement?.type || d?.evenement?.type), presta: typeDevis(v) || 'inconnu' });
+    const x = { jour: jourParis(v.signature?.at || v.accordManuel?.at || v.createdAt), evt, ht: totaux(v).htCents, type: typeDe(v.evenement?.type || d?.evenement?.type), presta: typeDevis(v) || 'inconnu' };
+    if (v.statut !== 'accepte') { if (v.statut !== 'brouillon') { ajoute(id, { ...x, jour: jourParis(d?.createdAt || v.createdAt) }, dems); if (d) avecDevis.add(d.id); } }
+    else if (!estRepris(v) || !avecAffaire.has(id)) ajoute(id, x); /* dossier repris de Teamleader : déjà compté avec les affaires */
     if (v.statut === 'accepte' && evt >= aujourdHui) occupe(id, 'Événement à venir');
     else if (v.statut !== 'refuse' && jourParis(v.createdAt) >= limite) occupe(id, 'Devis en cours');
   }
+  for (const d of demandes) if (d.type !== 'contact' && !avecDevis.has(d.id)) ajoute(d.clientId, { jour: jourParis(d.createdAt), evt: jourOk(d.evenement?.date), ht: 0, type: typeDe(d.evenement?.type), presta: 'inconnu' }, dems);
   for (const d of demandes) if (d.type !== 'contact' && !['refuse'].includes(d.statut) && jourParis(d.createdAt) >= limite) occupe(d.clientId, 'Demande en cours');
   for (const x of avisTl) if (jourOk(x.date) >= aujourdHui) occupe(x.clientId, 'Événement à venir');
   const parId = new Map(clients.map(c => [c.id, c]));
@@ -93,7 +99,7 @@ function personnes({ clients, demandes = [], devis = [], factures = [], affaires
     const presta = c.genre === 'prestataire' || (c.genre !== 'client' && p.metiers.length > 0) || /responsable.*salle/i.test(c.fonction || '');
     return {
       id: p.id, nom: p.nom, societe: p.societe, email: p.email.trim(), tel: p.tel, mobile: p.mobile, pro: p.pro, prenom: prenomSur(c),
-      genre: p.civ === 'Mme' ? 'F' : p.civ === 'M.' ? 'H' : 'inconnu', commandes: cde.get(p.id) || [], enCours: enCours.get(p.id) || '',
+      genre: p.civ === 'Mme' ? 'F' : p.civ === 'M.' ? 'H' : 'inconnu', commandes: cde.get(p.id) || [], demandes: cde.has(p.id) ? [] : dems.get(p.id) || [], enCours: enCours.get(p.id) || '',
       accord: !!(c.consentement && (c.consentement.email || c.consentement.sms) && !c.consentement.base),
       okEmail: !presta && p.emailOk && !p.stopEmail && !stopMail.has(cleMail(p.email)), okSms: !presta && !!p.mobile && !p.stopSms && !stopTel.has(p.mobile),
       prestataire: presta, stop: p.stopEmail && p.stopSms,
@@ -115,7 +121,7 @@ function criteres(b = {}) {
   const cents = v => Math.max(0, Math.round((parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0) * 100));
   return {
     canal: CANAUX.includes(b.canal) ? b.canal : 'email',
-    base: ['commandes', 'sans', 'tous'].includes(b.base) ? b.base : 'commandes',
+    base: ['commandes', 'prospects', 'sans', 'tous'].includes(b.base) ? b.base : 'commandes',
     dateSur: b.dateSur === 'evt' ? 'evt' : 'jour',
     mois: liste(b.mois, x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x)).slice(0, 400),
     min: cents(b.min), max: cents(b.max),
@@ -156,8 +162,8 @@ function selection(P, k, recus, now = Date.now()) {
   const mots = motsRecherche(k.q), ecarte = { enCours: 0, deja: 0 };
   for (const p of P) {
     if (!(k.canal === 'email' ? p.okEmail : k.canal === 'sms' ? p.okSms : p.okEmail || p.okSms)) continue;
-    let L = p.commandes;
-    if (avecCde || k.base === 'commandes') { if (!L.length) continue; } else if (k.base === 'sans' && L.length) continue;
+    let L = k.base === 'prospects' ? p.demandes : p.commandes; /* prospects : les mêmes critères portent sur leur demande */
+    if (avecCde || k.base === 'commandes' || k.base === 'prospects') { if (!L.length) continue; } else if (k.base === 'sans' && (L.length || p.demandes.length)) continue;
     if (k.base === 'sans' && avecCde) continue;
     if (avecCde) {
       L = L.filter(c => (!mois.size || mois.has(String(c[k.dateSur] || '').slice(0, 7))) && (!k.min || c.ht >= k.min) && (!k.max || c.ht <= k.max)
@@ -196,7 +202,7 @@ const TEXTE_DEFAUT = {
     photo: '', bouton: { texte: 'Découvrir le site', lien: '/' },
   },
   sansCommande: 'Bonjour {prenom},\n\nNous avons le plaisir de vous présenter **notre nouveau site**.\n\n',
-  sms: { texte: 'Magnolia Traiteur : Bonjour {prenom}, decouvrez notre nouveau site{offre} {site}' },
+  sms: { texte: 'Magnolia Traiteur : Bonjour {prenom}, découvrez notre nouveau site{offre} {site}' },
 };
 function offreTexte(p, c) {
   if (!p) return { email: '', sms: '' };
@@ -312,8 +318,10 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
   /* chiffres du fichier : ce qui est vraiment renseigné */
   function chiffres(P) {
     const C = P.filter(p => p.commandes.length), J_ = C.filter(p => p.okEmail || p.okSms), compte = (L, f) => L.reduce((m, p) => { for (const x of new Set([].concat(f(p)))) m[x] = (m[x] || 0) + 1; return m; }, {});
-    const grille = q => compte(J_, p => p.commandes.map(c => String(c[q] || '').slice(0, 7)).filter(Boolean));
-    return { total: P.length, clients: C.length, email: J_.filter(p => p.okEmail).length, sms: J_.filter(p => p.okSms).length, sans: P.filter(p => !p.commandes.length && !p.prestataire).length, sansEmail: P.filter(p => !p.commandes.length && p.okEmail).length, sansSms: P.filter(p => !p.commandes.length && p.okSms).length,
+    const D = P.filter(p => p.demandes.length && !p.prestataire), JD = D.filter(p => p.okEmail || p.okSms);
+    const grille = (q, L = J_, l = 'commandes') => compte(L, p => p[l].map(c => String(c[q] || '').slice(0, 7)).filter(Boolean));
+    return { total: P.length, clients: C.length, email: J_.filter(p => p.okEmail).length, sms: J_.filter(p => p.okSms).length, prospects: { nb: D.length, types: compte(JD, p => p.demandes.map(c => c.type)), prestas: compte(JD, p => p.demandes.map(c => c.presta)), genres: compte(JD, p => p.genre), grille: { jour: grille('jour', JD, 'demandes'), evt: grille('evt', JD, 'demandes') } },
+      sans: P.filter(p => !p.commandes.length && !p.demandes.length && !p.prestataire).length, sansEmail: P.filter(p => !p.commandes.length && p.okEmail).length, sansSms: P.filter(p => !p.commandes.length && p.okSms).length,
       accord: P.filter(p => p.accord).length, stop: P.filter(p => p.stop).length, montant: C.filter(p => p.commandes.some(c => c.ht > 0)).length, enCours: C.filter(p => p.enCours).length,
       types: compte(J_, p => p.commandes.map(c => c.type)), prestas: compte(J_, p => p.commandes.map(c => c.presta)), genres: compte(J_, p => p.genre), grille: { jour: grille('jour'), evt: grille('evt') } };
   }
@@ -333,7 +341,7 @@ function creerMailing({ store, cat, brevo, ia, iaErreur, IA, SITE, totaux, typeD
       const { k, ex, vus, choisis, ecarte } = await choisir(req.body), N = 50, page = Math.max(0, +req.body?.page | 0), dedans = new Set(choisis.map(x => x.p.id));
       const m = propre(req.body?.message, k.canal);
       res.json({ nb: choisis.length, email: choisis.filter(x => x.e).length, sms: choisis.filter(x => x.s).length, trouves: vus.length, ecarte, smsTotal: await nbSmsDe(m.sms, choisis), page, pages: Math.ceil(vus.length / N),
-        lignes: vus.slice(page * N, page * N + N).map(x => ({ id: x.p.id, nom: x.p.nom, societe: x.p.societe, e: x.e, s: x.s, genre: x.p.genre, cde: x.cde, nbCdes: x.p.commandes.length, recus: x.recus.length, dernier: x.recus[0]?.at || '', enCours: x.p.enCours, coche: !ex.has(x.p.id), dedans: dedans.has(x.p.id) })) });
+        lignes: vus.slice(page * N, page * N + N).map(x => ({ id: x.p.id, nom: x.p.nom, societe: x.p.societe, e: x.e, s: x.s, genre: x.p.genre, cde: x.cde, prospect: x.p.demandes.length > 0, nbCdes: x.p.commandes.length, recus: x.recus.length, dernier: x.recus[0]?.at || '', enCours: x.p.enCours, coche: !ex.has(x.p.id), dedans: dedans.has(x.p.id) })) });
     }));
     A.post(B + '/rediger', sameSite, json, wrap(async (req, res) => {
       if (!limiteIa(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });

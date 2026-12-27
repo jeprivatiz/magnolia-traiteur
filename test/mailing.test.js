@@ -57,6 +57,14 @@ test('déjà reçu : écarté par défaut, relance, délai, autre fiche de la m�
   assert.equal(ids({}, E('2026-11-01T10:00:00Z', { live: false })).length, 3, 'un essai sans Brevo ne compte pas');
 });
 
+test('ancien client, prospect, ou rien de retrouvé', () => {
+  const demandes = [{ id: 'd1', clientId: 'c8', createdAt: '2026-10-01T09:00:00Z', evenement: { type: 'Anniversaire', date: '2026-11-01' } }, { id: 'd2', clientId: 'c2', createdAt: '2026-10-01T09:00:00Z' }];
+  const P = PERS([...CLIENTS, { id: 'c10', nom: 'Vieux CONTACT', email: 'vieux@ex.test' }], { demandes }), f = b => ML.selection(P, ML.criteres(b), ML.dejaRecus([], new Map()), MATIN).liste.map(x => x.p.id).sort();
+  assert.deepEqual(f({ base: 'prospects' }), ['c8'], 'une demande, aucune commande ; c2 a commandé'); assert.deepEqual(f({ base: 'sans' }), ['c10']);
+  assert.deepEqual(f({ base: 'prospects', types: ['anniversaire'], mois: ['2026-10'] }), ['c8']); assert.deepEqual(f({ base: 'prospects', types: ['mariage'] }), []);
+  assert.ok(!f({ base: 'commandes' }).includes('c8'));
+});
+
 test('rien n’est deviné', () => {
   assert.equal(ML.typeDe(''), 'inconnu'); assert.equal(ML.typeDe('Arbre de Noël'), 'entreprise'); assert.equal(ML.typeDe('Bar mitzva'), 'bapteme');
   assert.equal(ML.prestaAffaire({ lieu: '' }), 'inconnu');
