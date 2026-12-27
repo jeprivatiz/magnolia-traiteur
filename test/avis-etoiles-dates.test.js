@@ -25,7 +25,10 @@ test('avis de l’ancien site : nom du client et date de parution complétés un
     /* « afficher le nom de tous les clients, comme sur l'ancien site » (Jean-Luc 2026-12-27) */
     const url = `http://127.0.0.1:${srv.address().port}`, page = await (await fetch(url + '/temoignages')).text();
     assert.match(page, /id="avis-mt_59587"[\s\S]*?<b class="avis-nom">Chantal MANDRET<\/b>INSEE Montrouge · 23 octobre 2026/);
-    assert.equal((page.match(/class="avis-nom"/g) || []).length, L.length);
+    /* les 3 avis signés Jean-Luc BERNARD : gardés, mais masqués (sa demande du 2026-12-27) */
+    assert.equal(L.filter(a => a.statut === 'masque').length, 3);
+    assert.equal((page.match(/class="avis-nom"/g) || []).length, L.length - 3);
+    assert.ok(!/Jean[- ]Luc BERNARD|BERNARD Jean-Luc/.test(page));
     assert.ok(!/AckerAnniversaire/.test(page + await (await fetch(url + '/')).text()));
     await store.set('avis/mt_59561', { ...(await store.get('avis/mt_59561')), auteur: '' });
     assert.equal((await nomsAvisPublics(store, { log: {} })).fait, false, 'un nom retiré par l’équipe ne revient pas');

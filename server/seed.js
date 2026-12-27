@@ -346,6 +346,17 @@ async function nomsAvisPublics(store, { log = console } = {}) {
   return { fait: true, n };
 }
 
+/* trois avis signés de Jean-Luc lui-même (Synergie Prod, Laurent Voulzy, Accenture) : masqués à sa demande (2026-12-27), pas supprimés.
+   Une seule fois : il peut les remettre « Visible » dans Avis clients. */
+const AVIS_MAISON = ['mt_26635', 'mt_40762', 'mt_49417'];
+async function masquerAvisMaison(store) {
+  if (await store.get('_migr/avisMaison1')) return { fait: false };
+  let n = 0;
+  for (const id of AVIS_MAISON) { const a = await store.get('avis/' + id); if (a && a.statut !== 'masque') { await store.set('avis/' + id, { ...a, statut: 'masque' }); n++; } }
+  if (n) await store.set('_migr/avisMaison1', { at: new Date().toISOString(), n });
+  return { fait: !!n, n };
+}
+
 /* Sous-rubriques (« spécialités ») d'un univers : Saveurs du monde → Paëlla, Libanais, Chinois…
    Créées une seule fois au démarrage, avec un premier classement des prestations ; tout se règle ensuite dans le back-office. */
 /* textes des pages d'atterrissage des spécialités (modifiables dans le back-office) : [titre de la page, texte du bandeau] */
@@ -3494,4 +3505,4 @@ const VIGNETTES_UNIVERS = {
   'boissons': pexels(5531479), // barman qui sert un cocktail (Jean-Luc ne voulait pas d'un bar)
 };
 
-module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, completerAvis, nomsAvisPublics, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };
+module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, completerAvis, nomsAvisPublics, masquerAvisMaison, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };
