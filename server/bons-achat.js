@@ -9,6 +9,7 @@
    Un bon sert UNE fois (marqué « utilisé » avec la demande) et n'est jamais cumulable avec une offre promo ou une offre
    personnelle (règle du 2026-12-17) : le bon passe devant. */
 const crypto = require('crypto');
+const CHAMPAGNE = require('./champagne-formats');
 
 const MODES = [
   ['offert', 'Rien du tout : tout est offert, livraison comprise'],
@@ -92,8 +93,11 @@ const tout = x => !(x.rubriques || []).length && !(x.specialites || []).length;
 /* lignes « produits précis » de « Sur quoi ? », en plus des rubriques et spécialités (Jean-Luc 2026-12-27 : « une ligne corbeille de
    fruits frais ») : les fiches, rangées dans plusieurs rubriques, sont reconnues à leur titre ; gardées dans `specialites` */
 const FAMILLES = [
-  { slug: 'corbeilles-fruits-frais', nom: 'Corbeille de fruits frais', texte: 'les corbeilles de fruits frais', lien: '/boutique?q=corbeille',
+  { slug: 'corbeilles-fruits-frais', ico: '🍎', nom: 'Corbeille de fruits frais', texte: 'les corbeilles de fruits frais', lien: '/boutique?q=corbeille',
     est: p => /^corbeilles?\b/i.test(String(p.titre || '').replace(/\*\*/g, '').trim()) && !/pain|viennoiserie/i.test(p.titre) },
+  /* bouteille, magnum et jéroboam, réunis sur la même fiche (server/champagne-formats.js) */
+  { slug: 'champagne-andre-diligent', ico: '🍾', nom: 'Champagne André Diligent', texte: 'le champagne André Diligent', lien: '/boissons/champagne-andre-diligent', rubrique: 'boissons',
+    est: p => [CHAMPAGNE.SLUG, CHAMPAGNE.MAGNUM, CHAMPAGNE.JEROBOAM].includes(p.slug) },
 ];
 /* une fiche est-elle couverte par le bon ? (rubriques cochées, ou spécialités cochées ; rien de coché = tout le site) */
 function concerne(x, prod) {
@@ -123,7 +127,7 @@ function specialites(c) { return (c.rubriques || []).flatMap(r => (r.sous || [])
 /* « sur toute la carte », « sur Cocktails & buffets français et le Buffet antillais » */
 function libellePortee(x, c) {
   if (tout(x)) return 'sur toute la carte';
-  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)).filter(s => s && !x.rubriques.includes(s.rubrique)).map(s => s.nom), ...FAMILLES.filter(f => x.specialites.includes(f.slug)).map(f => f.texte)].filter(Boolean); /* les spécialités d'une rubrique cochée sont déjà dites */
+  const noms = [...x.rubriques.map(s => (c.rubriques || []).find(r => r.slug === s)?.nom), ...x.specialites.map(s => specialites(c).find(y => y.slug === s)).filter(s => s && !x.rubriques.includes(s.rubrique)).map(s => s.nom), ...FAMILLES.filter(f => x.specialites.includes(f.slug) && !x.rubriques.includes(f.rubrique)).map(f => f.texte)].filter(Boolean); /* les spécialités d'une rubrique cochée sont déjà dites */
   if (!noms.length) return 'sur toute la carte';
   return 'sur ' + (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1]);
 }
@@ -294,7 +298,7 @@ function routes(app, A, { store, cat, brevo, SITE, wrap, json, sameSite, audit, 
     const bons = (await lire()).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || ''))).map(x => ({ ...x, infos: infos(x, c) }));
     const nb = r => (c.produits || []).filter(p => p.statut !== 'masque' && (p.rubrique === r || (p.autresRubriques || []).includes(r))).length;
     const rubriques = (c.rubriques || []).filter(r => r.statut !== 'masque').map(r => ({ slug: r.slug, nom: r.nom, nb: nb(r.slug), sous: (r.sous || []).filter(s => s.statut !== 'masque').map(s => ({ slug: s.slug, nom: s.nom || s.slug })) }));
-    let familles = FAMILLES.map(f => { const l = (c.produits || []).filter(p => p.statut !== 'masque' && f.est(p)); return { slug: f.slug, nom: f.nom, nb: l.length, produits: l.map(p => ({ titre: String(p.titre).replace(/\*\*/g, ''), prixCents: p.prixCents ?? null })) }; }).filter(f => f.nb);
+    let familles = FAMILLES.map(f => { const l = (c.produits || []).filter(p => p.statut !== 'masque' && f.est(p)); return { slug: f.slug, ico: f.ico, nom: f.nom, nb: l.length, produits: l.map(p => ({ titre: String(p.titre).replace(/\*\*/g, ''), prixCents: p.prixCents ?? null })) }; }).filter(f => f.nb);
     /* marges : seulement pour qui a le droit « Prix » */
     let classees = { rubriques, meilleures: [] };
     if (req.ctx.droits?.prix) {
