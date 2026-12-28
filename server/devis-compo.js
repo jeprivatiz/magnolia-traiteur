@@ -75,4 +75,24 @@ function html(p, ligne = null) {
   return `<details class="dv-compo" open><summary>Ce que contient ${quoi ? 'ce ' + quoi.toLowerCase() : 'cette formule'}</summary><div class="dv-cc">${corps}</div></details>`;
 }
 
-module.exports = { composition, html, depuisSousPhoto, depuisSections, RUB_NOURRITURE };
+/* description écrite sur la ligne (produit du dossier Teamleader, Jean-Luc 2026-12-28) : tout ce que le commercial a laissé est montré.
+   Repliée si elle est longue : un lieu a parfois une page entière de texte. */
+function htmlTexte(texte) {
+  const blocs = []; let b = { titre: '', L: [] };
+  const range = () => { if (b.titre || b.L.length) blocs.push(b); };
+  for (const brut of String(texte || '').split('\n')) {
+    const t = brut.trim(); if (!t) continue;
+    if (estTitre(t)) { range(); b = { titre: titreNet(t), L: [] }; continue; }
+    b.L.push(PUCE.test(t) ? { puce: maj(t.replace(PUCE, '').replace(/[,;]\s*$/, '')) } : { p: t });
+  }
+  range();
+  if (!blocs.length) return '';
+  const corps = blocs.map(x => {
+    let h = '', ul = false;
+    for (const l of x.L) { if (!!l.puce !== ul) { h += l.puce ? '<ul>' : '</ul>'; ul = !!l.puce; } h += l.puce ? `<li>${esc(l.puce)}</li>` : `<p>${esc(l.p)}</p>`; }
+    return `<div class="dv-cb">${x.titre ? `<p class="dv-ct">${esc(x.titre)}</p>` : ''}${h}${ul ? '</ul>' : ''}</div>`;
+  }).join('');
+  return `<details class="dv-compo"${String(texte).length > 900 ? '' : ' open'}><summary>Description</summary><div class="dv-cc">${corps}</div></details>`;
+}
+
+module.exports = { composition, html, htmlTexte, depuisSousPhoto, depuisSections, RUB_NOURRITURE };

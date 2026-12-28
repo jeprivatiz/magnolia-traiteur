@@ -46,6 +46,7 @@
     if (!l || l.type === 'titre') return null;
     if (l.livraison || l.unite === 'km' || /^livraison/i.test(norm(l.designation))) return 'livraison';
     if (l.personnel) return 'personnel';
+    if (l.section && Object.hasOwn(RANG, l.section)) return l.section; /* produit du dossier Teamleader : section connue (Jean-Luc, 2026-12-28) */
     const slug = String(l.produit || '');
     if (/^lieu-/.test(slug)) return 'lieu';
     const p = slug && trouver ? trouver(slug) : null;
@@ -117,7 +118,7 @@
 
   /* règle Jean-Luc (2026-12-09) : quand le devis contient un lieu de réception, il est TOUJOURS en haut du devis.
      Le bloc « Lieu de réception » (titre + ses lignes) passe en tête ; une ligne de lieu rangée ailleurs le rejoint. */
-  const estLieu = l => !!(l && l.type !== 'titre' && /^lieu-/.test(String(l.produit || '')));
+  const estLieu = l => !!(l && l.type !== 'titre' && (/^lieu-/.test(String(l.produit || '')) || l.section === 'lieu'));
   function lieuEnTete(lignes) {
     const L = [...(lignes || [])];
     if (!L.some(estLieu)) return lignes || L;
