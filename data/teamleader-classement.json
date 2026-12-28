@@ -1,4 +1,4 @@
-{"raisons":["Déjà au catalogue","Livraison : calculée automatiquement sur le devis","Lieu ou produit arrêté","Pack fait pour un seul client","En double dans le fichier","Agent IA : pas une prestation de Magnolia"],
+{"raisons":["Déjà au catalogue","Livraison : calculée automatiquement sur le devis","Lieu ou produit arrêté","Pack fait pour un seul client","En double dans le fichier","Agent IA : pas une prestation de Magnolia","Déjà dans le dossier, en deux versions"],
 "produits":{
 "0049f9c93bec":["plateaux","plateau",1],
 "0069b361355f":0,
@@ -909,7 +909,7 @@
 "fea00978a5d0":["lieu","forfait",1],
 "febce6568c91":["alcool","unité",1],
 "fecfb4996ccd":["alcool","litre",1],
-"ff6b27962ea0":["animations","personne",20],
+"ff6b27962ea0":6,
 "ff8f41b6adff":["animations","unité",1],
 "ffed70acf198":["animations","unité",1]
 }}
