@@ -42,6 +42,21 @@ async function reprise(store, C = CLASSEMENT) {
   const r = { at: new Date().toISOString(), cotes, classes };
   await store.set('_migr/teamleaderClasse1', r); return r;
 }
+/* « Stand mini pièces chaudes » : Teamleader avait deux produits du même nom, l'import n'en garde qu'un (le complément d'un cocktail).
+   La version « à commander seul » est créée à côté, d'après la première : prix, conditions et achat changent, la caution n'y figure pas. */
+async function standSeul(store) {
+  if (await store.get('_migr/teamleaderStandSeul')) return null;
+  const k = COLL + '/stand-mini-pieces-chaudes-a-volonte', p = await store.get(k); if (!p) return null;
+  const at = new Date().toISOString(), seul = k + '-a-commander-seul';
+  const fin = p.descriptif.split('\n'), i = fin.findIndex(l => /^- /.test(l) && /poulet pan/i.test(l)), j = fin.findIndex(l => /^ATTENTION/.test(l));
+  const debut = ['LE STAND « SHOW » À VOLONTÉ', 'À commander seul, sans obligation de prendre une de nos formules traiteur Magnolia', 'LE PRINCIPE :', '3 pièces chaudes à sélectionner, à volonté, à chauffer pendant 1h pour vos invités quand vous le voudrez.', 'CONDITIONS :', '- Pour un minimum de 20 personnes', '- Durée du « show » : 1h', '- 1 four', 'LES PRODUITS :', 'Voici notre choix de produits parmi lesquels vous pourrez choisir 3 d\'entre eux, à consommer pendant 1h à volonté le jour J :'];
+  if (i < 0) return null;
+  const { modifieLe, modifiePar, fiche, cote, majLe, ...d } = p;
+  if (!(await store.get(seul))) await store.set(seul, { ...d, nom: 'Stand « mini pièces chaudes » à volonté (à commander seul)', prixCents: 1859, coutCents: p.coutCents ? p.coutCents - 110 : null,
+    descriptif: [...debut, ...fin.slice(i, j < 0 ? undefined : j)].join('\n').replace('- Mini Tacos', '- Mini pizzas'), createdAt: at });
+  await store.set(k, { ...p, nom: 'Stand « mini pièces chaudes » à volonté (en complément d’un cocktail ou buffet)' });
+  await store.set('_migr/teamleaderStandSeul', { at }); return { at };
+}
 const nomNet = t => String(t || '').replace(/^\*+\s*CADEAU\s*\*+\s*/i, 'Cadeau : ').replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim().slice(0, 200);
 
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ccedil: 'ç', rsquo: '’', lsquo: '‘', euro: '€', deg: '°', hellip: '…', ndash: '–', mdash: '—', laquo: '«', raquo: '»', oelig: 'œ' };
@@ -183,4 +198,4 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
   }));
 }
 
-module.exports = { routes, reprise, classer, lire, texteDescription, cle, COLL };
+module.exports = { routes, reprise, standSeul, classer, lire, texteDescription, cle, COLL };

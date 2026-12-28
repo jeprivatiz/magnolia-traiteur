@@ -9903,6 +9903,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* 📁 dossier Teamleader : doublons mis de côté et familles posées après le dépôt de l'export d'origine (server/produits-teamleader.js) */
   await require('./produits-teamleader').reprise(store).catch(e => console.error('[demarrage] dossier Teamleader', e));
+  await require('./produits-teamleader').standSeul(store).catch(e => console.error('[demarrage] stand à commander seul', e));
   /* Animateur proposé sur les animations vendues au produit, sans « Personnel de service » (Jean-Luc, 2026-12-08) : server/animateurs-animations.js */
   try { const AA = require('./animateurs-animations'); if ((await AA.animateursAnimations(store)) | (await AA.animateursAnimations2(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animateurs des animations', e); }
   try { if (await require('./pizzaiolo').textesPizzaiolo(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] textes pizzaïolo', e); }
