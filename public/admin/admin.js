@@ -15174,7 +15174,7 @@ function nomPropre(v) {
       const f = Object.fromEntries(new FormData(e.target));
       try {
         const r = await api(A + '/actions/equipe', { method: 'POST', body: { prenom: f.prenom, nomFamille: f.nomFamille, portable: f.portable, email: f.email, password: f.password, envoyerAcces: !!f.envoyerAcces, droits: lireDroits(cases) } });
-        toast(`Compte créé pour ${f.prenom.trim()} ${f.nomFamille.trim().toLocaleUpperCase('fr-FR')}.` + (r.mail ? (r.mail.erreur ? ' L’e-mail d’accès n’est pas parti : ' + r.mail.erreur : r.mail.live ? ' Ses accès lui ont été envoyés par e-mail.' : ' (Mode test : e-mail noté, rien n’est parti.)') : ' Donnez-lui son mot de passe provisoire : ' + f.password), !!r.mail?.erreur);
+        toast(`${r.repris ? 'Ancien compte remis à zéro' : 'Compte créé'} pour ${f.prenom.trim()} ${f.nomFamille.trim().toLocaleUpperCase('fr-FR')}.` + (r.mail ? (r.mail.erreur ? ' L’e-mail d’accès n’est pas parti : ' + r.mail.erreur : r.mail.live ? ' Ses accès lui ont été envoyés par e-mail.' : ' (Mode test : e-mail noté, rien n’est parti.)') : ' Donnez-lui son mot de passe provisoire : ' + f.password), !!r.mail?.erreur);
         render();
       } catch (err) { toast(err.message, true); }
     });
@@ -15197,7 +15197,7 @@ function nomPropre(v) {
         render();
       } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = t0; }
     }));
-    $$('[data-dis]').forEach(b => b.addEventListener('click', async () => { if (b.dataset.v === '1' && !confirm('Désactiver ce compte ? La personne est déconnectée tout de suite et ne peut plus se connecter (vous pourrez le réactiver).')) return; try { await api(`${A}/actions/equipe/${b.dataset.dis}`, { method: 'PATCH', body: { desactive: b.dataset.v === '1' } }); render(); } catch (err) { toast(err.message, true); } }));
+    $$('[data-dis]').forEach(b => b.addEventListener('click', async () => { if (b.dataset.v === '1' && !confirm('Désactiver ce compte ? La personne est déconnectée tout de suite et ne peut plus se connecter.\n\nPour repartir de zéro plus tard : « + Ajouter une personne » avec la même adresse e-mail.')) return; try { await api(`${A}/actions/equipe/${b.dataset.dis}`, { method: 'PATCH', body: { desactive: b.dataset.v === '1' } }); render(); } catch (err) { toast(err.message, true); } }));
   };
 
   /* ---------- outils ---------- */

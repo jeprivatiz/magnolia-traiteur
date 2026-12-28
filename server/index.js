@@ -230,14 +230,21 @@ async function createApp(opts = {}) {
     const idx = await store.get('_useremail/' + sha(String(email).trim().toLowerCase()));
     return idx ? { id: idx.id, ...(await store.get('_users/' + idx.id)) } : null;
   }
-  async function createUser({ email, name, role, password, droits, prenom, nomFamille, portable }) {
+  /* `remettreAZero` (Jean-Luc, 2026-12-28) : si l'adresse est celle d'un compte DÉSACTIVÉ, il est repris (même identifiant, donc
+     tâches et historique gardés) avec le nouveau mot de passe et les nouveaux droits, au lieu de « Ce compte existe déjà ». */
+  async function createUser({ email, name, role, password, droits, prenom, nomFamille, portable, remettreAZero }) {
     email = String(email || '').trim().toLowerCase();
     if (!isEmail(email)) throw Object.assign(new Error('E-mail invalide.'), { status: 400 });
-    if (await findUserByEmail(email)) throw Object.assign(new Error('Ce compte existe déjà.'), { status: 409 });
+    const ancien = await findUserByEmail(email);
+    if (ancien && !(remettreAZero && ancien.disabled)) throw Object.assign(new Error(ancien.disabled ? 'Ce compte existe déjà, mais il est désactivé.' : `Ce compte existe déjà${ancien.name ? ' (' + ancien.name + ')' : ''} et il est actif : utilisez « Renvoyer ses accès » sur sa fiche.`), { status: 409 });
     if (String(password || '').length < 10) throw Object.assign(new Error('Mot de passe : 10 caractères minimum.'), { status: 400 });
-    const id = 'u_' + rid(9);
+    const id = ancien ? ancien.id : 'u_' + rid(9);
+    const garde = ancien ? await store.get('_users/' + id) : null;
     const d = droits ? DR.nettoyer(droits) : null;
-    await store.set('_users/' + id, { email, name: String(name || '').trim(), role: d ? DR.roleDe(d) : role === 'manager' ? 'manager' : 'collab', ...(d ? { droits: d } : {}), ...(prenom !== undefined ? { prenom, nomFamille } : {}), ...(portable ? { portable } : {}), passHash: await bcrypt.hash(password, 11), createdAt: new Date().toISOString(), disabled: false });
+    if (garde) { /* anciennes connexions et anciens liens « choisir mon mot de passe » coupés */
+      for (const col of ['_sessions', '_resets']) for (const x of await store.list(col)) if (x.data?.userId === id) await store.delete(col + '/' + x.id);
+    }
+    await store.set('_users/' + id, { ...(garde || {}), email, name: String(name || '').trim(), role: d ? DR.roleDe(d) : role === 'manager' ? 'manager' : 'collab', ...(d ? { droits: d } : {}), ...(prenom !== undefined ? { prenom, nomFamille } : {}), ...(portable ? { portable } : {}), passHash: await bcrypt.hash(password, 11), createdAt: garde?.createdAt || new Date().toISOString(), ...(garde ? { partage: [], remisAZeroLe: new Date().toISOString() } : {}), disabled: false });
     await store.set('_useremail/' + sha(email), { id });
     return id;
   }
@@ -6972,11 +6979,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     b.nom = nomComplet;
     try {
       const parts = decouperNom(nomComplet);
-      const id = await createUser({ email: b.email, name: nomComplet.slice(0, 80), password: b.password, droits, prenom: b.prenom !== undefined ? nomPropre(prenom, '') : parts.prenom, nomFamille: b.prenom !== undefined ? nomF.toLocaleUpperCase('fr-FR') : parts.nomFamille, portable: tel.tel });
-      audit(req.ctx, 'compte créé', '_users/' + id, b.email);
+      const avant = isEmail(b.email) ? await findUserByEmail(b.email) : null, repris = !!avant?.disabled;
+      if (repris && DR.droitsDe(avant).admin && !req.ctx.droits.admin) return res.status(403).json({ error: 'Seul un Administrateur peut reprendre le compte d’un Administrateur.' });
+      const id = await createUser({ remettreAZero: true, email: b.email, name: nomComplet.slice(0, 80), password: b.password, droits, prenom: b.prenom !== undefined ? nomPropre(prenom, '') : parts.prenom, nomFamille: b.prenom !== undefined ? nomF.toLocaleUpperCase('fr-FR') : parts.nomFamille, portable: tel.tel });
+      audit(req.ctx, repris ? 'compte remis à zéro' : 'compte créé', '_users/' + id, b.email);
       let mail = null;
       if (b.envoyerAcces) { const r = await mailAcces({ email: String(b.email).trim().toLowerCase(), nom: nomPropre(String(b.nom).trim()), password: String(b.password) }, req.ctx.name); mail = { ok: !r?.error, live: brevo.live, erreur: r?.error || '' }; }
-      res.json({ ok: true, id, mail });
+      res.json({ ok: true, id, mail, repris });
     } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   }));
   /* « ✉️ Renvoyer ses accès » (Jean-Luc 2026-12-12) : un lien pour choisir soi-même son mot de passe, valable 7 jours,
