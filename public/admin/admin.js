@@ -6887,7 +6887,7 @@ function nomPropre(v) {
       ${L.length ? `<div class="dm-rl">${L.slice(0, 200).map(({ d, ttc, ong, evd }) => { const c = d.contact || {}, e = d.evenement || {};
         return `<div class="dm-ri" role="link" tabindex="0" data-dmhref="#/demandes/${esc(d.id)}"><span class="dm-rd">${d.archive ? '<span class="dm-ck" title="Déjà archivée">📦</span>' : `<label class="dm-ck" title="Cocher pour archiver ou effacer"><input type="checkbox" data-dmsel="${esc(d.id)}"${Q.sel.has(d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || '')}"></label>`}${evd ? '📅 ' + esc(dateFr(evd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<i class="muted">date à définir</i>'}</span>
           <span class="dm-rc"><b>${esc(c.nom || '—')}</b>${c.societe ? ' · 🏢 ' + esc(c.societe) : ''}<small>${[c.tel ? '📞 ' + esc(c.tel) : '', c.email ? '✉ ' + esc(c.email) : ''].filter(Boolean).join(' · ')}</small></span>
-          <span class="dm-re">${esc(d.type === 'contact' ? (d.sujet || 'Message') : e.type || 'Type à définir')}${e.invites ? ` · 👥 ${esc(e.invites)} pers.` : ''}${e.ville ? ` · 📍 ${esc(e.ville)}` : ''}<small>${esc(d.ref || '')} · ${esc(ong)}</small></span>
+          <span class="dm-re">${esc(d.type === 'contact' ? (d.sujet || 'Message') : e.type || 'Type à définir')}${e.invites ? ` · 👥 ${esc(e.invites)} pers.` : ''}${e.ville ? ` · 📍 ${esc(e.ville)}` : ''}<small>${esc(d.ref || '')} · ${esc(ong)}${k === 'sv' && d.commercial ? ' · 👤 ' + esc(d.commercial) : ''}</small>${k === 'sv' ? `<button type="button" class="btn ghost sm dm-tl" data-dmtl="${esc(d.id)}" title="Afficher sa carte avec la timeline, quel que soit son commercial">🕒 Voir la timeline</button>` : ''}</span>
           <span class="dm-rm">${ttc ? euros(ttc) : '—'}<small>TTC</small></span></div>`; }).join('')}</div>${L.length > 200 ? '<p class="muted sm">Les 200 premières sont affichées : précisez la recherche.</p>' : ''}` : '<div class="vide"><p>Aucune opportunité ne correspond à cette recherche.</p></div>'}`;
   };
   const rqBox = (k, note) => { const Q = RQ[k], on = rqActive(k);
@@ -6928,6 +6928,7 @@ function nomPropre(v) {
         } catch (err) { toast(err.message, true); }
         Q.sel.clear(); cache.nouvelles = null; render(); return;
       }
+      const tl = e.target.closest('[data-dmtl]'); if (tl) return voirTimeline(tl.dataset.dmtl);
       const ligne = e.target.closest('[data-dmhref]');
       if (ligne && !e.target.closest('label,input,button,a')) location.hash = ligne.dataset.dmhref;
     });
@@ -7555,6 +7556,15 @@ function nomPropre(v) {
   }
   const SV = { p: 'all', o: null, f: 'all', s: '', d1: '', d2: '', sel: new Set() };
   const SVR = { etat: undefined, segId: '' }; /* filtre par règles des Opportunités en cours */
+  /* « 🕒 Voir la timeline » d'un résultat de recherche : sa carte seule dans la liste, tous filtres retirés (Jean-Luc, 2026-12-28).
+     Les filtres mémorisés (commercial, type, règles) ne sont pas effacés : ils reviennent en rechargeant la page. */
+  function voirTimeline(id) {
+    const o = (cache.opps || []).find(x => x.d.id === id); if (!o) return;
+    const d = o.d, f = d.archive ? 'arch' : d.annulee ? 'ann' : d.cloture ? 'clos' : o.cat === 'ko' ? 'ko' : oppEnCours(o) ? 'all' : 'ok';
+    Object.assign(SV, { o: '', p: 'all', tl: '', motif: '', f, s: d.ref || d.contact?.nom || '' }); Object.assign(SVR, { etat: null, segId: '' }); SV.sel.clear();
+    suiviDessin();
+    $('#qsList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   function suiviDessin() {
     const box = $('#qs'); if (!box) return;
     /* « 📦 Archiver » (Jean-Luc, 2026-12-12) : les fiches archivées (surtout des essais d'avant la mise en ligne) sortent
@@ -10039,22 +10049,26 @@ function nomPropre(v) {
     $('[data-dphon]')?.addEventListener('change', e => { phD.masque = !e.target.checked; phSlot = -1; phDraw(); phPick(); dirty(); });
     $('[data-dphauto]')?.addEventListener('click', async () => { phD.choix = []; phSlot = -1; dirty(); await majPhotos(); phPick(); });
     majPhotos();
+    /* commercial changé à la main : le serveur fait suivre l'opportunité (Jean-Luc, 2026-12-28) */
+    let comChoisi = false;
+    form.elements.commercial?.addEventListener('change', () => { comChoisi = true; });
     const enregistrer = async () => {
       const f = Object.fromEntries(new FormData(form));
       const cl = cache.clients.find(c => c.id === f.clientId);
       const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...commerciauxDevis(), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true, ajouts: phD.ajouts } : phD.choix.length || phD.ajouts.length ? { choix: phD.choix, ajouts: phD.ajouts } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes: lignes.filter(l => !obsVide(l)) };
-      await api(`${A}/devis/${id}`, { method: 'PUT', body: next }); cache.devis = next; $('#dirty').textContent = '';
+      const rep = await api(`${A}/devis/${id}`, { method: 'PUT', body: comChoisi ? { ...next, commercialChoisi: true } : next }); cache.devis = next; $('#dirty').textContent = ''; comChoisi = false;
+      return rep?.opportuniteA ? `Devis enregistré. L’opportunité passe aussi à ${rep.opportuniteA}.` : 'Devis enregistré.';
     };
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      try { await enregistrer(); toast('Devis enregistré.'); } catch (err) { toast(err.message, true); }
+      try { toast(await enregistrer()); } catch (err) { toast(err.message, true); }
     });
     /* « Voir le devis » : enregistre si besoin, puis ouvre le devis tel que le client le recevra (rien n'est envoyé) */
     /* Jean-Luc, 2026-12-08 : l'aperçu s'ouvre DANS le back-office (fenêtre par-dessus le devis) ; « Fermer » ramène toujours au devis.
        Avant, il s'ouvrait dans un onglet : en le fermant, le navigateur affichait l'onglet voisin (une page du site). */
     $$('[data-voir]').forEach(b => b.addEventListener('click', async () => {
       try {
-        if ($('#dirty').textContent && !form.classList.contains('lock')) { await enregistrer(); toast('Devis enregistré.'); }
+        if ($('#dirty').textContent && !form.classList.contains('lock')) toast(await enregistrer());
         apercuDoc(`${A}/devis/${id}/apercu?t=${Date.now()}`, 'Aperçu du devis');
       } catch (err) { toast(err.message, true); }
     }));

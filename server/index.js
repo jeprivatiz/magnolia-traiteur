@@ -3995,6 +3995,7 @@ ${texteAppel}`;
     const before = await store.get(coll + '/' + id);
     if (before && !(await voitDoc(req, coll, id))) return res.status(404).json({ error: 'Introuvable : ce dossier est suivi par un autre commercial.' });
     let data = { ...(req.body || {}) };
+    const comChoisi = coll === 'devis' && data.commercialChoisi === true; delete data.commercialChoisi; /* case « Commercial » du devis changée à la main */
     if (coll === 'demandes') {
       const p = before ? null : await OPJ.principalDe(id);
       if (p) return res.status(409).json({ error: `Cette demande a été regroupée dans l’opportunité ${p.ref || ''} (même client, même date) : rechargez la page.` });
@@ -4100,6 +4101,18 @@ ${texteAppel}`;
        l'enregistrer sans rien toucher ne compte pas (relances automatiques des devis : server/relances-devis-auto.js) */
     if (['clients', 'demandes', 'devis'].includes(coll)) { if (before && require('./relances-devis-auto').memeContenu(before, data)) { if (before.modifieLe) data.modifieLe = before.modifieLe; else delete data.modifieLe; } else data.modifieLe = data.updatedAt; }
     await store.set(coll + '/' + id, data);
+    /* commercial changé sur le devis : l'opportunité suit, sinon elle restait chez l'ancien commercial et le nouveau ne la trouvait pas
+       dans « Opportunités en cours » (Inès de Almeida, Jean-Luc 2026-12-28). Seulement si la case a été changée à la main : un simple
+       enregistrement du devis d'un collègue ne lui prend pas son client. */
+    let opportuniteA = '';
+    if (comChoisi && data.demandeId && equipier(data.commercial?.nom)) {
+      const dm = await store.get('demandes/' + data.demandeId), nom = String(data.commercial.nom).trim();
+      if (dm && dm.type !== 'contact' && (nomCle(dm.commercial) !== nomCle(nom) || !dm.priseEnCharge) && (await voitDoc(req, 'demandes', data.demandeId))) {
+        await store.set('demandes/' + data.demandeId, priseDe({ ...dm, commercial: nom }, nom, 'attribution'));
+        audit(req.ctx, 'opportunité attribuée à ' + nom, 'demandes/' + data.demandeId, `${dm.ref || ''} (commercial changé sur le devis ${data.numero || ''})`);
+        opportuniteA = nom;
+      }
+    }
     /* source choisie sur une demande ou un devis : la fiche client qui n'en a pas encore la reçoit aussi */
     if ((coll === 'demandes' || coll === 'devis') && data.canal && data.clientId && data.canal !== (before?.canal || '')) {
       const cl = await store.get('clients/' + data.clientId);
@@ -4118,7 +4131,7 @@ ${texteAppel}`;
       }
     }
     audit(req.ctx, before ? 'modification' : 'création', coll + '/' + id, data.titre || data.nom || data.numero || data.ref || '');
-    res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}) });
+    res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}), ...(opportuniteA ? { opportuniteA } : {}) });
   }));
   A.post('/:coll', sameSite, json, wrap(async (req, res, next) => {
     const { coll } = req.params;

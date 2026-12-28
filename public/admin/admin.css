@@ -7615,3 +7615,5 @@ span.dvx-c { cursor: default; }
 .mr-avis p{flex:1;margin:0;font-size:14px;line-height:1.4}
 .mr-avis .btn,.mr-avis .x{flex:none}
 [data-bainfo] .pr-warn { display: block; }
+/* « 🕒 Voir la timeline » dans la recherche des Opportunités en cours (2026-12-28) */
+.dm-tl { margin-top: 6px; }
