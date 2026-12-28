@@ -7630,3 +7630,6 @@ span.dvx-c { cursor: default; }
 .tl-imp summary { cursor: pointer; } .tl-form { overflow-y: auto; } .tl-form label { margin-bottom: 8px; }
 .ln-desc summary { cursor: pointer; font-size: .8rem; color: var(--gris); padding: 4px 0; } .ln-desc textarea { width: 100%; font-size: .85rem; }
 @media (max-width: 560px) { .tl-l { padding-bottom: 90px; } .tl-f { flex-wrap: wrap; } .tl-f select { flex: 1 1 100%; } .tl-l li[data-id] { grid-template-columns: 1fr auto; } .tl-n { grid-column: 1 / -1; } }
+.tl-c { list-style: none; margin: 12px 0 0; padding: 0; }
+.tl-c li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #e6ded0; }
+.tl-c small { display: block; }
