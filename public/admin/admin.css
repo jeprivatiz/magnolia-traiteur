@@ -7617,3 +7617,16 @@ span.dvx-c { cursor: default; }
 [data-bainfo] .pr-warn { display: block; }
 /* « 🕒 Voir la timeline » dans la recherche des Opportunités en cours (2026-12-28) */
 .dm-tl { margin-top: 6px; }
+/* 📁 dossier « Produits Teamleader » (2026-12-28) */
+.rp-g.tl { background: #fbeed3; color: #7a4f0a; }
+.tl-modal .modal-in { width: min(860px, 100%); }
+.tl-f { display: flex; gap: 8px; margin: 6px 0 10px; }
+.tl-f input { flex: 1 1 260px; max-width: none; } .tl-f select { flex: 0 1 260px; }
+.tl-l { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; }
+.tl-l li[data-id] { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--trait, #e4dccb); }
+.tl-n b { display: block; } .tl-n small { color: var(--gris); margin-right: 10px; } .tl-n .lnk { font-size: .82rem; }
+.tl-p { font-weight: 600; white-space: nowrap; } .tl-l .tl-d { grid-column: 1 / -1; margin: 4px 0; padding: 10px 14px; background: var(--doux); border-radius: 8px; font-size: .86rem; max-height: 260px; overflow-y: auto; }
+.tl-plus { padding: 12px 4px; } .tl-a { white-space: nowrap; text-align: right; } .tl-a .btn { margin-right: 6px; }
+.tl-imp summary { cursor: pointer; } .tl-form { overflow-y: auto; } .tl-form label { margin-bottom: 8px; }
+.ln-desc summary { cursor: pointer; font-size: .8rem; color: var(--gris); padding: 4px 0; } .ln-desc textarea { width: 100%; font-size: .85rem; }
+@media (max-width: 560px) { .tl-l { padding-bottom: 90px; } .tl-f { flex-wrap: wrap; } .tl-f select { flex: 1 1 100%; } .tl-l li[data-id] { grid-template-columns: 1fr auto; } .tl-n { grid-column: 1 / -1; } }

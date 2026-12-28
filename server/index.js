@@ -3333,6 +3333,8 @@ ${texteAppel}`;
     const avec = (base, vus) => [...base, ...vus.map(x => x[0]).filter(x => !base.includes(x)).sort((a, b) => a.localeCompare(b, 'fr'))];
     res.json({ metiers: avec(PROFIL.METIERS, facettes.metiers), djStyles: avec(PROFIL.DJ_STYLES, facettes.dj), contactDe: facettes.contactDe.map(x => x[0]) });
   }));
+  /* 📁 produits de Teamleader hors catalogue, pour les devis seulement (Jean-Luc, 2026-12-28, server/produits-teamleader.js) */
+  require('./produits-teamleader').routes(A, { store, cat, journal: JPROD, sameSite, json, wrap, audit, peut, upload: multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }) });
   /* ---------- import du fichier clients (Excel / CSV) ---------- */
   const importClients = creerImportClients({ store, log });
   importClients.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });

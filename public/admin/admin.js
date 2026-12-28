@@ -189,7 +189,7 @@ function nomPropre(v) {
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', achats: 'prix', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
+  const DROIT_ECRAN = { factures: 'factures', depenses: 'factures', catalogue: 'produits', 'produits-teamleader': 'produits', achats: 'prix', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */, envois: 'admin' /* envois des reprises à valider (Jean-Luc, 2026-12-17) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
   const PERSO = ['bilan-ads', 'estimation-romain', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
@@ -201,7 +201,7 @@ function nomPropre(v) {
   const RESERVABLES = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois', 'deroules', 'plateaux', 'gplateaux', 'stocks', 'boite', 'depenses', 'agenda', 'planning', 'demandes', 'suivi', 'validees', 'devis', 'appel', 'factures', 'clients', 'recherche', 'prepa', 'catalogue', 'medias', 'outils'];
   const RES_SEULS = ['statistiques', 'appels-ecoutes', 'regles-envoi', 'avis', 'envois'];
   const reserve = k => !!session?.reserves?.includes(k);
-  const ferme = r => !!session?.fermes?.includes({ produit: 'catalogue', achats: 'catalogue' }[r] || r);
+  const ferme = r => !!session?.fermes?.includes({ produit: 'catalogue', achats: 'catalogue', 'produits-teamleader': 'catalogue' }[r] || r);
   const voitEcran = r => { if (ferme(r)) return false; if (ONGLETS_RES.includes(r)) return gere(r); if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -531,7 +531,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, 'produits-teamleader': produitsTeamleader, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -547,7 +547,7 @@ function nomPropre(v) {
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
     if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(async ([l, dv]) => { await chargerValidees(); cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); badgesCrm(l, dv); }).catch(() => {});
-    app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
+    app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' || route === 'produits-teamleader' ? 'catalogue' : route);
     bindShell();
     try {
       const html = await fn(id, sub);
@@ -8593,7 +8593,7 @@ function nomPropre(v) {
     }
     /* s'il existe des produits qui contiennent vraiment les mots tapés, on ne montre pas les « presque » (fautes de frappe) */
     const vrais = res.filter(x => x.exact);
-    return (vrais.length ? vrais : res).sort((a, b) => b.s - a.s || a.it.nom.localeCompare(b.it.nom)).map(x => x.it);
+    return (vrais.length ? vrais : res).sort((a, b) => !!a.it.tl - !!b.it.tl || b.s - a.s || a.it.nom.localeCompare(b.it.nom)).map(x => x.it); /* catalogue d'abord, dossier Teamleader ensuite */
   }
   const rpHtml = (txt = 'Ajouter un produit du catalogue') => `<div class="rp" data-rp><p class="rp-l">➕ ${txt}</p>
     <div class="rp-row"><input type="search" data-rpq placeholder="Tapez ou dictez le nom : colombo, agneau, serveur…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><button type="button" class="btn rp-mic" data-rpmic title="Dicter le nom du produit">🎤 Dicter</button></div>
@@ -8604,11 +8604,13 @@ function nomPropre(v) {
     if (!q || !ul) return;
     let res = [], sel = -1; const MAX = 40;
     const fermer = () => { ul.hidden = true; ul.innerHTML = ''; res = []; sel = -1; };
-    const badge = g => g === 'vegan' ? '<span class="rp-g v">🌱 Végan</span>' : g === 'vegetarien' ? '<span class="rp-g">🌿 Végétarien</span>' : '';
+    const badge = g => g === 'tl' ? '<span class="rp-g tl">Teamleader, pas encore au catalogue</span>' : g === 'vegan' ? '<span class="rp-g v">🌱 Végan</span>' : g === 'vegetarien' ? '<span class="rp-g">🌿 Végétarien</span>' : '';
     const montrer = () => {
       if (!q.value.trim()) return fermer();
       res = rpChercher(items(), q.value); sel = res.length ? 0 : -1;
-      ul.innerHTML = res.length ? res.slice(0, MAX).map((o, i) => `<li role="option" data-v="${esc(o.v)}"${i === sel ? ' class="on"' : ''}><span class="rp-n"><b>${esc(o.nom)}</b>${badge(o.g)}</span><small>${esc(o.rub || '')}</small><span class="rp-p">${esc(o.prix)}</span></li>`).join('') + (res.length > MAX ? `<li class="muted" data-none>… et ${res.length - MAX} autres : précisez le nom</li>` : '')
+      const total = res.length, iTl = res.findIndex(o => o.tl); /* beaucoup de résultats au catalogue : les produits Teamleader restent visibles à la fin */
+      if (total > MAX && iTl >= 0) { const nTl = Math.min(15, total - iTl), nCat = Math.min(iTl, MAX - nTl); res = [...res.slice(0, nCat), ...res.slice(iTl, iTl + MAX - nCat)]; }
+      ul.innerHTML = res.length ? res.slice(0, MAX).map((o, i) => `<li role="option" data-v="${esc(o.v)}"${i === sel ? ' class="on"' : ''}><span class="rp-n"><b>${esc(o.nom)}</b>${badge(o.g)}</span><small>${esc(o.rub || '')}</small><span class="rp-p">${esc(o.prix)}</span></li>`).join('') + (total > MAX ? `<li class="muted" data-none>… et ${total - MAX} autres : précisez le nom</li>` : '')
         : `<li class="muted" data-none>Aucun produit ne ressemble à « ${esc(q.value.trim())} ». Essayez un autre mot, ou « + Ligne libre ».</li>`;
       ul.hidden = false;
     };
@@ -8633,6 +8635,99 @@ function nomPropre(v) {
       mic.addEventListener('click', () => { if (!mic.classList.contains('on') && !IOS_DICTEE) { q.value = ''; fermer(); } });
       micPour(mic, q, msg, () => { try { q.focus({ preventScroll: true }); } catch { q.focus(); } montrer(); });
     }
+  }
+  /* ---------- 📁 Dossier « Produits Teamleader » (Jean-Luc, 2026-12-28) ----------
+     Produits de l'ancien logiciel qui ne sont pas au catalogue : les commerciaux y piochent en faisant un devis (recherche ou bouton
+     « 📁 Produits Teamleader »). Jamais sur le site. Écran de gestion : #/produits-teamleader (server/produits-teamleader.js). */
+  const TL_SECTIONS = () => (window.MGSections?.SECTIONS || []).filter(([k]) => k !== 'livraison');
+  const tlSection = p => (TL_SECTIONS().find(([k]) => k === p.section) || ['', 'Divers'])[1];
+  const tlPrix = p => euros(p.prixCents) + ' TTC' + (p.unite ? ' / ' + p.unite : '');
+  const tlCharger = async force => (cache.produitsTl = !force && cache.produitsTl || await api(A + '/produits-tl'));
+  const tlFiltrer = (L, texte, sec) => { const M = L.filter(p => !sec || p.section === sec); if (!texte.trim()) return M; const T = M.map(p => ({ nom: p.nom, rub: tlSection(p), p })); return rpChercher(T, texte).map(x => x.p); };
+  const tlSelect = (L, attr) => `<select ${attr} aria-label="Famille"><option value="">Toutes les familles (${L.length})</option>${TL_SECTIONS().map(([k, t]) => [k, k === 'observation' ? 'Divers' : t, L.filter(p => p.section === k).length]).filter(x => x[2]).map(([k, t, n]) => `<option value="${k}">${esc(t)} (${n})</option>`).join('')}</select>`;
+  /* fenêtre du devis : elle reste ouverte pour ajouter plusieurs produits */
+  async function tlDossier(ajouter) {
+    document.querySelector('.tl-modal')?.remove();
+    let L; try { L = await tlCharger(true); } catch (e) { toast(e.message, true); return; }
+    const m = document.createElement('div'); m.className = 'modal tl-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Produits Teamleader');
+    m.innerHTML = `<div class="modal-in"><div class="bh"><h2>📁 Produits Teamleader</h2><button type="button" class="x" data-tlx aria-label="Fermer">×</button></div>
+      <p class="muted sm">Produits qui ne sont pas au catalogue du site. « Ajouter » met la ligne dans le devis avec le prix TTC, la TVA et la description.</p>
+      <div class="tl-f"><input type="search" data-tlq placeholder="🔍 Péniche, tente, fût de bière…" autocomplete="off">${tlSelect(L, 'data-tls')}</div><ul class="tl-l" data-tll></ul></div>`;
+    document.body.append(m);
+    const q = m.querySelector('[data-tlq]'), sel = m.querySelector('[data-tls]'), ul = m.querySelector('[data-tll]'), mis = new Map(); let vus = 60;
+    const dessine = () => { const F = tlFiltrer(L, q.value, sel.value);
+      ul.innerHTML = F.slice(0, vus).map(p => `<li data-id="${esc(p.id)}"><div class="tl-n"><b>${esc(p.nom)}</b><small>${esc(tlSection(p))} · TVA ${String(p.tva).replace('.', ',')} %</small>${p.aDesc ? '<button type="button" class="lnk" data-tlv>Voir la description</button>' : ''}</div><span class="tl-p">${esc(tlPrix(p))}</span><button type="button" class="btn sm" data-tla>${mis.has(p.id) ? '✓ Ajouté' + (mis.get(p.id) > 1 ? ' × ' + mis.get(p.id) : '') : '+ Ajouter'}</button></li>`).join('') + (F.length > vus ? `<li class="tl-plus"><button type="button" class="btn ghost sm" data-tlplus>Voir plus (${F.length - vus} autres)</button></li>` : '')
+        || `<li class="muted">${L.length ? 'Aucun produit ne correspond.' : 'Le dossier est vide pour l’instant.'}</li>`; };
+    const fermer = () => { m.remove(); removeEventListener('keydown', echap); removeEventListener('hashchange', fermer); }, echap = e => { if (e.key === 'Escape') fermer(); };
+    addEventListener('keydown', echap); addEventListener('hashchange', fermer);
+    for (const x of [q, sel]) x.addEventListener('input', () => { vus = 60; dessine(); ul.scrollTop = 0; });
+    m.addEventListener('click', async e => {
+      if (e.target === m || e.target.closest('[data-tlx]')) return fermer();
+      if (e.target.closest('[data-tlplus]')) { vus += 100; dessine(); return; }
+      const li = e.target.closest('li[data-id]'), b = e.target.closest('button'); if (!li || !b) return;
+      if (b.matches('[data-tlv]')) {
+        const d = li.querySelector('.tl-d'); if (d) { d.remove(); b.textContent = 'Voir la description'; return; }
+        try { const p = await api(A + '/produits-tl/' + encodeURIComponent(li.dataset.id)); if (!li.querySelector('.tl-d')) li.insertAdjacentHTML('beforeend', `<p class="tl-d">${esc(p.descriptif).replace(/\n/g, '<br>')}</p>`); b.textContent = 'Masquer la description'; } catch (err) { toast(err.message, true); }
+      } else if (b.matches('[data-tla]')) {
+        b.disabled = true; const ok = await ajouter(li.dataset.id); b.disabled = false;
+        if (ok) { const n = (mis.get(li.dataset.id) || 0) + 1; mis.set(li.dataset.id, n); b.textContent = '✓ Ajouté' + (n > 1 ? ' × ' + n : ''); }
+      }
+    });
+    dessine(); q.focus();
+  }
+  /* écran de gestion : importer le fichier, corriger, retirer, mettre au catalogue */
+  async function produitsTeamleader() {
+    const L = await tlCharger(true);
+    return page('📁 Produits Teamleader', '<a class="btn ghost" href="#/catalogue">← Catalogue</a>', `
+      <p>Produits réservés aux devis : <b>jamais visibles sur le site</b>. Dans un devis, les commerciaux les trouvent avec la recherche de produits ou le bouton « 📁 Produits Teamleader ». Avec <b>« Mettre au catalogue »</b>, la fiche est créée masquée : ajoutez ses photos, puis rendez-la visible ; elle quitte alors ce dossier.</p>
+      ${peut('prix') ? `<details class="box tl-imp"${L.length ? '' : ' open'}><summary><b>⬆ Importer un fichier Excel</b></summary><p class="muted sm">Colonnes lues : Nom, Description, Prix (HT), Prix d’achat total (HT), TVA, et si elles existent Famille, Unité, Minimum. Les autres colonnes sont ignorées. Un produit déjà au catalogue ou déjà dans le dossier n’est jamais doublé.</p>
+        <label class="imp-drop" id="tlDrop"><input type="file" id="tlFile" accept=".xlsx,.csv" hidden><b>📄 Cliquez ici ou glissez le fichier</b><small>Excel (.xlsx) ou CSV</small></label><div id="tlRes"></div></details>` : ''}
+      <section class="box"><div class="bh"><h2>Le dossier <small class="muted" id="tlNb"></small></h2></div><div class="tl-f"><input type="search" id="tlQ" placeholder="🔍 Chercher un produit…" autocomplete="off">${tlSelect(L, 'id="tlS"')}</div>
+        <div class="table"><table class="lines tl-t"><thead><tr><th>Produit</th><th>Famille</th><th class="n">Vente TTC</th><th class="n">Achat HT 🔒</th><th>TVA</th><th></th></tr></thead><tbody id="tlB"></tbody></table></div><p id="tlPlus"></p></section>`);
+  }
+  produitsTeamleader.after = () => {
+    let vus = 100; const q = $('#tlQ'), sel = $('#tlS'), corps = $('#tlB');
+    const dessine = () => { const L = cache.produitsTl || [], F = tlFiltrer(L, q.value, sel.value);
+      $('#tlNb').textContent = `(${F.length === L.length ? L.length : F.length + ' sur ' + L.length})`;
+      corps.innerHTML = F.slice(0, vus).map(p => `<tr data-id="${esc(p.id)}"><td><b>${esc(p.nom)}</b></td><td>${esc(tlSection(p))}</td><td class="n">${euros(p.prixCents)}<br><small class="muted">/ ${esc(p.unite)}</small></td><td class="n${p.coutCents != null && p.coutCents > p.prixCents ? ' err' : ''}">${p.coutCents == null ? '—' : euros(achatHt(p.coutCents, p.tva))}</td><td>${String(p.tva).replace('.', ',')} %</td>
+        <td class="tl-a">${peut('prix') ? '<button type="button" class="btn ghost sm" data-tlm>✏ Modifier</button>' : ''}${p.section === 'lieu' || !peut('prix') ? '' : p.fiche ? `<a class="btn ghost sm" href="#/catalogue/${esc(p.fiche)}">Fiche à terminer</a>` : '<button type="button" class="btn ghost sm" data-tlc>Mettre au catalogue</button>'}<button type="button" class="x" data-tld aria-label="Retirer du dossier" title="Retirer du dossier">×</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucun produit.</td></tr>';
+      $('#tlPlus').innerHTML = F.length > vus ? `<button type="button" class="btn ghost sm">Voir plus (${F.length - vus} autres)</button>` : ''; };
+    for (const x of [q, sel]) x.addEventListener('input', () => { vus = 100; dessine(); });
+    $('#tlPlus').addEventListener('click', e => { if (e.target.closest('button')) { vus += 200; dessine(); } });
+    corps.addEventListener('click', async e => {
+      const b = e.target.closest('button'), id = e.target.closest('tr')?.dataset.id; if (!b || !id) return;
+      const p = cache.produitsTl.find(x => x.id === id);
+      try {
+        if (b.matches('[data-tld]')) { if (!(await confirmer(`<h2>Retirer « ${esc(p.nom)} » du dossier ?</h2><p>Les devis déjà faits ne changent pas.</p>`, 'Retirer'))) return; await api(A + '/produits-tl/' + id, { method: 'DELETE' }); await tlCharger(true); dessine(); toast('Produit retiré du dossier.'); }
+        else if (b.matches('[data-tlc]')) { const r = await api(`${A}/actions/produits-tl/${id}/fiche`, { method: 'POST', body: {} }); cache.produits = null; toast('Fiche créée, masquée : ajoutez ses photos puis rendez-la visible.'); location.hash = '#/catalogue/' + r.slug; }
+        else if (b.matches('[data-tlm]')) tlModifier(await api(A + '/produits-tl/' + id), async () => { await tlCharger(true); dessine(); });
+      } catch (err) { toast(err.message, true); }
+    });
+    const envoyer = async f => {
+      if (!f) return; const fd = new FormData(); fd.append('fichier', f); const t = $('#tlDrop b'); t.textContent = '⏳ Import de « ' + f.name + ' »…';
+      try {
+        const r = await api(A + '/actions/produits-tl/importer', { method: 'POST', form: fd }); await tlCharger(true);
+        dessine();
+        $('#tlRes').innerHTML = `<p class="okbox">✓ ${r.ajoutes} produit${r.ajoutes > 1 ? 's' : ''} ajouté${r.ajoutes > 1 ? 's' : ''}, ${r.maj} mis à jour, ${r.ecartes.length} écarté${r.ecartes.length > 1 ? 's' : ''}.</p>${r.ecartes.length ? `<details><summary>Voir les lignes écartées</summary><ul>${r.ecartes.map(x => `<li>${esc(x.nom)} : ${esc(x.raison)}</li>`).join('')}</ul></details>` : ''}`;
+      } catch (err) { toast(err.message, true); }
+      t.textContent = '📄 Cliquez ici ou glissez un autre fichier';
+    };
+    $('#tlFile')?.addEventListener('change', e => { envoyer(e.target.files[0]); e.target.value = ''; });
+    const dz = $('#tlDrop'); dz?.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('on'); }); dz?.addEventListener('dragleave', () => dz.classList.remove('on'));
+    dz?.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on'); envoyer(e.dataTransfer.files[0]); });
+    dessine();
+  };
+  function tlModifier(p, apres) {
+    const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<form class="modal-in tl-form"><div class="bh"><h2>Modifier le produit</h2><button type="button" class="x" data-tlx aria-label="Fermer">×</button></div>
+      <label>Nom<input name="nom" value="${esc(p.nom)}" required maxlength="200"></label>
+      <div class="g3"><label>Famille<select name="section">${TL_SECTIONS().map(([k, t]) => `<option value="${k}"${k === p.section ? ' selected' : ''}>${esc(k === 'observation' ? 'Divers' : t)}</option>`).join('')}</select></label><label>Prix de vente TTC<input name="pv" inputmode="decimal" value="${fromCents(p.prixCents)}"></label><label>Prix d’achat HT 🔒<input name="pa" inputmode="decimal" value="${p.coutCents == null ? '' : fromCents(achatHt(p.coutCents, p.tva))}"></label>
+      <label>TVA<select name="tva">${[5.5, 10, 20].map(t => `<option value="${t}"${+p.tva === t ? ' selected' : ''}>${String(t).replace('.', ',')} %</option>`).join('')}</select></label><label>Unité<select name="unite">${[...new Set([p.unite, ...UNITES])].map(u => `<option${u === p.unite ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label><label>Minimum<input name="min" type="number" min="1" value="${esc(p.min || 1)}"></label></div>
+      <label>Description vue par le client<textarea name="descriptif" rows="10">${esc(p.descriptif || '')}</textarea></label><div class="row"><button class="btn">Enregistrer</button></div></form>`;
+    document.body.append(m); const f = m.querySelector('form');
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-tlx]')) m.remove(); });
+    f.addEventListener('submit', async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f));
+      try { await api(A + '/produits-tl/' + encodeURIComponent(p.id), { method: 'PUT', body: { nom: v.nom, section: v.section, unite: v.unite, min: v.min, tva: +v.tva, descriptif: v.descriptif, prixCents: toCents(v.pv), coutCents: v.pa.trim() ? achatTtc(toCents(v.pa), +v.tva) : null } }); m.remove(); toast('Produit enregistré.'); await apres(); } catch (err) { toast(err.message, true); } });
   }
   async function commandeIa() {
     document.querySelector('.aq-modal')?.remove();
@@ -9506,7 +9601,7 @@ function nomPropre(v) {
       <section class="box"><label>Nom de la proposition <small>(facultatif, ex. « Formule buffet antillais » : affiché dans l’e-mail quand vous envoyez plusieurs devis)</small><input name="titre" value="${esc(d.titre || '')}" maxlength="120"></label><label>Texte d’introduction<textarea name="intro" rows="2">${esc(d.intro || '')}</textarea></label></section>
       ${lock ? '' : `<section class="box ia-modif"><h2>✨ Demander à l’IA de modifier ce devis</h2><p class="muted sm">Écrivez ou dictez ce qu’il faut changer, par exemple : « Supprime le DJ et mets une contorsionniste à la place », « passe à 80 invités », « ajoute 2 serveurs pendant 5 h ». L’IA vous montre les changements avant de les appliquer. Vous pouvez toujours modifier les lignes vous-même.</p>
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
-      ${discHtml}<section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-addobs title="La case Observation est toujours en bas du devis : ce bouton vous y emmène (ou en ajoute une autre si elle est déjà remplie)">💬 + Observation</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button></div></div>${rpHtml()}
+      ${discHtml}<section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-addobs title="La case Observation est toujours en bas du devis : ce bouton vous y emmène (ou en ajoute une autre si elle est déjà remplie)">💬 + Observation</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button><button type="button" class="btn sm tl-btn" data-dvtl title="Produits de Teamleader qui ne sont pas au catalogue du site">📁 Produits Teamleader</button></div></div>${rpHtml()}
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n mg" title="Marge de la ligne — interne, jamais montrée au client">Marge 🔒</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         ${lock ? '' : '<div class="dv-ht" id="dvHt"></div>'}
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
@@ -9620,7 +9715,7 @@ function nomPropre(v) {
         ? `<tr class="t obs${i === lignes.length - 1 ? ' obs-bas' : ''}" data-i="${i}"><td class="h" title="Déplacer">⋮⋮</td><td colspan="9"><span class="obs-l">💬 Observation <small>sans prix · jamais dans la marge · ${String(l.designation || '').trim() ? 'visible par le client' : 'laissée vide : rien n’apparaît sur le devis du client'}</small></span><textarea data-f="designation" rows="2" placeholder="Ex. : une seule personne de service prise au lieu des 2 recommandées · Caution à prévoir à la livraison du matériel">${esc(l.designation)}</textarea></td><td><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`
         : l.type === 'titre'
         ? `<tr class="t" data-i="${i}"><td class="h">⋮⋮</td><td colspan="9"><input data-f="designation" value="${esc(l.designation)}" placeholder="Titre de section"></td><td><button type="button" class="x" data-del>×</button></td></tr>`
-        : `<tr data-i="${i}" class="${l.coutCents && l.puCents < l.coutCents && !(l.remisePct >= 100) ? 'neg' : ''}"><td class="h c-h" title="Déplacer">⋮⋮</td><td class="c-des"><input data-f="designation" value="${esc(l.designation)}"><input data-f="detail" class="sub" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)">${adaptLigne(l)}</td>
+        : `<tr data-i="${i}" class="${l.coutCents && l.puCents < l.coutCents && !(l.remisePct >= 100) ? 'neg' : ''}"><td class="h c-h" title="Déplacer">⋮⋮</td><td class="c-des"><input data-f="designation" value="${esc(l.designation)}"><input data-f="detail" class="sub" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)">${l.descriptif != null ? `<details class="ln-desc"><summary>📄 Description vue par le client${l.descriptif ? '' : ' (vide)'}</summary><textarea data-f="descriptif" rows="8">${esc(l.descriptif)}</textarea></details>` : ''}${adaptLigne(l)}</td>
            <td class="c-qte" data-l="Qté"><input data-f="qte" class="num" value="${esc(l.qte)}" inputmode="decimal"></td><td class="c-un" data-l="Unité"><select data-f="unite">${[...new Set([l.unite, ...UNITES])].map(u => `<option${u === l.unite ? ' selected' : ''}>${esc(u || '')}</option>`).join('')}</select></td>
            <td class="c-pu" data-l="PU TTC"><input data-f="puCents" class="num" value="${fromCents(l.puBaseCents ?? l.puCents)}" inputmode="decimal"></td><td class="rem" data-l="Remise"><span class="remi"><input data-f="remisePct" class="num pct" value="${l.remisePct ? String(l.remisePct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal" aria-label="Remise en %"> %</span>${l.remisePct ? `<small>= ${l.remisePct >= 100 ? 'Offert' : euros(l.puCents)}</small>` : ''}<button type="button" class="lnk off-b" data-offrir title="Offrir cette ligne au client : 0 €, « Offert » sur son devis, le prix d’achat reste dans la marge">${l.remisePct >= 100 ? '↩ Ne plus offrir' : '🎁 Offrir'}</button></td><td class="mg" data-l="Marge 🔒">${margeCase(l)}</td><td class="c-ach" data-l="Achat HT 🔒"><input data-f="coutCents" class="num${l.coutCents == null && +l.qte ? ' manq' : ''}" value="${fromCents(achatHt(l.coutCents, l.tva ?? 10))}" inputmode="decimal" placeholder="manquant" title="Prix d’achat HT à l’unité"></td>
            <td class="c-tva" data-l="TVA"><select data-f="tva">${[5.5, 10, 20].map(t => `<option value="${t}"${+l.tva === t ? ' selected' : ''}>${String(t).replace('.', ',')} %</option>`).join('')}</select></td><td class="n tot" data-l="Total TTC">${euros(Math.round((l.puCents || 0) * (+l.qte || 0)))}</td><td class="c-del"><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`).join('');
@@ -9713,7 +9808,7 @@ function nomPropre(v) {
     });
     /* en quittant une case : mise en forme (3 → 3,00), prix remisé et marge de la ligne ; la case suivante garde le curseur */
     body.addEventListener('change', e => {
-      if (e.target.tagName === 'SELECT') return;
+      if (e.target.tagName === 'SELECT' || e.target.dataset?.f === 'descriptif') return;
       if (e.target.dataset?.f === 'qte' && lignes[+e.target.closest('[data-i]')?.dataset.i]?.produit === window.MGPizz?.PIZZAS && lignes.some(l => l.produit === window.MGPizz.PERS)) avecPizzaiolo();
       setTimeout(() => {
         const a = document.activeElement, tr = a?.closest?.('#lines [data-i]'), f = a?.dataset?.f;
@@ -9796,8 +9891,20 @@ function nomPropre(v) {
     });
     /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) ; suit le nombre de personnes tant que sa quantité n'est pas changée à la main */
     const avecPizzaiolo = () => { if (window.MGPizz) lignes = window.MGPizz.devis(lignes, trouverP(window.MGPizz.PERS), MS); };
+    /* 📁 produit du dossier Teamleader : prix et achat déjà en TTC, TVA, description modifiable, rangé dans sa section */
+    const ajouterTl = async tid => {
+      let p; try { p = await api(A + '/produits-tl/' + encodeURIComponent(tid)); } catch (e) { toast(e.message, true); return false; }
+      /* achat plus cher que la vente dans Teamleader : à vérifier, sinon le devis ne s'enregistrerait pas */
+      const douteux = p.coutCents != null && p.coutCents > p.prixCents;
+      placer({ designation: p.nom, detail: '', descriptif: p.descriptif || '', qte: p.min || 1, unite: p.unite || 'unité', puCents: p.prixCents || 0, coutCents: douteux ? null : p.coutCents ?? null, tva: p.tva ?? 20, section: p.section, produitTl: p.id });
+      draw(); dirty();
+      toast(douteux ? `« ${p.nom} » ajouté : prix d’achat à vérifier, il est plus élevé que le prix de vente.` : `« ${p.nom} » ajouté au devis.`, douteux);
+      return true;
+    };
+    $('[data-dvtl]')?.addEventListener('click', () => tlDossier(ajouterTl));
     /* ajoute la prestation (ou le lieu « lieu-<slug> ») choisie dans la liste OU dans la recherche tapée */
     const ajouterPrestation = v => {
+      if (/^tl:/.test(v)) { ajouterTl(v.slice(3)); return true; }
       const lv = (cache.lieuxDevis || []).find(x => 'lieu-' + x.slug === v);
       /* prix du lieu en TTC comme toutes les lignes (Jean-Luc 2026-12-16) : avant, « 2 388 € TTC » était divisé par 1,2 et « 1 500 € » posé tel quel,
          donc il manquait la TVA du lieu dans le total. Même règle que prixTtcCents (server/lieu-remplace.js) ; achat HT de la fiche passé en TTC. */
@@ -9827,11 +9934,13 @@ function nomPropre(v) {
       /* mots cachés aussi cherchés : rubrique d'origine (ex. « boissons »), sous-rubrique, autres rubriques, végétarien/végan */
       const plusP = p => { const r = (cache.rubriques || []).find(x => x.slug === p.rubrique); return [p.rubrique, (r?.sous || []).find(x => x.slug === p.sous)?.nom, ...(p.autresRubriques || []), p.regime === 'vegan' ? 'vegan vegetarien' : p.regime || ''].filter(Boolean).join(' ').replace(/-/g, ' '); };
       const construire = () => [...(cache.produits || []).filter(p => p.statut !== 'masque').map(p => ({ v: p.slug, nom: titreTexte(p.titre), rub: rubN(p), plus: plusP(p), prix: prixL(p), g: p.regime || '' })),
-        ...(cache.lieuxDevis || []).map(l => ({ v: 'lieu-' + l.slug, nom: '📍 ' + l.nom, rub: 'Lieux à privatiser' + (l.ville ? ' · ' + l.ville : ''), prix: l.capacite ? 'jusqu’à ' + l.capacite + ' pers.' : '', g: '' }))];
+        ...(cache.lieuxDevis || []).map(l => ({ v: 'lieu-' + l.slug, nom: '📍 ' + l.nom, rub: 'Lieux à privatiser' + (l.ville ? ' · ' + l.ville : ''), prix: l.capacite ? 'jusqu’à ' + l.capacite + ' pers.' : '', g: '' })),
+        ...(cache.produitsTl || []).map(p => ({ v: 'tl:' + p.id, nom: p.nom, rub: tlSection(p), prix: tlPrix(p), g: 'tl', tl: true }))];
       let tous = construire();
       if (!cache.rubriques) api(A + '/rubriques').then(r => { cache.rubriques = r.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)); tous = construire(); }).catch(() => {});
+      tlCharger().then(() => { tous = construire(); }).catch(() => {});
       const items = () => { const r = selR?.value; return !r ? tous : tous.filter(o => r === 'vegan' ? o.g === 'vegan' : o.g === 'vegan' || o.g === 'vegetarien'); };
-      rpBrancher($('[data-rp]'), items, v => { const ok = ajouterPrestation(v); if (ok) toast('Ligne ajoutée au devis.'); return ok; });
+      rpBrancher($('[data-rp]'), items, v => { const ok = ajouterPrestation(v); if (ok && !/^tl:/.test(v)) toast('Ligne ajoutée au devis.'); return ok; });
     }
     form.addEventListener('input', e => { if (!e.target.closest('#lines, .ia-modif, [data-rp]')) dirty(); });
     /* ---------- 📂 Partir d'un ancien devis ---------- */
@@ -12050,7 +12159,7 @@ function nomPropre(v) {
     const liste = masquesALaFin(prods.filter(p => dansRub(p, r)).sort(ordreSite).sort(ordreRub(r)));
     const rub = rubs.find(x => x.slug === r) || {};
     const titreCat = 'Catalogue' + pavesCat(prods, 'produits');
-    return page(titreCat, '', `
+    return page(titreCat, '<a class="btn ghost" href="#/produits-teamleader">📁 Produits Teamleader (devis seulement)</a>', `
       <div class="trouve"><label for="trouveQ">🔍 Trouver un produit <small>dans toutes les rubriques</small></label><input id="trouveQ" type="search" data-q placeholder="Tapez un nom : boudin, nems, champagne, serveur…" autocomplete="off"></div><div id="qres" hidden></div>
       <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}"${x.statut === 'masque' ? ' title="Vignette et page masquées sur le site"' : ''}>${esc(x.nom)}${x.statut === 'masque' ? ' <em class="rub-off">masquée</em>' : ''}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
       <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? !gere('lieux') ? '' : `<a class="btn or" href="#/lieux/tableau">📊 Tableau des lieux</a><a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>

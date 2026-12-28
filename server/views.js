@@ -2791,7 +2791,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
 /* c : catalogue, seulement pour les devis → détail des cocktails et buffets sous leur ligne (Jean-Luc, 2026-12-18) ; factures sans */
 /* choix : 'client' (cases à cocher actives), 'apercu' (grisées), 'lecture' (devis signé : la liste des choix) — server/choix-client.js */
 function devisLignesHtml(d, c = null, { choix = '' } = {}) {
-  const RG = require('./regimes'), compo = l => c && l.produit ? require('./devis-compo').html(c.bySlug?.get(l.produit), l) : '';
+  const RG = require('./regimes'), compo = l => c && l.produit ? require('./devis-compo').html(c.bySlug?.get(l.produit), l) : c && l.descriptif ? require('./devis-compo').htmlTexte(l.descriptif) : '';
   const CF = require('./choix-client'), fs = c && choix ? CF.formules(d, c.bySlug) : [], fParI = new Map(fs.map(f => [f.i, f]));
   const blocChoix = i => fParI.has(i) ? (h => h ? `<tr class="fc-tr"><td colspan="4">${h}</td></tr>` : '')(CF.blocHtml(fParI.get(i), choix)) : '';
   return `${fs.length ? (choix === 'lecture' ? '' : CF.bandeauHtml(fs)) : require('./formule-choix').bandeauHtml(d)}<table class="tab"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th><th class="n">Total TTC</th></tr></thead><tbody>
