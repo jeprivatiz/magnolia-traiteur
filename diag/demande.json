@@ -1,0 +1,9 @@
+{
+ "nonce": "my75wz9d3431f4e8",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtzilI0g5u8oSPYB+zDts\nPHbq1M7lhiGu/fFAgWMkcNjsSiIYT3MmhMqKK06laQHc6t4JbKdMh+PGu8Gj3cGU\nnBXLa3Dy8S+cx2Otq7KUZmohk5hBvQzO4g29SMKlHRdDZSLezRu8XXc0LtNHagtJ\nMdZg5Rk2K9OaW5FHXAPM43616pBXbWhZBVKrSYZzJv8pAcR5Vto9CWzW0+fvagJB\nuNtQk7HPnRU9AhIQviT3wmXIAPRe21pDpyj+ziok+BXJRh8bOkGVgUcZ4tsdTGwL\nA1qNx00126WsJ3IXIZHbuX1CjCAnTS96OhJ9ffrOwMGWntYFAq5EHYjxRTtmFyTv\nf6cbZPS0sJvURMTnTeExMikeqaPxoI3P+1xHP2+JMZWHA+HlNTaIq+uvg0BFOeQb\n3+oxv042MAOEOEjIHMYwAd6W5DHhZqJNxE2dDy91YSoXaJs0LXM0keZFq87L5b9+\n2e6GfPrDt0V+4zbaDR46JOqMHfrmlwpZyxtoQjur65VOHLzZjHfxI7ze16vCNXJP\nJH80+OGCqlc6qkHj8Bc0/s5x6cfBhWNqrOD82TNCVYDbKfd54uOFza0KmXIkYi33\nG48+bzjs8wZYaNjFEWx/E60kRo8Oma0AxVggwl25+1PkSKe3eEo+B+LMpISsca+N\nKqZeRonCE2RFhp9iOle+/AsCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "cherche:produits:bagel",
+  "cherche:stock:bagel",
+  "liste:produits?n=400&champs=titre,rubrique,rangement,unite,prixCents,min,statut"
+ ]
+}
