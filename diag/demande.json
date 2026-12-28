@@ -1,0 +1,11 @@
+{
+ "nonce": "my76kayz624a8e3e",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv51mJRdMrirDUMiWKlKX\n6kU8+hLdtXuk4a1S3JKBhvV10eoH68y9FmBpg7DsXksAXWQJn1I7Z2pHbvJ3Tuf3\nP0UJwACu/W9fNM+NbJEzT/qzTmeEHjU/wXkaVqP2rxG4uIa6SWYl0CbEkDCsJMZQ\nWb8cBek24NckghpjEM37Oo1twyHS4+iaD3FkIlF1PZbUDZ2rIQTsITfUQ4xpSNiv\nEXXU7B1JzNhrUOYiu/7cMB1CUeWBgiwJYCwIxNbUkv36ujOVOGM1kKnij3DTOPLt\nBDDrzcHnw+oKKs/BGtdwwwdAIIHiR2lK1/AsQ21OifkrECqOyvYXUezQVWlU2PkM\nr2DuHAPeW39AMI6pKpW47zNt2bvsCquin/cQ9gRajZ28HPchh5fSl0SykBQWvSvA\n/HhEsDw/+2EOpCX4jj/URzRg5JP46VEytP4L8jy2PmIBWOr7hIDu867BJHfNnjQv\nsG5yQM5vEMO0+ms9/x75/SGlbYk4/Fgs7/UphphqRYO+2CblLDvvlm2PGeRchxZ8\nD8EenTMcTyPBOUUc1aTuG0G7bev8ImTz0VCk7Z6Ed7MUGoTOV3pIMqP5Wf04PS1c\noUsTUZrZ44NJG9DbMrP+29X+DQzRzw9NGflI/R4YJDxHYZvuqg+hX+yoiQPts/1O\nnbHvXPSHtCRNLFU5EZ9gJCUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:_migr/liamVersRomain1",
+  "liste:demandes?n=500&champs=ref,commercial,statut,contact.nom",
+  "liste:devis?n=500&champs=numero,commercial,demandeId,statut,clientNom,accepteLe",
+  "liste:rdv?n=300&champs=commerciaux,date,heure,clientNom,type,fait",
+  "outbox:30"
+ ]
+}
