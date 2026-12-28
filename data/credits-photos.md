@@ -155,3 +155,8 @@ Photos Pexels regardées avant usage (vraies photos, sans texte ni logo), licenc
 - coquillettes-bol.webp : https://www.pexels.com/photo/close-up-shot-of-a-tasty-casserole-12916865/
 - coquillettes-gros-plan.webp : https://www.pexels.com/photo/cheese-and-meat-in-box-12916866/
 - coquillettes-assiette.webp : https://www.pexels.com/photo/overhead-shot-of-a-plate-of-mac-and-cheese-9397238/
+
+## Mini bagels au saumon (2026-12-28)
+Première photo : médiathèque de Jean-Luc. Les autres : photos Pexels regardées avant usage, licence Pexels, copiées dans public/site/c/mini-bagels/ :
+- bagels-saumon-ciboulette.webp (recadrée) : https://www.pexels.com/photo/bagel-with-salmon-3957499/
+- bagel-saumon-coupe.webp : https://www.pexels.com/photo/delicious-smoked-salmon-bagel-sandwich-38399734/
