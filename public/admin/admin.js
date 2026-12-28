@@ -8683,7 +8683,8 @@ function nomPropre(v) {
       ${peut('prix') ? `<details class="box tl-imp"${L.length ? '' : ' open'}><summary><b>⬆ Importer un fichier Excel</b></summary><p class="muted sm">Colonnes lues : Nom, Description, Prix (HT), Prix d’achat total (HT), TVA, et si elles existent Famille, Unité, Minimum. Les autres colonnes sont ignorées. Un produit déjà au catalogue ou déjà dans le dossier n’est jamais doublé.</p>
         <label class="imp-drop" id="tlDrop"><input type="file" id="tlFile" accept=".xlsx,.csv" hidden><b>📄 Cliquez ici ou glissez le fichier</b><small>Excel (.xlsx) ou CSV</small></label><div id="tlRes"></div></details>` : ''}
       <section class="box"><div class="bh"><h2>Le dossier <small class="muted" id="tlNb"></small></h2></div><div class="tl-f"><input type="search" id="tlQ" placeholder="🔍 Chercher un produit…" autocomplete="off">${tlSelect(L, 'id="tlS"')}</div>
-        <div class="table"><table class="lines tl-t"><thead><tr><th>Produit</th><th>Famille</th><th class="n">Vente TTC</th><th class="n">Achat HT 🔒</th><th>TVA</th><th></th></tr></thead><tbody id="tlB"></tbody></table></div><p id="tlPlus"></p></section>`);
+        <div class="table"><table class="lines tl-t"><thead><tr><th>Produit</th><th>Famille</th><th class="n">Vente TTC</th><th class="n">Achat HT 🔒</th><th>TVA</th><th></th></tr></thead><tbody id="tlB"></tbody></table></div><p id="tlPlus"></p></section>
+      <details class="box" id="tlCote" hidden><summary><b>🗂 Mis de côté</b> <small class="muted" id="tlCn"></small></summary><p class="muted sm">Doublons du catalogue, produits arrêtés… Les commerciaux ne les voient pas. « Remettre » les replace dans le dossier.</p><ul class="tl-c" id="tlCl"></ul></details>`);
   }
   produitsTeamleader.after = () => {
     let vus = 100; const q = $('#tlQ'), sel = $('#tlS'), corps = $('#tlB');
@@ -8692,6 +8693,11 @@ function nomPropre(v) {
       corps.innerHTML = F.slice(0, vus).map(p => `<tr data-id="${esc(p.id)}"><td><b>${esc(p.nom)}</b></td><td>${esc(tlSection(p))}</td><td class="n">${euros(p.prixCents)}<br><small class="muted">/ ${esc(p.unite)}</small></td><td class="n${p.coutCents != null && p.coutCents > p.prixCents ? ' err' : ''}">${p.coutCents == null ? '—' : euros(achatHt(p.coutCents, p.tva))}</td><td>${String(p.tva).replace('.', ',')} %</td>
         <td class="tl-a">${peut('prix') ? '<button type="button" class="btn ghost sm" data-tlm>✏ Modifier</button>' : ''}${p.section === 'lieu' || !peut('prix') ? '' : p.fiche ? `<a class="btn ghost sm" href="#/catalogue/${esc(p.fiche)}">Fiche à terminer</a>` : '<button type="button" class="btn ghost sm" data-tlc>Mettre au catalogue</button>'}<button type="button" class="x" data-tld aria-label="Retirer du dossier" title="Retirer du dossier">×</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucun produit.</td></tr>';
       $('#tlPlus').innerHTML = F.length > vus ? `<button type="button" class="btn ghost sm">Voir plus (${F.length - vus} autres)</button>` : ''; };
+    const cotes = async () => { const C = await api(A + '/produits-tl?cote=1').catch(() => []); if (!$('#tlCote')) return; $('#tlCote').hidden = !C.length; $('#tlCn').textContent = `(${C.length})`;
+      $('#tlCl').innerHTML = C.map(p => `<li data-id="${esc(p.id)}"><span><b>${esc(p.nom)}</b><small class="muted">${esc(p.cote)} · ${esc(tlPrix(p))}</small></span>${peut('produits') ? '<button type="button" class="btn ghost sm">↩ Remettre</button>' : ''}</li>`).join(''); };
+    $('#tlCl').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; b.disabled = true;
+      try { await api(`${A}/actions/produits-tl/${encodeURIComponent(b.closest('li').dataset.id)}/remettre`, { method: 'POST', body: {} }); await tlCharger(true); dessine(); await cotes(); toast('Produit remis dans le dossier.'); } catch (err) { b.disabled = false; toast(err.message, true); } });
+    cotes();
     for (const x of [q, sel]) x.addEventListener('input', () => { vus = 100; dessine(); });
     $('#tlPlus').addEventListener('click', e => { if (e.target.closest('button')) { vus += 200; dessine(); } });
     corps.addEventListener('click', async e => {

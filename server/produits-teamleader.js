@@ -10,6 +10,11 @@ const { lireTableau } = require('./tableur');
 const { norm, slugify, titreTexte } = require('./util');
 const SECTIONS = require('../public/js/devis-sections');
 
+const crypto = require('crypto');
+/* classement fait à la main sur l'export de décembre 2026 : empreinte du nom → [famille, unité, minimum] ou n° de raison « mis de côté ».
+   Le dépôt est public : aucun nom ni prix dans ce fichier. */
+const CLASSEMENT = require('../data/teamleader-classement.json');
+
 const COLL = 'produitsTl';
 const CLES = new Set(SECTIONS.SECTIONS.map(([k]) => k));
 const TVAS = [5.5, 10, 20];
@@ -18,6 +23,25 @@ const RUBRIQUE = { buffet: 'cocktails-buffets', plateaux: 'coffrets-plateaux', a
 
 const cle = t => norm(titreTexte(String(t || ''))).replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
 const ttc = (ht, tva) => Math.round(ht * (1 + tva / 100));
+/* ce qu'on sait d'un nom : { section, unite, min } (à garder), { cote: raison } (déjà au catalogue, arrêté…) ou null (inconnu) */
+function classer(nom, C = CLASSEMENT) {
+  const v = C.produits[crypto.createHash('sha1').update(cle(nom)).digest('hex').slice(0, 12)];
+  return v == null ? null : Array.isArray(v) ? { section: v[0], unite: v[1], min: v[2] } : { cote: C.raisons[v] };
+}
+/* Reprise unique (2026-12-28) : l'export d'origine a été déposé à la place du fichier trié. Les doublons et produits arrêtés sont mis de côté
+   (rien n'est effacé, bouton « Remettre »), les autres prennent leur famille. Un produit corrigé à la main garde ses valeurs. */
+async function reprise(store, C = CLASSEMENT) {
+  if (await store.get('_migr/teamleaderClasse1')) return null;
+  let cotes = 0, classes = 0;
+  for (const { id, data: p } of await store.list(COLL)) {
+    const c = classer(p.nom, C); if (!c) continue;
+    if (c.cote) { if (p.modifieLe || p.fiche || p.cote) continue; await store.set(COLL + '/' + id, { ...p, cote: c.cote }); cotes++; }
+    else if (!p.modifieLe) { await store.set(COLL + '/' + id, { ...p, ...c }); classes++; }
+    else if (p.section === 'observation') { await store.set(COLL + '/' + id, { ...p, section: c.section }); classes++; }
+  }
+  const r = { at: new Date().toISOString(), cotes, classes };
+  await store.set('_migr/teamleaderClasse1', r); return r;
+}
 const nomNet = t => String(t || '').replace(/^\*+\s*CADEAU\s*\*+\s*/i, 'Cadeau : ').replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim().slice(0, 200);
 
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ccedil: 'ç', rsquo: '’', lsquo: '‘', euro: '€', deg: '°', hellip: '…', ndash: '–', mdash: '—', laquo: '«', raquo: '»', oelig: 'œ' };
@@ -76,7 +100,7 @@ function lire(buf, nomFichier) {
     produits.push({ nom, descriptif: texteDescription(v(C.desc), { nom, tva }), prixCents: ttc(Math.round(prix * 100), tva), coutCents: achat > 0 ? ttc(Math.round(achat * 100), tva) : null, tva,
       section: CLES.has(sec) ? sec : parNom[sec] || SECTIONS.sectionDe({ designation: nom }), unite: v(C.unite).slice(0, 40) || 'unité', min: Math.max(1, Math.round(nombre(v(C.min)) || 1)) });
   });
-  return { produits, ecartes };
+  return { produits, ecartes, sansFamille: C.section < 0 };
 }
 
 function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upload }) {
@@ -89,7 +113,8 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
   /* un produit passé au catalogue (fiche visible) quitte tout seul le dossier */
   A.get('/produits-tl', wrap(async (req, res) => {
     const noms = await catalogueNoms(), c = await cat.get();
-    const L = (await tous()).filter(p => !noms.has(cle(p.nom)) && !(p.fiche && c.bySlug.get(p.fiche) && c.bySlug.get(p.fiche).statut !== 'masque'));
+    if (req.query.cote) return res.set('Cache-Control', 'no-store').json((await tous()).filter(p => p.cote).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(({ id, nom, cote, prixCents, unite }) => ({ id, nom, cote, prixCents, unite })));
+    const L = (await tous()).filter(p => !p.cote && !noms.has(cle(p.nom)) && !(p.fiche && c.bySlug.get(p.fiche) && c.bySlug.get(p.fiche).statut !== 'masque'));
     res.set('Cache-Control', 'no-store').json(L.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(({ descriptif, ...p }) => ({ ...p, aDesc: !!descriptif })));
   }));
   A.get('/produits-tl/:id', wrap(async (req, res) => {
@@ -104,6 +129,8 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
     const pris = new Set([...parNom.values()].map(p => p.id));
     let ajoutes = 0, maj = 0;
     for (const p of r.produits) {
+      /* export brut de Teamleader (sans colonne Famille) : on applique le classement déjà fait */
+      if (r.sansFamille) { const c = classer(p.nom); if (c?.cote && !parNom.has(cle(p.nom))) { r.ecartes.push({ nom: p.nom, raison: c.cote.toLowerCase() }); continue; } if (c && !c.cote) Object.assign(p, c); }
       const k = cle(p.nom), deja = parNom.get(k);
       if (noms.has(k)) { r.ecartes.push({ nom: p.nom, raison: 'déjà au catalogue' }); continue; }
       if (deja) { /* corrigé à la main dans le dossier : jamais écrasé par un nouvel import */
@@ -116,6 +143,12 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
     }
     audit(req.ctx, 'dossier Teamleader importé', COLL, `${ajoutes} ajouté(s), ${maj} mis à jour, ${r.ecartes.length} écarté(s)`);
     res.json({ ok: true, ajoutes, maj, ecartes: r.ecartes });
+  }));
+  A.post('/actions/produits-tl/:id/remettre', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const k = COLL + '/' + s(req.params.id, 120), p = await store.get(k);
+    if (!p) return res.status(404).json({ error: 'Ce produit n’est plus dans le dossier Teamleader.' });
+    const { cote, ...d } = p; await store.set(k, { ...d, modifieLe: new Date().toISOString(), modifiePar: req.ctx.name || '' });
+    audit(req.ctx, 'produit remis dans le dossier Teamleader', k, p.nom); res.json({ ok: true });
   }));
   A.put('/produits-tl/:id', sameSite, json, peut('produits', 'prix'), wrap(async (req, res) => {
     const k = COLL + '/' + s(req.params.id, 120), p = await store.get(k), b = req.body || {};
@@ -150,4 +183,4 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
   }));
 }
 
-module.exports = { routes, lire, texteDescription, cle, COLL };
+module.exports = { routes, reprise, classer, lire, texteDescription, cle, COLL };

@@ -90,3 +90,18 @@ test('dossier Teamleader : import, droits, devis du client, fiche au catalogue',
     assert.deepEqual(await noms(), ['peniche-bagatelle']);
   } finally { srv.close(); srv.closeAllConnections(); }
 });
+
+test('reprise du dossier : doublons mis de côté (rien d’effacé), familles posées, corrections à la main gardées, une seule fois', async () => {
+  const D = new Map(), store = { get: async k => D.get(k) || null, set: async (k, v) => void D.set(k, v), list: async c => [...D].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k.slice(c.length + 1), data })) };
+  const h = n => require('crypto').createHash('sha1').update(TL.cle(n)).digest('hex').slice(0, 12);
+  const C = { raisons: ['Déjà au catalogue'], produits: { [h('Magicien')]: 0, [h('Mime')]: 0, [h('Tente 3 x 3')]: ['options', 'tente', 1], [h('Resto')]: ['lieu', 'forfait', 1] } };
+  const p = (nom, x) => ({ nom, prixCents: 100, section: 'observation', unite: 'unité', min: 1, ...x });
+  D.set('produitsTl/a', p('MAGICIEN')); D.set('produitsTl/b', p('Tente 3 x 3')); D.set('produitsTl/c', p('Resto', { modifieLe: 'x', prixCents: 5 })); D.set('produitsTl/d', p('Mime', { modifieLe: 'x' })); D.set('produitsTl/e', p('Inconnu'));
+  const r = await TL.reprise(store, C);
+  assert.deepEqual([r.cotes, r.classes], [1, 2]);
+  assert.equal(D.get('produitsTl/a').cote, 'Déjà au catalogue');
+  assert.deepEqual([D.get('produitsTl/b').section, D.get('produitsTl/b').unite], ['options', 'tente']);
+  assert.deepEqual([D.get('produitsTl/c').section, D.get('produitsTl/c').prixCents], ['lieu', 5]);
+  assert.ok(!D.get('produitsTl/d').cote && !D.get('produitsTl/e').cote);
+  assert.equal(await TL.reprise(store, C), null);
+});
