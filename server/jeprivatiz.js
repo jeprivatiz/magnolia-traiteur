@@ -23,6 +23,17 @@ const VAGUES = [[/^\W*(?:options? ?:? ?)?(?:location (?:de |du )?)?(?:mobilier|v
   [/^\W*autre/i, () => 'Vous avez coché « Autre » : dites-nous ce que vous aimeriez, nous l’ajouterons à ce devis.']];
 const trier = manquants => { const note = x => VAGUES.find(([re]) => re.test(x) && (re !== VAGUES[1][0] || VIDES.test(x)))?.[1](x);
   return { reste: manquants.filter(x => !VIDES.test(x) && !note(x)), notes: [...new Set(manquants.map(note).filter(Boolean))] }; };
+/* « Plateau de fruits de mer » choisi sur JEPRIVATIZ (Jean-Luc, 2026-12-29) : toujours notre plateau pour 2, à son prix, un pour deux invités, même quand
+   la page Plateaux repas est masquée. L'IA ne compose pas un plateau à la pièce à sa place. Fiche masquée, en rupture ou sans prix : une personne
+   s'en occupe. Lu seulement sur la ligne du choix : « allergique aux fruits de mer » dans le message n'est pas une commande. */
+const MER = 'plateau-fruits-de-mer-pour-2', MER_CHOIX = /^\s*Buffet souhaité\s*:.*\bplateau de fruits de mer\b/im, MER_DIT = /plateaux? de fruits de mer/i;
+function plateauMer(texte, invites, bySlug, { articles, manquants }) {
+  if (!MER_CHOIX.test(String(texte || ''))) return { articles, manquants };
+  const p = bySlug.get(MER), ok = p && p.prixCents > 0 && !p.rupture && (p.statut !== 'masque' || p.rubriqueMasquee), nb = +invites || 0;
+  const reste = articles.filter(a => a.slug !== MER && !MER_DIT.test(a.demande || '')), m = manquants.filter(x => !MER_DIT.test(x));
+  if (!ok || !nb) return { articles: reste, manquants: [...m, 'Plateau de fruits de mer'] };
+  return { articles: [...reste, { slug: p.slug, titre: p.titre, rubrique: 'Plateaux de fruits de mer', unite: p.unite || '', prixCents: p.prixCents, min: 1, qte: Math.ceil(nb / 2), note: '', pourquoi: '', demande: 'Plateau de fruits de mer', photo: p.photos?.[0]?.src || '' }], manquants: m };
+}
 /* observation du devis sur la livraison, quand la ville n'est pas sûre ou que le lieu peut encore changer */
 const noteLivraison = () => 'Frais de livraison : à confirmer selon le lieu que vous choisirez. Ils seront ajoutés à ce devis dès que le lieu sera connu.';
 
@@ -47,4 +58,4 @@ function remise(lignes, horsRemise) {
   return c > 0 ? { remiseCents: c, remisePct: TAUX, remiseMotif: MOTIF } : {};
 }
 
-module.exports = { NOM, TAUX, MOTIF, codeDe, sha, verifier, remise, texteCommande, trier, noteLivraison };
+module.exports = { NOM, TAUX, MOTIF, codeDe, sha, verifier, remise, texteCommande, trier, plateauMer, noteLivraison };

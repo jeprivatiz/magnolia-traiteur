@@ -7,7 +7,7 @@ const JPZ = require('../server/jeprivatiz');
 const { horsRemise, totaux } = require('../server/devis');
 
 const C = { oui: 'a'.repeat(24), non: 'b'.repeat(24), autre: 'c'.repeat(24), panne: 'd'.repeat(24) };
-const L = 'e'.repeat(24), M = '1'.repeat(24);
+const L = 'e'.repeat(24), M = '1'.repeat(24), F = '2'.repeat(24);
 const mail = { ok: true, remise: true, email: JPZ.sha('paul@client.test') };
 const rep = (status, j) => ({ status, ok: status === 200, json: async () => j });
 const appels = [];
@@ -19,6 +19,7 @@ const jpzFetch = async u => {
   if (c === C.autre) return rep(200, { ok: true, remise: true, email: JPZ.sha('marie@client.test'), demande: 'D3' });
   if (c === L) return rep(200, { ...mail, demande: 'D5', lieu: { nb: 3, refs: ['217292700', '249477100', '3'], ville: '', cp: '', dept: 'Hauts-de-Seine', chezVous: false } });
   if (c === M) return rep(200, { ...mail, demande: 'D6', lieu: { nb: 1, refs: ['88'], ville: 'Paris 15e', cp: '75015', dept: 'Paris', chezVous: true } });
+  if (c === F) return rep(200, { ...mail, demande: 'D7' });
   return rep(404, { ok: false });
 };
 
@@ -74,12 +75,25 @@ test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail
     assert.ok(!l.d.lignes.some(x => x.livraison || x.unite === 'km')); assert.ok(!l.d.evenement.lieu); assert.ok(!/Meaux|Hauts-de-Seine/.test(JSON.stringify([l.d.evenement, l.d.intro])));
     /* lieu Magnolia : pas de livraison, rien d'écrit au client, l'équipe le voit */
     const m = await recevoir('chez-nous', M); assert.equal(m.r.envoye, true, (m.r.raisons || []).join(' | ')); assert.ok(!m.d.lignes.some(x => /livraison/i.test(x.designation || ''))); assert.ok(!/chezNous|lieu Magnolia/.test(JSON.stringify(m.d)));
+    /* « Plateau de fruits de mer » : notre plateau pour 2, un pour deux invités, à son prix, même page Plateaux repas masquée */
+    { const st = app.locals.store, R = await st.get('rubriques/plateaux-repas'); await st.set('rubriques/plateaux-repas', { ...R, statut: 'masque' }); app.locals.catalogue.invalidate?.();
+      const P = (await app.locals.catalogue.get()).bySlug.get('plateau-fruits-de-mer-pour-2'); assert.ok(P.prixCents > 0);
+      const z = await recevoir('mer', F, 'Buffet souhaité : Plateau de fruits de mer\n'), ln = z.d.lignes.find(x => x.produit === P.slug);
+      assert.equal(z.r.envoye, true, (z.r.raisons || []).join(' | ')); assert.equal(ln.qte, 15); assert.equal(ln.puCents, P.prixCents); }
     /* une vraie demande introuvable continue d'attendre une personne */
     const q = await recevoir('raclette', C.non, 'RACLETTE\n'); assert.equal(q.r.envoye, false); assert.match(q.r.raisons.join(), /raclette/);
     { let s = ''; for (let i = 0; i < 40 && !s.includes('à terminer pour'); i++) { await new Promise(z => setTimeout(z, 25)); s = JSON.stringify(await app.locals.store.list('_outbox')); } assert.ok(s.includes(`JEPRIVATIZ : devis ${q.d.numero} à terminer pour`), 'équipe prévenue'); assert.ok(!s.includes(`JEPRIVATIZ : devis ${a.d.numero} à terminer`)); }
     /* payée après coup : nouveau devis préparé avec les 10 %, une personne l'envoie à la place du premier */
     const b = await recevoir('encore', C.oui); assert.equal(b.r.envoye, false); assert.equal(b.d.remisePct, 10); assert.match(b.r.raisons.join(), new RegExp(a.d.numero + ' est déjà parti'));
   } finally { srv.close(); }
+});
+
+test('plateau de fruits de mer : seulement sur la ligne du choix, retenu si indisponible', () => {
+  const p = { slug: 'plateau-fruits-de-mer-pour-2', prixCents: 9500, statut: 'masque', rubriqueMasquee: true }, m = x => new Map([[p.slug, { ...p, ...x }]]), v = () => ({ articles: [{ slug: 'huitres-pleine-mer', demande: 'Plateau de fruits de mer' }, { slug: 'couscous', demande: 'Couscous party' }], manquants: [] });
+  const t = 'Buffet souhaité : Couscous party, Plateau de fruits de mer', a = JPZ.plateauMer(t, 49, m(), v());
+  assert.deepEqual(a.articles.map(x => [x.slug, x.qte]), [['couscous', undefined], [p.slug, 25]]); assert.deepEqual(a.manquants, []);
+  for (const x of [{ rupture: true }, { prixCents: null }, { rubriqueMasquee: false }]) assert.deepEqual(JPZ.plateauMer(t, 49, m(x), v()).manquants, ['Plateau de fruits de mer']);
+  const n = v(); assert.equal(JPZ.plateauMer('Message : allergique, pas de plateau de fruits de mer', 49, m(), n).articles, n.articles);
 });
 
 test('origine : visite venue de jeprivatiz.fr', () => {

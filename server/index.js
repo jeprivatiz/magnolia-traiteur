@@ -5278,6 +5278,7 @@ ${texteAppel}`;
       manquants = indicatif ? [] : DSEP.sansLeLieu(IA.introuvables(rep), { acceptes: lieu ? [lieu, lieuDemande] : [], trouver: n => lieuDuMail(c, n) });
       if (jpz?.ok) { const t = JPZ.trier(manquants); manquants = t.reste; jpz.notes = t.notes; }
     }
+    if (jpz?.ok) ({ articles, manquants } = JPZ.plateauMer(texte, f.invites, c.bySlug, { articles, manquants }));
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
     /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */
     const chezNous = !!(jpz?.ok && jpz.lieu.chezNous); /* lieu Magnolia choisi sur JEPRIVATIZ : même règle, dit à l'équipe seulement */
