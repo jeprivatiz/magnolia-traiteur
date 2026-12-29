@@ -1,5 +1,5 @@
 'use strict';
-/* demandes traiteur envoyées par JEPRIVATIZ (Jean-Luc, 2026-12-29) : 10 % seulement si jeprivatiz.fr confirme la formule Sérénité payée */
+/* demandes traiteur envoyées par JEPRIVATIZ (Jean-Luc, 2026-12-29) : 10 % seulement si jeprivatiz.fr confirme la demande */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -8,7 +8,7 @@ const { horsRemise, totaux } = require('../server/devis');
 
 const C = { oui: 'a'.repeat(24), non: 'b'.repeat(24), autre: 'c'.repeat(24), panne: 'd'.repeat(24) };
 const L = 'e'.repeat(24), M = '1'.repeat(24);
-const mail = { ok: true, remise: false, email: JPZ.sha('paul@client.test') };
+const mail = { ok: true, remise: true, email: JPZ.sha('paul@client.test') };
 const rep = (status, j) => ({ status, ok: status === 200, json: async () => j });
 const appels = [];
 const jpzFetch = async u => {
@@ -35,7 +35,7 @@ test('code JEPRIVATIZ : seul le site JEPRIVATIZ décide', async () => {
 
 test('10 % toujours fixes, hors livraison et hors personnel', () => {
   const lignes = [{ puCents: 1000, qte: 30 }, { puCents: 100, qte: 40, unite: 'km', livraison: true }, { puCents: 4000, qte: 4, personnel: true }, { type: 'titre' }];
-  assert.deepEqual(JPZ.remise(lignes, horsRemise), { remiseCents: 3000, remisePct: 10, remiseMotif: 'Formule Sérénité JEPRIVATIZ' });
+  assert.deepEqual(JPZ.remise(lignes, horsRemise), { remiseCents: 3000, remisePct: 10, remiseMotif: 'Client JEPRIVATIZ' });
   assert.deepEqual(JPZ.remise([], horsRemise), {});
 });
 
@@ -60,7 +60,7 @@ test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail
       throw new Error('analyse trop longue');
     };
     const a = await recevoir('oui', C.oui);
-    assert.equal(a.r.envoye, true, (a.r.raisons || []).join(' | ')); assert.equal(a.d.remisePct, 10); assert.equal(a.d.remiseMotif, 'Formule Sérénité JEPRIVATIZ'); assert.match(a.d.intro, /réduction de 10 %/); assert.equal(a.d.canal, 'JEPRIVATIZ');
+    assert.equal(a.r.envoye, true, (a.r.raisons || []).join(' | ')); assert.equal(a.d.remisePct, 10); assert.equal(a.d.remiseMotif, 'Client JEPRIVATIZ'); assert.match(a.d.intro, /réduction de 10 %/); assert.equal(a.d.canal, 'JEPRIVATIZ');
     const T = totaux(a.d); assert.ok(T.remiseCents > 0 && T.ttcCents === T.brutCents - T.remiseCents);
     const n = await recevoir('non', C.non); assert.equal(n.r.envoye, true, (n.r.raisons || []).join(' | ')); assert.ok(!n.d.remiseCents); assert.ok(!/réduction/.test(n.d.intro));
     const f = await recevoir('faux', 'f'.repeat(24)); assert.equal(f.r.envoye, false); assert.ok(!f.d.remiseCents); assert.match(f.r.raisons.join(), /code JEPRIVATIZ inconnu/);
@@ -69,7 +69,7 @@ test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail
     assert.ok((await call('/api/admin/sources')).sources.includes('JEPRIVATIZ'));
     /* identique à l'essai de Jean-Luc, D-2026-0454 : plusieurs lieux JEPRIVATIZ, aucun chez Magnolia → le devis part, livraison à confirmer */
     const l = await recevoir('lieux', L, 'Secteur : Hauts-de-Seine\nLieu : pas encore choisi, 3 lieux en vue chez JEPRIVATIZ\nOptions : AVEC-AUTRE\n');
-    assert.equal(l.r.envoye, true, (l.r.raisons || []).join(' | ')); assert.ok(l.d.lignes.some(x => x.note && /Frais de livraison : à confirmer selon le lieu/.test(x.designation))); assert.ok(['« Autre »', 'Location de mobilier : '].every(t => l.d.lignes.some(x => x.note && x.designation.includes(t))));
+    assert.equal(l.d.remisePct, 10); assert.equal(l.r.envoye, true, (l.r.raisons || []).join(' | ')); assert.ok(l.d.lignes.some(x => x.note && /Frais de livraison : à confirmer selon le lieu/.test(x.designation))); assert.ok(['« Autre »', 'Location de mobilier : '].every(t => l.d.lignes.some(x => x.note && x.designation.includes(t))));
     assert.deepEqual(JPZ.trier(['autre chose précise', 'Location de vaisselle dorée']).reste, ['autre chose précise', 'Location de vaisselle dorée']);
     assert.ok(!l.d.lignes.some(x => x.livraison || x.unite === 'km')); assert.ok(!l.d.evenement.lieu); assert.ok(!/Meaux|Hauts-de-Seine/.test(JSON.stringify([l.d.evenement, l.d.intro])));
     /* lieu Magnolia : pas de livraison, rien d'écrit au client, l'équipe le voit */
