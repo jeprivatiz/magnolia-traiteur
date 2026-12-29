@@ -2313,7 +2313,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, lignes: await definirLignes(b.lignes, dvP), metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -7792,6 +7792,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const facture = fa.map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null;
     return { devis: { ...d, id: d.id || devisId }, client: cl, demande: dem, facture, bySlug: c.bySlug, produits: c.produits, R: c.reglages || {} };
   }
+  /* définition de chaque produit (Jean-Luc, 2026-12-29) : ce qu'il contient, lu à chaque affichage dans la ligne du devis, la fiche ou le produit Teamleader (server/definitions.js) */
+  async function definirLignes(lignes, devis, c0 = null) {
+    const [c, tl] = await Promise.all([c0 || cat.get(), store.list('produitsTl')]);
+    return require('./definitions').ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, tl: tl.map(x => x.data).filter(Boolean) });
+  }
   /* noms proposés dans les listes déroulantes : comptes de l'équipe + prestataires (fiches « Prestataire » des contacts) */
   async function personnesPrepa() {
     const [us, cls] = await Promise.all([store.list('_users'), store.list('clients')]);
@@ -9261,6 +9266,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
+    bon.lignes = await definirLignes(bon.lignes, x.devis);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
     res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
@@ -9274,7 +9280,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const ligne = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug).find(l => l.type !== 'titre');
     const lignes = [...((await store.get('prepas/' + req.params.id))?.lignes || []), ligne];
     const mg = await metroGrilles([ligne], x.bySlug);
-    res.json({ ligne, choix: PM.choixAnimations(PREP.choixProduits([ligne], x.bySlug), mg), metro: mg, accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
+    res.json({ ligne: (await definirLignes([ligne], x.devis))[0], choix: PM.choixAnimations(PREP.choixProduits([ligne], x.bySlug), mg), metro: mg, accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
   }));
   A.put('/prepa/:id', sameSite, json, wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
@@ -9288,7 +9294,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     await store.set('prepas/' + req.params.id, bon); await store.delete('prepasRetires/' + req.params.id);
     audit(req.ctx, avant.id ? 'bon de préparation modifié' : 'bon de préparation créé', 'prepas/' + req.params.id, `${x.devis.numero || ''} · ${bon.client.nom}`);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
-    res.json({ ok: true, bon, manques: PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) });
+    res.json({ ok: true, bon: { ...bon, lignes: await definirLignes(bon.lignes, x.devis) }, manques: PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) });
   }));
   /* effacer un bon de préparation (le devis et la facture ne sont jamais touchés) : on repart du devis à la prochaine ouverture */
   A.delete('/prepa/:id', sameSite, wrap(async (req, res) => {
@@ -9325,7 +9331,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
-    bon.metro = await metroBon(bon.lignes, x.bySlug);
+    bon.metro = await metroBon(bon.lignes, x.bySlug); bon.lignes = await definirLignes(bon.lignes, x.devis);
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
@@ -9380,7 +9386,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const lien = SITE + '/preparation/' + token;
     const R = (await cat.get()).reglages || {};
     const sujet = s(b.sujet, 160) || PREP.titreBon(bon);
-    const html = PREP.emailHtml(bon, { message: txt(b.message), lien, R });
+    const html = PREP.emailHtml({ ...bon, lignes: await definirLignes(bon.lignes, await store.get('devis/' + req.params.id)) }, { message: txt(b.message), lien, R });
     const faits = [];
     for (const p of dest) {
       if (canaux.includes('email') && isEmail(p.email)) { await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html, text: `${txt(b.message)}\n\nBon de préparation : ${lien}` }); faits.push(p.nom || p.email); }
