@@ -5178,6 +5178,8 @@ ${texteAppel}`;
     const jpz = await JPZ.verifier(texte, f.email || email, { fetch: jpzFetch });
     if (jpz?.ok) {
       an = { ...an, portail: JPZ.NOM, lieu: '' };
+      /* leur site dit où livrer ; sans ville sûre : livraison à confirmer, aucun prix inventé */
+      Object.assign(f, { lieu: '', adresse: '', ville: jpz.lieu.ville, cp: jpz.lieu.cp });
       const deja = (await store.list('devis')).map(x => x.data).find(x => x?.jeprivatiz?.demande === jpz.demande && x.statut !== 'brouillon');
       if (deja) retenir = `demande JEPRIVATIZ complétée : le devis ${deja.numero} est déjà parti ; vérifier celui-ci${jpz.remise ? ' (10 % Sérénité inclus)' : ''}, puis l’envoyer à sa place`;
     } else if (jpz) { retenir = retenir || jpz.raison; if (jpz.panne) an = { ...an, portail: JPZ.NOM, lieu: '' }; }
@@ -5266,7 +5268,7 @@ ${texteAppel}`;
     let articles = [], manquants = [];
     if (prestations) {
       const compact = IA.catalogueCompact(c);
-      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, texte,
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: indicatif ? '' : f.budget, precisions: indicatif ? '' : f.notes }, indicatif ? prestations : [prestations, jpz?.ok ? JPZ.texteCommande(texte) : texte,
         lieu ? `Le lieu « ${lieu.nom} »${rmp ? ` (à la place de « ${rmp.de.nom} »)` : ''} est DÉJÀ sur le devis : ne mets sa location ni dans "articles" ni dans "introuvables". Une autre salle, du matériel ou un service demandés en plus, et absents de la liste, vont bien dans "introuvables".` : ''].filter(Boolean).join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
       /* garde-fou (Jean-Luc 2026-12-16, « on va perdre tous nos clients ») : une ligne que l'IA ne rattache à aucune demande écrite
@@ -5274,10 +5276,12 @@ ${texteAppel}`;
       if (!indicatif) articles = articles.filter(a => a.demande);
       /* la location du lieu déjà sur le devis n'est jamais « introuvable » (Jean-Luc 2026-12-22, Péniche Notre-Dame de Paris) */
       manquants = indicatif ? [] : DSEP.sansLeLieu(IA.introuvables(rep), { acceptes: lieu ? [lieu, lieuDemande] : [], trouver: n => lieuDuMail(c, n) });
+      if (jpz?.ok) { const t = JPZ.trier(manquants); manquants = t.reste; jpz.notes = t.notes; }
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
     /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */
-    const km = !lieu && (articles.length || f.serveurs) ? await kmServeur(cpLiv, villeLiv, R) : 0;
+    const chezNous = !!(jpz?.ok && jpz.lieu.chezNous); /* lieu Magnolia choisi sur JEPRIVATIZ : même règle, dit à l'équipe seulement */
+    const km = !lieu && !chezNous && (articles.length || f.serveurs) ? await kmServeur(cpLiv, villeLiv, R) : 0;
     let demande = await demandeCommandeIa({ f: { ...f, ville: villeLiv }, nom: cl?.nom || nom, clientId, canalIa: canal, articles, km, texte, ctx: IA_CTX, c, T, sauver: !reprendre,
       intro: `Demande reçue par e-mail${an.portail ? ' (' + an.portail + ')' : ''} : `, source: 'E-mail (boîte partagée)' });
     if (reprendre) { const { lieuIntrouvable: _l, ...anc } = reprendre; demande = { ...anc, lignes: demande.lignes, livraison: demande.livraison, sousTotalCents: demande.sousTotalCents, totalEstimeCents: demande.totalEstimeCents }; await store.set('demandes/' + demande.id, demande); }
@@ -5295,8 +5299,9 @@ ${texteAppel}`;
     if (lieu) lignes = lignes.filter(l => l.type === 'titre' || !estLivraison(l));
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     /* adresse de livraison manquante (Jean-Luc 2026-12-09) : le devis est fait quand même, avec une observation pour le client */
-    const sansAdresse = !lieu && (articles.length > 0 || !!f.serveurs) && !(km > 0) && !LIVR.horsZone(f.cp);
-    if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
+    const sansAdresse = !lieu && !chezNous && (articles.length > 0 || !!f.serveurs) && !(km > 0) && !LIVR.horsZone(f.cp);
+    for (const designation of jpz?.notes || []) lignes.push({ type: 'titre', note: true, designation });
+    if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: jpz?.ok ? JPZ.noteLivraison() : 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
     const ev = { ...(d.evenement || {}), ...(lieu ? { lieu: lieu.nom } : an.lieu ? { lieu: an.lieu } : {}) };
     /* 1001 Salles / ABC Salles + du traiteur dans la demande (Jean-Luc 2026-12-15) : DEUX devis, le lieu seul et le traiteur seul,
        envoyés ensemble dans un seul e-mail */
@@ -5347,7 +5352,7 @@ ${texteAppel}`;
     r.push(...controleMarge(dv));
     if (dv2) r.push(...controleMarge(dv2));
     if (!lignesVendues(dv.lignes).length || (dv2 && !lignesVendues(dv2.lignes).length)) r.push(SANS_PRESTATION);
-    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...(lieuRemplace ? { lieuRemplace } : {}), ...extra }); };
+    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...(lieuRemplace ? { lieuRemplace } : {}), ...(jpz?.ok ? { jeprivatiz: jpz.lieu } : {}), ...extra }); };
     const deux = { ...(dv2 ? { devis2Id: dv2.id, numero2: dv2.numero, separes: true } : {}), ...(comp.length ? { complements: comp.map(d => d.id), numerosComplements: comp.map(d => d.numero) } : {}) };
     const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv2 ? `${dv.numero} (lieu) et ${dv2.numero} (traiteur)` : dv.numero, ...deux, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
     if (r.length) {
@@ -5378,7 +5383,7 @@ ${texteAppel}`;
     };
     if (dv2) return envoyerDeux();
     const { lien, ttcCents } = await envoyerAvecPeniches(dv, comp, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], essaiA,
-      message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${recuePar}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
+      message: rmp ? LREMP.message(rmp, { ttc: euros(totaux(dv).ttcCents), date: e.date ? dateFr(e.date) : '', invites: +e.invites || 0, sansAdresse }) : `${prenom ? '' : ''}Merci pour votre demande${recuePar}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? (jpz?.ok ? ' (hors livraison, à confirmer selon le lieu)' : ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)') : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ...deux, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
     const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
