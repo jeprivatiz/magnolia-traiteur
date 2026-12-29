@@ -296,6 +296,7 @@ ${P4.site('fenetre')}<div class="toast" data-toast role="status" aria-live="poli
 <script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs), packs: (R.tarifs?.packs || []).map(({ coutCents, ...pk }) => pk) /* prix d'achat des packs jamais côté client */ }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c), pizzaiolo: pizzaioloSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
 <script src="/js/pizzaiolo.js?v=${V}" defer></script>
+<script src="/js/gateaux.js?v=${V}" defer></script>
 <script src="/js/site.js?v=${V}" defer></script>
 <script src="/js/voix.js?v=${V}" defer></script>
 <script src="/js/vocal.js?v=${V}" defer></script>

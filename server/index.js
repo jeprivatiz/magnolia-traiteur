@@ -9861,6 +9861,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* Petit Cocktail Apéritif 8 pièces, copie du 7 pièces × 8/7 (Jean-Luc, 2026-12-18) : server/cocktail-aperitif-8.js */
   try { const CA8 = require('./cocktail-aperitif-8'); if ((await CA8.creerCocktailAperitif8(store)) | (await CA8.sucreSale8(store)) | (await CA8.titre8(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] cocktail aperitif 8', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
+  /* Grand Cocktail Magnolia : petits fours sucrés ou grands gâteaux au dessert (Jean-Luc, 2026-12-29) */
+  try { if (await require('./grand-cocktail-gateaux').gateauxGrandCocktail(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] gâteaux du grand cocktail', e); }
   /* Spécialités du monde : formules dès 5 personnes au lieu de 10 (Jean-Luc, 2026-12-27). Après la création de toutes les formules. */
   try { if (await require('./monde-min5').mondeMin5(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] spécialités du monde dès 5', e); }
   /* Lien du devis dans les SMS client de Gestion des alertes (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » ajouté UNE fois

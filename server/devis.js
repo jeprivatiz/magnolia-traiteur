@@ -2,6 +2,7 @@
 /* Calculs des devis et factures. Tous les prix sont saisis et affichés TTC ; la TVA est déduite ligne par ligne. */
 const { avecPortion, norm, titreTexte } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
+const GAT = require('../public/js/gateaux'); /* grands gâteaux à la place des petits fours */
 
 /* Suppléments « par part » (Jean-Luc, 2026-11-25 : coq roussi + 5 € TTC la part dans les buffets antillais).
    Une option d'un groupe « en portions » (mode quantites) qui a un supplément ne change pas le prix par personne :
@@ -386,6 +387,7 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
     if (p.livraisonProduit && require('./livraison-produit').zone(demande.evenement?.cp) !== 'proche') r.push(`${nom} : livraison sur devis au-delà de 10 km de Paris`);
     if ((Number(l.qte) || 0) < Math.max(1, +p.min || 1)) r.push(`${nom} : quantité sous le minimum (${p.min})`);
     for (const g of p.groupes || []) {
+      if (g.mode === 'gateaux') { const pb = GAT.probleme(g, l.choix?.[g.id], l.qte); if (pb) r.push(`${nom} : ${pb}`); continue; }
       if (g.compris || g.facultatif || (g.options || []).length < 2 && !g.mode) continue;
       if ((g.variantes || []).length && (p.variantes || []).length && !g.variantes.includes(l.variante)) continue; /* groupe d'une autre formule */
       const ch = l.choix?.[g.id] || [];
