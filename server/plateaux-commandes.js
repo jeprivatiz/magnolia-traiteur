@@ -460,7 +460,7 @@ body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Aria
 .tot ul { columns: 3; column-gap: 12px; }
 .tot li { break-inside: avoid; }
 .tot li b { min-width: 7mm; color: #1d3b2f; font-size: 10.5pt; }
-.def div { padding: 5px 10px; font-size: 9pt; } .def div + div { border-top: 1px dotted #e6dcc6; } .def p { margin: 1px 0 0; }
+.def div { padding: 5px 10px; font-size: 9pt; } .def div + div { border-top: 1px dotted #e6dcc6; } .def p { margin: 1px 0 0; } .dfc { display: flex; gap: 7px; align-items: center; margin: 3px 0 1px; cursor: pointer; break-after: avoid; }
 .prix { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 8.5pt; color: #4d4a41; }
 .prix b { font-size: 11pt; color: #1d3b2f; }
 .notes { margin-top: 6px; font-size: 9pt; break-inside: avoid; }
@@ -489,13 +489,13 @@ footer { margin-top: 6px; font-size: 7pt; color: #8a7d64; text-align: center; }
 <div class="big"><h2>🍱 ${qteTxt(cmd)} à préparer</h2><span>une case par élément : cochez au fur et à mesure</span></div>
 <section class="pls">${cartes}</section>
 ${totL.length ? `<section class="tot"><h2>🧺 À prévoir au total</h2><ul>${totL.map(([k, n]) => `<li>${cb}<b>${nb(Math.round(n * 100) / 100)}</b><span>${esc(k)}</span></li>`).join('')}</ul></section>` : ''}
-${autresDef.length ? `<section class="tot def"><h2>📦 Ce que contiennent les produits</h2>${autresDef.map(a => `<div><b>${nb(a.qte)} × ${esc(a.nom)}</b><p>${DEF.texteHtml(a.definition)}</p></div>`).join('')}</section>` : ''}
+${autresDef.length ? `<section class="tot def"><h2>📦 Ce que contiennent les produits</h2>${autresDef.map(a => `<div><b>${nb(a.qte)} × ${esc(a.nom)}</b><p>${DEF.texteCases(a.definition, cb)}</p></div>`).join('')}</section>` : ''}
 ${totaux0}
 ${notes.length ? `<div class="notes">${notes.map(([t, v]) => `<p><b>📝 ${esc(t)} :</b> ${esc(v)}</p>`).join('')}</div>` : ''}
 <div class="pied"><div>Remarques</div><div>Préparé par</div><div>Livré par</div><div>Reçu par le client</div></div>
 
 </div>
-<script>document.querySelectorAll('.pl li:not(.nt),.tot li,.plh').forEach(function(l){l.addEventListener('click',function(){l.classList.toggle('on')})});</script>
+<script>document.querySelectorAll('.pl li:not(.nt),.tot li,.plh,.dfc').forEach(function(l){l.addEventListener('click',function(){l.classList.toggle('on')})});</script>
 ${auto ? `<script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},500)})</script>` : ''}
 </body></html>`;
 }
