@@ -1204,6 +1204,10 @@ body.noscroll .partage { display: none; }
 .optq-c button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--ligne); background: #fff; cursor: pointer; font-size: 1rem; line-height: 1; }
 .optq-c button:disabled { opacity: .35; cursor: not-allowed; }
 .optq-c input { width: 3.2em !important; }
+.gat-n { min-width: 1.6em; text-align: center; }
+[data-gat] .opts-r { margin-bottom: 10px; }
+[data-gat] .opts-q { grid-template-columns: 1fr; } /* noms de gâteaux jamais coupés */
+[data-gat] .optq.off { opacity: 1; }
 /* Saveurs du monde : copies des pavés pour le défilement en boucle (téléphone uniquement) */
 .sm-paves > .sm-copie { display: none; }
 @media (max-width: 860px) {

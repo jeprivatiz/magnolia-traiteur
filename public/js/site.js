@@ -367,7 +367,7 @@
   const sel = {
     all: () => store.get('mg_sel', []),
     /* au moins un pizzaïolo avec les pizzas (Jean-Luc, 2026-12-27) : ajouté ou remonté à chaque changement, le serveur fait le même calcul */
-    save(list) { store.set('mg_sel', window.MGPizz && MG.pizzaiolo ? MGPizz.panier(list, MG.pizzaiolo) : list); badge(); },
+    save(list) { if (window.MGGateaux) list = MGGateaux.panier(list); store.set('mg_sel', window.MGPizz && MG.pizzaiolo ? MGPizz.panier(list, MG.pizzaiolo) : list); badge(); },
     add(item) { const l = sel.all(); l.push({ ...item, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }); sel.save(l); conversionAjout(); },
     /* plateaux repas OU carte événementielle, jamais les deux dans la même sélection (Jean-Luc, 2026-12-08) :
        renvoie true si l'ajout peut se faire ; sinon ouvre la fenêtre de choix, et `suite` est rappelée une fois la sélection vidée */
@@ -826,6 +826,14 @@
       const opts = (g.options || []).map(o => ({ ...o, label: avecPortion(o.label) }));
       /* « compris dans la formule » (Buffet des traditions) : simple liste cochée d'avance, rien à choisir */
       if (g.compris) { if (opts.length) html += `<div class="conf-inc"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''}><p class="conf-inc-t">${esc(g.titre || 'Compris dans la formule')}</p><ul>${opts.map(o => `<li>${esc(o.label)}</li>`).join('')}</ul></div>`; continue; }
+      /* petits fours sucrés ou grands gâteaux, selon le nombre d'invités (Grand Cocktail Magnolia, Jean-Luc 2026-12-29) : public/js/gateaux.js */
+      if (g.mode === 'gateaux') {
+        const G = window.MGGateaux, pf = G?.petitsFours(g), L = G ? G.gateaux(g) : [];
+        if (pf && L.length) html += `<fieldset class="conf-g" data-gat="${esc(g.id)}"><legend>${esc(g.titre || 'Votre dessert')} <small>au choix · même prix</small></legend>
+          <div class="opts-r"><label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="pf" checked><span>${esc(pf.label)}</span></label><label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="gat"><span>Grands gâteaux à partager</span></label></div>
+          <div data-gat-l hidden><p class="gstat" data-gat-st aria-live="polite"></p><div class="opts-q">${L.map(o => `<div class="optq" data-gat-o="${esc(o.id)}">${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}<small class="optq-why" data-why></small></span><span class="optq-c"><button type="button" data-gat-d="-1" aria-label="Moins : ${esc(o.label)}">−</button><b class="gat-n" data-gat-n>0</b><button type="button" data-gat-d="1" aria-label="Plus : ${esc(o.label)}">+</button></span></div>`).join('')}</div></div></fieldset>`;
+        continue;
+      }
       const max = g.max || opts.length;
       html += `<fieldset class="conf-g" data-g="${esc(g.id)}"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''} data-max="${max}" data-exact="${g.exact ? 1 : 0}"><legend>${esc(g.titre || 'Vos choix')} <small>${g.radio ? '' : g.mode === 'quantites' ? (g.par && !g.libre && (g.minParVariete || 1) === 1 ? `${MASC(g) ? 'un' : 'une'} par ${esc(g.par)}` : g.libre ? ((g.minParVariete || 1) === 1 && g.facultatif ? esc(g.legende || 'en supplément') : `${g.minParVariete || 1} ${esc(g.singulier || 'part')}s minimum`) : ((g.minParVariete || 1) === 1 ? (g.parPieces && +g.parPersonne > 1 ? `${+g.parPersonne} pièces par personne, au choix` : (/par personne/.test(g.titre || '') ? 'au choix' : `${MASC(g) ? 'un' : 'une'} par personne, au choix`)) : `${g.minParVariete || 1} ${g.parPieces ? 'pièces' : g.alUnite && g.unite ? esc(plur(g.unite, 2)) : 'portions'} minimum par ${esc(g.singulier || 'choix')}`)) : g.exact ? `${max} au choix` : max < opts.length ? `jusqu’à ${max} au choix` : 'au choix'}${g.facultatif ? ' · facultatif' : ''}</small></legend>
         ${g.aide ? `<p class="small">${esc(g.aide)}</p>` : ''}
@@ -868,10 +876,35 @@
     const requis = qte => $$('[data-requis]', form).forEach(i => { const s = $('[data-ph-nb]', i.closest('[data-prop]')), n = window.MGPizz ? MGPizz.nombre(qte) : 1; if (!s || n === pzNb) return;
       const garde = +s.value > pzNb && +s.value > n && pzNb ? +s.value : n; pzNb = n;
       s.innerHTML = [0, 1, 2, 3, 4, 5].map(k => `<option>${n + k}</option>`).join(''); if (garde > n + 5) s.add(new Option(garde)); s.value = garde; });
+    /* gâteaux : une proposition est faite d'office, elle suit le nombre d'invités ; le client change les parfums avec − et + */
+    const gatN = {}, gatQ = {};
+    const gatDe = fs => (P.groupes || []).find(x => x.id === fs.dataset.gat);
+    const gatOn = fs => $('input:checked', fs)?.value === 'gat';
+    const gateaux = (fs, qte) => {
+      const G = window.MGGateaux, g = gatDe(fs), on = gatOn(fs);
+      if (on && gatQ[g.id] !== qte) { gatN[g.id] = G.ajuster(g, gatN[g.id] || {}, qte); gatQ[g.id] = qte; }
+      const N = gatN[g.id] || {}, t = G.total(g, N), ok = G.complet(g, N, qte);
+      $$('.opt-r', fs).forEach(l => l.classList.toggle('on', $('input', l).checked));
+      $('[data-gat-l]', fs).hidden = !on;
+      const st = $('[data-gat-st]', fs), h = `<b>${ok ? `✓ ${t} parts pour ${qte} invités : c’est complet` : `Il manque ${qte - t} part${qte - t > 1 ? 's' : ''} (${t} sur ${qte})`}</b><span>${ok ? 'Pour changer de gâteau, retirez-en un avec −, puis ajoutez celui que vous préférez.' : 'Ajoutez un gâteau avec + : il faut une part par invité.'}</span>`;
+      st.className = 'gstat' + (ok ? ' ok' : ''); if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
+      $$('[data-gat-o]', fs).forEach(b => {
+        const o = g.options.find(x => x.id === b.dataset.gatO), n = N[o.id] || 0, plus = G.ajoutable(g, N, o, qte);
+        $('[data-gat-n]', b).textContent = n; b.classList.toggle('on', n > 0); b.classList.toggle('off', !n && !plus);
+        $('[data-gat-d="1"]', b).disabled = !plus; $('[data-gat-d="-1"]', b).disabled = !n;
+        $('[data-why]', b).textContent = !plus && t < qte ? 'Trop grand pour les parts qui manquent' : '';
+      });
+    };
+    form.addEventListener('click', e => {
+      const b = e.target.closest('[data-gat-d]'); if (!b) return;
+      const g = gatDe(b.closest('[data-gat]')), id = b.closest('[data-gat-o]').dataset.gatO, N = gatN[g.id] = { ...(gatN[g.id] || {}) };
+      N[id] = Math.max(0, (N[id] || 0) + (+b.dataset.gatD)); refresh();
+    });
     const read = () => {
       const qte = F.length ? fmts().reduce((t, o) => t + o.n, 0) : q ? Math.min(P.stock > 0 ? P.stock : Infinity, Math.max(P.min || 1, +q.value || 0)) : 1;
       let sup = 0; const choix = {}, labels = [], supps = [];
       $$('[data-g]', form).forEach(fs => { if (fs.hidden) return; if ($('[data-oq]', fs)) { const q2 = $$('[data-oq]', fs).filter(i => +i.value > 0); if (q2.length) choix[fs.dataset.g] = q2.map(i => i.dataset.oq + ':' + Math.round(+i.value)); q2.forEach(i => { labels.push(`${i.dataset.lab} × ${Math.round(+i.value)}`); if (+i.dataset.sup) supps.push({ id: i.dataset.oq, label: i.dataset.lab, n: Math.round(+i.value), puCents: +i.dataset.sup, ...(i.dataset.ligne ? { ligne: i.dataset.ligne } : {}), ...(i.dataset.unite ? { unite: i.dataset.unite } : {}) }); }); return; } const ids = $$('input:checked, select[data-gsel] option:checked', fs).map(i => { sup += +i.dataset.sup; labels.push(i.dataset.lab || i.parentElement.querySelector('span').firstChild.textContent); return i.value; }); if (ids.length) choix[fs.dataset.g] = ids; });
+      $$('[data-gat]', form).forEach(fs => { const g = gatDe(fs), G = window.MGGateaux, ids = gatOn(fs) ? G.enChoix(g, gatN[g.id] || {}) : [G.petitsFours(g).id]; choix[g.id] = ids; labels.push(G.texte(g, ids)); });
       requis(qte);
       const persNb = +(form.pers_nb?.value || 0), persH = +(form.pers_h?.value || 4);
       const pack = form.querySelector('[name=pack]:checked')?.value || '';
@@ -986,6 +1019,7 @@
       }
       $$('[data-prop]', form).forEach(d => d.classList.toggle('on', $('[data-prop-on]', d).checked));
       $$('[data-fmt]', form).forEach(d => { const n = +$('[data-fn]', d).value > 0; d.classList.toggle('on', n); $('[data-fq="-1"]', d).disabled = !n; });
+      $$('[data-gat]', form).forEach(fs => gateaux(fs, r.qte));
       $$('[data-g]', form).forEach(fs => {
         if ($('[data-oq]', fs)) return portions(fs, r.qte);
         if ($('select[data-gsel]', fs)) return; /* choix dans une liste déroulante (Buffet tout sucré) : rien à griser */
@@ -1065,6 +1099,10 @@
     form.addEventListener('submit', e => {
       e.preventDefault();
       const r = read();
+      for (const fs of $$('[data-gat]', form)) {
+        const g = gatDe(fs), N = gatN[g.id] || {};
+        if (gatOn(fs) && !MGGateaux.complet(g, N, r.qte)) { toast(`Il manque ${r.qte - MGGateaux.total(g, N)} parts de gâteau pour vos ${r.qte} invités.`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      }
       for (const fs of $$('[data-g]', form)) {
         if (fs.hidden) continue;
         const g = (P.groupes || []).find(x => x.id === fs.dataset.g) || {};
@@ -1082,6 +1120,7 @@
         if (!g.facultatif && n === 0) { toast('Choisissez au moins une option : ' + (g.titre || '')); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
+      const gGat = (P.groupes || []).find(g => g.mode === 'gateaux');
       if (F.length && !r.qte) { toast('Indiquez au moins une bouteille.'); $('.conf-fmt', form).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (unParUn && form.convive && !form.convive.value.trim()) { form.convive.value = ''; signalerManques(form); return; } /* prénom obligatoire : un sac au prénom par plateau (Jean-Luc, 2026-12-08) */
       if (!sel.garde({ minCmd: P.minCmd || 0, avecPl: !!P.avecPl }, () => (form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }))))) return; /* plateaux et carte événementielle : jamais ensemble */
@@ -1092,7 +1131,7 @@
       if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
       /* un format = une ligne ; personnel, pack et annotation seulement sur la première */
       if (F.length) fmts().forEach(({ x, n }, k) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: P.rubrique, unite: x.unite, min: 1, minCmd: 0, minSpe: 0, speNom: '', prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: x.titre.includes(x.contenance) ? '' : `${x.unite.charAt(0).toUpperCase() + x.unite.slice(1)} de ${x.contenance}`, note: k ? '' : r.note, personnel: !k && r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: !k && r.pack ? { id: r.pack, nb: r.qte } : null, lieu: false }));
-      else sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      else sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, ...(gGat ? { gateaux: { id: gGat.id, options: gGat.options.map(({ id, label }) => ({ id, label })) } } : {}), supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.filter(p => !estPz(p)).forEach(ajProp);
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));

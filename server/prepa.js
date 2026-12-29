@@ -111,7 +111,7 @@ function compoDe(l, p) {
     for (const id of l.choix?.[g.id] || []) {
       const [oid, n] = String(id).split(':'); const o = (g.options || []).find(x => x.id === oid);
       if (!o) continue;
-      out.push({ groupe: nomGroupe(g), nom: s(o.label, 120), n: g.mode === 'quantites' ? Math.max(0, Math.round(+n || 0)) : parChoix ?? (Number(l.qte) || '') });
+      out.push({ groupe: nomGroupe(g), nom: s(o.label, 120), n: g.mode === 'quantites' || (g.mode === 'gateaux' && n) ? Math.max(0, Math.round(+n || 0)) : parChoix ?? (Number(l.qte) || '') });
     }
   }
   return out;

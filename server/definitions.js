@@ -24,6 +24,7 @@ const enTexte = blocs => blocs.map(b => [b.titre ? b.titre.replace(/\*\*/g, '').
 
 /* composition en liste d'une fiche ; `items` = choix déjà faits sur le bon : la carte complète des choix ne sort plus en double */
 function listeFiche(p, items, ligneDevis) {
+  p = require('./grand-cocktail-gateaux').selonDessert(p, ligneDevis, items || []); /* gâteaux ou petits fours, selon le choix */
   let blocs = DC.composition(p);
   if (!blocs && p.rubrique !== 'boissons') blocs = [DC.depuisSections(p.sections), DC.depuisSousPhoto(p.sousPhoto)].filter(x => x.some(b => b.items.length)).sort((a, b) => b.flatMap(x => x.items).length - a.flatMap(x => x.items).length)[0] || null;
   blocs = RG.surBlocs(blocs, ligneDevis); /* menu adapté : l'élément retiré ne va jamais en cuisine */
