@@ -7271,7 +7271,7 @@ function nomPropre(v) {
         <label>Adresse de livraison<textarea name="adresse" rows="2" placeholder="N° et rue, bâtiment…">${esc(ev0.adresse)}</textarea></label>
         <div class="g2"><label>Code postal<input name="cp" value="${esc(ev0.cp)}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(ev0.ville)}"></label></div>
         <p class="muted sm">${ouverts.length ? `Le${ouverts.length > 1 ? 's' : ''} devis ${ouverts.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} ${ouverts.length > 1 ? 'seront mis' : 'sera mis'} à jour en même temps (date, invités, adresse, créneau ; frais de livraison recalculés si la ville change). Les quantités des prestations ne changent pas : ajustez-les dans le devis si le nombre d’invités change.` : 'Aucun devis à mettre à jour : seule la demande change.'}</p>
-        ${signes.length ? `<p class="dm-warn">⚠ Le devis ${signes.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} est déjà <b>signé</b> : il ne sera pas modifié. Si l’événement change, faites un nouveau devis (bouton « Nouveau devis ») et faites-le signer au client.</p>` : ''}
+        ${signes.length ? `<p class="dm-warn">⚠ Le devis ${signes.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} est déjà <b>signé</b> : il ne sera pas modifié ici. Pour changer sa date ou ses adresses, ouvrez-le : ${signes.map(x => `<a href="#/devis/${esc(x.id)}" data-close>✏ ${esc(x.numero)}</a>`).join(', ')}, puis « Modifier la date et les adresses ».</p>` : ''}
         <p class="sm" data-evmsg></p>
         <div class="row"><button class="btn">Enregistrer les changements</button><button type="button" class="btn ghost" data-close>Annuler</button></div>
       </form></div>`;
@@ -9566,6 +9566,45 @@ function nomPropre(v) {
     }
     return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   };
+  /* adresse de facturation d'un devis (Jean-Luc, 2026-12-29) : celle du devis, sinon celle de la fiche client (même règle que server/devis-adresses.js) */
+  const facturationDevis = (d, c) => { const f = d.facturation; return f && (f.identique || f.adresse || f.cp || f.ville) ? f : { identique: false, adresse: c?.adresse || '', cp: c?.cp || '', ville: c?.ville || '' }; };
+  const champsFact = fa => `<label class="check"><input type="checkbox" name="fa_identique"${fa.identique ? ' checked' : ''}> Identique à l’adresse de livraison</label>
+    <div data-fact${fa.identique ? ' hidden' : ''}><label>Adresse de facturation<textarea name="fa_adresse" rows="2">${esc(fa.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="fa_cp" value="${esc(fa.cp || '')}" inputmode="numeric" maxlength="10"></label><label>Ville<input name="fa_ville" value="${esc(fa.ville || '')}"></label></div></div>`;
+  const lireFact = f => ({ identique: f.elements.fa_identique.checked, adresse: f.elements.fa_adresse.value.trim(), cp: f.elements.fa_cp.value.trim(), ville: f.elements.fa_ville.value.trim() });
+  document.addEventListener('change', e => { if (e.target.name === 'fa_identique') { const z = e.target.form?.querySelector('[data-fact]'); if (z) z.hidden = e.target.checked; } });
+  /* « ✏ Modifier la date et les adresses » d'un devis signé (Jean-Luc, 2026-12-29) : prix et lignes intacts, tout le dossier suit */
+  function modifierDevisSigne(d, c) {
+    const e = d.evenement || {}, md = document.createElement('div'); md.className = 'modal dm-evm';
+    md.innerHTML = `<div class="modal-in"><div class="bh"><h2>✏ Date et adresses · devis signé ${esc(d.numero || '')}</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+      <form class="dm-evf">
+        <div class="g2"><label>Date de l’événement<input type="date" name="date" value="${esc(e.date || '')}" required></label>
+        <label>🕐 Horaire de livraison<input name="horaire" value="${esc(e.horaire || '')}" list="dsH" autocomplete="off"><datalist id="dsH">${LIV_HORAIRES.map(h => `<option value="${esc(h)}">`).join('')}</datalist></label></div>
+        <label>Lieu <small class="muted">(salle, nom du lieu)</small><input name="lieu" value="${esc(e.lieu || '')}"></label>
+        <p class="pf-l">🚚 Livraison</p>
+        <label>Adresse de livraison<textarea name="adresse" rows="2">${esc(e.adresse || '')}</textarea></label>
+        <div class="g2"><label>Code postal<input name="cp" value="${esc(e.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(e.ville || '')}"></label></div>
+        <p class="pf-l">🧾 Facturation</p>${champsFact(facturationDevis(d, c))}
+        <p class="muted sm">Les prestations et les prix signés ne changent pas. L’opportunité, le bon de commande, l’agenda et les factures pas encore envoyées sont mis à jour en même temps. Le client n’est pas prévenu automatiquement.</p>
+        <p class="sm err" data-evmsg role="alert"></p>
+        <div class="row"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-close>Annuler</button></div>
+      </form></div>`;
+    document.body.append(md);
+    md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
+    const f = md.querySelector('form'), msg = md.querySelector('[data-evmsg]'), x = f.elements;
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const btn = f.querySelector('.btn'); btn.disabled = true; msg.textContent = '';
+      try {
+        const r = await api(`${A}/actions/adresses-devis/${d.id}`, { method: 'POST', body: { date: x.date.value, horaire: x.horaire.value.trim(), lieu: x.lieu.value.trim(), adresse: x.adresse.value.trim(), cp: x.cp.value.replace(/\D/g, ''), ville: x.ville.value.trim(), facturation: lireFact(f) } });
+        if (r.rien) { btn.disabled = false; msg.textContent = 'Rien n’a changé.'; return; }
+        md.querySelector('.modal-in').innerHTML = `<div class="bh"><h2>✓ Devis ${esc(d.numero || '')} mis à jour</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+          <ul class="ds-l">${r.phrases.map(p => `<li>${esc(p)}</li>`).join('')}</ul>${r.suivis.length ? `<p class="sm">Mis à jour aussi : ${esc(r.suivis.join(', '))}.</p>` : ''}
+          ${r.alertes.length ? `<div class="dm-warn"><b>⚠ À vérifier</b><ul class="ds-l">${r.alertes.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+          <p class="muted sm">Pour envoyer la nouvelle version au client : bouton « Renvoyer le devis » plus bas sur cette page.</p><div class="row"><button type="button" class="btn" data-close>Fermer</button></div>`;
+        render();
+      } catch (err) { btn.disabled = false; msg.textContent = err.message; }
+    });
+  }
   async function devisEdit(id) {
     const [d, clientsL, cat, eq] = await Promise.all([api(A + '/devis/' + id), api(A + '/clients?vue=actifs'), cache.produits ? cache.produits : api(A + '/produits'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => [])]);
     if (eq) cache.equipe = eq.filter(u => !u.desactive);
@@ -9590,7 +9629,7 @@ function nomPropre(v) {
       ${d.compteRendu ? `<details class="aq-info ap-cr"${d.statut === 'brouillon' ? ' open' : ''}><summary>📞 Devis rempli à partir du compte rendu de l’appel${d.compteRendu.par ? ' noté par <b>' + esc(d.compteRendu.par) + '</b>' : ''} le ${dateH(d.compteRendu.at)} : vérifiez le client, l’événement, les lignes et les quantités, enregistrez, puis envoyez.</summary><p>${esc(d.compteRendu.texte).replace(/\n/g, '<br>')}</p></details>` : ''}
       ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
-      ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}</p>` : ''}
+      ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}${lock ? '' : ' <button type="button" class="btn sm" data-dvadr>✏ Modifier la date et les adresses</button>'}</p>${(d.modifsEvenement || []).filter(m => m.signe).length ? `<ul class="histo">${d.modifsEvenement.filter(m => m.signe).slice().reverse().map(m => `<li>${dateH(m.at)} · modifié après signature${m.par ? ' par <b>' + esc(m.par) + '</b>' : ''} · ${esc(m.texte)}</li>`).join('')}</ul>` : ''}` : ''}
       ${d.teamleader?.repris ? tlRepriseBandeau(d) : ''}
       <form id="dv" class="${lock ? 'lock' : ''}">
       <div class="cols">
@@ -9599,7 +9638,8 @@ function nomPropre(v) {
           <div class="dv-liv"><div class="hc-th"><p class="pf-l">🚚 Livraison</p>${lock ? '' : '<button type="button" class="lnk" data-dvlivcl>↺ Reprendre la fiche client</button>'}</div>
           <label>Adresse de livraison<textarea name="ev_adresse" rows="2">${esc(d.evenement?.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="ev_cp" value="${esc(d.evenement?.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ev_ville" value="${esc(d.evenement?.ville || '')}"></label></div><label>🕐 Horaire de livraison<input name="ev_horaire" value="${esc(d.evenement?.horaire || '')}" list="dvH" placeholder="ex. 18 h 30" autocomplete="off"><datalist id="dvH">${LIV_HORAIRES.map(h => `<option value="${esc(h)}">`).join('')}</datalist></label>
           <label>📦 Infos pour les livreurs <small class="muted">(🔒 jamais montrées au client)</small><textarea name="ev_livreurs" rows="3" placeholder="Étage, ascenseur, digicode, stationnement… (repris de la fiche client)">${esc(d.evenement?.livreurs || '')}</textarea></label>
-          ${lock ? '' : '<div class="row"><button type="button" class="btn ghost sm" data-dvkm>🚚 Calculer les frais de livraison</button><span class="muted sm" data-dvkmmsg></span></div>'}</div></section>
+          ${lock ? '' : '<div class="row"><button type="button" class="btn ghost sm" data-dvkm>🚚 Calculer les frais de livraison</button><span class="muted sm" data-dvkmmsg></span></div>'}</div>
+          ${(() => { const fa = facturationDevis(d, clientsL.find(c => c.id === d.clientId)); return `<div class="dv-liv" data-dvfact><p class="pf-l">🧾 Facturation</p>${champsFact(fa)}</div>`; })()}</section>
         <section class="box"><h2>Conditions</h2><div class="g2"><label>Valable jusqu’au<input type="date" name="validiteJusquau" value="${esc(d.validiteJusquau || '')}"></label><label>Acompte<select name="acomptePct"><option value="">Automatique</option>${[0, 20, 30, 40, 50, 100].map(p => `<option value="${p}"${d.acomptePct != null && d.acomptePct !== '' && +d.acomptePct === p ? ' selected' : ''}>${p} % (forcé)</option>`).join('')}</select></label></div><p class="muted sm">Automatique : totalité à la signature sous ${euros(R0.tarifs?.seuilAcompteCents ?? 80000)} TTC ou si l’événement a lieu dans moins de ${R0.tarifs?.delaiDeuxFoisJours ?? 10} jours ; sinon acompte de ${R0.tarifs?.acomptePct ?? 50} %.</p>
           ${(() => { const P = commerciauxDevis(); const cur = d.commercial?.nom || (P.find(x => x.email && x.email === session.email) || P[0] || {}).nom || ''; const L = [...P]; if (d.commercial?.nom && !P.some(x => x.nom === d.commercial.nom)) L.unshift(d.commercial); return `<label>Commercial (nom et téléphone sur le devis)<select name="commercial"><option value="">— Aucun —</option>${L.map(x => `<option value="${esc(x.nom)}"${x.nom === cur ? ' selected' : ''}>${esc(x.nom)}${x.tel ? ' · ' + esc(x.tel) : ''}</option>`).join('')}</select></label><p class="muted sm">La liste reprend les comptes de l’équipe et les alertes de l’équipe (<a href="#/equipe/comptes">Équipe &amp; activité</a> : nom et portable).</p>`; })()}
           <label>Lien de paiement de l’acompte <small>(SumUp, Stripe, banque…)</small><input name="lienPaiement" value="${esc(d.lienPaiement || '')}" placeholder="https://"></label></section>
@@ -9868,6 +9908,9 @@ function nomPropre(v) {
     };
     $('[data-dvlivcl]')?.addEventListener('click', () => livClient(true));
     form.elements.clientId.addEventListener('change', () => livClient(false));
+    /* client changé : son adresse de facturation remplace celle du client précédent */
+    form.elements.clientId.addEventListener('change', async () => { const cid = form.elements.clientId.value; if (!cid || form.elements.fa_identique.checked) return; const c = await api(A + '/clients/' + cid).catch(() => null); if (!c || form.elements.clientId.value !== cid) return; for (const k of ['adresse', 'cp', 'ville']) form.elements['fa_' + k].value = c[k] || ''; });
+    $('[data-dvadr]')?.addEventListener('click', () => { if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications en cours.', true); return; } modifierDevisSigne(d, cache.clients.find(c => c.id === d.clientId)); });
     if (!form.classList.contains('lock') && d.statut === 'brouillon' && d.clientId && !form.elements.ev_adresse.value && !form.elements.ev_cp.value) livClient(false);
     /* 🚚 frais de livraison : distance aller-retour depuis Magnolia (centre de la commune), prix du km selon les paliers */
     $('[data-dvkm]')?.addEventListener('click', async () => {
@@ -10170,7 +10213,7 @@ function nomPropre(v) {
     const enregistrer = async () => {
       const f = Object.fromEntries(new FormData(form));
       const cl = cache.clients.find(c => c.id === f.clientId);
-      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...commerciauxDevis(), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true, ajouts: phD.ajouts } : phD.choix.length || phD.ajouts.length ? { choix: phD.choix, ajouts: phD.ajouts } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes: lignes.filter(l => !obsVide(l)) };
+      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, facturation: lireFact(form), validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...commerciauxDevis(), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true, ajouts: phD.ajouts } : phD.choix.length || phD.ajouts.length ? { choix: phD.choix, ajouts: phD.ajouts } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes: lignes.filter(l => !obsVide(l)) };
       const rep = await api(`${A}/devis/${id}`, { method: 'PUT', body: comChoisi ? { ...next, commercialChoisi: true } : next }); cache.devis = next; $('#dirty').textContent = ''; comChoisi = false;
       return rep?.opportuniteA ? `Devis enregistré. L’opportunité passe aussi à ${rep.opportuniteA}.` : 'Devis enregistré.';
     };

@@ -50,7 +50,7 @@ test('fiche client : prénom / nom, livraison, et devis depuis une demande du si
     assert.equal(devis.evenement.adresse, '8 rue Velpeau'); assert.equal(devis.evenement.cp, '92160'); assert.equal(devis.evenement.horaire, 'Midi (11 h – 13 h)');
     assert.equal(devis.evenement.livreurs, 'Maison · stationnement difficile');
     const page = await fetch(base + '/api/admin/devis/' + dv.id + '/apercu', { headers: { cookie } }).then(x => x.text());
-    assert.match(page, /Livraison : 8 rue Velpeau, 92160 Antony/); assert.match(page, /Horaire de livraison : Midi/);
+    assert.match(page, /Adresse de livraison<\/p><p>8 rue Velpeau<br>92160 Antony/); assert.match(page, /Horaire de livraison : Midi/);
     assert.doesNotMatch(page, /stationnement difficile/i, 'infos livreurs jamais montrées au client');
   } finally { srv.close(); }
 });

@@ -65,7 +65,7 @@ function facturePdf(R, I, f, t, { uploadDir = '', site = '' } = {}) {
   style(8, true, OR); doc.text('CLIENT', G, y); doc.text('OBJET', mil, y); y += 5;
   style(10.5, true); ecrire(f.client?.nom, G, L / 2 - 4, 4.8);
   style(9.5); for (const s of [f.client?.societe, ...String(f.client?.adresse || '').split('\n'), f.client?.email]) ecrire(s, G, L / 2 - 4, 4.5);
-  const yC = y; y = yB + 5; style(9.5); ecrire(f.objet, mil, L / 2 - 4, 4.5);
+  const yC = y; y = yB + 5; style(9.5); ecrire(f.objet, mil, L / 2 - 4, 4.5); if (f.livraison) ecrire('Livraison : ' + f.livraison, mil, L / 2 - 4, 4.5);
   y = Math.max(y, yC) + 4;
   if (f.annuleeParAvoir) { style(9.5, true, ROUGE); ecrire(`Cette facture est annulée par l’avoir ${f.annuleeParAvoir.numero}.`, G, L, 5); y += 2; }
 
