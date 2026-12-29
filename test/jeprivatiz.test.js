@@ -1,0 +1,66 @@
+'use strict';
+/* demandes traiteur envoyées par JEPRIVATIZ (Jean-Luc, 2026-12-29) : 10 % seulement si jeprivatiz.fr confirme la formule Sérénité payée */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+const JPZ = require('../server/jeprivatiz');
+const { horsRemise, totaux } = require('../server/devis');
+
+const C = { oui: 'a'.repeat(24), non: 'b'.repeat(24), autre: 'c'.repeat(24), panne: 'd'.repeat(24) };
+const rep = (status, j) => ({ status, ok: status === 200, json: async () => j });
+const appels = [];
+const jpzFetch = async u => {
+  appels.push(u); const c = u.split('/').pop();
+  if (c === C.panne) throw new Error('coupé');
+  if (c === C.oui) return rep(200, { ok: true, remise: true, taux: 90, email: JPZ.sha('paul@client.test'), demande: 'D1' });
+  if (c === C.non) return rep(200, { ok: true, remise: false, email: JPZ.sha('paul@client.test'), demande: 'D2' });
+  if (c === C.autre) return rep(200, { ok: true, remise: true, email: JPZ.sha('marie@client.test'), demande: 'D3' });
+  return rep(404, { ok: false });
+};
+
+test('code JEPRIVATIZ : seul le site JEPRIVATIZ décide', async () => {
+  const v = (x, mail = 'Paul@client.test') => JPZ.verifier(x, mail, { fetch: jpzFetch });
+  assert.equal(await v('Réduction : OUI, 10 % JEPRIVATIZ'), null, 'sans code : rien');
+  assert.deepEqual(await v('Code JEPRIVATIZ : JPZ-' + C.oui), { ok: true, remise: true, demande: 'D1' });
+  assert.equal(appels.at(-1), 'https://jeprivatiz.fr/api/traiteur/code/' + C.oui);
+  assert.equal((await v('JPZ-' + C.non)).remise, false);
+  assert.match((await v('JPZ-' + 'f'.repeat(24))).raison, /inconnu/);
+  assert.match((await v('JPZ-' + C.autre)).raison, /ne correspond pas/);
+  assert.match((await v('JPZ-' + C.panne)).raison, /injoignable/);
+});
+
+test('10 % toujours fixes, hors livraison et hors personnel', () => {
+  const lignes = [{ puCents: 1000, qte: 30 }, { puCents: 100, qte: 40, unite: 'km', livraison: true }, { puCents: 4000, qte: 4, personnel: true }, { type: 'titre' }];
+  assert.deepEqual(JPZ.remise(lignes, horsRemise), { remiseCents: 3000, remisePct: 10, remiseMotif: 'Formule Sérénité JEPRIVATIZ' });
+  assert.deepEqual(JPZ.remise([], horsRemise), {});
+});
+
+test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail imité retenu', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), { createApp } = require('../server/index');
+  const date = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
+  let produit;
+  const iaAsk = async p => (/Tu tries la boîte mail/.test(p)
+    ? JSON.stringify({ categorie: 'devis', resume: 'Buffet', portail: '', aRepondre: true, client: { prenom: 'Paul', nom: 'Essai', email: 'paul@client.test' }, evenement: { type: 'Anniversaire', date, invites: 30 }, lieu: 'Loft, Paris 20e', prestations: 'un buffet' })
+    : JSON.stringify({ articles: [{ slug: produit.slug, qte: 30, demande: 'un buffet' }] }));
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, jpzFetch, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    produit = (await app.locals.catalogue.get()).produits.find(p => p.statut !== 'masque' && p.prixCents > 0 && p.rubrique === 'cocktails-buffets');
+    const cle = (await call('/api/admin/boite/reglages')).url.split('/').pop();
+    const recevoir = async (id, code) => {
+      await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: `<${id}@jeprivatiz.fr>`, From: { Name: 'JEPRIVATIZ', Address: 'contact@jeprivatiz.fr' }, ReplyTo: { Address: 'paul@client.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Demande traiteur ' + id, RawTextBody: `Demande traiteur JEPRIVATIZ\nE-mail : paul@client.test\nRéduction : OUI, 10 %\n${code ? 'Code JEPRIVATIZ : JPZ-' + code : ''}` }] } });
+      const t0 = (await call('/api/admin/boite?seg=tous')).liste.find(x => x.sujet === 'Demande traiteur ' + id);
+      for (let i = 0; i < 100; i++) { const t = await call('/api/admin/boite/' + t0.id); if (!t.enCours) return { r: t.ia.devis, d: await call('/api/admin/devis/' + t.ia.devis.devisId) }; await new Promise(z => setTimeout(z, 50)); }
+      throw new Error('analyse trop longue');
+    };
+    const a = await recevoir('oui', C.oui);
+    assert.equal(a.r.envoye, true, (a.r.raisons || []).join(' | ')); assert.equal(a.d.remisePct, 10); assert.equal(a.d.remiseMotif, 'Formule Sérénité JEPRIVATIZ'); assert.match(a.d.intro, /réduction de 10 %/); assert.equal(a.d.canal, 'JEPRIVATIZ');
+    const T = totaux(a.d); assert.ok(T.remiseCents > 0 && T.ttcCents === T.brutCents - T.remiseCents);
+    const n = await recevoir('non', C.non); assert.equal(n.r.envoye, true, (n.r.raisons || []).join(' | ')); assert.ok(!n.d.remiseCents); assert.ok(!/réduction/.test(n.d.intro));
+    const f = await recevoir('faux', 'f'.repeat(24)); assert.equal(f.r.envoye, false); assert.ok(!f.d.remiseCents); assert.match(f.r.raisons.join(), /code JEPRIVATIZ inconnu/);
+    /* payée après coup : nouveau devis préparé avec les 10 %, une personne l'envoie à la place du premier */
+    const b = await recevoir('encore', C.oui); assert.equal(b.r.envoye, false); assert.equal(b.d.remisePct, 10); assert.match(b.r.raisons.join(), new RegExp(a.d.numero + ' est déjà parti'));
+  } finally { srv.close(); }
+});

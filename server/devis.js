@@ -416,4 +416,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, chacunSonTour, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { horsRemise, ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, chacunSonTour, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
