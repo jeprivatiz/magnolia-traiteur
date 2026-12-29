@@ -25,7 +25,7 @@ const PCOMP = require('./peniches-complement'); /* petites péniches (Nicolas, S
 const OTS = require('./offre-traiteur-salle'); /* « Besoin d'un traiteur ? −10 % » dans l'e-mail du lieu 1001/ABC Salles (Jean-Luc 2026-12-17) */
 const DSEP = require('./devis-separes'); /* 1001 Salles / ABC Salles : devis lieu + devis traiteur séparés */
 const LOPP = require('./lieux-opportunite'); /* lieux en haut des cartes d'opportunités */
-const JPZ = require('./jeprivatiz'), { horsRemise } = require('./devis'); /* demandes traiteur de JEPRIVATIZ : code vérifié, 10 % si formule Sérénité payée */
+const JPZ = require('./jeprivatiz'), { horsRemise } = require('./devis'); /* demandes traiteur de JEPRIVATIZ : code vérifié, 10 % sur le devis */
 const PB = require('./petit-budget'); /* petit budget 1001 Salles / ABC Salles → 2 devis indicatifs premiers prix + traiteur */ /* lieu fermé → lieu de remplacement (Champs-Élysées → Loft de Tito) */
 const BROCHURE = require('./brochure');
 const DELAI = require('./regles-traiteur');
@@ -5181,7 +5181,7 @@ ${texteAppel}`;
       /* leur site dit où livrer ; sans ville sûre : livraison à confirmer, aucun prix inventé */
       Object.assign(f, { lieu: '', adresse: '', ville: jpz.lieu.ville, cp: jpz.lieu.cp });
       const deja = (await store.list('devis')).map(x => x.data).find(x => x?.jeprivatiz?.demande === jpz.demande && x.statut !== 'brouillon');
-      if (deja) retenir = `demande JEPRIVATIZ complétée : le devis ${deja.numero} est déjà parti ; vérifier celui-ci${jpz.remise ? ' (10 % Sérénité inclus)' : ''}, puis l’envoyer à sa place`;
+      if (deja) retenir = `demande JEPRIVATIZ complétée : le devis ${deja.numero} est déjà parti ; vérifier celui-ci${jpz.remise ? ' (10 % JEPRIVATIZ inclus)' : ''}, puis l’envoyer à sa place`;
     } else if (jpz) { retenir = retenir || jpz.raison; if (jpz.panne) an = { ...an, portail: JPZ.NOM, lieu: '' }; }
     const canal = an.portail || 'E-mail', recuePar = an.portail && an.portail !== BM.ANCIEN_SITE ? ' reçue par ' + an.portail : '';
     if (an.portail) await SOURCES.ajouter(an.portail).catch(() => {});
@@ -5313,7 +5313,7 @@ ${texteAppel}`;
     /* « Besoin d'un traiteur ? −10 % » (Jean-Luc 2026-12-17) : posé sur le devis du lieu, montré dans l'e-mail */
     const offreTraiteur = portailSalle && lieu ? OTS.poser({ lieu, dateEvt: f.date, now }) : null;
     const rjpz = jpz?.ok && jpz.remise ? JPZ.remise(lignes, horsRemise) : {};
-    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now, ...(jpz?.ok ? { jeprivatiz: { demande: jpz.demande, remise: jpz.remise } } : {}), ...rjpz, ...(rjpz.remiseCents ? { intro: `${d.intro} Votre réduction de ${JPZ.TAUX} % (formule Sérénité JEPRIVATIZ) est déjà déduite du total.` } : {}), ...(similaires.length ? { similaires } : {}), ...(offreTraiteur ? { offreTraiteur } : {}),
+    await store.set('devis/' + devisId, { ...d, lignes: sep ? sep.lieu : lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now, ...(jpz?.ok ? { jeprivatiz: { demande: jpz.demande, remise: jpz.remise } } : {}), ...rjpz, ...(rjpz.remiseCents ? { intro: `${d.intro} Votre réduction de ${JPZ.TAUX} % (client JEPRIVATIZ) est déjà déduite du total.` } : {}), ...(similaires.length ? { similaires } : {}), ...(offreTraiteur ? { offreTraiteur } : {}),
       ...(sep ? { titre: DSEP.titres(lieu).lieu, separe: 'lieu', intro: d.intro + (indicatif ? ' Nous joignons aussi, à titre indicatif, un devis traiteur complémentaire, au cas où vous auriez besoin d’un traiteur.' : ' Vous recevez en même temps, dans un devis séparé, notre proposition traiteur.') } : {}) });
     let dv = await store.get('devis/' + devisId), dv2 = null;
     if (sep) {

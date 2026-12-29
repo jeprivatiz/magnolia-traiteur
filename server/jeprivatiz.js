@@ -1,12 +1,12 @@
 'use strict';
 /*
- * Demandes traiteur envoyées par JEPRIVATIZ (Jean-Luc, 2026-12-29) : 10 % sur le devis, « uniquement ceux qui ont payé la formule Sérénité ».
+ * Demandes traiteur envoyées par JEPRIVATIZ (Jean-Luc, 2026-12-29) : 10 % sur le devis de tous leurs clients (plus de formule à payer).
  * L'e-mail porte un code « JPZ-… ». Ce qui est ÉCRIT dans l'e-mail ne suffit jamais : le code est montré à jeprivatiz.fr, qui répond si
  * la réduction est due et pour quelle adresse e-mail (empreinte). Faux code, autre client ou site injoignable : pas de réduction,
  * et le devis attend une personne au lieu de partir tout seul.
  */
 const crypto = require('crypto');
-const SITE = 'https://jeprivatiz.fr', TAUX = 10, NOM = 'JEPRIVATIZ', MOTIF = 'Formule Sérénité JEPRIVATIZ';
+const SITE = 'https://jeprivatiz.fr', TAUX = 10, NOM = 'JEPRIVATIZ', MOTIF = 'Client JEPRIVATIZ';
 const sha = s => crypto.createHash('sha256').update(String(s || '').trim().toLowerCase()).digest('hex');
 const codeDe = texte => (String(texte || '').match(/\bJPZ-([a-f0-9]{24})\b/i)?.[1] || '').toLowerCase();
 
@@ -36,7 +36,7 @@ async function verifier(texte, email, { fetch: f = fetch } = {}) {
     if (x.status === 404) return { ok: false, raison: 'code JEPRIVATIZ inconnu : cet e-mail ne vient peut-être pas de JEPRIVATIZ, aucune réduction appliquée' };
     if (!x.ok) throw new Error('HTTP ' + x.status);
     r = await x.json();
-  } catch { return { ok: false, panne: true, raison: 'JEPRIVATIZ injoignable : vérifier si le client a droit aux 10 % de la formule Sérénité' }; }
+  } catch { return { ok: false, panne: true, raison: 'JEPRIVATIZ injoignable : vérifier que la demande vient bien de leur site, puis appliquer les 10 %' }; }
   if (r?.ok !== true || r.email !== sha(email)) return { ok: false, raison: 'le code JEPRIVATIZ ne correspond pas à l’e-mail de ce client : aucune réduction appliquée' };
   return { ok: true, remise: r.remise === true, demande: String(r.demande || '').slice(0, 40), lieu: lieuDe(r.lieu) };
 }
