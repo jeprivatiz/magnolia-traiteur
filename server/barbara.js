@@ -661,7 +661,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         actions.montrer = { lien: '#/devis/' + id, libelle: 'Devis ' + (d.numero || '') };
         vu('devis', id, (d.clientNom || '') + ' ' + (d.numero || ''));
         const fac = await get('/factures').then(l => l.find(f => f.devisId === id && f.type !== 'avoir' && !f.annuleeParAvoir)).catch(() => null);
-        if (d.statut === 'accepte' || fac) return { erreur: `Le devis ${d.numero} est ${fac ? 'facturé' : 'signé'} : il est verrouillé, je ne le modifie pas. Pour changer la commande, il faut faire un nouveau devis (ou un avoir si c’est facturé).`, verrouille: true };
+        if (d.statut === 'accepte' || fac) return { erreur: `Le devis ${d.numero} est ${fac ? 'facturé' : 'signé'} : il est verrouillé, je ne le modifie pas. Pour changer la commande, une personne qui en a le droit ouvre ce devis et touche « ✏ Modifier le devis » : la version signée est gardée et le client valide la modification.`, verrouille: true };
         const consigne = str(input.consigne, 3000), date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '', heure = /^\d{1,2}:\d{2}$/.test(input.heure || '') ? input.heure.padStart(5, '0') : '', lieu = str(input.lieu, 160);
         const libresM = lignesLibres(input.lignesLibres);
         const plM = await lignesPlateaux(input.plateaux);

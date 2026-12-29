@@ -67,6 +67,7 @@ const PROFIL = require('./profil-contact');
 const LC = require('./livraison-client');
 const FAC = require('./factures');
 const ADR = require('./devis-adresses');
+const AVN = require('./devis-avenant');
 const { creerEntreprises } = require('./entreprises');
 const { creerSiren } = require('./siren');
 const DR = require('./droits');
@@ -2322,6 +2323,29 @@ async function createApp(opts = {}) {
     const resteCents = d.statut === 'accepte' ? await resteDevis(d) : null;
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1', klarnaKo: req.query.klarna === '0', resteCents }));
   }));
+  /* version signée d'un devis modifié ensuite, gardée telle quelle */
+  app.get('/devis/:token/version/:n', wrap(async (req, res, next) => {
+    const d = await devisParToken(req.params.token), a = d && AVN.versions(d)[+req.params.n], v = a?.version && await store.get('devisVersions/' + a.version);
+    if (!v || d.statut === 'brouillon') return next();
+    res.set('Cache-Control', 'no-store').send(views.devisPage(await cat.get(), v, totaux(v), { apercu: true, versionSignee: { token: d.token, at: a.at }, client: await store.get('clients/' + d.clientId) }));
+  }));
+  /* le client accepte en ligne la modification de son devis signé */
+  app.post('/api/devis/:token/valider-modification', sameSite, json, wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await devisParToken(req.params.token), a = AVN.enAttente(d), nom = s(req.body?.nom, 120).trim();
+    if (!a) return res.status(400).json({ error: 'Il n’y a plus de modification à valider : rechargez la page.' });
+    if (String(req.body?.version || '') !== a.at) return res.status(409).json({ error: 'Votre devis vient d’être modifié à nouveau : rechargez la page pour voir la dernière version.' });
+    if (nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre prénom et votre nom.' });
+    const r = await validerAvenant(d, { enLigne: true, nom, ip: req.ip, ua: s(req.get('user-agent'), 200) }, { name: 'client (en ligne)', email: '' });
+    const cl = await store.get('clients/' + d.clientId), R = (await cat.get()).reglages, lien = `${SITE}/devis/${d.token}`, t = totaux(r.devis), com = await commercialDuDevis(d);
+    if (cl?.email) brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `Magnolia Traiteur : la modification de votre devis ${d.numero} est validée`,
+      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p><p>Merci, nous avons bien reçu votre accord sur la modification de votre devis ${esc(d.numero)}. Son nouveau montant est de <b>${euros(t.ttcCents)} TTC</b>.</p><p><a href="${lien}">Voir le devis à jour</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      text: `La modification de votre devis ${d.numero} est validée : ${euros(t.ttcCents)} TTC. ${lien}` }).catch(e => log.error?.(e));
+    prevenirCommercial(com, { sujet: `Devis ${d.numero} : modification VALIDÉE par le client`, replyTo: cl?.email,
+      html: `<p><b>${esc(nom)}</b> a validé en ligne la modification du devis <b>${esc(d.numero)}</b> : ${euros(a.ttcAvant)} → <b>${euros(t.ttcCents)} TTC</b>.</p><ul>${a.changements.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.alertes.length ? `<p><b>À vérifier</b></p><ul>${r.alertes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir le devis</a></p>`,
+      sms: `Magnolia : ${nom} a validé la modification du devis ${d.numero} (${euros(t.ttcCents)} TTC).` });
+    res.json({ ok: true });
+  }));
   /* lien « 👥 Envoyer à une autre personne » (commercial, collègue, partenaire) : la page du client en lecture seule, même pour un brouillon,
      sans marquer le devis « vu par le client » (Jean-Luc 2026-12-18). Clé propre au devis, différente du lien du client. */
   app.get('/devis-equipe/:cle', wrap(async (req, res, next) => {
@@ -2525,7 +2549,8 @@ async function createApp(opts = {}) {
     const d = doc, t = totaux(d);
     if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
     let cible = 0;
-    if (d.commandeDirecte) cible = d.commandeDirecte.paiement === 'carte' ? t.ttcCents : 0;
+    if (AVN.dernier(d) && AVN.demandePerimee(d) && await dejaRegle(d)) cible = t.ttcCents; /* devis signé puis modifié, acompte déjà versé : le reste */
+    else if (d.commandeDirecte) cible = d.commandeDirecte.paiement === 'carte' ? t.ttcCents : 0;
     else if (d.paiementDemande?.carte && d.paiementDemande.montantCents > 0) cible = d.paiementDemande.montantCents;
     else if (d.statut === 'accepte') cible = regleAcompte(t.ttcCents, d, (await cat.get()).reglages.tarifs).cents;
     const deja = FAC.payeRepris(d) + (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
@@ -2540,6 +2565,7 @@ async function createApp(opts = {}) {
     const { type, token } = req.params, doc = await docPaiement(type, token);
     if (!doc) return next();
     const page = `/${type}/${encodeURIComponent(token)}`;
+    if (type === 'devis' && AVN.enAttente(doc)) return res.redirect(303, page + '#bon'); /* modification à valider d'abord : le montant peut encore changer */
     const cP = await cat.get(), R = cP.reglages;
     /* payer un devis pas encore signé le valide : mêmes règles que la signature */
     if (type === 'devis' && doc.statut === 'envoye' && DELAI.blocageSignature(doc, cP.bySlug, R, await store.get('clients/' + doc.clientId))) return res.redirect(303, page + '#bon');
@@ -2563,6 +2589,7 @@ async function createApp(opts = {}) {
       res.redirect(303, secours);
     }
   }));
+  const dejaRegle = async d => FAC.payeRepris(d) + (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
   /* tout ce qui reste à régler sur un devis (déjà réglé déduit) */
   async function resteDevis(d) {
     if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
@@ -2806,7 +2833,7 @@ async function createApp(opts = {}) {
   const voitDoc = async (req, coll, id) => { const v = OPP.includes(coll) ? await visibles(req) : null; return !v || v[coll].has(id); };
   /* droits par écran, et opportunités des autres commerciaux introuvables par leur adresse */
   const ROUTES_DOC = [
-    [/^\/actions\/(?:rappel-traite|rappel-sms|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
+    [/^\/actions\/(?:rappel-traite|rappel-sms|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis|avenant-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/(?:apercu|pdf)/, 'factures'],
@@ -4048,6 +4075,7 @@ ${texteAppel}`;
         data.facturation = ADR.nette(data.facturation);
         if (!data.facturation || (!before?.facturation && ADR.memes(data.facturation, data.clientId ? await store.get('clients/' + data.clientId) : null) && !data.facturation.identique)) delete data.facturation;
       }
+      for (const k of ['avenant', 'avenants']) if (before?.[k]) data[k] = before[k]; else delete data[k]; /* modification d'un devis signé : posée par suivreAvenant et ses boutons */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
     /* « Clôturer » / « Annuler » (2026-12-23) : posés seulement par leurs boutons, retirés dès qu'on change d'étape */
@@ -4112,7 +4140,7 @@ ${texteAppel}`;
     /* « vraie » modification (Jean-Luc, 2026-12-23) : `modifieLe` ne bouge que si le contenu a changé ; ouvrir une fiche et
        l'enregistrer sans rien toucher ne compte pas (relances automatiques des devis : server/relances-devis-auto.js) */
     if (['clients', 'demandes', 'devis'].includes(coll)) { if (before && require('./relances-devis-auto').memeContenu(before, data)) { if (before.modifieLe) data.modifieLe = before.modifieLe; else delete data.modifieLe; } else data.modifieLe = data.updatedAt; }
-    if (coll === 'devis' && before?.statut === 'accepte' && data.statut === 'accepte') await suivreDevisSigne(before, data, req.ctx);
+    if (coll === 'devis' && before?.statut === 'accepte' && data.statut === 'accepte') { await suivreAvenant(before, data, req.ctx); await suivreDevisSigne(before, data, req.ctx); }
     await store.set(coll + '/' + id, data);
     /* commercial changé sur le devis : l'opportunité suit, sinon elle restait chez l'ancien commercial et le nouveau ne la trouvait pas
        dans « Opportunités en cours » (Inès de Almeida, Jean-Luc 2026-12-28). Seulement si la case a été changée à la main : un simple
@@ -4648,7 +4676,12 @@ ${texteAppel}`;
       if (!v) return res.status(404).send('Cette version n’a pas été gardée (envoi antérieur au 8 décembre 2026) : ouvrez le devis actuel.');
       return res.set('Cache-Control', 'no-store').send(views.devisPage(c, v, totaux(v), { apercu: true, envoi: { at: e.at, titre: e.ia ? 'Devis IA' : 'Devis ' + (e.par || 'commercial') }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
     }
-    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { apercu: true, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+    if (req.query.version != null) {
+      const a = AVN.versions(d)[+req.query.version], v = a?.version && await store.get('devisVersions/' + a.version);
+      if (!v) return res.status(404).send('Version introuvable.');
+      return res.set('Cache-Control', 'no-store').send(views.devisPage(c, v, totaux(v), { apercu: true, versionSignee: { at: a.at }, client: await store.get('clients/' + d.clientId) }));
+    }
+    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { apercu: true, resteCents: d.statut === 'accepte' ? await resteDevis(d) : null, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
   }));
   A.get('/factures/:id/pdf', wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
@@ -4713,14 +4746,14 @@ ${texteAppel}`;
     const plusieurs = liste.length > 1, ev = liste[0].evenement || {};
     const intro = msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>${plusieurs ? `Voici nos ${liste.length} propositions` : 'Voici votre devis'} pour votre ${esc(String(ev.type || 'événement').toLowerCase())}${ev.date ? ' du ' + esc(dateFr(ev.date)) : ''}${plusieurs ? ' : choisissez celle qui vous convient et signez-la en ligne.' : '.'}</p>`;
     const bloc = (d, i) => { const lien = `${SITE}/devis/${d.token}`, nom = d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Votre devis');
-      return `<div style="border:1px solid #e3d9c4;border-radius:10px;padding:14px 16px;margin:12px 0"><p style="margin:0 0 4px"><b>${esc(nom)}</b> · devis ${esc(d.numero)}</p><p style="margin:0 0 10px">${euros(totaux(d).ttcCents)} TTC${d.validiteJusquau ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Consulter ${plusieurs ? 'cette proposition' : 'mon devis'}</a></div>`; };
+      return `<div style="border:1px solid #e3d9c4;border-radius:10px;padding:14px 16px;margin:12px 0"><p style="margin:0 0 4px"><b>${esc(nom)}</b> · devis ${esc(d.numero)}</p><p style="margin:0 0 10px">${euros(totaux(d).ttcCents)} TTC${d.validiteJusquau && !AVN.enAttente(d) ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p>${AVN.enAttente(d) ? avenantMailHtml(d.avenant, totaux(d).ttcCents) : ''}<a href="${lien}" style="background:#1d3b2f;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">${AVN.enAttente(d) ? 'Voir et valider la modification' : `Consulter ${plusieurs ? 'cette proposition' : 'mon devis'}`}</a></div>`; };
     const lieuxH = c ? lieuxMailHtml(c, { lignes: liste.flatMap(d => d.lignes || []), evenement: liste[0].evenement, enPlus: liste.filter(d => d.complementaire).flatMap(d => (d.lignes || []).map(l => String(l.produit || '').replace(/^lieu-/, ''))) }) : '';
     const photosH = c ? photosMailHtml(c, liste.length === 1 || liste[0].photosDevis ? liste[0] : { ...liste[0], lignes: liste.flatMap(d => d.lignes || []) }) : '';
     /* « Ces lieux pourraient aussi vous plaire » (Jean-Luc 2026-12-17) : lieux du même genre, moins chers, gardés sur le devis du lieu */
     const simL = c ? LSIM.duDevis(c, liste) : [];
     const offre = c ? offreTraiteurMail(c, liste) : { html: '', texte: '' };
     const html = `<p>Bonjour ${prenom},</p>${liste.map(FCHOIX.bandeauHtml).find(Boolean) || ''}${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}${offre.html}${LSIM.html(simL, SITE)}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
-    const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
+    const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : AVN.enAttente(liste[0]) ? `Votre devis ${liste[0].numero} a été modifié : merci de le valider` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
     const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n') + offre.texte + LSIM.texte(simL, SITE);
     /* petites péniches en complément : le SMS garde le lien du devis demandé, les autres sont dans l'e-mail (SMS court) */
     const comp = liste.filter(d => d.complementaire), dem = liste.filter(d => !d.complementaire);
@@ -4772,11 +4805,13 @@ ${texteAppel}`;
     for (const d of liste) {
       const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: qui, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}), ...pasParti(parti) }, st);
       await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), ev] });
-      if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
+      if (d.demandeId && st !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par); /* devis signé renvoyé : l'opportunité reste signée ou réservée */
       if (ctx) audit(ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
     }
     return { liens: liste.map(d => `${SITE}/devis/${d.token}`), ttcCents: liste.reduce((t, d) => t + totaux(d).ttcCents, 0), courrier, parti };
   }
+  /* devis signé puis modifié : ce qui change, dans l'e-mail */
+  const avenantMailHtml = (a, ttc) => `<p>À la suite de nos échanges, votre devis signé a été modifié. Voici ce qui change :</p><ul>${a.changements.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Montant total : ${euros(a.ttcAvant)} → <b>${euros(ttc)} TTC</b>.</p><p>Merci de valider cette modification en ligne. Sans votre accord, c’est la version que vous avez signée qui reste valable.</p>`;
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
   async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '', objet = '', de = '', sansPrenom = false } = {}) {
     d = await oppDuDevis(d);
@@ -4790,16 +4825,16 @@ ${texteAppel}`;
     const lien = `${SITE}/devis/${d.token}`;
     const t = totaux(d);
     const now = new Date().toISOString();
-    const msg = s(message, 2000);
-    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, ...(de ? { fromName: de } : {}), demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${objet || `Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`}`,
-      html: MRL.cadre({ contenu: `<p>Bonjour${sansPrenom ? '' : ' ' + esc((cl.nom || '').split(' ')[0])},</p>${de ? '' : FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>${de ? FCHOIX.bandeauHtml(d) : ''}` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
-      text: `Votre devis ${d.numero} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) } : null;
+    const msg = s(message, 2000), avn = AVN.enAttente(d);
+    const courrier = canaux.includes('email') ? { signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, ...(de ? { fromName: de } : {}), demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}${objet || avn && `Votre devis ${d.numero} a été modifié : merci de le valider` || `Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`}`,
+      html: MRL.cadre({ contenu: `<p>Bonjour${sansPrenom ? '' : ' ' + esc((cl.nom || '').split(' ')[0])},</p>${de ? '' : FCHOIX.bandeauHtml(d)}${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>${de ? FCHOIX.bandeauHtml(d) : ''}` : avn ? '' : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${avn ? avenantMailHtml(avn, t.ttcCents) : ''}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}${avn ? '#modification' : ''}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${avn ? 'Voir et valider la modification' : 'Consulter mon devis'}</a></p>${avn ? '' : `<p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>`}${P4.pourDevis({ ...d, statut: 'envoye' }, { cl: cl0, ttcCents: t.ttcCents }).ok ? P4.mailHtml() : ''}${offreTraiteurMail(c, [d]).html}${LSIM.html(LSIM.duDevis(c, [d]), SITE)}<p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      text: `${avn ? `Votre devis ${d.numero} a été modifié (${euros(t.ttcCents)} TTC). Merci de valider la modification` : `Votre devis ${d.numero}`} : ${lien}` + offreTraiteurMail(c, [d]).texte + LSIM.texte(LSIM.duDevis(c, [d]), SITE) } : null;
     const parti = courrier && await brevo.sendEmail(courrier);
-    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
+    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: avn ? `Magnolia Traiteur : votre devis ${d.numero} a été modifié (${euros(t.ttcCents)} TTC). Merci de valider la modification en ligne : ${lien}` : d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
     const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}), ...pasParti(parti) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
-    if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
+    if (d.demandeId && st !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par); /* devis signé renvoyé : l'opportunité reste signée ou réservée */
     return { lien, ttcCents: t.ttcCents, courrier, parti };
   }
   async function envoyerNouveauxDevisRomain(now) {
@@ -6105,6 +6140,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 
   /* ---------- factures (CRM) : règlements en plusieurs acomptes, envoi, relances, archives, avoirs ---------- */
   async function creerFacture(d, type, ctx) {
+    /* modification d'un devis signé pas encore acceptée par le client : on facture la version acceptée */
+    { const a = AVN.enAttente(d), v = a && await store.get('devisVersions/' + a.version); if (v) d = AVN.avecContenu(d, v); }
     const cl = await store.get('clients/' + d.clientId);
     const t = totaux(d);
     const autres = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && !f.annuleeParAvoir && f.type !== 'avoir');
@@ -6135,7 +6172,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (cl?.enCompte && !f.echeance) f.echeance = new Date(Date.now() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10); /* client en compte : paiement à 30 jours */
     await store.set('factures/' + id, f);
     await store.set('_facturetoken/' + sha(token), { id });
-    if (tl?.reglements?.length) await store.set('devis/' + d.id, { ...d, teamleader: { ...tl, reglements: [], reglementsFactures: tl.reglements } }); /* passés sur la facture : jamais comptés deux fois */
+    if (tl?.reglements?.length) { const frais = await store.get('devis/' + d.id) || d; await store.set('devis/' + d.id, { ...frais, teamleader: { ...tl, reglements: [], reglementsFactures: tl.reglements } }); } /* passés sur la facture : jamais comptés deux fois */
     audit(ctx, 'facture créée', 'factures/' + id, numero);
     return f;
   }
@@ -6711,6 +6748,63 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     audit(ctx, 'devis signé : date ou adresse modifiée', 'devis/' + apres.id, `${apres.numero || ''} · ${phrases.join(' · ')}`.slice(0, 200));
     return { phrases, suivis, alertes };
   }
+  /* « ✏ Modifier le devis » signé (Jean-Luc, 2026-12-29), server/devis-avenant.js : la première modification fige la version signée,
+     les suivantes se comparent toujours à elle ; revenir au même contenu annule la modification. `apres` est complété, à enregistrer ensuite. */
+  async function suivreAvenant(avant, apres, ctx) {
+    const att = AVN.enAttente(avant), base = att ? await store.get('devisVersions/' + att.version) : avant;
+    if (!base) return;
+    const ch = AVN.changements(base, apres), now = new Date().toISOString(), par = ctx.name || ctx.email || '';
+    if (!ch.length) { delete apres.avenant; return; }
+    if (att && !AVN.changements(avant, apres).length) return; /* rien de nouveau : l'accord demandé au client reste le même */
+    let version = att?.version;
+    if (!version) { version = `${avant.id}-signe${(avant.avenants || []).length + 1}-${Date.now().toString(36)}`; const { envois, commentaires, relances, historique, avenant, avenants, ...fige } = avant; await store.set('devisVersions/' + version, { ...fige, figeLe: now }); }
+    apres.avenant = { n: (avant.avenants || []).length + 1, at: now, par, version, ttcAvant: totaux(base).ttcCents, ttcApres: totaux(apres).ttcCents, changements: ch };
+    if (apres.clientId) { const cl = await store.get('clients/' + apres.clientId); if (cl) await store.set('clients/' + apres.clientId, { ...cl, derniereActivite: now, journal: [...(cl.journal || []), { id: rid(6), at: now, type: 'note', texte: `✏ Devis signé ${apres.numero || ''} modifié, accord du client à recevoir (${euros(apres.avenant.ttcAvant)} → ${euros(apres.avenant.ttcApres)}) : ${ch.join(' · ')}`.slice(0, 1500), par }] }); }
+    audit(ctx, 'devis signé modifié', 'devis/' + apres.id, `${apres.numero || ''} · ${ch.join(' · ')}`.slice(0, 200));
+  }
+  /* accord du client (en ligne, ou noté par l'équipe) : la modification devient le devis, les factures pas encore envoyées suivent */
+  async function validerAvenant(d, accord, ctx) {
+    const now = new Date().toISOString(), { avenant, ...reste } = d, suivis = [], alertes = [], t = totaux(d);
+    const T = FAC.estRepris(d) && d.teamleader?.encaissePar === 'jlb';
+    for (const f of (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir && !f.annulation)) {
+      if (f.type === 'acompte') { alertes.push(`La facture d’acompte ${f.numero} n’a pas changé : la différence sera sur le solde.`); continue; }
+      if (f.envoyeeLe || T) { alertes.push(`La facture ${f.numero} (${euros(totaux(f).ttcCents)} TTC) ${f.envoyeeLe ? 'est déjà partie chez le client' : 'porte sur un reste à payer'} : elle n’a pas changé. Faites un avoir, puis une nouvelle facture.`); continue; }
+      const { remiseMotif, ...f0 } = f;
+      const n = FAC.resume({ ...f0, archivee: false, lignes: d.lignes, remiseCents: d.remiseCents || 0, remisePct: d.remiseCents ? d.remisePct ?? null : null, ...(d.remiseCents && d.remiseMotif ? { remiseMotif: d.remiseMotif } : {}) });
+      await store.set('factures/' + f.id, n); suivis.push(`la facture ${f.numero}`);
+      const e = FAC.etat(n); if (e.tropPercuCents) alertes.push(`Le client a déjà versé ${euros(e.tropPercuCents)} de trop : à lui rembourser.`);
+    }
+    const b = await store.get('prepas/' + d.id);
+    if (b) alertes.push(`Le bon de commande garde les anciennes lignes : ouvrez-le et touchez « ↻ Reprendre les lignes du devis »${(b.envois || []).length ? ', puis renvoyez-le à l’équipe' : ''}.`);
+    const next = { ...reste, avenants: [...(d.avenants || []), { ...avenant, ttcApres: t.ttcCents, accord: { at: now, ...accord }, ...(alertes.length ? { alertes } : {}) }], updatedAt: now, modifieLe: now };
+    /* commande directe déjà réglée et devenue plus chère : il reste quelque chose à payer */
+    if (next.commandeDirecte?.payeLe && t.ttcCents > avenant.ttcAvant) { const { payeLe, ...cd } = next.commandeDirecte; next.commandeDirecte = cd; }
+    await store.set('devis/' + d.id, next);
+    if (d.clientId) { const cl = await store.get('clients/' + d.clientId); if (cl) await store.set('clients/' + d.clientId, { ...cl, derniereActivite: now, journal: [...(cl.journal || []), { id: rid(6), at: now, type: 'note', texte: `✅ Modification du devis signé ${d.numero || ''} acceptée par le client${accord.enLigne ? ` en ligne (${accord.nom})` : ` : ${accord.comment}, noté par ${accord.par}`} : ${euros(avenant.ttcAvant)} → ${euros(t.ttcCents)}`, par: ctx.name || '' }] }); }
+    audit(ctx, 'modification du devis signé validée', 'devis/' + d.id, `${d.numero || ''} · ${euros(avenant.ttcAvant)} → ${euros(t.ttcCents)}`);
+    return { devis: next, suivis, alertes };
+  }
+  /* boutons de l'écran Devis : « ✓ Le client est d'accord » (noté par l'équipe) et « ↩ Revenir à la version signée » */
+  A.post('/actions/avenant-devis/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', req.params.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (!req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Il faut le droit « Modifier un devis signé ».' });
+    const a = AVN.enAttente(d), par = req.ctx.name || req.ctx.email || 'l’équipe';
+    if (!a) return res.status(400).json({ error: 'Il n’y a plus de modification en attente : rechargez la page.' });
+    if (req.body?.action === 'annuler') {
+      const v = await store.get('devisVersions/' + a.version);
+      if (!v) return res.status(400).json({ error: 'Version signée introuvable.' });
+      const { avenant, ...n } = AVN.avecContenu(d, v);
+      await store.set('devis/' + d.id, { ...n, updatedAt: new Date().toISOString() });
+      audit(req.ctx, 'retour à la version signée', 'devis/' + d.id, d.numero);
+      return res.json({ ok: true });
+    }
+    if (req.body?.version && req.body.version !== a.at) return res.status(409).json({ error: 'Le devis vient d’être modifié : rechargez la page.' });
+    const comment = s(req.body?.comment, 120).trim();
+    if (!comment) return res.status(400).json({ error: 'Indiquez comment le client a donné son accord.' });
+    const r = await validerAvenant(d, { par, comment }, req.ctx);
+    res.json({ ok: true, suivis: r.suivis, alertes: r.alertes, ttcCents: totaux(r.devis).ttcCents });
+  }));
   /* « ✏ Modifier la date et les adresses » d'un devis signé */
   A.post('/actions/adresses-devis/:id', sameSite, json, wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);

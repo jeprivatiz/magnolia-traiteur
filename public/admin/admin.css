@@ -7650,3 +7650,7 @@ span.dvx-c { cursor: default; }
   .tl-t .tl-a .x { position: absolute; top: 6px; right: -6px; width: 44px; height: 44px; }
 }
 .tl-c .btn { flex: none; white-space: nowrap; }
+/* devis signé puis modifié : en attente de l'accord du client */
+.avn-b { background: #fff6dc; border: 2px solid #c9a24a; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.avn-b p { margin: 0 0 6px; }
+.avn-b .row { margin-top: 8px; }

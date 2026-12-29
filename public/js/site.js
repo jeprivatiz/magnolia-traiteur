@@ -1797,6 +1797,15 @@
       }, 500);
     });
   });
+  /* devis signé puis modifié : le client valide la modification (Jean-Luc, 2026-12-29) */
+  const avn = $('[data-avn-form]');
+  avn?.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!avn.checkValidity()) { avn.reportValidity(); return; }
+    const b = $('button', avn), x = avn.elements; b.disabled = true;
+    try { await post(`/api/devis/${avn.closest('[data-avn]').dataset.avn}/valider-modification`, { nom: `${x.prenom.value.trim()} ${x.nomFamille.value.trim()}`, version: x.version.value }); location.hash = 'bon'; location.reload(); }
+    catch (err) { $('[data-avn-msg]', avn).textContent = err.message; b.disabled = false; }
+  });
   const acc = $('[data-accept]');
   if (acc) {
     const token = acc.closest('[data-sign]').dataset.sign;
