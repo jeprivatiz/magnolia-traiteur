@@ -10,7 +10,8 @@ const SITE = 'https://jeprivatiz.fr', TAUX = 10, NOM = 'JEPRIVATIZ', MOTIF = 'Fo
 const sha = s => crypto.createHash('sha256').update(String(s || '').trim().toLowerCase()).digest('hex');
 const codeDe = texte => (String(texte || '').match(/\bJPZ-([a-f0-9]{24})\b/i)?.[1] || '').toLowerCase();
 
-/* null : pas un e-mail de JEPRIVATIZ ; { ok, remise, demande } : vérifié ; { ok: false, raison } : à vérifier par une personne */
+/* null : pas un e-mail de JEPRIVATIZ ; { ok, remise, demande } : vérifié ; { ok: false, raison } : à vérifier par une personne
+   (panne : leur site ne répond pas ; la demande garde quand même l'origine JEPRIVATIZ) */
 async function verifier(texte, email, { fetch: f = fetch } = {}) {
   const code = codeDe(texte); if (!code) return null;
   let r;
@@ -19,7 +20,7 @@ async function verifier(texte, email, { fetch: f = fetch } = {}) {
     if (x.status === 404) return { ok: false, raison: 'code JEPRIVATIZ inconnu : cet e-mail ne vient peut-être pas de JEPRIVATIZ, aucune réduction appliquée' };
     if (!x.ok) throw new Error('HTTP ' + x.status);
     r = await x.json();
-  } catch { return { ok: false, raison: 'JEPRIVATIZ injoignable : vérifier si le client a droit aux 10 % de la formule Sérénité' }; }
+  } catch { return { ok: false, panne: true, raison: 'JEPRIVATIZ injoignable : vérifier si le client a droit aux 10 % de la formule Sérénité' }; }
   if (r?.ok !== true || r.email !== sha(email)) return { ok: false, raison: 'le code JEPRIVATIZ ne correspond pas à l’e-mail de ce client : aucune réduction appliquée' };
   return { ok: true, remise: r.remise === true, demande: String(r.demande || '').slice(0, 40) };
 }
