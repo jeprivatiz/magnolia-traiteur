@@ -396,7 +396,7 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   const lignesDoc = recup ? b.lignes.filter(l => l.type !== 'titre' && l.recup) : liv ? b.lignes.filter(l => l.liste !== 'kit') : b.lignes;
   const prod = lignesDoc.filter(l => l.type !== 'titre');
   const detail = l => l.detailBon ?? l.detail; /* sans le texte déjà dans la définition, sans prix */
-  const defRangs = l => l.definition ? DEF.rangs(l.definition) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
+  const defRangs = l => l.definition ? DEF.rangs(l.definition, l.defSource) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
   let n = 0;
   const rows = recup ? lignesDoc.map(l => `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>${defRangs(l)}`).join('') : lignesDoc.map(l => l.type === 'titre'
     ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`

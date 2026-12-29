@@ -41,3 +41,16 @@ test('imprimée sur le bon de préparation et de livraison, sans prix', () => {
   assert.match(h, /Définition à compléter/); assert.doesNotMatch(v, /Définition à compléter/);
   assert.match(PREP.emailHtml(b), /Saumon-citron/);
 });
+test('nom écrit autrement : même produit retrouvé et source indiquée, jamais un autre', () => {
+  const tl = [{ nom: 'Planteur 10 L', descriptif: '- 10 litres de planteur' }, { nom: 'BARMAN POUR BAR À COCKTAIL', descriptif: 'Un barman' }, { nom: 'Samoussas au poulet', descriptif: 'Poulet' }];
+  const l = lig({ designation: '100% OFFERT Planteur 10 litres avec fontaine' }, { tl });
+  assert.equal(l.definition, '- 10 litres de planteur'); assert.equal(l.defSource, 'Planteur 10 L');
+  for (const n of ['Planteur 15 L avec fontaine', 'Bar à cocktails', 'Samoussas poulet coco']) assert.equal(lig({ designation: n }, { tl }).definition, '', n);
+  const ck = { ...CK, slug: 'g', titre: 'Grand Cocktail Magnolia', extrait: '22 pièces par personne' }, m = new Map([['g', ck]]);
+  const g = q => D.ajouter([{ type: 'produit', designation: `P - GRAND COCKTAIL MAGNOLIA ${q} PIECES/PERS.` }], { bySlug: m })[0];
+  assert.equal(g(22).defSource, 'Grand Cocktail Magnolia'); assert.equal(g(30).definition, '');
+});
+test('définition tapée une fois, reprise sur les autres bons', () => {
+  const tl = D.dejaTapees([{ lignes: [{ designation: 'Pack traiteur prestige', defMain: true, definition: '- nappes' }, { designation: 'Y', definition: 'auto' }] }]);
+  assert.equal(lig({ designation: 'PACK TRAITEUR PRESTIGE' }, { tl }).definition, '- nappes'); assert.equal(tl.length, 1);
+});
