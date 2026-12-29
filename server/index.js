@@ -371,6 +371,18 @@ async function createApp(opts = {}) {
       log.log?.('[migr] dossiers partagés entre Romain et Taylor');
     }
   }
+  /* une seule fois (Jean-Luc, 2026-12-29 : « Donne l'autorisation à Romain et à Taylor de pouvoir modifier un devis ») : droit
+     « Modifier un devis signé » pour ces deux comptes ; se retire ensuite dans Comptes & droits */
+  if (!(await store.get('_migr/devisSignesRomainTaylor'))) {
+    const L = (await store.list('_users')).filter(x => x.data && !x.data.disabled), trouve = re => L.filter(x => re.test(String(x.data.name || '').trim()));
+    const r = trouve(/^romain\s+goujon$/i), t = trouve(/^taylor\b/i);
+    if (r.length === 1 && t.length === 1) {
+      const deja = [];
+      for (const x of [r[0], t[0]]) { const dr = DR.droitsDe(x.data); if (dr.devisSignes) { deja.push(x.data.name); continue; } await store.set('_users/' + x.id, { ...x.data, droits: { ...dr, devisSignes: true } }); }
+      await store.set('_migr/devisSignesRomainTaylor', { at: new Date().toISOString(), comptes: [r[0].data.name, t[0].data.name], deja });
+      log.log?.('[migr] droit « Modifier un devis signé » : Romain et Taylor');
+    }
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
