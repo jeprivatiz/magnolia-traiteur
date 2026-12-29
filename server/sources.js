@@ -7,7 +7,7 @@
    une demande sans source prend « Site » si elle vient du site, sinon celle du client.
    (L'ancien champ technique `source` des fiches — 'site', 'import CRM', 'back-office'… — est gardé tel quel.) */
 
-const DEFAUT = ['Site', 'Google Ads', 'Bouche à oreille', 'Ancien client', '1001 salles', 'ABC salles', 'Google', 'Facebook', 'Instagram', 'Salon ou événement', 'Téléphone', 'Import'];
+const DEFAUT = ['Site', 'Google Ads', 'Bouche à oreille', 'Ancien client', '1001 salles', 'ABC salles', 'JEPRIVATIZ', 'Google', 'Facebook', 'Instagram', 'Salon ou événement', 'Téléphone', 'Import'];
 const DOC = '_sources/liste';
 
 const propre = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -54,6 +54,7 @@ function visiteDe(v) {
 const PAYANT = /^(cpc|ppc|paid|paid_?search|paid_?social|sem|ads?|display|annonce|pub)$/i;
 const SOURCES_UTM = [
   [/^(facebook|fb|meta)$/i, 'Facebook'], [/^(instagram|ig)$/i, 'Instagram'], [/^linkedin$/i, 'LinkedIn'], [/^tiktok$/i, 'TikTok'],
+  [/^je[\s._-]*privati[sz]e?(\.fr)?$/i, 'JEPRIVATIZ'],
   [/^(brevo|sendinblue|newsletter|e-?mailing)$/i, 'Newsletter'], [/^sms$/i, 'SMS'],
   [/^(qr|qrcode|qr-?code|brochure|flyer|affiche)$/i, 'Brochure / QR code'],
   [/^(gmb|google_?business|google_?my_?business|fiche_?google)$/i, 'Fiche Google'],
@@ -64,6 +65,7 @@ const REFERENTS = [
   [/(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$/i, 'Facebook'], [/(^|\.)instagram\.com$/i, 'Instagram'],
   [/(^|\.)(linkedin\.com|lnkd\.in)$/i, 'LinkedIn'], [/(^|\.)tiktok\.com$/i, 'TikTok'],
   [/(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/i, 'Assistant IA'],
+  [/(^|\.)jeprivatiz\.fr$/i, 'JEPRIVATIZ'],
   [/(^|\.)magnoliatraiteur\.fr$/i, 'Ancien site Magnolia'],
   [/(^|\.)(mail\.google\.com|outlook\.[a-z.]+|mail\.yahoo\.[a-z.]+|webmail)/i, 'E-mail'],
 ];

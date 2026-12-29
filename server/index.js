@@ -3726,6 +3726,8 @@ ${texteAppel}`;
 
   /* ---------- source des demandes de devis (server/sources.js) ---------- */
   const SOURCES = SRC.creerSources({ store });
+  /* « JEPRIVATIZ » dans la liste « Origine du contact », une seule fois (Jean-Luc, 2026-12-29) : supprimée ensuite, elle ne revient pas toute seule */
+  if (!(await store.get('_migr/sourceJeprivatiz'))) { await SOURCES.ajouter('JEPRIVATIZ'); await store.set('_migr/sourceJeprivatiz', { at: new Date().toISOString() }); }
   /* un client = une seule relance par étape (Jean-Luc, 2026-12-24) : pour chaque devis en attente, sa demande, sa fiche client et
      l'avancée des relances du CLIENT (même e-mail, toutes demandes confondues). Même calcul pour l'envoi et pour la frise. */
   async function contexteRelances(devis, demById, { bySlug, now }) {
@@ -5178,7 +5180,7 @@ ${texteAppel}`;
       an = { ...an, portail: JPZ.NOM, lieu: '' };
       const deja = (await store.list('devis')).map(x => x.data).find(x => x?.jeprivatiz?.demande === jpz.demande && x.statut !== 'brouillon');
       if (deja) retenir = `demande JEPRIVATIZ complétée : le devis ${deja.numero} est déjà parti ; vérifier celui-ci${jpz.remise ? ' (10 % Sérénité inclus)' : ''}, puis l’envoyer à sa place`;
-    } else if (jpz) retenir = retenir || jpz.raison;
+    } else if (jpz) { retenir = retenir || jpz.raison; if (jpz.panne) an = { ...an, portail: JPZ.NOM, lieu: '' }; }
     const canal = an.portail || 'E-mail', recuePar = an.portail && an.portail !== BM.ANCIEN_SITE ? ' reçue par ' + an.portail : '';
     if (an.portail) await SOURCES.ajouter(an.portail).catch(() => {});
     const nom = nomPropre(f.prenom || '', f.nom || '');

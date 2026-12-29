@@ -60,7 +60,16 @@ test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail
     const T = totaux(a.d); assert.ok(T.remiseCents > 0 && T.ttcCents === T.brutCents - T.remiseCents);
     const n = await recevoir('non', C.non); assert.equal(n.r.envoye, true, (n.r.raisons || []).join(' | ')); assert.ok(!n.d.remiseCents); assert.ok(!/réduction/.test(n.d.intro));
     const f = await recevoir('faux', 'f'.repeat(24)); assert.equal(f.r.envoye, false); assert.ok(!f.d.remiseCents); assert.match(f.r.raisons.join(), /code JEPRIVATIZ inconnu/);
+    /* leur site ne répond pas : devis retenu, mais la demande compte bien dans « Je Privatise » */
+    const p = await recevoir('panne', C.panne); assert.equal(p.r.envoye, false); assert.equal(p.d.canal, 'JEPRIVATIZ'); assert.ok(!p.d.remiseCents); assert.match(p.r.raisons.join(), /injoignable/);
+    assert.ok((await call('/api/admin/sources')).sources.includes('JEPRIVATIZ'));
     /* payée après coup : nouveau devis préparé avec les 10 %, une personne l'envoie à la place du premier */
     const b = await recevoir('encore', C.oui); assert.equal(b.r.envoye, false); assert.equal(b.d.remisePct, 10); assert.match(b.r.raisons.join(), new RegExp(a.d.numero + ' est déjà parti'));
   } finally { srv.close(); }
+});
+
+test('origine : visite venue de jeprivatiz.fr', () => {
+  const { provenance } = require('../server/sources');
+  assert.equal(provenance({ referent: 'www.jeprivatiz.fr' }), 'JEPRIVATIZ');
+  assert.equal(provenance({ utm_source: 'jeprivatiz' }), 'JEPRIVATIZ');
 });
