@@ -2596,6 +2596,10 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pc-pr { display: flex; flex-direction: column; gap: 6px; }
 .pc-pr input[data-lf=designation] { font-weight: 600; }
 .pc-pr textarea { font-size: .9rem; min-height: 38px; }
+.pc-l > .pc-def { grid-column: 2 / -2; }
+.pc-l .pc-def textarea { width: 100%; font-size: .84rem; line-height: 1.4; min-height: 36px; }
+.pc-def.pc-defv small { color: var(--rouge); font-weight: 600; }
+.pc-def.pc-defv textarea { border: 1.5px dashed var(--rouge); }
 .pc-al { color: var(--rouge) !important; font-weight: 600; }
 .pc-q b { display: block; font-size: 1.05rem; color: var(--vert); padding-top: 6px; }
 .pc-qp input { font-weight: 600; }
@@ -2678,7 +2682,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @media (max-width: 760px) { .pc-itn { grid-template-columns: 1fr 1fr; } .pc-itn input[data-it=n] { grid-column: 1; } }
 .pc-l > .pc-it { grid-column: 2 / -2; max-width: 760px; }
 @media (max-width: 760px) {
-  .pc-l > .pc-it { grid-column: 1 / -1; }
+  .pc-l > .pc-it, .pc-l > .pc-def { grid-column: 1 / -1; }
   .pc-itn { grid-template-columns: 1fr 1fr 70px 32px; }
   .pc-itn [data-it=nom] { grid-column: 1 / -1; }
   .pc-itn [data-it=couleur] { grid-column: 1 / 2; } .pc-itn [data-it=type] { grid-column: 2 / 3; } .pc-itn input[data-it=n] { grid-column: 3; }

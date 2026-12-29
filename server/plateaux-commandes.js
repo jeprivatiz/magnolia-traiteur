@@ -18,6 +18,7 @@ const LC = require('./livraison-client');
 const { versGsm } = require('./diffusion');
 const PR = require('./plateaux-repas');
 const PDJ = require('./plateau-du-jour');
+const DEF = require('./definitions');
 
 const CONTENUS = [
   ['tout', 'Tout le détail de la commande'],
@@ -106,7 +107,7 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
       plateaux.push(dernier);
     } else {
       dernier = null;
-      autres.push({ slug: l.produit || '', nom: titreTexte(String(l.designation || '').replace(/\*\*/g, '')), qte, unite: l.unite || '', puCents: l.puCents || 0 });
+      autres.push({ slug: l.produit || '', nom: titreTexte(String(l.designation || '').replace(/\*\*/g, '')), qte, unite: l.unite || '', puCents: l.puCents || 0, definition: p && p.rubrique !== 'boissons' ? DEF.deFiche(p, [], l) : '' });
     }
   }
   const adresse = { adresse: s(e.adresse || (memeVille ? a.adresse : '') || '', 200), cp: s(e.cp || a.cp || demande?.evenement?.cp || '', 5), ville: s(e.ville || a.ville || demande?.evenement?.ville || '', 80) };
@@ -369,6 +370,7 @@ function bonHtml(cmd, { R = {}, devis = {}, livreur = null, livreLe = '', auto =
   for (const g of groupes) for (const l of g.L) ajoute(l.cle, l.n ? l.n : (g.qte * l.total / (g.x.qte || 1)));
   const autres = cuisine ? cmd.autres.filter(a => !estCaisse(a.nom)) : cmd.autres;
   for (const a of autres) ajoute(`${a.nom}${a.unite && !/forfait|pièce|unité|bouteille/i.test(a.unite) ? ' (' + a.unite + ')' : ''}`, a.qte);
+  const autresDef = autres.filter((a, i) => a.definition && !estCaisse(a.nom) && autres.findIndex(x => x.slug === a.slug) === i);
   /* récupération : caisses réfrigérées laissées chez le client */
   const caisses = [...cmd.plateaux.flatMap(x => x.choix.flatMap(g => g.items.filter(i => estCaisse(i.label)).map(i => i.n || 1))), ...cmd.plateaux.flatMap(x => (x.extras || []).filter(z => estCaisse(z.nom)).map(z => z.qte)), ...cmd.autres.filter(a => estCaisse(a.nom)).map(a => a.qte)].reduce((t, n) => t + n, 0);
   /* paiement */
@@ -458,6 +460,7 @@ body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Aria
 .tot ul { columns: 3; column-gap: 12px; }
 .tot li { break-inside: avoid; }
 .tot li b { min-width: 7mm; color: #1d3b2f; font-size: 10.5pt; }
+.def div { padding: 5px 10px; font-size: 9pt; } .def div + div { border-top: 1px dotted #e6dcc6; } .def p { margin: 1px 0 0; }
 .prix { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 8.5pt; color: #4d4a41; }
 .prix b { font-size: 11pt; color: #1d3b2f; }
 .notes { margin-top: 6px; font-size: 9pt; break-inside: avoid; }
@@ -486,6 +489,7 @@ footer { margin-top: 6px; font-size: 7pt; color: #8a7d64; text-align: center; }
 <div class="big"><h2>🍱 ${qteTxt(cmd)} à préparer</h2><span>une case par élément : cochez au fur et à mesure</span></div>
 <section class="pls">${cartes}</section>
 ${totL.length ? `<section class="tot"><h2>🧺 À prévoir au total</h2><ul>${totL.map(([k, n]) => `<li>${cb}<b>${nb(Math.round(n * 100) / 100)}</b><span>${esc(k)}</span></li>`).join('')}</ul></section>` : ''}
+${autresDef.length ? `<section class="tot def"><h2>📦 Ce que contiennent les produits</h2>${autresDef.map(a => `<div><b>${nb(a.qte)} × ${esc(a.nom)}</b><p>${DEF.texteHtml(a.definition)}</p></div>`).join('')}</section>` : ''}
 ${totaux0}
 ${notes.length ? `<div class="notes">${notes.map(([t, v]) => `<p><b>📝 ${esc(t)} :</b> ${esc(v)}</p>`).join('')}</div>` : ''}
 <div class="pied"><div>Remarques</div><div>Préparé par</div><div>Livré par</div><div>Reçu par le client</div></div>

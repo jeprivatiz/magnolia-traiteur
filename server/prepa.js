@@ -7,6 +7,7 @@ const LC = require('./livraison-client');
 const { estLivraison } = require('./devis');
 const PM = require('./plateaux-metro');
 const SEC = require('../public/js/devis-sections.js');
+const DEF = require('./definitions'); /* ce que contient chaque produit (Jean-Luc, 2026-12-29) */
 
 /* Bon de préparation regroupé par thème (Jean-Luc, 2026-12-08) : Traiteur, puis Options, puis Boissons, et à la fin
    les prestations sans préparation culinaire (DJ, photobooth, lieu…). Le personnel reste dans son encadré « Équipe ». */
@@ -300,7 +301,7 @@ function nettoyer(b = {}, avant = {}, bySlug = new Map()) {
   const c = b.client || {}, e = b.evenement || {}, h = b.horaires || {};
   const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 400).map(l => l?.type === 'titre'
     ? { id: s(l.id, 20) || 'l' + rid6(), type: 'titre', designation: s(l.designation, 300) }
-    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, note: txt(l?.note, /MENU ADAPTÉ/.test(l?.note || '') ? NOTE_MAX : 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
+    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, ...DEF.garder(l), note: txt(l?.note, /MENU ADAPTÉ/.test(l?.note || '') ? NOTE_MAX : 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
     .filter(l => l.designation || l.type === 'produit' && (l.qtePrepa || l.note));
   return {
     id: avant.id || s(b.devisId, 60), devisId: avant.devisId || s(b.devisId, 60), devisNumero: s(b.devisNumero ?? avant.devisNumero, 40), factureNumero: s(b.factureNumero ?? avant.factureNumero, 40),
@@ -394,10 +395,12 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   /* bon de récupération (Jean-Luc, 2026-11-27) : seulement les lignes cochées « À récupérer », pour que le livreur n'oublie rien à la reprise */
   const lignesDoc = recup ? b.lignes.filter(l => l.type !== 'titre' && l.recup) : liv ? b.lignes.filter(l => l.liste !== 'kit') : b.lignes;
   const prod = lignesDoc.filter(l => l.type !== 'titre');
+  const detail = l => l.detailBon ?? l.detail; /* sans le texte déjà dans la définition, sans prix */
+  const defRangs = l => l.definition ? DEF.rangs(l.definition) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
   let n = 0;
-  const rows = recup ? lignesDoc.map(l => `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>`).join('') : lignesDoc.map(l => l.type === 'titre'
+  const rows = recup ? lignesDoc.map(l => `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>${defRangs(l)}`).join('') : lignesDoc.map(l => l.type === 'titre'
     ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`
-    : `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : qPrep(l)}</td><td class="nt">${liv ? '' : noteP(l)}</td></tr>`).join('');
+    : `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : qPrep(l)}</td><td class="nt">${liv ? '' : noteP(l)}</td></tr>${defRangs(l)}`).join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k] && (!recup || ['fin', 'reprise'].includes(k)));
   const roles = recup ? [ROLE_RECUP] : liv ? ROLES.filter(([k]) => k === 'livreurs') : ROLES;
   const RI = recupInfos(b);
@@ -484,6 +487,7 @@ th.nt, td.nt { width: 52mm; } td.nt { position: relative; font-size: 8.6pt; }
 .rq h3 { margin: 0 0 1mm; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .08em; color: #b08a4f; }
 .rq p { margin: 0; }
 ${PM.CSS_DOC}
+${DEF.CSS}
 .cau { display: flex; align-items: center; gap: 3mm; border: .9mm solid #b4412f; background: #fff4e8; border-radius: 2.4mm; padding: 2.6mm 3.4mm; margin-bottom: 3mm; break-inside: avoid; }
 .cau-i { font-size: 18pt; line-height: 1; }
 .cau-t { flex: 1; min-width: 0; }
@@ -545,7 +549,7 @@ async function versPdf(b0) {
   [].forEach.call(pg.querySelectorAll('img'), function (im) { if (!/[.]svg([?]|$)/i.test(im.currentSrc || im.src) || !im.naturalWidth) return; try { var w = im.getBoundingClientRect().width * 4, h = im.getBoundingClientRect().height * 4, cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h); remis.push([im, im.src, im.style.width]); im.style.width = im.getBoundingClientRect().width + 'px'; im.src = cv.toDataURL('image/png'); } catch (e) {} });
   if (remis.length) await new Promise(function (r) { setTimeout(r, 60); });
   var r0 = pg.getBoundingClientRect();
-  var coupes = [].map.call(pg.querySelectorAll('tr, header, .blocs, .cau, .alerte, .hor, .equipe, h2, table, .rq, .sig, footer, .pm-g, .pm-b'), function (e) { return e.getBoundingClientRect().bottom - r0.top; }).concat([r0.height]).sort(function (a, b) { return a - b; });
+  var coupes = [].map.call(pg.querySelectorAll('tr:not(.av), header, .blocs, .cau, .alerte, .hor, .equipe, h2, table, .rq, .sig, footer, .pm-g, .pm-b'), function (e) { return e.getBoundingClientRect().bottom - r0.top; }).concat([r0.height]).sort(function (a, b) { return a - b; });
   var sc = 2, c = await window.html2canvas(pg, { scale: sc, useCORS: true, backgroundColor: '#ffffff', logging: false });
   remis.forEach(function (x) { x[0].src = x[1]; x[0].style.width = x[2]; });
   var k = c.width / r0.width, hA4 = c.width * 297 / 210, marge = c.width * 10 / 210;
@@ -597,7 +601,7 @@ function emailHtml(b, { message = '', lien = '', R = {} } = {}) {
   const nomM = R.entreprise?.raisonSociale || 'Magnolia Traiteur';
   const td = 'padding:6px 8px;border:1px solid #ddd3bf;vertical-align:top;font-size:14px';
   const rows = b.lignes.map(l => l.type === 'titre' ? `<tr><td colspan="3" style="${td};background:#f6f1e5;font-weight:600;text-transform:uppercase;font-size:12px;color:#5b4a2e">${esc(l.designation)}</td></tr>`
-    : `<tr><td style="${td}"><b>${esc(l.designation)}</b>${l.detail ? `<br><span style="color:#666;font-size:12px">${nl(l.detail)}</span>` : ''}${itemsTexte(l).length ? `<br><span style="font-size:13px">${itemsTexte(l).map(esc).join('<br>')}</span>` : ''}${l.note ? `<br><span style="color:#8a5a1f;font-size:12px">${nl(l.note)}</span>` : ''}</td><td style="${td};white-space:nowrap">${esc(qteTexte(l)) || '—'}</td><td style="${td};white-space:nowrap">${esc(l.qtePrepa) || ''}</td></tr>`).join('');
+    : `<tr><td style="${td}"><b>${esc(l.designation)}</b>${(l.detailBon ?? l.detail) ? `<br><span style="color:#666;font-size:12px">${nl(l.detailBon ?? l.detail)}</span>` : ''}${l.definition ? `<br><span style="color:#33413a;font-size:12px">${DEF.texteHtml(l.definition)}</span>` : ''}${itemsTexte(l).length ? `<br><span style="font-size:13px">${itemsTexte(l).map(esc).join('<br>')}</span>` : ''}${l.note ? `<br><span style="color:#8a5a1f;font-size:12px">${nl(l.note)}</span>` : ''}</td><td style="${td};white-space:nowrap">${esc(qteTexte(l)) || '—'}</td><td style="${td};white-space:nowrap">${esc(l.qtePrepa) || ''}</td></tr>`).join('');
   const eq = ROLES.map(([k, lab]) => b[k].length ? `<b>${esc(lab)} :</b> ${esc(b[k].map(p => p.nom + (p.tel ? ' (' + p.tel + ')' : '')).join(', '))}<br>` : '').join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k]).map(([k, lab]) => `${esc(lab)} : <b>${esc(HV[k])}</b>`).join(' · ');
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:680px">
