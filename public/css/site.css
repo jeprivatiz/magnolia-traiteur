@@ -3423,3 +3423,12 @@ body.p4-ouvert{overflow:hidden}
 .fiche-fmt b { font-size: 1.8rem; } .fmt-t small { white-space: nowrap; }
 @media (max-width: 520px) { .fmt { padding: 10px; gap: 8px; } .fmt .qty button { width: 32px; } .fmt .qty input { width: 42px; } }
 .prix .prix-fmt { display: block; }
+/* devis signé puis modifié : modification à valider par le client */
+.avn { background: #fff8e6; border: 2px solid #c9a24a; border-radius: var(--rayon); padding: 20px 22px; margin: 22px 0; scroll-margin-top: 90px; }
+.avn h2 { margin: 0 0 8px; font-size: 24px; }
+.avn ul { margin: 8px 0 12px; padding-left: 20px; }
+.avn li { margin: 4px 0; overflow-wrap: anywhere; }
+.avn-tot { font-size: 18px; margin: 0 0 8px; }
+.avn button[disabled] { opacity: .55; cursor: not-allowed; }
+.avn [data-avn-msg]:not(:empty) { color: #b3261e; margin: 10px 0 0; }
+@media (max-width: 600px) { .avn { padding: 16px; } .avn .card-form .row .btn { width: 100%; text-align: center; } }

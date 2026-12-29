@@ -9210,7 +9210,7 @@ function nomPropre(v) {
       ${list.map(d => { /* sur téléphone : carte compacte (lignes « dv-meta » et « dv-pied », cachées sur ordinateur) ; jamais de « — » vide */
         const ev = d.evenement || {}, meta = [ev.type ? esc(ev.type) : '', ev.date ? '📅 ' + dateFr(ev.date) : '', ev.invites ? '👥 ' + esc(ev.invites) + ' pers.' : ''].filter(Boolean);
         const pied = ['🕓 Créé le ' + dateFr(d.createdAt), comDe(d) ? '👤 ' + esc(comDe(d)) : d.auto ? '<span class="pill ia-pill">✨ IA</span>' : '', d.vuLe ? '👁 Vu le ' + dateH(d.vuLe) : ''].filter(Boolean);
-        return `<tr data-href="#/devis/${d.id}" data-dvi="${list.indexOf(d)}"${dvTrouve(d) ? '' : ' hidden'}><td class="ck">${effacable(d) && peut('effacerDevis') ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num">${tlPastille(d.tl)}<b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}</td><td class="nw dv-x dv-cree" title="${esc(dateH(d.createdAt))}">${dateFr(d.createdAt)}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div><div class="vide" data-dvvide${list.some(dvTrouve) ? ' hidden' : ''}><p>Aucun devis ne correspond à cette recherche.</p></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
+        return `<tr data-href="#/devis/${d.id}" data-dvi="${list.indexOf(d)}"${dvTrouve(d) ? '' : ' hidden'}><td class="ck">${effacable(d) && peut('effacerDevis') ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num">${tlPastille(d.tl)}<b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}${d.avenant ? ' <span title="Devis signé puis modifié : à valider par le client">⏳</span>' : ''}</td><td class="nw dv-x dv-cree" title="${esc(dateH(d.createdAt))}">${dateFr(d.createdAt)}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div><div class="vide" data-dvvide${list.some(dvTrouve) ? ' hidden' : ''}><p>Aucun devis ne correspond à cette recherche.</p></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
   }
   devis.after = id => {
     if (id && id !== 'nouveau') return devisEdit.after(id);
@@ -9605,6 +9605,46 @@ function nomPropre(v) {
       } catch (err) { btn.disabled = false; msg.textContent = err.message; }
     });
   }
+  /* devis signé puis modifié (Jean-Luc, 2026-12-29) : modification en attente de l'accord du client, et celles déjà acceptées */
+  const avnVersion = (d, i) => `<button type="button" class="lnk" data-avnv="${i}">Voir la version signée</button>`;
+  function avenantBandeau(d, lock) {
+    const a = d.avenant, L = d.avenants || [];
+    return `${a ? `<div class="avn-b"><p><b>⏳ Devis modifié, à valider par le client</b> · ${euros(a.ttcAvant)} → <b>${euros(a.ttcApres)} TTC</b></p><ul class="ds-l">${a.changements.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <p class="sm">Modifié par ${esc(a.par || 'l’équipe')} le ${dateH(a.at)}${(() => { const e = (d.envois || []).filter(x => String(x.at) > String(a.at)).pop(); return e ? ` · envoyé au client le ${dateH(e.at)}` : ' · <b>pas encore envoyé au client</b>'; })()}. ${avnVersion(d, L.length)}</p>
+      ${lock ? '' : `<div class="row"><button type="button" class="btn sm" data-avnenv>📨 Envoyer au client pour validation</button><button type="button" class="btn ghost sm" data-avnok>✓ Le client est déjà d’accord</button><button type="button" class="lnk" data-avnno>↩ Revenir à la version signée</button></div>`}</div>` : ''}
+      ${L.length ? `<ul class="histo">${L.map((v, i) => `<li>${dateH(v.accord?.at)} · modification acceptée ${v.accord?.enLigne ? `en ligne par <b>${esc(v.accord.nom)}</b>` : `(${esc(v.accord?.comment || '')}, noté par <b>${esc(v.accord?.par || '')}</b>)`} · ${euros(v.ttcAvant)} → ${euros(v.ttcApres)} · ${esc(v.changements.join(' · '))} ${avnVersion(d, i)}</li>`).reverse().join('')}</ul>` : ''}`;
+  }
+  /* fenêtre : comment le client a donné son accord, puis ce qui a suivi et ce qu'il reste à faire */
+  function avenantAccord(d) {
+    const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="modal-in"><div class="bh"><h2>Le client est d’accord</h2><button class="x" data-close aria-label="Fermer">×</button></div><p>Nouveau total du devis ${esc(d.numero)} : <b>${euros(d.avenant.ttcApres)} TTC</b>.</p>
+      <form><label>Comment a-t-il donné son accord ?<select name="comment"><option>Accord par téléphone</option><option>Accord par e-mail</option><option>Accord par SMS ou WhatsApp</option><option>Accord sur place</option></select></label><p class="sm err" role="alert"></p><div class="row"><button class="btn">✓ Valider la modification</button><button type="button" class="btn ghost" data-close>Annuler</button></div></form></div>`;
+    document.body.append(m); m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+    m.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault(); const b = e.target.querySelector('.btn'); b.disabled = true;
+      try {
+        const r = await api(`${A}/actions/avenant-devis/${d.id}`, { method: 'POST', body: { action: 'valider', comment: e.target.elements.comment.value, version: d.avenant.at } });
+        m.querySelector('.modal-in').innerHTML = `<div class="bh"><h2>✓ Modification validée</h2><button class="x" data-close aria-label="Fermer">×</button></div><p>Le devis ${esc(d.numero)} est maintenant de <b>${euros(r.ttcCents)} TTC</b>.${r.suivis.length ? ` Mis à jour aussi : ${esc(r.suivis.join(', '))}.` : ''}</p>${r.alertes.length ? `<div class="dm-warn"><b>⚠ À faire</b><ul class="ds-l">${r.alertes.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}<div class="row"><button type="button" class="btn" data-close>Fermer</button></div>`;
+        render();
+      } catch (err) { b.disabled = false; m.querySelector('.err').textContent = err.message; }
+    });
+  }
+  function avenantBranche(d, id) {
+    $('[data-dvmod]')?.addEventListener('click', () => { $('#dvLignes').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Changez ce que vous voulez, puis « Enregistrer ». La version signée reste gardée.'); });
+    $$('[data-avnv]').forEach(b => b.addEventListener('click', () => apercuDoc(`${A}/devis/${id}/apercu?version=${b.dataset.avnv}`, 'Version signée')));
+    const propre = () => { if (!$('#dirty').textContent) return true; toast('Enregistrez d’abord vos modifications en cours.', true); return false; };
+    $('[data-avnok]')?.addEventListener('click', () => { if (propre()) avenantAccord(d); });
+    $('[data-avnenv]')?.addEventListener('click', async () => {
+      if (!propre()) return;
+      const c = (cache.clients || []).find(x => x.id === d.clientId) || {}, canaux = [c.email && 'email', c.tel && 'sms'].filter(Boolean);
+      if (!(await confirmer(`<h2>Envoyer la modification au client ?</h2><p><b>${esc(c.nom || d.clientNom || '')}</b> reçoit ce qui change et un bouton pour valider en ligne, ${c.tel ? 'par e-mail et SMS' : 'par e-mail'}${c.email ? ` (${esc(c.email)})` : ''}.</p>`, '📨 Envoyer'))) return;
+      try { const r = await api(`${A}/actions/envoyer-devis/${id}`, { method: 'POST', body: { canaux } }); toast(r.test ? 'Modification prête (mode test : aucun e-mail réel).' : 'Modification envoyée au client.'); render(); } catch (err) { toast(err.message, true); }
+    });
+    $('[data-avnno]')?.addEventListener('click', async () => {
+      if (!(await confirmer('<h2>Revenir à la version signée ?</h2><p>Les prestations et les prix redeviennent ceux que le client a signés. La modification est effacée.</p>', '↩ Revenir à la version signée'))) return;
+      try { await api(`${A}/actions/avenant-devis/${id}`, { method: 'POST', body: { action: 'annuler' } }); toast('Le devis est revenu à la version signée.'); $('#dirty').textContent = ''; render(); } catch (err) { toast(err.message, true); }
+    });
+  }
   async function devisEdit(id) {
     const [d, clientsL, cat, eq] = await Promise.all([api(A + '/devis/' + id), api(A + '/clients?vue=actifs'), cache.produits ? cache.produits : api(A + '/produits'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => [])]);
     if (eq) cache.equipe = eq.filter(u => !u.desactive);
@@ -9629,7 +9669,7 @@ function nomPropre(v) {
       ${d.compteRendu ? `<details class="aq-info ap-cr"${d.statut === 'brouillon' ? ' open' : ''}><summary>📞 Devis rempli à partir du compte rendu de l’appel${d.compteRendu.par ? ' noté par <b>' + esc(d.compteRendu.par) + '</b>' : ''} le ${dateH(d.compteRendu.at)} : vérifiez le client, l’événement, les lignes et les quantités, enregistrez, puis envoyez.</summary><p>${esc(d.compteRendu.texte).replace(/\n/g, '<br>')}</p></details>` : ''}
       ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
-      ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}${lock ? '' : ' <button type="button" class="btn sm" data-dvadr>✏ Modifier la date et les adresses</button>'}</p>${(d.modifsEvenement || []).filter(m => m.signe).length ? `<ul class="histo">${d.modifsEvenement.filter(m => m.signe).slice().reverse().map(m => `<li>${dateH(m.at)} · modifié après signature${m.par ? ' par <b>' + esc(m.par) + '</b>' : ''} · ${esc(m.texte)}</li>`).join('')}</ul>` : ''}` : ''}
+      ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}${lock ? '' : ' <button type="button" class="btn sm" data-dvmod>✏ Modifier le devis</button> <button type="button" class="btn ghost sm" data-dvadr>📅 Date et adresses</button>'}</p>${avenantBandeau(d, lock)}${(d.modifsEvenement || []).filter(m => m.signe).length ? `<ul class="histo">${d.modifsEvenement.filter(m => m.signe).slice().reverse().map(m => `<li>${dateH(m.at)} · modifié après signature${m.par ? ' par <b>' + esc(m.par) + '</b>' : ''} · ${esc(m.texte)}</li>`).join('')}</ul>` : ''}` : ''}
       ${d.teamleader?.repris ? tlRepriseBandeau(d) : ''}
       <form id="dv" class="${lock ? 'lock' : ''}">
       <div class="cols">
@@ -9910,6 +9950,7 @@ function nomPropre(v) {
     form.elements.clientId.addEventListener('change', () => livClient(false));
     /* client changé : son adresse de facturation remplace celle du client précédent */
     form.elements.clientId.addEventListener('change', async () => { const cid = form.elements.clientId.value; if (!cid || form.elements.fa_identique.checked) return; const c = await api(A + '/clients/' + cid).catch(() => null); if (!c || form.elements.clientId.value !== cid) return; for (const k of ['adresse', 'cp', 'ville']) form.elements['fa_' + k].value = c[k] || ''; });
+    avenantBranche(d, id);
     $('[data-dvadr]')?.addEventListener('click', () => { if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications en cours.', true); return; } modifierDevisSigne(d, cache.clients.find(c => c.id === d.clientId)); });
     if (!form.classList.contains('lock') && d.statut === 'brouillon' && d.clientId && !form.elements.ev_adresse.value && !form.elements.ev_cp.value) livClient(false);
     /* 🚚 frais de livraison : distance aller-retour depuis Magnolia (centre de la commune), prix du km selon les paliers */
@@ -10219,7 +10260,12 @@ function nomPropre(v) {
     };
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      try { toast(await enregistrer()); } catch (err) { toast(err.message, true); }
+      try {
+        const m = await enregistrer();
+        /* devis signé : l'écran se recharge et montre la modification à faire valider */
+        if (d.statut === 'accepte') { const n = await api(`${A}/devis/${id}`), neuf = n.avenant && n.avenant.at !== d.avenant?.at; await render(); toast(neuf ? 'Devis modifié. Il reste à le faire valider par le client.' : m); if (neuf) $('.avn-b')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        toast(m);
+      } catch (err) { toast(err.message, true); }
     });
     /* « Voir le devis » : enregistre si besoin, puis ouvre le devis tel que le client le recevra (rien n'est envoyé) */
     /* Jean-Luc, 2026-12-08 : l'aperçu s'ouvre DANS le back-office (fenêtre par-dessus le devis) ; « Fermer » ramène toujours au devis.
