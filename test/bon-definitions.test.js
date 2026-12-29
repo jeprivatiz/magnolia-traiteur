@@ -54,3 +54,12 @@ test('définition tapée une fois, reprise sur les autres bons', () => {
   const tl = D.dejaTapees([{ lignes: [{ designation: 'Pack traiteur prestige', defMain: true, definition: '- nappes' }, { designation: 'Y', definition: 'auto' }] }]);
   assert.equal(lig({ designation: 'PACK TRAITEUR PRESTIGE' }, { tl }).definition, '- nappes'); assert.equal(tl.length, 1);
 });
+
+test('un carré à cocher devant chaque tête de rubrique', () => {
+  const n = h => (h.match(/class="cb cbd"/g) || []).length;
+  const h = D.rangs('22 PIÈCES PAR PERSONNE\n16 salées et 6 sucrées\nVERRINES\n- Caramel\n- Chocolat\nPETITS FOURS MIRLITON\n- Noix de coco\nPRATIQUE', '', 'Cocktail');
+  assert.equal(n(h), 2); assert.match(h, /data-k="cocktail verrines"[^>]*><\/span><span>VERRINES/); assert.doesNotMatch(h, /<li>[^<]*<span class="cb/);
+  assert.equal(n(D.rangs('BUFFET\nLe menu comprend :\n- 1 plat\nNos plats :\n1 par personne\n- Moussaka\nDesserts :\n- Baklawa')), 2);
+  assert.equal(n(D.rangs('Verres en verre, assiettes.')), 0);
+  assert.equal((D.texteCases('VERRINES\n- Caramel', '<i></i>').match(/<i>/g) || []).length, 1);
+});

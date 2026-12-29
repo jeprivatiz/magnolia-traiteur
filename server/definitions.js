@@ -128,8 +128,11 @@ function garder(l) {
   return d ? { definition: d, defMain: true } : {};
 }
 
-/* lignes de tableau, sous le produit, sur toute la largeur ; longue composition = une ligne par rubrique (coupée proprement entre deux pages) */
-function rangs(def, source = '') {
+/* rubriques d'une définition. Un carré devant chaque tête de rubrique (Jean-Luc, 2026-12-29 : « si on peut pas le cocher, c'est compliqué
+   à préparer ») : `c` sur un titre en majuscules, `h` sur un intertitre « Nos plats : » suivi d'une liste. Jamais sur une phrase qui
+   annonce l'ensemble (« 22 pièces par personne », « Le menu comprend : ») ni sur un titre qui n'a rien dessous. */
+const ENSEMBLE = /pi[eèÈ]ces? par pers|\bcomp(?:rend|ose)/i;
+function rubriques(def) {
   const blocs = []; let b = { t: '', L: [] };
   const range = () => { if (b.t || b.L.length) blocs.push(b); };
   for (const brut of String(def || '').split('\n')) {
@@ -139,24 +142,38 @@ function rangs(def, source = '') {
     b.L.push(/^[-•]\s*/.test(t) ? { i: t.replace(/^[-•]\s*/, '') } : { p: t });
   }
   range();
+  for (const x of blocs) {
+    let liste = false;
+    for (let i = x.L.length - 1; i >= 0; i--) { const l = x.L[i]; if (l.i !== undefined) liste = true; else if (/:$/.test(l.p) && l.p.length <= 70) { l.h = liste && !ENSEMBLE.test(l.p); liste = false; } }
+    x.c = !!x.t && x.L.length > 0 && !x.L.some(l => l.h) && !ENSEMBLE.test(x.t);
+  }
+  return blocs;
+}
+/* lignes de tableau, sous le produit, sur toute la largeur ; longue composition = une ligne par rubrique (coupée proprement entre deux pages) */
+function rangs(def, source = '', produit = '') {
+  const blocs = rubriques(def);
   if (!blocs.length) return '';
+  const carre = t => `<span class="cb cbd" role="checkbox" aria-checked="false" tabindex="0" data-k="${esc(norm(produit + ' ' + t))}" aria-label="Fait : ${esc(t.replace(/\*\*/g, ''))}"></span>`;
   if (source) blocs.unshift({ t: '', L: [{ s: source }] });
   const fort = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
   const nb = blocs.reduce((t, x) => t + x.L.length + 1, 0);
   const H = blocs.map(x => {
     let h = '', ul = false;
-    for (const l of x.L) { if (l.s) { h += `<p class="dfs">D’après la fiche « ${esc(l.s)} » : à vérifier.</p>`; continue; } const li = l.i !== undefined; if (li !== ul) { h += li ? '<ul>' : '</ul>'; ul = li; } h += li ? `<li>${fort(l.i)}</li>` : `<p>${fort(l.p)}</p>`; }
-    return `<div class="dfb${x.L.filter(l => l.i !== undefined).length > 5 ? ' df2' : ''}">${x.t ? `<p class="dft">${fort(x.t)}</p>` : ''}${h}${ul ? '</ul>' : ''}</div>`;
+    for (const l of x.L) { if (l.s) { h += `<p class="dfs">D’après la fiche « ${esc(l.s)} » : à vérifier.</p>`; continue; } const li = l.i !== undefined; if (li !== ul) { h += li ? '<ul>' : '</ul>'; ul = li; } h += li ? `<li>${fort(l.i)}</li>` : l.h ? `<p class="dfc">${carre(l.p)}<span>${fort(l.p)}</span></p>` : `<p>${fort(l.p)}</p>`; }
+    return `<div class="dfb${x.L.filter(l => l.i !== undefined).length > 5 ? ' df2' : ''}">${x.t ? `<p class="dft${x.c ? ' dfc' : ''}">${x.c ? carre(x.t) : ''}<span>${fort(x.t)}</span></p>` : ''}${h}${ul ? '</ul>' : ''}</div>`;
   });
   return (nb > 14 ? H : [H.join('')]).map((h, i, t) => `<tr class="dfr${i < t.length - 1 ? ' dfn' : ''}"><td colspan="5"><div class="df">${h}</div></td></tr>`).join('');
 }
 /* même contenu pour l'e-mail */
 const texteHtml = def => esc(def).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/\n/g, '<br>');
+/* bon des plateaux repas : mêmes carrés, dans le texte */
+const texteCases = (def, cb) => rubriques(def).map(x => [x.t && (x.c ? `<span class="dfc">${cb}<b>${texteHtml(x.t)}</b></span>` : `<b>${texteHtml(x.t)}</b><br>`), ...x.L.map(l => l.h ? `<span class="dfc">${cb}<b>${texteHtml(l.p)}</b></span>` : `${l.i !== undefined ? '- ' + texteHtml(l.i) : texteHtml(l.p)}<br>`)].filter(Boolean).join('')).join('');
 const CSS = `
 tr.dfr td { border-top: 0; padding: 0 1.8mm 1.4mm 9mm; } tr.av { break-after: avoid; } tr.av td { border-bottom: 0; }
 tr.dfr.dfn td { border-bottom: 0; padding-bottom: 0; }
 .df { padding: 1mm 2mm; border-left: .6mm solid #b08a4f; background: #fbf8f1; font-size: 8.2pt; line-height: 1.3; color: #33413a; }
 .df p { margin: 0; } .df .dft { font-weight: 600; color: #1d3b2f; } .dfb + .dfb { margin-top: .8mm; }
+.df .dfc { display: flex; align-items: center; gap: 1.6mm; margin: .7mm 0 .6mm; font-weight: 600; color: #1d3b2f; cursor: pointer; break-after: avoid; }
 .df ul { margin: 0; padding: 0 0 0 3.4mm; } .df li { margin: 0; break-inside: avoid; } .df2 ul { columns: 2; column-gap: 6mm; }
 .df .dfs { font-style: italic; color: #8a5a1f; }
 .dfm { margin-top: 1mm; font-size: 8.2pt; font-weight: 600; color: #b4412f; }`;
@@ -165,4 +182,4 @@ tr.dfr.dfn td { border-bottom: 0; padding-bottom: 0; }
 const dejaTapees = bons => (bons || []).filter(Boolean).sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')))
   .flatMap(b => (b.lignes || []).filter(l => l?.defMain && l.definition && !l.produit).map(l => ({ nom: l.designation, descriptif: l.definition })));
 
-module.exports = { dejaTapees, ajouter, garder, rangs, texteHtml, CSS, sansPrix, deFiche };
+module.exports = { dejaTapees, ajouter, garder, rangs, texteCases, texteHtml, CSS, sansPrix, deFiche };

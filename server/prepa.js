@@ -396,7 +396,7 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   const lignesDoc = recup ? b.lignes.filter(l => l.type !== 'titre' && l.recup) : liv ? b.lignes.filter(l => l.liste !== 'kit') : b.lignes;
   const prod = lignesDoc.filter(l => l.type !== 'titre');
   const detail = l => l.detailBon ?? l.detail; /* sans le texte déjà dans la définition, sans prix */
-  const defRangs = l => l.definition ? DEF.rangs(l.definition, l.defSource) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
+  const defRangs = l => l.definition ? DEF.rangs(l.definition, l.defSource, l.designation) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
   let n = 0;
   const rows = recup ? lignesDoc.map(l => `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>${defRangs(l)}`).join('') : lignesDoc.map(l => l.type === 'titre'
     ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`
@@ -585,13 +585,15 @@ if (/[?&]pdf=1/.test(location.search)) addEventListener('load', function () { se
 </script>
 <script>
 (() => {
-  const K = 'mg_prep_coche_' + location.pathname + location.search.replace(/[?&]t=\d+/, ''), cases = [...document.querySelectorAll('.cb')];
+  const K = 'mg_prep_coche_' + location.pathname + location.search.replace(/[?&]t=\d+/, ''), cases = [...document.querySelectorAll('.cb')], vus = {};
+  /* carrés des rubriques : retenus par leur nom ; les autres par leur rang, comme avant (rien de déjà coché ne se décale) */
+  let rang = 0; const cles = cases.map(c => { if (!c.classList.contains('cbd')) return rang++; const k = c.dataset.k; vus[k] = (vus[k] || 0) + 1; return k + '#' + vus[k]; });
   let fait = []; try { fait = JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) {}
   const pose = (c, on) => { c.classList.toggle('on', on); c.setAttribute('aria-checked', on ? 'true' : 'false'); };
-  cases.forEach((c, i) => pose(c, fait.includes(i)));
-  const garder = () => { try { localStorage.setItem(K, JSON.stringify(cases.map((c, i) => c.classList.contains('on') ? i : -1).filter(i => i >= 0))); } catch (e) {} };
+  cases.forEach((c, i) => pose(c, fait.includes(cles[i])));
+  const garder = () => { try { localStorage.setItem(K, JSON.stringify(cases.map((c, i) => c.classList.contains('on') ? cles[i] : null).filter(x => x !== null))); } catch (e) {} };
   const bascule = c => { pose(c, !c.classList.contains('on')); garder(); };
-  cases.forEach(c => { c.addEventListener('click', () => bascule(c)); c.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); bascule(c); } }); });
+  cases.forEach(c => { (c.classList.contains('cbd') ? c.parentElement : c).addEventListener('click', () => bascule(c)); c.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); bascule(c); } }); });
 })();
 </script></body></html>`;
 }
