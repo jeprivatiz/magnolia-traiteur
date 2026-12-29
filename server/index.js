@@ -7794,8 +7794,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* définition de chaque produit (Jean-Luc, 2026-12-29) : ce qu'il contient, lu à chaque affichage dans la ligne du devis, la fiche ou le produit Teamleader (server/definitions.js) */
   async function definirLignes(lignes, devis, c0 = null) {
-    const [c, tl] = await Promise.all([c0 || cat.get(), store.list('produitsTl')]);
-    return require('./definitions').ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, tl: tl.map(x => x.data).filter(Boolean) });
+    const [c, tl, bons] = await Promise.all([c0 || cat.get(), store.list('produitsTl'), store.list('prepas')]), DEF = require('./definitions');
+    return DEF.ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, tl: [...tl.map(x => x.data).filter(Boolean), ...DEF.dejaTapees(bons.map(x => x.data))] });
   }
   /* noms proposés dans les listes déroulantes : comptes de l'équipe + prestataires (fiches « Prestataire » des contacts) */
   async function personnesPrepa() {

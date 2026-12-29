@@ -4528,7 +4528,7 @@ function nomPropre(v) {
         <div class="pc-q"><small>Quantité du devis</small>${l.produit ? `<b>${pcQte(l)}</b>` : `<input data-lf="qteDevis" inputmode="decimal" value="${esc(l.qteDevis ?? '')}" placeholder="—" aria-label="Quantité">`}</div>
         <label class="pc-q pc-qp"><small>Quantité à préparer</small><textarea data-lf="qtePrepa" rows="${String(l.qtePrepa || '').length > 14 ? 2 : 1}" placeholder="à venir">${esc(l.qtePrepa || '')}</textarea></label>
         <div class="pc-nt"><label><small>Remarque pour la préparation</small><input data-lf="note" value="${esc(l.note || '')}" placeholder="ex. sans piment, à part…"></label><label class="pc-recup${l.recup ? ' on' : ''}" title="Coché : la ligne sort sur le bon de récupération"><input type="checkbox" data-lr${l.recup ? ' checked' : ''}> ♻ À récupérer</label></div>
-        <button type="button" class="pc-x" data-pclrm="${i}" title="Retirer cette ligne" aria-label="Retirer">🗑</button>${l.liste === 'kit' ? '' : `<label class="pc-def${l.defManque ? ' pc-defv' : ''}"><small>${l.defManque ? '⚠ Définition à compléter : que contient ce produit ?' : 'Définition · ce que contient le produit (imprimée sur le bon)'}</small><textarea data-lf="definition" rows="${Math.min(9, Math.max(l.defManque ? 2 : 1, String(l.definition || '').split('\n').reduce((t, x) => t + Math.max(1, Math.ceil(x.length / 110)), 0)))}" placeholder="Une ligne par élément, ex. - 4 canapés froids">${esc(l.definition || '')}</textarea></label>`}${pcItemsHtml(l, i)}</div>`).join('') || '<p class="muted">Aucune ligne : ajoutez un produit ci-dessous, ou reprenez les lignes du devis.</p>';
+        <button type="button" class="pc-x" data-pclrm="${i}" title="Retirer cette ligne" aria-label="Retirer">🗑</button>${l.liste === 'kit' ? '' : `<label class="pc-def${l.defManque ? ' pc-defv' : ''}"><small>${l.defManque ? '⚠ Définition à compléter : que contient ce produit ?' : l.defSource ? `Définition reprise de « ${esc(l.defSource)} » : à vérifier (imprimée sur le bon)` : 'Définition · ce que contient le produit (imprimée sur le bon)'}</small><textarea data-lf="definition" rows="${Math.min(9, Math.max(l.defManque ? 2 : 1, String(l.definition || '').split('\n').reduce((t, x) => t + Math.max(1, Math.ceil(x.length / 110)), 0)))}" placeholder="Une ligne par élément, ex. - 4 canapés froids">${esc(l.definition || '')}</textarea></label>`}${pcItemsHtml(l, i)}</div>`).join('') || '<p class="muted">Aucune ligne : ajoutez un produit ci-dessous, ou reprenez les lignes du devis.</p>';
   }
   /* packs d'organisation (Jean-Luc, 2026-11-27) : proposés d'après les produits de la commande (même règle que server/kits.js kitsPour) */
   const pcNorm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
@@ -5924,7 +5924,7 @@ function nomPropre(v) {
       const r = e.target.closest('[data-pclignes] .pc-l'); if (!r) return; const l = b().lignes[+r.dataset.i]; if (!l) return;
       if (e.target.matches('[data-lf="qtePrepa"]')) { l.qteAuto = false; return; }
       /* définition tapée à la main : gardée avec le bon ; vidée, elle reprend la fiche au prochain enregistrement */
-      if (e.target.matches('[data-lf="definition"]')) { l.defMain = !!e.target.value.trim(); return; }
+      if (e.target.matches('[data-lf="definition"]')) { l.defMain = !!e.target.value.trim(); delete l.defSource; return; }
       if (e.target.closest('.pc-itr')) pcLire();
     });
     const ajouterKit = kid => {
