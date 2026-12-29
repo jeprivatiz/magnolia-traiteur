@@ -76,6 +76,7 @@ test('boîte mail : devis de la demande JEPRIVATIZ avec ou sans les 10 %, e-mail
     const m = await recevoir('chez-nous', M); assert.equal(m.r.envoye, true, (m.r.raisons || []).join(' | ')); assert.ok(!m.d.lignes.some(x => /livraison/i.test(x.designation || ''))); assert.ok(!/chezNous|lieu Magnolia/.test(JSON.stringify(m.d)));
     /* une vraie demande introuvable continue d'attendre une personne */
     const q = await recevoir('raclette', C.non, 'RACLETTE\n'); assert.equal(q.r.envoye, false); assert.match(q.r.raisons.join(), /raclette/);
+    { let s = ''; for (let i = 0; i < 40 && !s.includes('à terminer pour'); i++) { await new Promise(z => setTimeout(z, 25)); s = JSON.stringify(await app.locals.store.list('_outbox')); } assert.ok(s.includes(`JEPRIVATIZ : devis ${q.d.numero} à terminer pour`), 'équipe prévenue'); assert.ok(!s.includes(`JEPRIVATIZ : devis ${a.d.numero} à terminer`)); }
     /* payée après coup : nouveau devis préparé avec les 10 %, une personne l'envoie à la place du premier */
     const b = await recevoir('encore', C.oui); assert.equal(b.r.envoye, false); assert.equal(b.d.remisePct, 10); assert.match(b.r.raisons.join(), new RegExp(a.d.numero + ' est déjà parti'));
   } finally { srv.close(); }

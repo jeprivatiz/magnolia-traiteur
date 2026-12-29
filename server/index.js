@@ -5357,6 +5357,11 @@ ${texteAppel}`;
     const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv2 ? `${dv.numero} (lieu) et ${dv2.numero} (traiteur)` : dv.numero, ...deux, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '', ...(lieuRemplace ? { lieuRemplace } : {}) };
     if (r.length) {
       await libre({ devisAuto: { essaye: now, envoye: false, devisId, ...deux, raisons: [...new Set(r)], boite: true } });
+      /* client JEPRIVATIZ sans devis : l'équipe est prévenue tout de suite, il attend une réponse (Jean-Luc, 2026-12-29) */
+      if (jpz) { const ct = { nom: cl?.nom || nom, tel: cl?.tel || f.tel, email: cl?.email || f.email }, pq = [...new Set(r)].join(' ; ');
+        alerterDemande({ ...demande, contact: ct }, { envoye: false, raisons: [...new Set(r)] }, `⚠ JEPRIVATIZ : devis ${dv.numero} à terminer pour ${ct.nom || 'un client'}`,
+          `<p>Un client de <b>JEPRIVATIZ</b> attend son devis traiteur. Le devis <b>${esc(dv.numero)}</b> est préparé, mais il n’est <b>pas parti</b> : ${esc(pq)}.</p><p>Client : <b>${esc(ct.nom || '')}</b> ${ct.tel ? '· <a href="tel:' + esc(ct.tel) + '">' + esc(ct.tel) + '</a> ' : ''}${ct.email ? '· ' + esc(ct.email) : ''}</p><p><b>À faire : compléter le devis et l’envoyer, ou appeler le client.</b></p><p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`,
+          `Magnolia : client JEPRIVATIZ ${ct.nom || ''} ${ct.tel || ''}, devis ${dv.numero} pas parti, à terminer.`).catch(e => log.error?.('[jeprivatiz]', e.message)); }
       return { ...base, envoye: false, raisons: [...new Set(r)] };
     }
     const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim();
