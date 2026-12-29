@@ -7633,3 +7633,18 @@ span.dvx-c { cursor: default; }
 .tl-c { list-style: none; margin: 12px 0 0; padding: 0; }
 .tl-c li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #e6ded0; }
 .tl-c small { display: block; }
+/* liste Produits Teamleader : tableau si la place suffit, sinon une carte par produit (téléphone, ou Barbara ouverte à côté) */
+.tl-w { container-type: inline-size; }
+.tl-t td { vertical-align: middle; } .tl-t td.n, .tl-t td[data-l] { white-space: nowrap; } .tl-t td.n b { display: block; }
+@container (max-width: 860px) {
+  .tl-t, .tl-t tbody { display: block; } .tl-t thead { display: none; }
+  .tl-t tr[data-id] { position: relative; display: grid; grid-template-columns: 1.4fr 1fr .6fr; gap: 10px 12px; padding: 16px 0; border-bottom: 1px solid var(--trait, #e4dccb); }
+  .tl-t tr[data-id] td { display: block; border: 0; padding: 0; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .tl-t tr[data-id] td:nth-child(1) { grid-column: 1 / -1; padding-right: 48px; line-height: 1.35; }
+  .tl-t tr[data-id] td:nth-child(2) { grid-column: 1 / -1; margin-top: -8px; font-size: .86rem; color: var(--gris); }
+  .tl-t td[data-l]::before { content: attr(data-l); display: block; font-size: .74rem; color: var(--gris); }
+  .tl-t tr[data-id] td.tl-a { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tl-t .tl-a .btn { flex: 1 1 auto; justify-content: center; margin: 0; min-height: 44px; white-space: nowrap; }
+  .tl-t .tl-a .x { position: absolute; top: 6px; right: -6px; width: 44px; height: 44px; }
+}
+.tl-c .btn { flex: none; white-space: nowrap; }
