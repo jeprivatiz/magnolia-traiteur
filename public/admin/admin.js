@@ -7395,6 +7395,9 @@ function nomPropre(v) {
   /* Origine de la demande, visible d'un coup d'œil comme le bandeau rouge « rappel » (Jean-Luc, 2026-12-10) :
      💬 bouton « Demander un devis » (conseil, devis estimatif) · 🛒 sélection produit par produit (devis exact) · ✨ devis estimatif d'une demande incomplète */
   /* lieu fermé remplacé (Champs-Élysées → Loft de Tito, Jean-Luc 2026-12-15) : le commercial voit exactement ce qui s'est passé */
+  /* demande de JEPRIVATIZ : où en est le lieu, pour l'équipe seulement (Jean-Luc, 2026-12-29) */
+  const jeprivatizTag = d => { const j = d.jeprivatiz, ou = j.ville || j.dept || 'secteur inconnu', refs = (j.refs || []).join(', ');
+    return { c: 'or-lieu', t: '🏛 JEPRIVATIZ', s: `${j.nb === 1 ? `Lieu réf. ${esc(refs)}` : j.nb ? `Lieu pas encore choisi (réf. ${esc(refs)})` : 'Lieu pas encore choisi'} · ${esc(ou)}${j.chezNous ? ' · <b>c’est un lieu Magnolia</b>, livraison non comptée' : ''}` }; };
   const lieuRempTag = d => !d?.lieuRemplace ? null : { c: 'or-lieu', t: `🔁 ${esc(d.lieuRemplace.de)} remplacé par ${esc(d.lieuRemplace.par)}`, s: `Le client demandait ${esc(d.lieuRemplace.de)} (indisponible) · ${d.devisAuto?.envoye ? `devis ${esc(d.lieuRemplace.par)} envoyé par l’IA avec le message prévu` : 'devis ' + esc(d.lieuRemplace.par) + ' en brouillon, à vérifier'} · à rappeler` };
   /* petit budget 1001 Salles / ABC Salles (Jean-Luc 2026-12-15, règle changée le 2026-12-16) : 2 devis indicatifs premiers prix + traiteur */
   const petitBudgetTag = d => { const p = d.petitBudget; return { c: 'or-pb', t: `💶 Petit budget : ${esc(p.budgetEur)} € (moins de ${esc(p.seuilEur)} €) · ${esc(p.portail)}`, s: `${p.lieu ? 'Lieu demandé : ' + esc(p.lieu) + ' · ' : ''}pas de devis du lieu demandé · ${p.envoye ? `e-mail « petit budget » envoyé${(p.devisIndicatifs || []).length ? ' avec les devis indicatifs ' + esc(p.devisIndicatifs.join(', ')) : ''}${p.essai ? ' (mode essai, à ' + esc(p.essai) + ')' : ''}` : 'e-mail pas envoyé' + ((p.raisons || []).length ? ' : ' + esc(p.raisons.join(' ; ')) : '')} · à rappeler (lieu premier prix ou traiteur)` }; };
@@ -7454,7 +7457,7 @@ function nomPropre(v) {
     return `<div class="op-lieux">${ch.length ? bloc('op-ch', '📍', ch.length > 1 ? 'Lieux choisis par le client' : 'Lieu choisi par le client', ch) : ''}${env.length ? bloc('op-env', '📨', env.length > 1 ? 'Lieux envoyés' : 'Lieu envoyé', env) : ''}</div>` + jo;
   }
   /* origine = { c couleur, t titre, s détail } : grand bandeau dans Nouvelles opportunités, simple ligne « Demande » dans Opps en cours */
-  const origineInfo = d => d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : origineInfo0(d);
+  const origineInfo = d => d?.lieuIntrouvable ? lieuIntrouvableTag(d) : d?.lieuRemplace ? lieuRempTag(d) : d?.petitBudget ? petitBudgetTag(d) : d?.jeprivatiz ? jeprivatizTag(d) : origineInfo0(d);
   function origineTag(d) { const x = origineInfo(d); return x ? `<div class="or-tag ${x.c}"><span>${x.t}</span><small>${x.s}</small></div>` : ''; }
   function origineInfo0(d) {
     if (!d || d.type === 'contact') return null;
