@@ -23,6 +23,7 @@ const { regleAcompte } = require('./devis');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
 const P4 = require('./paiement-4fois');
+const ADR_V = require('./devis-adresses');
 const FAC = require('./factures');
 const PROMOS = require('./promos');
 const DPH = require('./devis-photos');
@@ -2901,6 +2902,14 @@ function retourDevisValide(u) {
   const s = String(u || '');
   return /^\/devis\/[\w-]{8,80}$/.test(s) || /^\/devis-equipe\/[\w-]{8,80}$/.test(s) || /^\/api\/admin\/devis\/[\w-]{1,80}\/apercu$/.test(s) ? s : '';
 }
+/* les 2 adresses du devis, côte à côte (Jean-Luc, 2026-12-29) */
+function adressesHtml(d, client) {
+  const f = ADR_V.lignes(ADR_V.facturation(d, client)), l = ADR_V.lignes(ADR_V.livraison(d));
+  const bloc = (t, x) => x.length ? `<div><p class="eyebrow">${t}</p><p>${x.map(esc).join('<br>')}</p></div>` : '';
+  return f.length || l.length ? `<div class="doc-adr">${bloc('Adresse de facturation', f)}${bloc('Adresse de livraison', l)}</div>` : '';
+}
+/* devis signé puis corrigé (date, adresse) : le client voit ce qui a changé et quand */
+const modifsSigneHtml = d => (d.modifsEvenement || []).filter(m => m.signe).map(m => `<p class="small">Mis à jour le ${esc(dateFr(m.at, { day: 'numeric', month: 'long', year: 'numeric' }))}, après la signature : ${esc(m.texte)}</p>`).join('');
 function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, envoi = null, equipe = null, klarnaKo = false, resteCents = null }) {
   const R = c.reglages;
   /* aperçu équipe : le devis tel que le client le recevra, sans rien envoyer ni signer */
@@ -2929,8 +2938,9 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${d.commandeDirecte ? 'Commande' : 'Devis'} ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau && !d.commandeDirecte ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: d.commandeDirecte ? 'Commande validée' : 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
   <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(client?.nom || '')}</b>${client?.societe ? '<br>' + esc(client.societe) : ''}<br>${esc(client?.email || '')}<br>${esc(client?.tel || '')}</p></div>
-  ${(() => { const nat = d.evenement?.type || demande?.evenement?.type || '', dt = d.evenement?.date || demande?.evenement?.date, nb = d.evenement?.invites || demande?.evenement?.invites, lieu = d.evenement?.lieu || (d.evenement?.ville ? '' : demande?.evenement?.ville || ''), ev = d.evenement || {}, adrL = [ev.adresse, [ev.cp, ev.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), hor = ev.horaire || demande?.evenement?.horaire || '';
-    return `<div><p class="eyebrow">Événement</p><p>${nat ? `Nature : <b>${esc(nat)}</b><br>` : ''}${dt ? `Le ${esc(dateFr(dt))}<br>` : ''}${nb ? `${esc(nb)} ${d.commandeDirecte ? 'plateau' + (+nb > 1 ? 'x' : '') : 'personne' + (+nb > 1 ? 's' : '')}<br>` : ''}${lieu ? esc(lieu) + '<br>' : ''}${adrL ? `Livraison : ${esc(adrL)}<br>` : ''}${hor ? `Horaire de livraison : ${esc(hor)}` : ''}</p></div>`; })()}${com?.nom ? `<div><p class="eyebrow">Votre conseiller</p><p><b>${esc(com.nom)}</b>${com.tel ? `<br><a href="tel:${esc(com.tel.replace(/\s/g, ''))}">${esc(com.tel)}</a>` : ''}${com.email ? `<br>${esc(com.email)}` : ''}</p></div>` : ''}</div>
+  ${(() => { const nat = d.evenement?.type || demande?.evenement?.type || '', dt = d.evenement?.date || demande?.evenement?.date, nb = d.evenement?.invites || demande?.evenement?.invites, lieu = d.evenement?.lieu || (d.evenement?.ville ? '' : demande?.evenement?.ville || ''), ev = d.evenement || {}, hor = ev.horaire || demande?.evenement?.horaire || '';
+    return `<div><p class="eyebrow">Événement</p><p>${nat ? `Nature : <b>${esc(nat)}</b><br>` : ''}${dt ? `Le ${esc(dateFr(dt))}<br>` : ''}${nb ? `${esc(nb)} ${d.commandeDirecte ? 'plateau' + (+nb > 1 ? 'x' : '') : 'personne' + (+nb > 1 ? 's' : '')}<br>` : ''}${lieu ? esc(lieu) + '<br>' : ''}${hor ? `Horaire de livraison : ${esc(hor)}` : ''}</p></div>`; })()}${com?.nom ? `<div><p class="eyebrow">Votre conseiller</p><p><b>${esc(com.nom)}</b>${com.tel ? `<br><a href="tel:${esc(com.tel.replace(/\s/g, ''))}">${esc(com.tel)}</a>` : ''}${com.email ? `<br>${esc(com.email)}` : ''}</p></div>` : ''}</div>
+  ${adressesHtml(d, client)}
   ${d.intro ? `<p class="doc-intro">${esc(d.intro)}</p>` : ''}
   ${devisLieuxHtml(c, d)}
   ${signe || d.statut === 'refuse' || apercu && !d.token ? '' : require('./offre-traiteur-salle').pageHtml(require('./offre-traiteur-salle').duDevis(c, d), { token: d.token, note: c.reglages?.avisGoogle?.note, nbAvis: nbAvisSite(c) })}
@@ -2944,7 +2954,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}" data-ttc="${+t.ttcCents || 0}"`}>
   ${merci ? '<p class="ok">✓ Merci ! Votre paiement par carte est bien reçu.</p>' : ''}
   ${klarnaKo ? `<p class="note-paiement">Le paiement en plusieurs fois n’a pas pu s’ouvrir. Appelez-nous au ${esc(R.telephone || '')} : nous vous aidons tout de suite.</p>` : ''}
-  ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}
+  ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}${modifsSigneHtml(d)}
      ${p4 && !d.regle ? P4.blocHtml(d, { token: d.token, resteCents: resteCents == null ? t.ttcCents : resteCents, signe: true, apercu: apercu || !!equipe }) : ''}
      ${offertBon && !PD ? '<p class="ok">🎁 Rien à régler : votre commande est entièrement offerte par votre bon d’achat. Votre date est réservée.</p>' : PD || `${payer ? `<p>${quoi} pour réserver votre date :</p>${PC.rappelMontant(acompte)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: payer, type: 'devis', token: d.token, ref: d.numero, email: client?.email }))}" rel="noopener">${ac.total ? 'Régler' : 'Régler l’acompte de'} ${euros(acompte)} par carte</a></p>` : ''}
      ${R.paiement?.iban ? `<div class="virement"><p class="eyebrow">${payer ? 'Ou par virement' : `${ac.total ? 'Règlement' : 'Acompte'} de ${euros(acompte)} par virement`}</p><p>Titulaire : <b>${esc(R.paiement.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(R.paiement.iban)}</b>${R.paiement.bic ? `<br>BIC : <b class="mono">${esc(R.paiement.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(d.numero)}</b></p></div>` : ''}
@@ -2984,7 +2994,7 @@ function facturePage(c, f, t, { apercu = false, barre = true } = {}) {
   const body = `${apercu && barre ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close();setTimeout(function(){location.href='/admin/#/factures/${esc(String(f.id || ''))}'},250)}">Fermer l’aperçu</button></div>` : ''}${actions}<section class="wrap doc">
   <header class="doc-h"><div>${I.logo}<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j/7</p><p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)}</h1><p>Émis${avoir ? '' : 'e'} le ${esc(dateFr(f.date))}${f.devisNumero ? `<br>Devis ${esc(f.devisNumero)}` : ''}${avoir ? `<br>Annule la facture ${esc(f.factureNumero || '')}` : ''}${!avoir && ech && e.resteCents ? `<br>Échéance du solde : ${esc(dateFr(ech))}` : ''}</p><span class="pill p-${etiquette[0]}">${etiquette[1]}</span></div></header>
-  <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(f.client?.nom || '')}</b>${f.client?.societe ? '<br>' + esc(f.client.societe) : ''}${f.client?.adresse ? '<br>' + esc(f.client.adresse).replace(/\n/g, '<br>') : ''}<br>${esc(f.client?.email || '')}</p></div><div><p class="eyebrow">Objet</p><p>${esc(f.objet || '')}</p></div></div>
+  <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(f.client?.nom || '')}</b>${f.client?.societe ? '<br>' + esc(f.client.societe) : ''}${f.client?.adresse ? '<br>' + esc(f.client.adresse).replace(/\n/g, '<br>') : ''}<br>${esc(f.client?.email || '')}</p></div><div><p class="eyebrow">Objet</p><p>${esc(f.objet || '')}${f.livraison ? `<br>Livraison : ${esc(f.livraison)}` : ''}</p></div></div>
   ${f.annuleeParAvoir ? `<p class="note-paiement">Cette facture est annulée par l’avoir ${esc(f.annuleeParAvoir.numero)}.</p>` : ''}
   ${devisLignesHtml(f)}
   ${avoir ? `<dl class="totaux"><div class="tot"><dt>Montant de l’avoir (TTC)</dt><dd>− ${euros(e.ttcCents - (f.dejaRegleCents || 0))}</dd></div></dl>` : totauxHtml(t)}

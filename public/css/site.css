@@ -562,6 +562,8 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .doc-ref { text-align: right; }
 .doc-ref h1 { font-size: 2rem; margin: 0; }
 .doc-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin-bottom: 20px; }
+.doc-adr { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 20px; margin-bottom: 20px; padding: 14px 16px; border: 1px solid var(--ligne); border-radius: 10px; break-inside: avoid; }
+.doc-adr p { margin: 0; overflow-wrap: anywhere; }
 .doc-intro { font-style: italic; color: var(--gris); }
 .tab { width: 100%; border-collapse: collapse; margin: 10px 0 20px; font-size: .95rem; }
 .tab th { text-align: left; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); border-bottom: 2px solid var(--encre); padding: 8px 6px; font-weight: 500; }
