@@ -4,7 +4,8 @@
      (événement le 17 janvier → à faire le 10), tant que son bon de commande n'est pas rempli (enregistré) ;
    - « À envoyer » (écran Déroulé client) : dès que le bon est rempli, le client passe dans le déroulé à vérifier et envoyer,
      échéance 6 jours avant (un jour de décalage). L'envoi au client reste TOUJOURS un clic humain après relecture.
-   Les commandes de plateaux repas ne sont pas concernées (elles ont leur propre écran). */
+   Les commandes de plateaux repas ne sont pas concernées (elles ont leur propre écran), ni un lieu seul (server/lieu-seul.js,
+   Jean-Luc, 2026-12-30) : rien à préparer, donc rien à faire, sauf si la case est cochée à la main dans « Opps validées ». */
 const JOURS_BON = 7, JOURS_DEROULE = 6, JOURS_URGENT = 3; /* urgent (rouge qui clignote) à J-3 et moins (Jean-Luc, 2026-12-14) */
 const estDate = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
 function moinsJours(date, n) {
@@ -25,10 +26,10 @@ function echeances(liste = [], auj) {
     /* cases d'« Opps validées » (Jean-Luc, 2026-12-24) : demande = bon mis à faire sans attendre J-7 ; deroule = déroulé mis à envoyer sans attendre le bon ;
        derouleFait = déjà fait hors du site ; commande = « Bon de commande préparé » coché à la main */
     const e = d.etat || {}, bonFait = !!d.bon || !!e.commande, drFait = !!e.derouleFait || (!!d.deroule && d.deroule.statut !== 'annule');
-    if (!bonFait && (e.demande || (!d.plateaux && eb <= auj))) aRealiser.push(d);
+    if (!bonFait && (e.demande || (!d.plateaux && !d.lieuSeul && eb <= auj))) aRealiser.push(d);
     if (drFait) continue;
-    if (e.deroule || (bonFait && !d.plateaux)) aEnvoyer.push(d);
-    else if (!bonFait && !d.plateaux && ed <= auj) attenteBon.push(d);
+    if (e.deroule || (bonFait && !d.plateaux && (!d.lieuSeul || d.bon))) aEnvoyer.push(d);
+    else if (!bonFait && !d.plateaux && !d.lieuSeul && ed <= auj) attenteBon.push(d);
   }
   const urgent = d => ecart(auj, d.date) <= JOURS_URGENT;
   return { aRealiser: aRealiser.sort(parDate), aEnvoyer: aEnvoyer.sort(parDate), attenteBon: attenteBon.sort(parDate), urgentBon: aRealiser.filter(urgent), urgentDeroule: aEnvoyer.filter(urgent) };

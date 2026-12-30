@@ -5742,7 +5742,8 @@ ${texteAppel}`;
        même si la case « Voir toutes les opportunités » est cochée pour un commercial ; et la personne qui prépare les commandes (droit « validees », Hermine, 2026-12-30) */
     voitTout: voitToutesValidees, aMoi: async req => { if (voitToutesValidees(req)) return () => true; const moi = await nomsDe(req, await store.get('site/reglages')); return x => moi.has(nomCle(x.commercial)); },
     /* « Bon incomplet » : même contrôle que l'écran Bon de commande */
-    manquesDe: async () => { const bySlug = (await cat.get()).bySlug; return (bon, devis) => { let p = false; try { p = !!PCMD.estCommandePlateaux(devis, bySlug); } catch { /* */ } return PREP.manquesBon(bon, { plateaux: p, bySlug }) || []; }; } }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
+    manquesDe: async () => { const bySlug = (await cat.get()).bySlug; return (bon, devis) => { let p = false; try { p = !!PCMD.estCommandePlateaux(devis, bySlug); } catch { /* */ } return PREP.manquesBon(bon, { plateaux: p, bySlug }) || []; }; },
+    lieuSeulDe }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
   require('./teamleader').routes(A, { store, wrap, sameSite, json, audit, peut });
 
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
@@ -7128,6 +7129,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.json(resumeCampagne(c));
   }));
 
+  /* lieu seul (Jean-Luc, 2026-12-30) : ni agenda, ni bon de commande automatiques (server/lieu-seul.js) */
+  async function lieuSeulDe() { const LS = require('./lieu-seul'), noms = LS.nomsLieux((await cat.get()).lieux); return (d, bon = null) => LS.lieuSeul(d, { noms, bon }); }
   async function lignesAgenda(req) {
     const [dem, rdv, vis] = await Promise.all([store.list('demandes'), store.list('rdv'), visibles(req)]);
     const rdvs = rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id, ...(r.updatedAt ? { majLigne: new Date(r.updatedAt).toISOString() } : {}) })); /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
@@ -7139,7 +7142,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const devis = dv.filter(x => !vis || vis.devis.has(x.data?.id || x.id)), demandes = dem.filter(d => !vis || vis.demandes.has(d.data?.id || d.id));
       const cids = [...new Set([...devis.filter(x => x.data?.statut === 'accepte'), ...demandes.filter(x => ['accord', 'reserve', 'termine'].includes(x.data?.statut))].map(x => x.data.clientId).filter(Boolean))];
       const clients = new Map((await Promise.all(cids.map(async id => [id, await store.get('clients/' + id)]))).filter(x => x[1]));
-      const signes = PSI.prestationsSignees({ devis, bons, demandes, factures: fa, clients, deroules, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } });
+      const signes = PSI.prestationsSignees({ devis, bons, demandes, factures: fa, clients, deroules, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } }, estLieuSeul: await lieuSeulDe() });
+      /* quelqu'un noté à la main dans le planning : ce n'est plus un lieu seul */
+      if (signes.some(x => x.lieuSeul)) { const notes = new Set([...(await store.list('planningEquipe')).filter(x => x.data?.personnes?.length), ...(await store.list('planningLivreurs')).filter(x => x.data?.nom)].map(x => x.id)); for (const x of signes) if (x.lieuSeul && [x.id, ...x.ids].some(i => notes.has(i))) delete x.lieuSeul; }
       enCase = new Set(signes.map(x => x.demandeId).filter(Boolean));
       lignes = PSI.fusionner(signes, rdvs);
     } catch (e) { console.error('[planning] opportunités signées', e.message); }
@@ -9437,12 +9442,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     };
     const demSt = new Map(dem.map(x => [x.data?.id || x.id, x.data?.statut]));
     const bonDe = new Map(bons.map(b => [b.id, b.data])), bySlugP = (await cat.get()).bySlug;
+    const estSeul = await lieuSeulDe();
     const estPlat = d => { try { return !!PCMD.estCommandePlateaux(d, bySlugP); } catch { return false; } };
     const L = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => !vis || vis.devis.has(d.id)).filter(d => d.statut !== 'refuse').map(d => {
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, commercial: d.commercial?.nom || (typeof d.commercial === 'string' ? d.commercial : ''), manques: b ? PREP.manquesBon(b, { plateaux: estPlat(d), bySlug: bySlugP }) : null, echeanceBon: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_BON), echeanceDeroule: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_DEROULE), deroule: drDe.has(d.id) ? { statut: drDe.get(d.id).statut, at: drDe.get(d.id).createdAt, par: drDe.get(d.id).par || '' } : null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), lieuSeul: estSeul(d, b), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, caution: cautions.get(d.id) || null, commercial: d.commercial?.nom || (typeof d.commercial === 'string' ? d.commercial : ''), manques: b ? PREP.manquesBon(b, { plateaux: estPlat(d), bySlug: bySlugP }) : null, echeanceBon: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_BON), echeanceDeroule: ECH.moinsJours(b?.evenement?.date || d.evenement?.date || '', ECH.JOURS_DEROULE), deroule: drDe.has(d.id) ? { statut: drDe.get(d.id).statut, at: drDe.get(d.id).createdAt, par: drDe.get(d.id).par || '' } : null, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
     /* « À réaliser » (J-7) et « À envoyer » (déroulés, J-6) : listes d'identifiants, triées par date de l'événement */
     const E = ECH.echeances(L, aujourdhui()), ids = l => l.map(d => d.devisId);

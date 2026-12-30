@@ -35,17 +35,19 @@ function sansRepris(store) {
 /* ---------- où en est le dossier : facture, bon de commande, déroulé client (Jean-Luc, 2026-12-24) ----------
    Cases dans prepasEtat/<devisId> : factureOk, demande (bon à faire), commande (bon préparé), deroule (déroulé à envoyer), derouleFait.
    « Fait » se coche tout seul quand la facture ou le déroulé est parti du site, ou quand le bon est rempli sans rien qui manque. */
-function avancement(signes, { facDe, etatDe, bonDe, drDe, manques }) {
+/* lieu seul (Jean-Luc, 2026-12-30) : bon et déroulé « sans » = pas besoin, sauf s'ils sont demandés ou faits à la main */
+function avancement(signes, { facDe, etatDe, bonDe, drDe, manques, estLieuSeul = () => false }) {
   const L = signes.map(d => ({ d, e: etatDe.get(d.id) || {}, b: bonDe.get(d.id), fs: facDe.get(d.id) || [], dr: drDe.get(d.id) }));
   if (!L.length) return { facture: { etat: '' }, bon: { etat: '' }, deroule: { etat: '' } };
   const partie = f => !!f.envoyeeLe || (f.envois || []).length > 0;
   const auto = x => { const p = x.fs.filter(partie); return p.some(f => ['totale', 'solde'].includes(f.type)) || (p.length > 0 && p.reduce((n, f) => n + FAC.etat(f).ttcCents, 0) >= totaux(x.d).ttcCents); };
   const facture = L.every(x => x.e.factureOk || auto(x)) ? { etat: 'fait', manuel: !L.every(auto) } : L.some(x => x.fs.some(partie)) ? { etat: 'partie' } : L.some(x => x.fs.length) ? { etat: 'afaire' } : { etat: '' };
-  const manque = L.flatMap(x => x.b && !x.e.commande ? manques(x.b, x.d) : []);
-  const bon = L.every(x => x.e.commande || (x.b && !manques(x.b, x.d).length)) ? { etat: 'fait', manuel: L.some(x => x.e.commande) }
-    : manque.length ? { etat: 'incomplet', manque: manque.slice(0, 6).map(m => s(m?.texte || m, 120)) } : L.some(x => x.b || x.e.demande || x.e.commande) ? { etat: 'afaire', manuel: !L.some(x => x.b) } : { etat: '' };
+  const M = L.filter(x => x.b || x.e.demande || x.e.commande || !estLieuSeul(x.d, x.b)), seul = L.every(x => estLieuSeul(x.d, x.b));
+  const manque = M.flatMap(x => x.b && !x.e.commande ? manques(x.b, x.d) : []);
+  const bon = !M.length ? { etat: 'sans' } : M.every(x => x.e.commande || (x.b && !manques(x.b, x.d).length)) ? { etat: 'fait', manuel: M.some(x => x.e.commande) }
+    : manque.length ? { etat: 'incomplet', manque: manque.slice(0, 6).map(m => s(m?.texte || m, 120)) } : M.some(x => x.b || x.e.demande || x.e.commande) ? { etat: 'afaire', manuel: !M.some(x => x.b) } : { etat: '' };
   const parti = L.find(x => x.dr && x.dr.statut !== 'annule'); /* un seul déroulé par événement */
-  const deroule = parti ? { etat: 'fait', envoye: true, accepte: parti.dr.statut === 'accepte' } : L.some(x => x.e.derouleFait) ? { etat: 'fait', manuel: true } : L.some(x => x.e.deroule) ? { etat: 'afaire', manuel: true } : { etat: '' };
+  const deroule = parti ? { etat: 'fait', envoye: true, accepte: parti.dr.statut === 'accepte' } : L.some(x => x.e.derouleFait) ? { etat: 'fait', manuel: true } : L.some(x => x.e.deroule) ? { etat: 'afaire', manuel: true } : { etat: seul ? 'sans' : '' };
   return { facture, bon, deroule };
 }
 
@@ -88,7 +90,7 @@ const REGLE_REGLEMENT = '2026-12-24T07:38:00.000Z';
 const signeLe = (d, dem) => String(d.signature?.at || d.accordManuel?.at || (dem.historique || []).filter(h => h.statut === 'accord').pop()?.at || d.updatedAt || d.createdAt || '');
 /* ---------- la liste (fonction pure, testée) ---------- */
 /* signé = même règle que le planning et le bon de commande : devis accepté, facturé, ou demande en accord / réservée ; jamais refusé, annulé ni archivé */
-function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [], deroules = [], archives = [], manques = () => [], auj }) {
+function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [], deroules = [], archives = [], manques = () => [], estLieuSeul = () => false, auj }) {
   const etatDe = new Map(etats.map(e => [e.id, e])), archDe = new Map(archives.map(a => [a.id, a])), drDe = new Map();
   for (const e of deroules.filter(e => e?.devisId).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) if (e.statut !== 'annule' || !drDe.has(e.devisId)) drDe.set(e.devisId, e);
   const demDe = new Map(demandes.map(d => [d.id, d])), bonDe = new Map(bons.map(b => [b.id, b])), facDe = new Map();
@@ -127,8 +129,8 @@ function lister({ devis = [], demandes = [], factures = [], bons = [], etats = [
        Exceptions pour ne perdre aucun dossier : déjà réservée à la main, devis sans opportunité, reprise de Teamleader, signée avant la règle.
        Chorus coché : signé suffit, le client ne paie qu'après (Jean-Luc, 2026-12-24 : « oui, fais comme ça »). */
     if (dem && !paye && !chorus && !tl && !archive && !['reserve', 'termine'].includes(dem.statut) && signeLe(p, dem) >= REGLE_REGLEMENT) continue;
-    const suivi = avancement(signes, { facDe, etatDe, bonDe, drDe, manques });
-    out.push({ id: cle, valide: validePar(signes, dem, facDe), suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && suivi.bon.etat === 'fait' && suivi.deroule.etat === 'fait', devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
+    const suivi = avancement(signes, { facDe, etatDe, bonDe, drDe, manques, estLieuSeul });
+    out.push({ id: cle, valide: validePar(signes, dem, facDe), suivi, archive: archive ? { at: archive.at, par: archive.par || '' } : null, pret: !attente && total > 0 && reste === 0 && ['fait', 'sans'].includes(suivi.bon.etat) && ['fait', 'sans'].includes(suivi.deroule.etat), devisId: p.id || '', devisIds: signes.map(d => d.id), demandeId: dem?.id || '', clientId: p.clientId || dem?.clientId || '', numeros: signes.map(d => d.numero).filter(Boolean), date,
       client: s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), societe: s(tl?.societe || dem?.contact?.societe, 80), type: s(e.type || de.type, 80), invites: be.invites || e.invites || de.invites || '',
       lieu: s([be.lieu || e.lieu, be.ville || e.ville || de.ville].filter((x, i, a) => x && a.indexOf(x) === i).join(', ')), commercial: nomDe(p.commercial) || nomDe(dem?.commercial),
       totalCents: total, payeCents: paye, resteCents: reste, attente, chorus, passe, bon: !!b.id,
@@ -186,13 +188,13 @@ function dejaAuPlanning(client, date, rdvs) {
   return rdvs.some(r => r?.date === date && r.calendrier && mots.some(m => motsNom(`${r.motif || ''} ${r.titre || ''}`).includes(m)));
 }
 
-function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitTout = req => !!req.ctx.droits?.admin, voitDoc = async () => true, multer, manquesDe = async () => () => [] }) {
+function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitTout = req => !!req.ctx.droits?.admin, voitDoc = async () => true, multer, manquesDe = async () => () => [], lieuSeulDe = async () => () => false }) {
   const datas = async c => (await store.list(c)).filter(x => x.data).map(x => ({ ...x.data, id: x.data.id || x.id }));
   const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const qui = req => req.ctx?.name || req.ctx?.email || 'équipe';
   async function listeComplete() {
-    const [devis, demandes, factures, bons, deroules, archives, etats, manques] = await Promise.all([datas('devis'), datas('demandes'), datas('factures'), datas('prepas'), datas('deroulesEnvois'), datas('oppsArchivees'), store.list('prepasEtat').then(l => l.map(x => ({ ...x.data, id: x.id }))), manquesDe()]);
-    return lister({ devis, demandes, factures, bons, deroules, archives, etats, manques, auj: auj() });
+    const [devis, demandes, factures, bons, deroules, archives, etats, manques, estLieuSeul] = await Promise.all([datas('devis'), datas('demandes'), datas('factures'), datas('prepas'), datas('deroulesEnvois'), datas('oppsArchivees'), store.list('prepasEtat').then(l => l.map(x => ({ ...x.data, id: x.id }))), manquesDe(), lieuSeulDe()]);
+    return lister({ devis, demandes, factures, bons, deroules, archives, etats, manques, estLieuSeul, auj: auj() });
   }
 
   A.get('/actions/opps-validees', wrap(async (req, res) => {
