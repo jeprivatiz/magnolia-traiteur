@@ -21,7 +21,26 @@ const TACHES = [
 const TOUTES = TACHES.flatMap(g => g.taches);
 const cleT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const nomTache = t => { const x = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60); return x ? x[0].toLocaleUpperCase('fr-FR') + x.slice(1) : ''; };
-const quoiDe = (taches, precision) => (taches || []).join(', ') + (precision ? (taches?.length ? ' — ' : '') + precision : '');
+/* détail obligatoire, en quelques mots (Jean-Luc, 2026-12-30) : tâches qu'il ne peut pas vérifier lui-même dans le back-office
+   (discussion, récupération…) = celles-ci + TOUTES celles « Ajoutées par l'équipe » ; valeur = exemple montré dans la case */
+const A_PRECISER = {
+  'Courses et achats fournisseurs': 'ex. quoi, chez qui, pour quel événement',
+  'Inventaire (stock, cave, matériel)': 'ex. ce que vous avez compté',
+  'Entretien du matériel et du camion': 'ex. ce que vous avez nettoyé ou réparé',
+  'Appels et rendez-vous clients': 'ex. avec qui, à quel sujet',
+  'Visite de lieu avec un client': 'ex. quel lieu, avec quel client',
+  'Administratif et comptabilité': 'ex. ce que vous avez traité',
+  'Réunion d’équipe': 'ex. avec qui, à quel sujet',
+};
+const exemplePerso = t => /discussion|echange|reunion|appel/.test(cleT(t)) ? 'ex. avec qui, à quel sujet' : /recup/.test(cleT(t)) ? 'ex. quoi, où, pour quel client' : 'ex. ce que vous avez fait, avec qui';
+const aPreciser = perso => ({ ...A_PRECISER, ...Object.fromEntries((perso || []).map(t => [t, exemplePerso(t)])) });
+const DETAIL_MAX = 300;
+/* { tâche: détail } nettoyé, seulement pour les tâches données */
+const lireDetails = (d, taches) => {
+  const m = new Map(Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {}).map(([k, v]) => [cleT(k), typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, DETAIL_MAX) : '']));
+  return Object.fromEntries(taches.map(t => [t, m.get(cleT(t)) || '']).filter(([, v]) => v));
+};
+const quoiDe = (taches, precision, details = {}) => (taches || []).map(t => details[t] ? `${t} (${details[t]})` : t).join(', ') + (precision ? (taches?.length ? ' — ' : '') + precision : '');
 /* cases « Observation générale » (Jean-Luc, 2026-12-06 : bateaux, péniches, lofts…) */
 const OBS_PUCES = [['🚢', 'Prestation sur un bateau'], ['⛴️', 'Prestation sur une péniche'], ['🏙️', 'Prestation dans un loft'], ['🏰', 'Prestation dans un château'], ['🌳', 'Prestation en plein air'], ['🪜', 'Sans ascenseur, matériel porté à pied']];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -63,14 +82,15 @@ function verifier({ date, debut, fin, plages } = {}, aujourdhui = new Date().toI
 }
 
 /* ---------- « 🎤 Dire mes heures » : phrase dictée → jour, heures, tâches cochées (l'IA remplit, la personne valide) ---------- */
-function promptDictee(texte, taches, aujourdhui) {
+function promptDictee(texte, taches, aujourdhui, preciser = []) {
   const j = JOURS[jourSem(aujourdhui)];
   return `Un membre de l'équipe de Magnolia Traiteur (ou un intervenant extérieur : serveur, régisseur…) dicte ses heures de travail. Aujourd'hui, nous sommes le ${j} ${aujourdhui}.
 Lis ce qu'il a dit (une phrase, ou ses réponses aux questions de la fiche) et réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"date":"AAAA-MM-JJ","plages":[{"debut":"HH:MM","fin":"HH:MM"}],"taches":[...],"autre":"","precision":"","observation":"","plusieursJours":false}
+{"date":"AAAA-MM-JJ","plages":[{"debut":"HH:MM","fin":"HH:MM"}],"taches":[...],"details":{},"autre":"","precision":"","observation":"","plusieursJours":false}
 - date : le jour travaillé, jamais dans le futur. « hier », « mardi », « mardi dernier » = le plus récent jour passé (ou aujourd'hui) qui correspond. Si aucun jour n'est dit : aujourd'hui. Une fiche = UN SEUL jour : si la personne cite plusieurs jours travaillés (« lundi et mardi », « du 3 au 5 »), prends le PREMIER et mets "plusieursJours": true (une plage qui passe minuit, ex. « samedi de 20 h à 2 h du matin », reste un seul jour : false).
 - plages : les plages horaires travaillées, dans l'ordre. S'il y a une coupure (pause déjeuner…), une plage par morceau : « de 9 h à midi et de 13 h à 17 h » = [{"debut":"09:00","fin":"12:00"},{"debut":"13:00","fin":"17:00"}]. Sans coupure, une seule plage. Pour chaque plage, debut / fin : heures sur 24 h, n'importe quelle heure du jour ou de la nuit (« 18 h » = 18:00, « 8 h du soir » = 20:00, « minuit » = 00:00, « 2 h du matin » = 02:00 ; une fin plus tôt que le début = le lendemain, c'est permis). Si la personne donne une durée (« 2 heures à partir de 18 h »), calcule la fin. Laisse "" si l'heure n'est pas dite.
 - taches : les noms EXACTS, copiés tels quels, des tâches de cette liste qui correspondent à ce qu'elle a fait (une ou plusieurs ; sois large : « le service » = « Service sur l’événement », « le bar » = « Bar et boissons », « la plonge » = « Plonge et nettoyage », « j'ai livré » = « Livraison ») : ${JSON.stringify(taches)}
+- details : pour les tâches retenues dans "taches" qui figurent aussi dans cette liste : ${JSON.stringify(preciser)}, un objet {"nom EXACT de la tâche":"détail"} qui reprend en quelques mots ce que la personne en a dit (avec qui, à quel sujet, quoi, où ; ex. « discussion avec Stéphanie sur les menus de Noël » = {"Discussion":"avec Stéphanie, sur les menus de Noël"}). N'y mets PAS une tâche dont elle n'a donné aucun détail.
 - autre : seulement si ce qu'elle a fait ne correspond à AUCUNE tâche de la liste, un nom de tâche court (moins de 50 caractères) ; sinon "".
 - precision : le client ou l'événement cité (ex. « Mariage Dupont ») ; sinon "".
 - observation : une observation générale sur les conditions de travail, si la personne en donne une (ex. « Prestation sur une péniche », « Travaillé sur un bateau, embarquement à 17 h », « Loft au 5e sans ascenseur »), écrite proprement en une ou deux phrases ; "" si elle n'en a pas (« non », « rien », « pas d'observation »).
@@ -87,7 +107,7 @@ function lireReponse(r, taches, aujourdhui) {
   if (autre && connues.has(cleT(autre))) { if (!T.includes(connues.get(cleT(autre)))) T.push(connues.get(cleT(autre))); autre = ''; }
   const date = dateOk(r?.date) && r.date <= aujourdhui ? r.date : aujourdhui;
   const P = (Array.isArray(r?.plages) && r.plages.length ? r.plages : [{ debut: r?.debut, fin: r?.fin }]).slice(0, 6).map(p => ({ debut: quart(p?.debut), fin: quart(p?.fin) })).filter(p => p.debut || p.fin);
-  return { date, plages: P, debut: P[0]?.debut || '', fin: P[P.length - 1]?.fin || '', taches: T, autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000), plusieursJours: r?.plusieursJours === true };
+  return { date, plages: P, debut: P[0]?.debut || '', fin: P[P.length - 1]?.fin || '', taches: T, details: lireDetails(r?.details, T), autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000), plusieursJours: r?.plusieursJours === true };
 }
 
 /* deux déclarations de la même personne qui se chevauchent */
@@ -142,11 +162,14 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const precision = String(b.precision ?? (taches.length ? '' : b.quoi) ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     const observation = String(b.observation ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     if (!taches.length && precision.length < 3) return { erreur: 'Cochez au moins une tâche (ou « Autre » et écrivez-la).' };
-    const quoi = quoiDe(taches, precision);
+    const details = lireDetails(b.details, taches), exige = aPreciser(perso);
+    const sansDetail = taches.filter(t => exige[t] && (details[t] || '').length < 3);
+    if (sansDetail.length) return { erreur: `Écrivez en quelques mots le détail de : ${sansDetail.join(', ')}. (Si la case n’apparaît pas, fermez puis rouvrez la page.)` };
+    const quoi = quoiDe(taches, precision, details);
     const doublon = (await tout()).filter(x => x.uid === cible.uid).find(x => chevauche(x, v));
     if (doublon) return { erreur: `Ces horaires chevauchent une fiche déjà faite (${doublon.date.split('-').reverse().join('/')}, ${horairesTxt(doublon)}).` };
     const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-    const x = { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, precision, quoi, ...(observation ? { observation } : {}), createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
+    const x = { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, ...(Object.keys(details).length ? { details } : {}), precision, quoi, ...(observation ? { observation } : {}), createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
     await store.set('heuresSup/' + id, x);
     audit(ctx, 'heures de travail déclarées', 'heuresSup/' + id, `${cible.nom} : ${v.date} ${horairesTxt(v)} (${duree(v.minutes)})${b.depuis === 'telephone' ? ' · depuis son téléphone' : ''}`);
     return { id, ...x };
@@ -158,9 +181,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const texte = String(req.body?.texte || '').trim();
     if (texte.length < 4) return res.status(400).json({ error: 'Dites ou écrivez d’abord vos heures.' });
     if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée : remplissez les cases à la main.' });
-    const T = (await listeTaches()).flatMap(g => g.taches), auj = parisAuj();
+    const T = (await listeTaches()).flatMap(g => g.taches), auj = parisAuj(), preciser = Object.keys(aPreciser(await tachesPerso()));
     try {
-      const r = IAjson(await ia.demander(promptDictee(texte, T, auj), { effort: 'low', maxTokens: 800 }));
+      const r = IAjson(await ia.demander(promptDictee(texte, T, auj, preciser), { effort: 'low', maxTokens: 800 }));
       res.json({ ok: true, ...lireReponse(r, T, auj) });
     } catch (e) { log.error?.('[heures-sup] dictée', e.message); res.status(502).json({ error: 'L’IA n’a pas compris : réessayez ou remplissez les cases à la main.' }); }
   }
@@ -180,7 +203,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const users = (await toutesPers()).filter(d => admin || d.id === req.ctx.uid);
     const liens = users.map(d => ({ uid: d.id, nom: d.data.name || d.data.email, portable: d.data.portable || '', desactive: !!d.data.disabled, exterieur: estExt(d.id), metier: d.data.metier || '', lien: d.data.hsLien ? lienDe(d.data.hsLien) : '', lienEnvoyeLe: d.data.hsLienEnvoyeLe || '' }))
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
-    res.json({ admin, liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: await listeTaches() });
+    res.json({ admin, liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: await listeTaches(), preciser: aPreciser(await tachesPerso()) });
   }));
 
   A.post('/actions/heures-sup', sameSite, json, wrap(async (req, res) => {
@@ -307,7 +330,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const moisP = d.toISOString().slice(0, 7);
     const rec = L => ({ nb: L.length, minutes: L.reduce((s, x) => s + (x.minutes || 0), 0) });
     const recap = { mois: rec(mien.filter(x => x.date.startsWith(mois))), moisP: rec(mien.filter(x => x.date.startsWith(moisP))), tout: rec(mien) };
-    noStore(res).json({ nom: p.u.name || '', taches: await listeTaches(), liste: mien.slice(0, 30).map(({ uid, ...x }) => x), recap, moisMinutes: recap.mois.minutes });
+    noStore(res).json({ nom: p.u.name || '', taches: await listeTaches(), preciser: aPreciser(await tachesPerso()), liste: mien.slice(0, 30).map(({ uid, ...x }) => x), recap, moisMinutes: recap.mois.minutes });
   }));
   const essais = new Map(); /* 40 dictées par heure et par lien, au plus */
   app.post('/api/heures/:t/dictee', sameSite, json, wrap(async (req, res) => {
@@ -441,6 +464,7 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;mar
 .tache{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border:2px solid #cfd8d2;border-radius:12px;background:#fbfdfb;font-weight:400}
 .tache input{width:22px;height:22px;flex:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--vert);margin:0;padding:0}.tache.on{border-color:var(--vert2);background:#eaf3ec}
 #autreBloc input{margin-top:6px}
+.det{margin:-2px 0 12px;padding:2px 0 0 12px;border-left:3px solid var(--or)}.det label{margin:4px 0 6px;font-size:15px}.detI.manque,.gdet.manque{border-color:var(--rouge)}.gdet{margin-top:4px;font-weight:400}
 .autre-jour{display:block;margin-top:10px;background:var(--vert);color:#fff;font-size:16px;padding:12px}.voir-recap{background:var(--or)}
 .recap{width:100%;border-collapse:collapse;font-size:15px}.recap th{text-align:left;font-weight:500;padding:8px 0;border-top:1px solid #e7ebe8}.recap td{padding:8px 0 8px 8px;border-top:1px solid #e7ebe8;text-align:right;color:var(--gris)}.recap tr:first-child th,.recap tr:first-child td{border-top:0}.recap b{color:var(--vert);font-size:17px}.dur{color:var(--vert)}
 .dire{background:#f1ecdf;border-radius:14px;padding:12px;margin-bottom:6px;text-align:center}.dire-btn{background:var(--or);color:#fff;font-size:19px;padding:16px}.dire-btn.on{background:var(--rouge)}.dire-aide{font-size:13px;color:var(--gris);margin:8px 0 0}
@@ -544,27 +568,39 @@ function verif(){var d=$('#date').value,el=$('#duree');
  el.className=err?'err':'duree';el.textContent=err||('Durée'+(P.length>1?' totale : ':' : ')+duree(c.mins)+(P.length>1?' ('+P.length+' plages, la coupure n’est pas comptée)':'')+(c.lend?' (jusqu’au lendemain)':''));return err}
 $('#date').addEventListener('change',defaut);['#debut','#fin'].forEach(function(s){$(s).addEventListener('change',function(){$(s).dataset.touche='1';verif()})});defaut();
 function charger(){fetch(API,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
- if(j.taches&&!document.querySelector('#taches input'))cases(j.taches);
+ if(j.taches&&!document.querySelector('#taches input')){PREC=j.preciser||{};cases(j.taches)}
  if(j.error){$('#liste').innerHTML='<li><div class="err">'+esc(j.error)+'</div></li>';return}
  var R=j.recap||{},lig=function(t,x){x=x||{nb:0,minutes:0};return '<tr><th>'+t+'</th><td>'+x.nb+' fiche'+(x.nb>1?'s':'')+'</td><td><b>'+duree(x.minutes)+'</b></td></tr>'};
  $('#recap').innerHTML=lig('Ce mois-ci',R.mois)+lig('Le mois dernier',R.moisP)+lig('Depuis le début',R.tout);
  $('#liste').innerHTML=j.liste.length?j.liste.map(function(x){return '<li><div><b>'+dateFr(x.date)+'</b><br>'+hor(x)+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join(''):'<li><div>Aucune fiche pour l’instant.</div></li>';
 })}
-function cases(T){$('#taches').innerHTML=T.map(function(g){return '<p class="gt">'+esc(g.groupe)+'</p>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'}).join('')}).join('')}
-document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c)c.closest('.tache').classList.toggle('on',c.checked);if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
-function cochees(){return Array.prototype.map.call(document.querySelectorAll('#taches input:checked'),function(c){return c.value})}
+/* détail en quelques mots sous les tâches invérifiables (Jean-Luc, 2026-12-30 : « discussion », « récupération »…) */
+var PREC={};
+function detDe(t){return Array.prototype.filter.call(document.querySelectorAll('.detI'),function(i){return i.dataset.det===t})[0]||null}
+function majDets(){Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){var i=detDe(c.value);if(i)i.closest('.det').hidden=!c.checked})}
+function details(){var o={};cochees().forEach(function(t){var i=detDe(t);if(i&&i.value.trim())o[t]=i.value.trim()});return o}
+function sansDetail(){return cochees().filter(function(t){var i=detDe(t);return i&&i.value.trim().length<3})}
+function cases(T){$('#taches').innerHTML=T.map(function(g){return '<p class="gt">'+esc(g.groupe)+'</p>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'+(PREC[t]?'<div class="det" hidden><label>Détail de « '+esc(t)+' » <small>(en quelques mots)</small><input class="detI" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" placeholder="'+esc(PREC[t])+'"></label></div>':'')}).join('')}).join('')}
+document.addEventListener('input',function(e){if(e.target.classList.contains('detI')||e.target.classList.contains('gdet'))e.target.classList.remove('manque')});
+document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c){c.closest('.tache').classList.toggle('on',c.checked);majDets();if(c.checked&&detDe(c.value))detDe(c.value).focus()}if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
+function cochees(){return Array.prototype.map.call(document.querySelectorAll('#taches .tache input:checked'),function(c){return c.value})}
 /* observation : une case touchée ajoute sa phrase (ou l'enlève si elle y est déjà) */
 function basculeObs(el,t){var v=el.value.trim();if(!t)return;if(v.indexOf(t)>=0)el.value=v.replace(t,'').replace(/^[\\s.,]+|[\\s,]+$/g,'').replace(/\\.\\s*\\./g,'.');else el.value=(v?v.replace(/[.\\s]*$/,'. '):'')+t+'.'}
 Array.prototype.forEach.call(document.querySelectorAll('#f .puce'),function(b){b.addEventListener('click',function(){basculeObs($('#obs'),b.dataset.obs);b.classList.toggle('on',$('#obs').value.indexOf(b.dataset.obs)>=0)})});
 var parGuide=false;
-function envoyer(){var m=$('#msg');m.className='';m.textContent='';
+/* « Autre » : une tâche déjà dans la liste coche simplement sa case */
+function cleT(t){return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function autreConnue(){if(!$('#autreChk').checked)return;var k=cleT($('#autre').value),c=k&&Array.prototype.filter.call(document.querySelectorAll('#taches .tache input'),function(x){return cleT(x.value)===k})[0];
+ if(!c)return;c.checked=true;c.closest('.tache').classList.add('on');$('#autre').value='';$('#autreChk').checked=false;$('#autreChk').closest('.tache').classList.remove('on');$('#autreBloc').hidden=true;majDets()}
+function envoyer(){var m=$('#msg');m.className='';m.textContent='';autreConnue();
  var err=verif();if(err){m.className='err';m.textContent=err;return}
  var autre=$('#autreChk').checked?$('#autre').value.trim():'';
  if($('#autreChk').checked&&autre.length<2){m.className='err';m.textContent='Écrivez la tâche « Autre ».';$('#autre').focus();return}
  if(!cochees().length&&!autre&&$('#quoi').value.trim().length<3){m.className='err';m.textContent='Cochez au moins une tâche.';return}
+ var sd=sansDetail();if(sd.length){m.className='err';m.textContent='Écrivez en quelques mots le détail de : '+sd.join(', ')+'.';sd.forEach(function(t){detDe(t).classList.add('manque')});detDe(sd[0]).focus();return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
- fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+ fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),details:details(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
@@ -575,7 +611,7 @@ function appliquer(j){
  $('#date').value=j.date;var P=j.plages&&j.plages.length?j.plages:[{debut:j.debut,fin:j.fin}];videPlages();
  if(P[0].debut){$('#debut').value=P[0].debut;$('#debut').dataset.touche='1'}if(P[0].fin){$('#fin').value=P[0].fin;$('#fin').dataset.touche='1'}
  for(var k=1;k<P.length;k++)ajPlage(P[k].debut,P[k].fin);
- Array.prototype.forEach.call(document.querySelectorAll('#taches input'),function(c){c.checked=j.taches.indexOf(c.value)>=0;c.closest('.tache').classList.toggle('on',c.checked)});
+ Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){c.checked=j.taches.indexOf(c.value)>=0;c.closest('.tache').classList.toggle('on',c.checked);var i=detDe(c.value);if(i)i.value=(j.details||{})[c.value]||''});majDets();
  $('#autreChk').checked=!!j.autre;$('#autreBloc').hidden=!j.autre;$('#autre').value=j.autre||'';$('#autreChk').closest('.tache').classList.toggle('on',!!j.autre);
  if(j.precision)$('#quoi').value=j.precision;
  if(j.observation!=null)$('#obs').value=j.observation;
@@ -585,7 +621,7 @@ function remplir(){var t=$('#phrase').value.trim(),d=$('#dmsg');if(t.length<4){d
  d.className='';d.textContent='✨ Je remplis les cases…';
  lire(t).then(function(j){
   if(j.error){d.className='err';d.textContent=j.error;return}
-  var err=appliquer(j);d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.')+(j.plusieursJours?' Une fiche = un seul jour : celle-ci est pour le '+dateLong(j.date)+'. Faites ensuite une fiche pour chaque autre jour.':'');
+  var err=appliquer(j),sd=sansDetail();d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.')+(sd.length?' Écrivez aussi le détail de : '+sd.join(', ')+'.':'')+(j.plusieursJours?' Une fiche = un seul jour : celle-ci est pour le '+dateLong(j.date)+'. Faites ensuite une fiche pour chaque autre jour.':'');
  }).catch(function(){d.className='err';d.textContent='Pas de connexion : réessayez.'})}
 $('#remplir').addEventListener('click',remplir);
 $('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;if(D.clavier){$('#dire').hidden=true;$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».'}D.ouvrirClavier($('#phrase'))});
@@ -605,7 +641,7 @@ $('#dire').addEventListener('click',function(){var bt=this;
 var Q=[
  {dit:'Commencez à remplir votre fiche. Une fiche, c’est un seul jour. Quel jour avez-vous fait vos heures de travail ?',q:'Quel jour avez-vous fait vos heures de travail ?',ex:'Un seul jour à la fois : ex. « hier », « samedi dernier ». Pour les autres jours, vous remplirez une autre fiche ensuite.',l:'Jour'},
  {dit:'À quelle heure avez-vous commencé, et à quelle heure avez-vous fini ?',q:'À quelle heure avez-vous commencé, et à quelle heure avez-vous fini ?',ex:'ex. « de 17 h à 2 h du matin »',l:'Horaires'},
- {dit:'Qu’avez-vous fait pendant vos heures de travail ?',q:'Qu’avez-vous fait pendant vos heures de travail ?',ex:'ex. « le service et le bar pour le mariage Dupont »',l:'Travail effectué'},
+ {dit:'Qu’avez-vous fait pendant vos heures de travail ?',q:'Qu’avez-vous fait pendant vos heures de travail ?',ex:'ex. « le service et le bar pour le mariage Dupont », « une discussion avec Stéphanie sur les menus de Noël »',l:'Travail effectué'},
  {dit:'Voulez-vous ajouter une observation ? Par exemple : j’ai travaillé sur un bateau. Sinon, dites non.',q:'Voulez-vous ajouter une observation ?',ex:'ex. « J’ai travaillé sur une péniche » : dites-la, touchez une case, ou dites « non ».',l:'Observation',obs:true}
 ];
 var G={i:0,rep:['','','',''],rec:null,ouvert:false,voixFr:null,suite:null,veille:null};
@@ -660,6 +696,9 @@ function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.tri
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
  if(G.i===0&&plusieursJours(v)){$('#grep').value='';majX();gmsg(UN_JOUR+' (j’avais compris : « '+v+' »)',true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
+/* il manque le détail d'une tâche : on le demande, à écrire (ou à dire en mains libres) */
+function gdetDe(t){return Array.prototype.filter.call(document.querySelectorAll('.gdet'),function(i){return i.dataset.det===t})[0]}
+function demanderDetail(sd){var t='Donnez en quelques mots le détail de : '+sd[0]+'.';$('#gmsg2').className='err';$('#gmsg2').textContent=t;sd.forEach(function(x){gdetDe(x).classList.add('manque')});parler(t);if(!G.mains)gdetDe(sd[0]).focus()}
 function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
  var texte='Jour : '+G.rep[0]+'\\nHoraires : '+G.rep[1]+'\\nTravail effectué : '+G.rep[2]+'\\nObservation : '+(obs||'aucune');
@@ -676,8 +715,12 @@ function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)s
   var L=[['Jour',dateLong(j.date)],['Horaires',hok&&!c.err?hor({plages:P})+' · '+duree(c.mins)+(P.length>1?' au total':'')+(c.lend?' (jusqu’au lendemain)':''):'à choisir'],['Travail',T.join(', ')||(libre?$('#quoi').value.trim():'à cocher')]];
   if($('#quoi').value.trim()&&!libre)L.push(['Client ou événement',$('#quoi').value.trim()]);
   L.push(['Observation',$('#obs').value.trim()||'aucune']);
-  $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
+  /* le détail des tâches à préciser se complète ici même */
+  var aDet=cochees().filter(detDe),sd=sansDetail();
+  $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'+(x[0]!=='Travail'?'':aDet.map(function(t){return '<dt>Détail : '+esc(t)+'</dt><dd><input class="gdet" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" aria-label="Détail : '+esc(t)+'" placeholder="'+esc(PREC[t])+'" value="'+esc(detDe(t).value)+'"></dd>'}).join(''))}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.gdet'),function(i){i.addEventListener('input',function(){detDe(i.dataset.det).value=i.value})});
   $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
+  if(!manque&&sd.length){demanderDetail(sd);return}
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', '+P.map(function(p){return 'de '+hDit(p.debut)+' à '+hDit(p.fin)}).join(', puis ')+', soit '+(P.length>1?'au total ':'')+duree(c.mins).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':libre?'Travail : '+$('#quoi').value.trim()+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
 /* iPhone (Jean-Luc, 2026-12-07 : « elle me demande quel jour, je réponds, il ne se passe rien ») : la dictée du clavier demande de toucher 🎤 à chaque fois.
@@ -694,7 +737,8 @@ $('#gmainsEtat').addEventListener('click',function(){if(window.MGEcoute&&MGEcout
 function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.arreter();majMains();$('#gmainsEtat').hidden=true}
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
  if(c.cmd==='arret'){mainsStop();parler('D’accord, j’arrête d’écouter.');return}
- if(!$('#grecap').hidden){if(c.cmd==='valider'||/^(oui|ok|d.accord)/i.test(r)){if(!$('#gok').disabled)$('#gok').click();return}if(c.cmd==='annuler'){$('#grecom').click();return}return}
+ if(!$('#grecap').hidden){if(c.cmd==='valider'||/^(oui|ok|d.accord)/i.test(r)){if(!$('#gok').disabled)$('#gok').click();return}if(c.cmd==='annuler'){$('#grecom').click();return}
+  var sd=sansDetail();if(sd.length&&!$('#gok').disabled&&t.trim().length>2){var gi=gdetDe(sd[0]);gi.value=t.trim();gi.classList.remove('manque');detDe(sd[0]).value=t.trim();sd=sansDetail();if(sd.length)demanderDetail(sd);else{$('#gmsg2').className='g-ok';$('#gmsg2').textContent='✅ Détail noté.';parler('C’est noté. Si tout est juste, dites valider.')}}return}
  if(c.cmd&&c.cmd!=='suivant'&&r.split(' ').filter(Boolean).length>1){c={cmd:'',reste:t}}
  if(c.cmd==='precedent'){$('#gprec').click();return}
  if(c.cmd==='annuler'){$('#grep').value='';majX();gmsg('J’ai effacé : redites votre réponse.');return}
@@ -719,7 +763,7 @@ $('#grep').addEventListener('input',function(){majX();clearTimeout(G.suite);if(!
 /* touche « Suivant » / Entrée du clavier = question suivante */
 $('#grep').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();suivant()}});
 Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);majX();b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
-$('#gok').addEventListener('click',function(){parGuide=true;fermer();envoyer()});
+$('#gok').addEventListener('click',function(){var sd=sansDetail();if(sd.length){demanderDetail(sd);return}parGuide=true;fermer();envoyer()});
 $('#gcorr').addEventListener('click',function(){fermer();$('#date').scrollIntoView({behavior:'smooth',block:'center'});$('#dmsg').className='ok';$('#dmsg').textContent='✅ Fiche remplie : corrigez ce qu’il faut, puis touchez « Valider mes heures ».'});
 $('#grecom').addEventListener('click',function(){G.i=0;G.rep=['','','',''];poser()});
 if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',function(){G.voixFr=null;voix()});

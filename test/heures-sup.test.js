@@ -99,6 +99,17 @@ test('back-office, mini-application et lien par SMS', async () => {
     const lt = (await anonyme('/api/heures/' + t)).j.taches;
     assert.deepEqual(lt.at(-1), { groupe: 'Ajoutées par l’équipe', taches: ['Dégustation avec les mariés'] });
     assert.match((await anonyme('/api/heures/' + t, { method: 'POST', body: { date: '2026-11-19', debut: '18:00', fin: '19:00', taches: [] } })).j.error, /Cochez au moins une tâche/);
+    /* détail obligatoire pour les tâches invérifiables (Jean-Luc, 2026-12-30) : ajoutées par l'équipe + réunion, appels… */
+    const infos = (await anonyme('/api/heures/' + t)).j.preciser;
+    assert.ok(infos['Dégustation avec les mariés'] && infos['Réunion d’équipe']); assert.ok(!infos['Fiches produits'], 'vérifiable sur le site : pas de case');
+    const decl = (taches, details) => anonyme('/api/heures/' + t, { method: 'POST', body: { date: '2026-11-18', debut: '09:00', fin: '10:00', taches, details } });
+    assert.match((await decl(['Réunion d’équipe', 'Livraison'])).j.error, /détail de : Réunion d’équipe\./);
+    assert.match((await decl(['Dégustation avec les mariés'], { 'Dégustation avec les mariés': ' ' })).j.error, /détail de : Dégustation/);
+    const dd = await decl(['Réunion d’équipe', 'Livraison'], { 'Réunion d’équipe': ' avec Stéphanie,\n menus de Noël ', 'inconnue': 'x' });
+    assert.equal(dd.status, 200, dd.t); assert.deepEqual(dd.j.details, { 'Réunion d’équipe': 'avec Stéphanie, menus de Noël' });
+    assert.equal(dd.j.quoi, 'Réunion d’équipe (avec Stéphanie, menus de Noël), Livraison');
+    await chef('/api/admin/actions/heures-sup/supprimer', { method: 'POST', body: { ids: [dd.j.id] } });
+    assert.deepEqual(HS.lireReponse({ taches: ['Réunion d’équipe'], details: { 'réunion d’équipe': 'planning', Livraison: 'non cochée' } }, ['Réunion d’équipe', 'Livraison'], AUJ).details, { 'Réunion d’équipe': 'planning' });
     /* « Dire mes heures » : l'IA remplit, rien n'est enregistré */
     const avant = (await anonyme('/api/heures/' + t)).j.liste.length;
     const dt = await anonyme('/api/heures/' + t + '/dictee', { method: 'POST', body: { texte: 'j’ai travaillé mardi de 18 h à 20 h sur la création de fiches' } });

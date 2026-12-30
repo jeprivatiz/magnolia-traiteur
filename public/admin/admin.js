@@ -14818,7 +14818,7 @@ function nomPropre(v) {
         <div data-hsplages></div><button type="button" class="btn ghost sm hs-ajpl" data-hsajpl>+ Ajouter une coupure (2e plage horaire)</button>
         <p class="hs-duree" data-hsduree aria-live="polite"></p>
         <fieldset class="hs-taches"><legend>Qu’avez-vous fait ? <small class="muted">(cochez une ou plusieurs cases)</small></legend>
-          ${(r.taches || []).map(g => `<p class="hs-gt">${esc(g.groupe)}</p><div class="hs-cases">${g.taches.map(t => `<label class="hs-case"><input type="checkbox" name="t" value="${esc(t)}"> <span>${esc(t)}</span></label>`).join('')}</div>`).join('')}
+          ${(r.taches || []).map(g => `<p class="hs-gt">${esc(g.groupe)}</p><div class="hs-cases">${g.taches.map(t => `<div class="hs-cw"><label class="hs-case"><input type="checkbox" name="t" value="${esc(t)}"> <span>${esc(t)}</span></label>${r.preciser?.[t] ? `<label class="hs-det" hidden>Détail de « ${esc(t)} » <small class="muted">(en quelques mots)</small><input data-hsdet="${esc(t)}" maxlength="300" autocomplete="off" placeholder="${esc(r.preciser[t])}"></label>` : ''}</div>`).join('')}</div>`).join('')}
           <div class="hs-cases"><label class="hs-case"><input type="checkbox" data-hsautre> <span>Autre…</span></label></div>
           <label data-hsautrebloc hidden>La tâche à ajouter <small class="muted">(elle restera dans la liste pour la prochaine fois)</small><input name="autre" maxlength="60" placeholder="ex. Dégustation avec les mariés"></label></fieldset>
         <label>Client ou événement <small class="muted">(facultatif)</small><input name="precision" maxlength="300" placeholder="ex. Mariage Dupont"></label>
@@ -14859,6 +14859,9 @@ function nomPropre(v) {
     [f.debut, f.fin].forEach(x => x.addEventListener('change', () => { touche = true; maj(); })); maj();
     /* « 🎤 Dire mes heures » : dictée → l'IA remplit, rien n'est enregistré sans « Enregistrer » */
     const dmsg = (t, bad) => { const el = $('[data-hsdmsg]', f); el.className = 'sm ' + (bad ? 'err' : 'hs-ok'); el.textContent = t; };
+    /* détail en quelques mots sous les tâches invérifiables (Jean-Luc, 2026-12-30) */
+    const hsDet = t => $$('[data-hsdet]', f).find(i => i.dataset.hsdet === t);
+    const majDets = () => $$('input[name=t]', f).forEach(c => { const i = hsDet(c.value); if (i) i.closest('.hs-det').hidden = !c.checked; });
     const remplir = async () => {
       const t = $('[data-hsphrase]', f).value.trim(); if (t.length < 4) { dmsg('Dites ou écrivez d’abord vos heures.', true); return; }
       dmsg('✨ Je remplis les cases…');
@@ -14867,7 +14870,7 @@ function nomPropre(v) {
         const P = j.plages?.length ? j.plages : [{ debut: j.debut, fin: j.fin }]; $('[data-hsplages]', f).innerHTML = '';
         f.date.value = j.date; if (P[0].debut) { f.debut.value = P[0].debut; touche = true; } if (P[0].fin) { f.fin.value = P[0].fin; touche = true; }
         P.slice(1).forEach(p => ajPlage(p.debut, p.fin));
-        $$('input[name=t]', f).forEach(c => { c.checked = j.taches.includes(c.value); c.closest('.hs-case').classList.toggle('on', c.checked); });
+        $$('input[name=t]', f).forEach(c => { c.checked = j.taches.includes(c.value); c.closest('.hs-case').classList.toggle('on', c.checked); const i = hsDet(c.value); if (i) i.value = j.details?.[c.value] || ''; }); majDets();
         const ca = $('[data-hsautre]', f); ca.checked = !!j.autre; ca.closest('.hs-case').classList.toggle('on', !!j.autre); $('[data-hsautrebloc]', f).hidden = !j.autre; f.autre.value = j.autre || '';
         if (j.precision) f.precision.value = j.precision;
         if (j.observation) f.observation.value = j.observation;
@@ -14887,13 +14890,15 @@ function nomPropre(v) {
       recH.onend = () => { recH = null; bt.classList.remove('on'); bt.textContent = '🎤 Dire mes heures'; if (dit.trim()) remplir(); };
       try { recH.start(); bt.classList.add('on'); bt.textContent = '■ J’écoute… cliquez pour arrêter'; dmsg(''); } catch { recH = null; }
     });
-    f.addEventListener('change', e => { const c = e.target.closest('.hs-case input'); if (c) c.closest('.hs-case').classList.toggle('on', c.checked); if (e.target.matches('[data-hsautre]')) { $('[data-hsautrebloc]', f).hidden = !e.target.checked; if (e.target.checked) f.autre.focus(); } });
+    f.addEventListener('change', e => { const c = e.target.closest('.hs-case input'); if (c) { c.closest('.hs-case').classList.toggle('on', c.checked); majDets(); if (c.checked && c.name === 't') hsDet(c.value)?.focus(); } if (e.target.matches('[data-hsautre]')) { $('[data-hsautrebloc]', f).hidden = !e.target.checked; if (e.target.checked) f.autre.focus(); } });
     f.addEventListener('submit', async e => {
       e.preventDefault(); const v = maj(); if (v.err) { toast(v.err, true); return; }
       const taches = $$('input[name=t]:checked', f).map(c => c.value), autre = $('[data-hsautre]', f).checked ? f.autre.value.trim() : '';
       if ($('[data-hsautre]', f).checked && autre.length < 2) { toast('Écrivez la tâche « Autre ».', true); f.autre.focus(); return; }
       if (!taches.length && !autre && f.precision.value.trim().length < 3) { toast('Cochez au moins une tâche.', true); return; }
-      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, plages: plages(), taches, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsHor(x)} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
+      const details = Object.fromEntries(taches.filter(hsDet).map(t => [t, hsDet(t).value.trim()])), manque = Object.keys(details).filter(t => details[t].length < 3);
+      if (manque.length) { toast(`Écrivez en quelques mots le détail de : ${manque.join(', ')}.`, true); hsDet(manque[0]).focus(); return; }
+      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, plages: plages(), taches, details, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsHor(x)} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
     });
     $('[data-hsqui]')?.addEventListener('change', e => { hsF.qui = e.target.value; hsCharger(); });
     $('[data-hsper]').addEventListener('change', e => { hsF.per = e.target.value; if (hsF.per === 'choix' && !hsF.du) { hsF.du = jourIci().slice(0, 8) + '01'; hsF.au = jourIci(); } hsCharger(); });
