@@ -3474,6 +3474,8 @@ ${texteAppel}`;
   /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
   const DEROULES = require('./deroules').routes(app, A, { visibles, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), log });
   app.locals.deroulesTour = DEROULES.tour;
+  /* « Faire confirmer la date par le propriétaire du lieu » (Jean-Luc, 2026-12-30) : relu puis envoyé par le commercial, jamais tout seul (server/confirmation-lieu.js) */
+  require('./confirmation-lieu').routes(app, A, { visibles, sameSite, json, wrap, audit, store, cat, brevo, SITE, signer, isTeam, publicWrites, commercialDuDevis, prevenirCommercial, lieuxDuDevis: views.lieuxDuDevis, multer, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')), log });
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
   /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
   require('./segments').routes(A, { store, wrap, json, sameSite, audit, affairesVisibles });
