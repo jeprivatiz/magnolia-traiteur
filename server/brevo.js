@@ -102,7 +102,22 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     return { expediteurs: Array.isArray(S) ? S.map(x => ({ nom: x.name, email: x.email, actif: x.active })) : S, domaines: Array.isArray(D) ? D.map(x => ({ domaine: x.domain_name, authentifie: x.authenticated })) : D };
   }
 
-  return { sendEmail, sendSms, live, compte, expediteurs };
+  /* suivi des e-mails d'une étiquette (reçu, ouvert, cliqué, refusé) sur 90 jours, relu toutes les 2 minutes au plus ; null = pas de réponse de Brevo */
+  const evtCache = new Map();
+  async function evenements(tag) {
+    if (!live) return null;
+    const c = evtCache.get(tag); if (c && Date.now() - c.at < 120e3) return c.v;
+    try {
+      const q = new URLSearchParams({ limit: '2500', days: '90', tags: JSON.stringify([tag]) });
+      const r = await fetch(API + '/smtp/statistics/events?' + q, { headers: { 'api-key': key, accept: 'application/json' } });
+      if (!r.ok) throw new Error('Brevo ' + r.status + ' : ' + (await r.text()).slice(0, 300));
+      const v = ((await r.json())?.events || []).filter(e => !e.tag || String(e.tag).includes(tag)).map(({ email, date, event, messageId, reason }) => ({ email, date, event, messageId, reason }));
+      evtCache.set(tag, { at: Date.now(), v });
+      return v;
+    } catch (e) { log.warn?.('[brevo] suivi des e-mails', e.message); return null; }
+  }
+
+  return { sendEmail, sendSms, live, compte, expediteurs, evenements };
 }
 
 module.exports = { createBrevo, normPhone, isEmail, esc };

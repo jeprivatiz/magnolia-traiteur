@@ -31,9 +31,10 @@ const multer = require('multer');
 const { lireTableau } = require('./tableur');
 const TL = require('./avis-teamleader');
 
-const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', TOK = '_avistoken/';
+const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', LUS = '_avisLus', TAG = 'demande-avis', TOK = '_avistoken/';
 const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
 const BON = { pct: 10, dureeMois: 3 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 3 mois, pas plus (Jean-Luc, 2026-12-23), une fois */
+const dernierEnvoi = d => d.relances?.at(-1)?.at || d.envoyeLe;
 const mailNet = e => String(e || '').trim().toLowerCase();
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
@@ -134,15 +135,16 @@ Réponds seulement en JSON : {"rappeler": true ou false, "raison": "en 12 mots m
 
 /* ---------- l'e-mail ---------- */
 const NOTES = [[5, 'Excellent'], [4, 'Très bien'], [3, 'Moyen'], [2, 'Décevant'], [1, 'Pas du tout satisfait']];
-function email(x, { prenom = '', lien = '', bon = null, desinscription = '', R = {}, siteUrl = '' } = {}) {
+function email(x, { prenom = '', lien = '', bon = null, desinscription = '', R = {}, siteUrl = '', relance = false } = {}) {
   const g = GENRES[x.genre] || GENRES.livraison;
   const lieu = x.lieu && x.lieu !== 'notre lieu' ? ` (${x.lieu})` : '';
   const phrase = g.phrase.replace('{date}', 'le ' + jourLong(x.date)).replace('{lieu}', lieu);
-  const sujet = `${prenom ? prenom + ', c' : 'C'}omment s’est passée ${/^(vos|notre)/.test(g.objet) ? 'votre prestation' : g.objet} ?`;
+  const rappel = relance ? 'Nous vous avons déjà écrit et nous n’avons pas encore votre avis : il nous aide vraiment à progresser.' : '';
+  const sujet = relance ? `${prenom ? prenom + ', v' : 'V'}otre avis compte pour nous` : `${prenom ? prenom + ', c' : 'C'}omment s’est passée ${/^(vos|notre)/.test(g.objet) ? 'votre prestation' : g.objet} ?`;
   const bouton = ([n, t]) => `<tr><td style="padding:0 0 8px"><a href="${esc(lien)}?note=${n}" style="display:block;background:#faf5ea;border:1px solid #d9c49a;border-radius:8px;padding:11px 16px;text-decoration:none;color:#22312a;font-size:15px;font-weight:600"><span style="color:#b08a4f;font-size:18px;letter-spacing:2px">${'★'.repeat(n)}<span style="color:#ddd3bd">${'★'.repeat(5 - n)}</span></span> &nbsp;${esc(t)}</a></td></tr>`;
   const contenu = `<p style="margin:0 0 14px">Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>
 <p style="margin:0 0 14px">${esc(phrase)} Merci de votre confiance.</p>
-<p style="margin:0 0 16px"><b>${esc(g.question)}</b><br>Cliquez sur votre note, puis ajoutez quelques mots : cela prend une minute.</p>
+${rappel ? `<p style="margin:0 0 14px">${esc(rappel)}</p>\n` : ''}<p style="margin:0 0 16px"><b>${esc(g.question)}</b><br>Cliquez sur votre note, puis ajoutez quelques mots : cela prend une minute.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto 14px">${NOTES.map(bouton).join('')}</table>
 <p style="margin:0 0 14px">Quelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.</p>
 ${bon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px"><tr><td align="center" style="background:#1d3b2f;border-radius:10px;padding:20px 18px;color:#f7f1e3">
@@ -156,7 +158,7 @@ ${bon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
   return {
     sujet,
     html: MRL.cadre({ contenu, R, siteUrl }).replace('<!--pied-->', '<!--pied-->' + pied),
-    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.\n\n${g.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable 3 mois, une fois, jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
+    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.${rappel ? '\n\n' + rappel : ''}\n\n${g.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable 3 mois, une fois, jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
   };
 }
 
@@ -167,7 +169,7 @@ function nomPublic(nom) {
 }
 
 /* ======================================================================== */
-function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesinscription, alerter, creerBon, audit = () => {}, log = console }) {
+function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesinscription, alerter, recu = async () => {}, creerBon, audit = () => {}, log = console }) {
   const reglages = async (now = Date.now()) => {
     let r = await store.get(REGL);
     if (!r) { r = { actif: true, depuis: jourParis(now) }; await store.set(REGL, r); }
@@ -242,15 +244,56 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     const base = { ...x, nom, bon, email: cl.email, token, statut: 'envoi', essais: (avant?.essais || 0) + 1, envoyeLe: at, createdAt: avant?.createdAt || at };
     await store.set(COLL + '/' + x.id, base);
     await store.set(TOK + sha(token), { id: x.id });
-    const desinscription = x.clientId ? await lienDesinscription(x.clientId) : '';
-    const m = email(x, { prenom, bon, lien: `${SITE}/votre-avis/${token}`, desinscription, R, siteUrl: SITE });
-    const dv = x.devisIds[0] ? await store.get('devis/' + x.devisIds[0]) : null;
-    const r = await brevo.sendEmail({ to: cl.email, name: base.nom, demandeId: dv?.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text, tags: ['demande-avis'],
-      ...(desinscription ? { headers: { 'List-Unsubscribe': `<${desinscription}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }).catch(e => ({ error: e.message }));
-    const erreur = r?.error || r?.skipped || '';
-    await maj(x.id, d => (d.statut === 'envoi' ? { statut: erreur ? 'echec' : 'envoye', erreur: String(erreur).slice(0, 200) } : {}));
+    const { erreur, messageId } = await poster(base, { prenom, R });
+    await maj(x.id, d => (d.statut === 'envoi' ? { statut: erreur ? 'echec' : 'envoye', erreur, messageId } : {}));
     return !erreur;
   }
+  /* un seul endroit pour écrire au client : première demande et relance (même lien, même bon) */
+  async function poster(d, { prenom, R, relance = false }) {
+    const desinscription = d.clientId ? await lienDesinscription(d.clientId) : '';
+    const m = email(d, { prenom, bon: d.bon, lien: `${SITE}/votre-avis/${d.token}`, desinscription, R, siteUrl: SITE, relance });
+    const dv = d.devisIds?.[0] ? await store.get('devis/' + d.devisIds[0]) : null;
+    const r = await brevo.sendEmail({ to: d.email, name: d.nom, demandeId: dv?.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text, tags: [TAG],
+      ...(desinscription ? { headers: { 'List-Unsubscribe': `<${desinscription}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }).catch(e => ({ error: e.message }));
+    return { erreur: String(r?.error || r?.skipped || '').slice(0, 200), messageId: r?.messageId || '' };
+  }
+  /* bouton « Relancer » (Jean-Luc, 2026-12-30) : jamais automatique, une fois par jour au plus, seulement si le client n'a pas répondu */
+  const relancesEnCours = new Set();
+  async function relancer(id, { par = '', now = Date.now() } = {}) {
+    if (relancesEnCours.has(id)) return { error: 'Cette relance est déjà en train de partir.' };
+    relancesEnCours.add(id);
+    try {
+      const d = await store.get(COLL + '/' + id);
+      if (!d || d.efface || d.statut !== 'envoye') return { error: d?.reponduLe ? 'Ce client a déjà répondu.' : 'Ce client n’a pas de demande d’avis en attente.' };
+      if (jourParis(Date.parse(dernierEnvoi(d))) === jourParis(now)) return { error: 'Un e-mail est déjà parti aujourd’hui à ce client. Vous pourrez le relancer demain.' };
+      const cl = await clientDe(d), non = blocage(cl);
+      if (non) return { error: non + ' : la relance ne peut pas partir.' };
+      const bon = d.bon && d.bon.fin >= jourParis(now) ? d.bon : null, prenom = d.tl ? cl.prenomAvis || '' : prenomDe(nomPropre(cl.nom || d.nom || ''));
+      const r = await poster({ ...d, email: cl.email, bon }, { prenom, R: (await cat.get()).reglages || {}, relance: true });
+      if (r.erreur) return { error: 'La relance n’est pas partie : ' + r.erreur };
+      await maj(id, x => ({ email: cl.email, relances: [...(x.relances || []), { at: new Date(now).toISOString(), par, messageId: r.messageId }] }));
+      return { ok: true, nom: d.nom };
+    } finally { relancesEnCours.delete(id); }
+  }
+  /* ce que Brevo sait de chaque e-mail : reçu, ouvert, lien cliqué, refusé */
+  async function suivi(vis = null) {
+    const evts = await brevo.evenements?.(TAG);
+    if (!evts) return null;
+    const out = {};
+    for (const d of await lister(COLL)) {
+      if (!d.envoyeLe || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) continue;
+      const ids = new Set([d.messageId, ...(d.relances || []).map(r => r.messageId)].filter(Boolean)), debut = Date.parse(d.envoyeLe) - 6e4;
+      const E = evts.filter(e => (ids.has(e.messageId) || (!d.messageId && mailNet(e.email) === mailNet(d.email))) && Date.parse(e.date) >= debut).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+      const un = (...n) => E.find(e => n.includes(e.event))?.date || '';
+      const ko = E.filter(e => ['hardBounces', 'softBounces', 'bounces', 'blocked', 'invalid', 'spam', 'error'].includes(e.event)).pop();
+      const recuLe = un('delivered');
+      out[d.id] = { recuLe, ouvertLe: un('opened'), cliqueLe: un('clicks'), refuse: ko && (ko.event === 'spam' || !recuLe) ? (ko.event === 'spam' ? 'Classé en indésirable par le client' : 'Refusé par sa messagerie' + (ko.reason ? ' : ' + s(ko.reason, 140) : '')) : '' };
+    }
+    return out;
+  }
+  /* réponses pas encore vues, comptées pour chaque personne de l'équipe (numéro rouge du menu) */
+  const lusDe = async uid => (await store.get(LUS + '/' + uid))?.ids || {};
+  const estNouveau = (d, lus, now = Date.now()) => !!d.reponduLe && !d.efface && !lus[d.id] && now - Date.parse(d.reponduLe) < REPONSE_J * 864e5;
   let enCours = false;
   async function tour(now = Date.now(), { forcer = false } = {}) {
     if (enCours) return { envoyes: 0 };
@@ -280,7 +323,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   async function parToken(t) {
     const i = /^[\w-]{16,64}$/.test(String(t || '')) ? await store.get(TOK + sha(String(t))) : null;
     const d = i ? await store.get(COLL + '/' + i.id) : null;
-    return d && !d.efface && Date.now() - Date.parse(d.envoyeLe) < REPONSE_J * 864e5 ? d : null;
+    return d && !d.efface && Date.now() - Date.parse(dernierEnvoi(d)) < REPONSE_J * 864e5 ? d : null;
   }
   async function classer(id) {
     const d = await store.get(COLL + '/' + id);
@@ -312,20 +355,23 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       cat.invalidate();
     }
     const n = await maj(id, () => ({ statut: positif ? 'positif' : 'rappeler', raison, avisId }));
+    await recu(n).catch(e => log.error?.('[envoi des avis] sms', e));
     if (!positif) await alerter(n).catch(e => log.error?.('[envoi des avis] alerte', e));
     return n;
   }
 
   /* ---------- le tableau ---------- */
-  async function tableau({ now = Date.now(), vis = null } = {}) {
+  async function tableau({ now = Date.now(), vis = null, uid = '' } = {}) {
     const conf = await reglages(now), auj = jourParis(now);
     const [L, docs] = await Promise.all([calculer(), lister(COLL)]);
-    const connus = new Set(docs.map(d => d.id)), lignes = [];
+    const connus = new Set(docs.map(d => d.id)), lignes = [], lus = uid ? await lusDe(uid) : {};
     const voit = x => !vis || (x.devisIds || []).some(i => vis.devis.has(i));
     for (const d of docs) {
       if (d.efface || !voit(d)) continue;
       const cl = await clientDe(d);
-      const { token, ...x } = d; // eslint-disable-line no-unused-vars
+      const { token, messageId, ...x } = d; // eslint-disable-line no-unused-vars
+      if (x.relances) x.relances = x.relances.map(({ at, par }) => ({ at, par }));
+      if (uid) x.nouveau = estNouveau(d, lus, now);
       if (x.statut === 'rappeler') x.coordonnees = COORD_RE.test(x.texte || ''); /* jamais publié tout seul : à corriger d'abord */
       /* retirée à l'avance : visible (et récupérable) jusqu'au jour de l'événement, puis rangée dans les archives */
       if (x.statut === 'stop' && !x.archive && x.date < auj) x.archive = x.retire || { at: x.createdAt, par: '' };
@@ -365,7 +411,29 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       classer(n.id).catch(e => log.error?.('[envoi des avis] classement', e));
     }));
 
-    A.get('/actions/envoi-avis', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json(await tableau({ vis: await visibles(req) })); }));
+    A.get('/actions/envoi-avis', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json(await tableau({ vis: await visibles(req), uid: req.ctx.uid || 'equipe' })); }));
+    /* numéro rouge « Avis clients » du menu : réponses de clients pas encore vues par la personne connectée */
+    A.get('/actions/envoi-avis/compte', peut('site'), wrap(async (req, res) => {
+      const vis = await visibles(req), lus = await lusDe(req.ctx.uid || 'equipe');
+      const n = (await lister(COLL)).filter(d => estNouveau(d, lus) && (!vis || (d.devisIds || []).some(i => vis.devis.has(i)))).length;
+      res.set('Cache-Control', 'no-store').json({ n });
+    }));
+    A.post('/actions/envoi-avis/lu', sameSite, json, peut('site'), wrap(async (req, res) => {
+      const uid = req.ctx.uid || 'equipe', avant = await lusDe(uid), at = new Date().toISOString(), ids = {};
+      for (const [k, v] of Object.entries(avant)) if (Date.now() - Date.parse(v) < 2 * REPONSE_J * 864e5) ids[k] = v;
+      for (const i of (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 500).map(String)) if (await store.get(COLL + '/' + i)) ids[i] = at;
+      await store.set(LUS + '/' + uid, { ids });
+      res.json({ ok: true });
+    }));
+    A.get('/actions/envoi-avis/suivi', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json({ suivi: await suivi(await visibles(req)) }); }));
+    A.post('/actions/envoi-avis/relancer/:id', sameSite, json, peut('site'), wrap(async (req, res) => {
+      const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
+      if (!d || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });
+      const r = await relancer(req.params.id, { par: req.ctx.name || '' });
+      if (r.error) return res.status(409).json(r);
+      audit(req.ctx, 'avis client : relance envoyée', COLL + '/' + d.id, d.nom);
+      res.json(r);
+    }));
     const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
     A.post('/actions/envoi-avis/teamleader', sameSite, peut('site'), upload.single('fichier'), wrap(async (req, res) => {
       if (!req.file) return res.status(400).json({ error: 'Aucun fichier reçu.' });
@@ -379,7 +447,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     }));
     A.get('/actions/envoi-avis/apercu/:genre', peut('site'), wrap(async (req, res) => {
       const genre = Object.hasOwn(GENRES, req.params.genre) ? req.params.genre : 'complet', R = (await cat.get()).reglages;
-      const m = email({ genre, date: jourParis(Date.now() - 864e5), lieu: '' }, { prenom: 'Marie', lien: SITE + '/temoignages', bon: { pct: BON.pct, code: 'MAG-XXXX-XXXX', fin: finBon(Date.now()), lien: SITE + '/boutique' }, desinscription: SITE + '/desinscription', R, siteUrl: SITE });
+      const m = email({ genre, date: jourParis(Date.now() - 864e5), lieu: '' }, { prenom: 'Marie', lien: SITE + '/temoignages', bon: { pct: BON.pct, code: 'MAG-XXXX-XXXX', fin: finBon(Date.now()), lien: SITE + '/boutique' }, desinscription: SITE + '/desinscription', R, siteUrl: SITE, relance: req.query.relance === '1' });
       res.set('Cache-Control', 'no-store').type('html').send(m.html);
     }));
     A.put('/actions/envoi-avis/reglages', sameSite, json, peut('site'), wrap(async (req, res) => {
