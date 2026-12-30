@@ -1105,7 +1105,7 @@ function nomPropre(v) {
     const par = new Map(L.devis.map(d => [d.devisId, d])), l = (L.aEnvoyer || []).map(i => par.get(i)).filter(Boolean), att = (L.attenteBon || []).map(i => par.get(i)).filter(Boolean);
     const retard = l.filter(d => echJours(d.echeanceDeroule, L.aujourdhui) > 0).length;
     return `<section class="box ech-box ech-dr" data-drafaire><h2>📨 Déroulés à envoyer <span class="ech-n${retard ? ' ech-n-r' : ''}">${l.length}</span>${retard ? ` <small class="ech-rt">dont ${retard} en retard</small>` : ''}</h2>
-      <p class="muted sm">Dès que le <b>bon de commande</b> d’un client est rempli, son déroulé arrive ici, <b>déjà rempli</b> avec le bon, le devis et le lieu. Vous vérifiez, puis vous appuyez sur « 📨 Envoyer le déroulé » : rien ne part sans vous. À envoyer au plus tard <b>${L.joursDeroule || 6} jours avant</b> l’événement.</p>
+      <p class="muted sm">Dès que le <b>bon de commande</b> d’un client est rempli, son déroulé arrive ici, <b>déjà rempli</b> avec le bon, le devis et le lieu. Vous vérifiez, puis vous appuyez sur « 📨 Envoyer le déroulé » : rien ne part sans vous. Un <b>lieu seul</b> n’arrive pas ici tout seul : cochez sa case « Déroulé client » dans <a href="#/validees">Opps validées</a> si vous voulez lui en envoyer un. À envoyer au plus tard <b>${L.joursDeroule || 6} jours avant</b> l’événement.</p>
       ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceDeroule, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}${(L.urgentDeroule || []).includes(d.devisId) ? ' ech-r-urg' : ''}" href="#/deroules/envoyer?devis=${encodeURIComponent(d.devisId)}&source=bon">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}${!d.bon ? `<small class="muted">${d.etat?.commande ? '✅ Bon de commande noté comme préparé' : 'Bon de commande pas encore rempli'}</small>` : `<small class="ech-ok2">✅ Bon de commande rempli${d.bon?.maj ? ' le ' + esc(dateFr(d.bon.maj, { day: 'numeric', month: 'short' })) : ''}${d.bon?.majPar || d.bon?.par ? ' par ' + esc(d.bon.majPar || d.bon.par) : ''}</small>`}${d.deroule?.statut === 'annule' ? '<small class="muted">Déroulé précédent annulé</small>' : ''}</div><span class="btn sm vt-or">👁 Vérifier et envoyer ›</span></a>`).join('')}</div>`
         : '<p class="ech-vide">✓ Aucun déroulé en attente d’envoi.</p>'}
       ${att.length ? `<details class="ech-att"${att.some(d => echJours(d.echeanceDeroule, L.aujourdhui) >= 0) ? ' open' : ''}><summary>⏳ ${att.length} client${att.length > 1 ? 's attendent' : ' attend'} encore ${att.length > 1 ? 'leur' : 'son'} bon de commande</summary><p class="muted sm">Le déroulé sera prêt ici dès que le bon sera rempli.</p><div class="ech-l">${att.map(d => `<a class="ech-r ech-r-att" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceDeroule, L.aujourdhui, 'à envoyer')}</div><span class="btn sm ghost">📋 Remplir le bon ›</span></a>`).join('')}</div></details>` : ''}</section>`;
@@ -4320,7 +4320,7 @@ function nomPropre(v) {
     const par = new Map(L.devis.map(d => [d.devisId, d])), l = (L.aRealiser || []).map(i => par.get(i)).filter(Boolean);
     const retard = l.filter(d => echJours(d.echeanceBon, L.aujourdhui) > 0).length;
     return `<section class="box ech-box" data-pcafaire><h2>⏰ Bons de commande à réaliser <span class="ech-n${retard ? ' ech-n-r' : ''}">${l.length}</span>${retard ? ` <small class="ech-rt">dont ${retard} en retard</small>` : ''}</h2>
-      <p class="muted sm">Chaque événement signé apparaît ici <b>${L.joursBon || 7} jours avant sa date</b> (événement le 17 → bon à faire le 10), du plus proche au plus lointain. Une fois le bon rempli et enregistré, le client passe tout seul dans <a href="#/deroules">Déroulé client › À envoyer</a>. Pour en voir un plus tôt, cochez sa case « Bon de commande » dans <a href="#/validees">Opps validées</a>. Les plateaux repas ne sont pas concernés.</p>
+      <p class="muted sm">Chaque événement signé apparaît ici <b>${L.joursBon || 7} jours avant sa date</b> (événement le 17 → bon à faire le 10), du plus proche au plus lointain. Une fois le bon rempli et enregistré, le client passe tout seul dans <a href="#/deroules">Déroulé client › À envoyer</a>. Pour en voir un plus tôt, cochez sa case « Bon de commande » dans <a href="#/validees">Opps validées</a>. Les plateaux repas ne sont pas concernés, ni les <b>lieux seuls</b> (sans traiteur, livraison ni personnel) : il n’y a rien à préparer.</p>
       ${l.length ? `<div class="ech-l">${l.map(d => `<a class="ech-r${echJours(d.echeanceBon, L.aujourdhui) > 0 ? ' ech-r-retard' : ''}${(L.urgentBon || []).includes(d.devisId) ? ' ech-r-urg' : ''}" href="#/prepa/${esc(d.devisId)}">${echDate(d)}${echQui(d)}<div class="ech-st">${echPill(d.echeanceBon, L.aujourdhui, 'à faire')}</div><span class="btn sm vt-or">📋 Remplir le bon ›</span></a>`).join('')}</div>`
         : '<p class="ech-vide">✓ Aucun bon de commande en attente : tout est à jour.</p>'}</section>`;
   }
@@ -4335,7 +4335,7 @@ function nomPropre(v) {
       <p class="muted pc-intro">Choisissez l’événement : le bon de préparation se remplit tout seul avec le devis, la facture et la fiche du client. Vous le complétez (horaires, équipe, quantités), puis vous l’imprimez ou l’envoyez à la cuisine. <b>Aucun prix n’apparaît sur le bon.</b></p>
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
         <div class="pc-seg" role="group" aria-label="Période">${[['avenir', 'À venir'], ['passes', 'Passés'], ['tout', 'Tous']].map(([k, l]) => `<button type="button" data-pcvue="${k}" class="${PC.vue === k ? 'on' : ''}" aria-pressed="${PC.vue === k}">${l}</button>`).join('')}</div>
-        <label class="pc-ck"><input type="checkbox" data-pctous${PC.tous ? ' checked' : ''}> Montrer aussi les devis pas encore signés</label><label class="pc-ck"><input type="checkbox" data-pcret${PC.retires ? ' checked' : ''}> Afficher les événements retirés</label></div>
+        <label class="pc-ck"><input type="checkbox" data-pctous${PC.tous ? ' checked' : ''}> Montrer aussi les devis pas encore signés et les lieux seuls</label><label class="pc-ck"><input type="checkbox" data-pcret${PC.retires ? ' checked' : ''}> Afficher les événements retirés</label></div>
         <div class="pc-ty" role="group" aria-label="Type de commande"><span class="pc-tyl">Afficher :</span>${[['tout', 'Tout'], ['plat', '🍱 Plateaux repas'], ['evt', '🎉 Traiteur']].map(([k, l]) => `<button type="button" class="pc-tyb pc-tyb-${k}${PC.ty === k ? ' on' : ''}" data-pcty="${k}" aria-pressed="${PC.ty === k}">${l}</button>`).join('')}</div>
         <div class="pc-per"><span class="pc-perl">📅 Événements</span><label>du <input type="date" data-pcdu value="${esc(PC.du || '')}"></label><label>au <input type="date" data-pcau value="${esc(PC.au || '')}"></label><button type="button" class="btn ghost sm" data-pceff${PC.du || PC.au ? '' : ' hidden'}>✕ Effacer les dates</button>
           <div class="pc-perr">${PC_PER.map(([k, l]) => `<button type="button" class="pc-pchip${PC.per === k ? ' on' : ''}" data-pcper="${k}">${l}</button>`).join('')}</div></div>
@@ -4415,13 +4415,13 @@ function nomPropre(v) {
     : `<span class="pc-ok2${grand ? ' pc-inc-g' : ''}">✓ Bon terminé</span>`;
   function prepaLignes() {
     const L = PC.liste, auj = L.aujourdhui, q = rechNorm(PC.q.trim());
-    let l = L.devis.filter(d => PC.retires ? d.retire : !d.retire && (PC.tous || d.confirme || d.bon));
+    let l = L.devis.filter(d => PC.retires ? d.retire : !d.retire && (PC.tous || d.bon || (d.confirme && (!d.lieuSeul || d.etat?.demande || d.etat?.commande || q))));
     if (PC.ty !== 'tout') l = l.filter(d => PC.ty === 'plat' ? d.plateaux : !d.plateaux);
     if (PC.du || PC.au) l = l.filter(d => d.date && (!PC.du || d.date >= PC.du) && (!PC.au || d.date <= PC.au));
     else if (!q) l = l.filter(d => PC.vue === 'tout' || (PC.vue === 'avenir' ? !d.date || d.date >= auj : d.date && d.date < auj));
     else l = l.filter(d => rechNorm([d.client, d.numero, d.ville, d.lieu, d.type, d.facture].join(' ')).includes(q));
     if (PC.vue === 'passes' && !q) l = [...l].reverse();
-    const etat = d => d.bon ? (d.bon.envoyeLe ? `<span class="pill d-accepte">✉ Envoyé${d.bon.envoyeA ? ' à ' + esc(d.bon.envoyeA) : ''} · ${dateFr(d.bon.envoyeLe, { day: 'numeric', month: 'short' })}</span>` : `<span class="pill d-envoye">💾 Bon enregistré · ${dateFr(d.bon.maj, { day: 'numeric', month: 'short' })}</span>`) + (d.bon.par ? `<small class="vt-sub pc-par">✍ Bon fait par <b>${esc(d.bon.par)}</b>${d.bon.majPar && d.bon.majPar !== d.bon.par ? ` · modifié par ${esc(d.bon.majPar)}` : ''}</small>` : '') : '<span class="pill d-brouillon">À préparer</span>';
+    const etat = d => d.bon ? (d.bon.envoyeLe ? `<span class="pill d-accepte">✉ Envoyé${d.bon.envoyeA ? ' à ' + esc(d.bon.envoyeA) : ''} · ${dateFr(d.bon.envoyeLe, { day: 'numeric', month: 'short' })}</span>` : `<span class="pill d-envoye">💾 Bon enregistré · ${dateFr(d.bon.maj, { day: 'numeric', month: 'short' })}</span>`) + (d.bon.par ? `<small class="vt-sub pc-par">✍ Bon fait par <b>${esc(d.bon.par)}</b>${d.bon.majPar && d.bon.majPar !== d.bon.par ? ` · modifié par ${esc(d.bon.majPar)}` : ''}</small>` : '') : d.lieuSeul && !d.etat?.demande ? '<span class="pill">🏛 Lieu seul : pas de bon à faire</span>' : '<span class="pill d-brouillon">À préparer</span>';
     /* état du paiement (Jean-Luc, 2026-12-08) : vert payé, orange acompte reçu / solde à devoir, rouge aucun règlement ; ne filtre pas la liste */
     const prepaPaiement = p => {
       if (p.paye || p.etat === 'paye') return '<span class="pp pp-paye">✅ Payé</span>';
@@ -9060,15 +9060,15 @@ function nomPropre(v) {
   /* un grand rectangle par case : tout le haut du rectangle se touche, l'état est toujours écrit dessous pour que rien ne se décale (Jean-Luc, 2026-12-24) */
   const ovRect = ({ nom, etat, sous, attr, aria, titre, suite = '' }) => `<div class="ovc-r ovc-${etat}"><button type="button" role="checkbox" class="ovc-b" ${attr} aria-checked="${etat === 'fait' ? 'true' : etat === 'cours' ? 'mixed' : 'false'}" aria-label="${esc(aria + ' (' + sous + ')')}" title="${esc(titre)}"><span class="ov-ck ov-${etat}" aria-hidden="true">${etat === 'vide' ? '' : '✓'}</span><span class="ovc-n"><b>${nom}</b><small>${sous}</small></span></button>${suite ? `<div class="ovc-s">${suite}</div>` : ''}</div>`;
   function ovCase(x, k) {
-    const c = OV_C[k], e = x.suivi[k], fait = e.etat === 'fait', cours = !fait && !!e.etat, titre = e.manque?.length ? 'Il manque : ' + e.manque.join(' · ') : fait && !e.manuel ? 'Coché tout seul par le site' : c.aide;
+    const c = OV_C[k], e = x.suivi[k], fait = e.etat === 'fait', sans = e.etat === 'sans', cours = !fait && !sans && !!e.etat, titre = e.manque?.length ? 'Il manque : ' + e.manque.join(' · ') : fait && !e.manuel ? 'Coché tout seul par le site' : c.aide;
     if (!x.devisId) return '';
-    return ovRect({ nom: c.nom, etat: fait ? 'fait' : cours ? 'cours' : 'vide', sous: e.etat ? c[e.etat] : 'À cocher', attr: `data-ovc="${k}"`, aria: c.nom + ' : ' + x.client, titre,
+    return ovRect({ nom: c.nom, etat: fait ? 'fait' : cours ? 'cours' : 'vide', sous: sans ? 'Pas besoin : lieu seul' : e.etat ? c[e.etat] : 'À cocher', attr: `data-ovc="${k}"`, aria: c.nom + ' : ' + x.client, titre,
       suite: cours && c.va ? `<a href="${esc(c.lien(x))}">${c.va}</a>${e.etat === 'afaire' ? `<button type="button" data-ovfait="${k}">Déjà fait</button>` : ''}` : '' });
   }
   /* un clic sur la case : ce qui est coché tout seul par le site s'ouvre au lieu de se décocher */
   function ovClic(x, k) {
     const c = OV_C[k], e = x.suivi[k];
-    if (!e.etat) return ovPoser(x, k, c.vers);
+    if (!e.etat || e.etat === 'sans') return ovPoser(x, k, c.vers);
     if (e.manuel) return ovPoser(x, k, '');
     if (k === 'facture' && e.etat !== 'fait') return confirm(`${x.client} : noter que la facture complète est faite et envoyée au client ? Rien ne sera envoyé.`) ? ovPoser(x, k, 'fait') : null;
     location.hash = k === 'deroule' ? '#/deroules/envoyes' : c.lien(x);
@@ -9105,7 +9105,7 @@ function nomPropre(v) {
   });
   async function ovArchiver(ids, oui) {
     const L = ids.map(i => OV.d.liste.find(x => x.id === i)).filter(Boolean), pas = L.filter(x => !x.pret);
-    if (oui && pas.length && !confirm(`${pas.length > 1 ? 'Ces dossiers ne sont pas finis' : 'Ce dossier n’est pas fini'} :\n${pas.slice(0, 8).map(x => `• ${x.client} : ${[x.resteCents ? 'reste ' + euros(x.resteCents) + ' à payer' : '', x.suivi.bon.etat !== 'fait' ? 'bon de commande pas fait' : '', x.suivi.deroule.etat !== 'fait' ? 'déroulé pas fait' : ''].filter(Boolean).join(', ')}`).join('\n')}${pas.length > 8 ? '\n…' : ''}\n\nArchiver quand même ?`)) return;
+    if (oui && pas.length && !confirm(`${pas.length > 1 ? 'Ces dossiers ne sont pas finis' : 'Ce dossier n’est pas fini'} :\n${pas.slice(0, 8).map(x => `• ${x.client} : ${[x.resteCents ? 'reste ' + euros(x.resteCents) + ' à payer' : '', !['fait', 'sans'].includes(x.suivi.bon.etat) ? 'bon de commande pas fait' : '', !['fait', 'sans'].includes(x.suivi.deroule.etat) ? 'déroulé pas fait' : ''].filter(Boolean).join(', ')}`).join('\n')}${pas.length > 8 ? '\n…' : ''}\n\nArchiver quand même ?`)) return;
     try {
       const r = await api(A + '/actions/opps-validees-archiver', { method: 'POST', body: { ids, archive: oui } });
       OV.sel.clear(); OV.d = await api(A + '/actions/opps-validees'); badgeValidees(OV.d); $('#ovL').innerHTML = ovListe();
@@ -10822,7 +10822,7 @@ function nomPropre(v) {
     return `<div class="plt-l ${et}" data-l="${esc(l.id)}" data-type="${l.type}">
       <div class="plt-q"><b>${esc(dateFr(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</b><span>${l.heure ? esc(l.heure.replace(':', ' h ')) + (l.heureFin ? ' – ' + esc(l.heureFin.replace(':', ' h ')) : '') : 'heure ?'}</span></div>
       <div class="plt-c"><span class="plt-ty" style="--c:var(--pl-${PLT_COUL[l.type]})">${PLT_TYPE[l.type]}</span> <a href="${esc(l.lien.replace('#/agenda/', '#/planning/'))}" title="${esc(l.titre)}"><b>${esc(l.client)}</b></a>${trajet ? `<small>${l.km != null ? `≈ ${l.km} km du laboratoire` : 'distance inconnue : trajet moyen compté'}</small>` : ''}</div>
-      <div class="plt-g">${l.manque ? `<p class="plt-m">⚠ ${esc(l.manque)}</p>` : et === 'gris' ? `<p class="muted sm">${l.sansObjet ? 'Pas besoin de personnel. <button type="button" class="lnk" data-pltobj="0">Annuler</button>' : l.meme ? 'Même trajet que l’autre ligne de ce client : rien à remplir ici.' : ''}</p>` : ''}${l.personnes.map(p => pltPersonne(l, p)).join('')}
+      <div class="plt-g">${l.manque ? `<p class="plt-m">⚠ ${esc(l.manque)}</p>` : et === 'gris' ? `<p class="muted sm">${l.sansObjet ? 'Pas besoin de personnel. <button type="button" class="lnk" data-pltobj="0">Annuler</button>' : l.meme ? 'Même trajet que l’autre ligne de ce client : rien à remplir ici.' : l.lieuSeul ? 'Lieu seul : aucun nom à mettre.' : ''}</p>` : ''}${l.personnes.map(p => pltPersonne(l, p)).join('')}
         ${l.meme || l.sansObjet ? '' : `<form class="plt-f" data-pltf><input name="nom" list="plt-noms" autocomplete="off" placeholder="${l.manque ? (trajet ? 'Nom du livreur' : 'Nom de la personne') : '+ une autre personne'}" aria-label="Ajouter un nom pour ${esc(l.client)}"><button class="btn sm">OK</button>${l.manque && !l.personnes.length ? '<button type="button" class="lnk sm" data-pltobj="1">Pas besoin de personnel</button>' : ''}</form>`}</div></div>`;
   }
   function pltCorps() {

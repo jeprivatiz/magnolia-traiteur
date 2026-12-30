@@ -51,6 +51,8 @@ function reglement(ds, dem, facDe) {
 }
 
 /* ---------- les dossiers signés : un par opportunité et par jour ---------- */
+/* Lieu seul (Jean-Luc, 2026-12-30) : rien à préparer, à livrer ni personne à envoyer → pas de case ajoutée toute seule à l'agenda
+   (estLieuSeul = server/lieu-seul.js). Une ligne déjà dans l'agenda reste, complétée par son dossier. */
 function dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux }) {
   const bonDe = new Map((bons || []).map(b => [b.id, b.data || {}])), demDe = new Map((demandes || []).map(x => [x.data?.id || x.id, { ...(x.data || {}), id: x.data?.id || x.id }])), facDe = new Map();
   for (const f of (factures || []).map(x => x.data)) if (f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir) facDe.set(f.devisId, [...(facDe.get(f.devisId) || []), f]);
@@ -105,7 +107,7 @@ function gensDuDeroule(deroules, ds, bonsG) {
   for (const p of e.equipe || []) if (p?.nom && !/r[ée]gisseur/i.test(p.role || '')) out.push({ role: /livr/i.test(p.role || '') ? 'Livreur' : 'Personnel', nom: s(p.nom, 80), tel: s(p.tel, 30), deroule: true });
   return { gens: out, regDeroule };
 }
-function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, facDe, deroules }) {
+function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, facDe, deroules, estLieuSeul }) {
   const p = ds[0] || {}, h = b.horaires || {}, val = k => choisir(k, sources), societe = s(p.teamleader?.societe || client?.societe || dem?.contact?.societe, 80);
   const horaire = s(val('horaire').v, 80), debut = heure(h.debut) || heure(h.livraison) || heure(horaire), fin = heure(h.debut) ? heure(h.fin) : '';
   const nom = s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), invites = val('invites').v;
@@ -145,12 +147,13 @@ function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, fac
   const recupBon = recup.length ? { noms: recup, date: estJour(b.recuperation?.date) ? b.recuperation.date : date, heure: hr } : null;
   return { id: p.id ? 'devis-' + p.id : 'opp-' + dem.id, type: 'devisSigne', devisId: p.id || '', demandeId: dem?.id || '', ids: ds.map(d => 'devis-' + d.id), societe, anciennes, calendrier: 'Planning des PRESTATIONS', date, heure: debut, heureFin: fin,
     titre: (debut ? debut + ' · ' : '') + motif, motif, detail: [quoi, lieu ? '📍 ' + lieu : ''].filter(Boolean).join('\n'), description: texteDossier(dossier), lieu, participants: [...new Set(gens.map(x => x.nom))], typeImport: plat ? 'Livraison' : 'Rendez-vous',
+    ...(ds.length && ds.every(d => estLieuSeul(d)) && !gens.length && !recup.length ? { lieuSeul: true } : {}),
     statut: 'signe', commerciaux: [], personnelBon, attendus, ...(recupBon ? { recupBon } : {}), dossier, lien, ...(liv ? { livreurBon: { nom: liv.nom, tel: liv.tel } } : {}) };
 }
 const texteDossier = d => d.lignes.map(l => `${l.ico} ${l.lab} : ${l.texte}`).join('\n');
 
-function prestationsSignees({ devis, bons, demandes, factures, clients, deroules = [], estPlateaux = () => false }) {
-  return dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux }).map(g => enCase({ ...g, deroules }));
+function prestationsSignees({ devis, bons, demandes, factures, clients, deroules = [], estPlateaux = () => false, estLieuSeul = () => false }) {
+  return dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux }).map(g => enCase({ ...g, deroules, estLieuSeul }));
 }
 
 /* ---------- rapprochement avec les lignes déjà au planning (import Teamleader, lignes ajoutées à la main) ----------
@@ -204,10 +207,11 @@ function fusionner(cases, rdvs) {
       if (x.personnelBon.length) o.personnelBon = x.personnelBon;
       if (x.livreurBon) o.livreurBon = x.livreurBon;
       if (x.recupBon) o.recupBon = x.recupBon;
+      if (x.lieuSeul) o.lieuSeul = true;
       o.attendus = x.attendus; o.ids = x.ids;
     }
     nouvelles.set(r, o);
   });
-  return [...rdvs.map(r => nouvelles.get(r) || r), ...cases.filter(x => !liens.has(x))];
+  return [...rdvs.map(r => nouvelles.get(r) || r), ...cases.filter(x => !liens.has(x) && !x.lieuSeul)];
 }
 module.exports = { prestationsSignees, rapprocher, fusionner, noterMaj, heure };
