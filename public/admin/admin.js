@@ -1836,11 +1836,22 @@ function nomPropre(v) {
   addEventListener('hashchange', () => { const id = bpOpp(); if (id !== BP_OPP.id) { BP_OPP.id = id; BP_OPP.etat = {}; } });
   const bpLire = () => { if (bpOpp()) return BP_OPP.etat; try { return JSON.parse(mem.get('mg_bp_' + bpRoute()) || '{}'); } catch { return {}; } };
   const bpCle = h2 => (h2.firstChild?.textContent || h2.textContent || '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  /* cadres « à regarder » (data-bp-auto) : fermés à l'arrivée, ouverts au clic sur le titre, refermés tout seuls dès qu'on clique ailleurs
+     ou qu'on change d'écran ; rien n'est gardé (Jean-Luc, 2026-12-30 : e-mails reçus par portail) */
+  let BP_AUTO = {};
+  addEventListener('hashchange', () => { BP_AUTO = {}; });
+  /* referme un cadre sans que ce qu'on vient de cliquer bouge sous la souris */
+  function refermerAilleurs(cadre, clic, fermer) {
+    if (!cadre || !clic.isConnected || cadre.contains(clic)) return;
+    const y = clic.getBoundingClientRect().top; fermer(); scrollBy(0, clic.getBoundingClientRect().top - y);
+  }
+  document.addEventListener('click', e => { if (!e.target.closest?.('[data-bptout]')) $$('.bp-box[data-bp-auto]:not(.bp-plie)').forEach(b => refermerAilleurs(b, e.target, () => bpMettre(b, true))); });
   const bpCadres = () => $$('.content .box.bp-box');
   function bpMettre(box, ferme, garder = true) {
     box.classList.toggle('bp-plie', ferme);
     const h2 = $(':scope > h2.bp-h', box); if (h2) h2.setAttribute('aria-expanded', String(!ferme));
-    if (garder) { const e = bpLire(); e[box.dataset.bp] = ferme ? 1 : 0; if (!bpOpp()) mem.set('mg_bp_' + bpRoute(), JSON.stringify(e)); }
+    if (garder && 'bpAuto' in box.dataset) BP_AUTO[box.dataset.bp] = !ferme;
+    else if (garder) { const e = bpLire(); e[box.dataset.bp] = ferme ? 1 : 0; if (!bpOpp()) mem.set('mg_bp_' + bpRoute(), JSON.stringify(e)); }
   }
   function plisPartout() {
     const ct = $('.content'); if (!ct) return;
@@ -1853,7 +1864,7 @@ function nomPropre(v) {
       box.classList.add('bp-box'); box.dataset.bp = cle;
       h2.classList.add('bp-h'); h2.setAttribute('role', 'button'); h2.tabIndex = 0; h2.title = 'Ouvrir ou fermer ce cadre';
       h2.insertAdjacentHTML('beforeend', '<span class="bp-chev" aria-hidden="true">▾</span>');
-      bpMettre(box, cle in etat ? !!etat[cle] : defaut || box.dataset.bpFerme === '1', false); /* data-bp-ferme : cadre fermé au premier passage (Devis proches, Jean-Luc 2026-12-08) */
+      bpMettre(box, 'bpAuto' in box.dataset ? !BP_AUTO[cle] : cle in etat ? !!etat[cle] : defaut || box.dataset.bpFerme === '1', false); /* data-bp-ferme : cadre fermé au premier passage (Devis proches, Jean-Luc 2026-12-08) */
     });
     if (bpCadres().length >= 2 && !$('.bp-tout', ct)) {
       const barre = document.createElement('div'); barre.className = 'bp-tout';
@@ -5180,7 +5191,7 @@ function nomPropre(v) {
       <div class="qs-selbar ov-sb bx-sb${BX.sel.size ? ' on' : ''}" data-bxsb><label class="qs-chk"><input type="checkbox" data-bxall aria-label="Tout cocher"></label><span data-bxnb></span><div class="bx-lot" data-bxbas${BX.sel.size ? '' : ' hidden'}>${bxLotBtns(cf, noms)}</div></div>
       ${BX.q ? `<p class="bx-ou">🔎 Recherche dans toute la boîte, archives comprises : <b>${r.total}</b> e-mail${r.total > 1 ? 's' : ''}</p>` : BX.seg === 'archives' ? '<p class="bx-ou">🗄 E-mails archivés : rien n’est supprimé. <button type="button" class="btn ghost sm" data-bxseg="suspens">← Revenir aux e-mails à traiter</button></p>' : ''}
       <div class="ovc-l">${cartes || `<section class="box bx-rien">${BX.q ? 'Aucun e-mail trouvé.' : BX.seg === 'suspens' ? '<b>✅ Tout est traité.</b> Les nouveaux e-mails qui attendent une réponse apparaîtront ici.' : 'Aucun e-mail ici.'}</section>`}</div>${pg}
-      <section class="box bx-stats"><h2>📊 E-mails reçus par portail</h2><div class="row bx-per"><select data-bxper>${[['jour', 'Aujourd’hui'], ['7j', '7 derniers jours'], ['mois', 'Ce mois-ci'], ['moisPrec', 'Le mois dernier'], ['annee', 'Cette année'], ['tout', 'Depuis le début'], ['dates', 'De date à date…']].map(([k, v]) => `<option value="${k}"${k === BX.stats ? ' selected' : ''}>${v}</option>`).join('')}</select><span data-bxdates ${BX.stats === 'dates' ? '' : 'hidden'}><input type="date" data-bxdu value="${esc(BX.du)}"> au <input type="date" data-bxau value="${esc(BX.au)}"></span></div><div data-bxst><p class="muted">Chargement…</p></div></section>`);
+      <section class="box bx-stats" data-bp-auto><h2>📊 E-mails reçus par portail</h2><div class="row bx-per"><select data-bxper>${[['jour', 'Aujourd’hui'], ['7j', '7 derniers jours'], ['mois', 'Ce mois-ci'], ['moisPrec', 'Le mois dernier'], ['annee', 'Cette année'], ['tout', 'Depuis le début'], ['dates', 'De date à date…']].map(([k, v]) => `<option value="${k}"${k === BX.stats ? ' selected' : ''}>${v}</option>`).join('')}</select><span data-bxdates ${BX.stats === 'dates' ? '' : 'hidden'}><input type="date" data-bxdu value="${esc(BX.du)}"> au <input type="date" data-bxau value="${esc(BX.au)}"></span></div><div data-bxst><p class="muted">Chargement…</p></div></section>`);
   }
   /* 📊 E-mails reçus par portail + moteur de recherche (Jean-Luc 2026-12-09) : lignes et chiffres cliquables = filtres */
   BX.rch = BX.rch || { q: '', portail: '', cat: '', envoye: false };
@@ -7360,10 +7371,8 @@ function nomPropre(v) {
      d'écran (Jean-Luc, 2026-12-30 : « à chaque fois qu'on regarde, il est toujours ouvert ») */
   const ARCH_PLI = { ouvert: false };
   document.addEventListener('click', e => {
-    const x = ARCH_PLI.ouvert && $('[data-abpli][open]'), t = e.target;
-    if (!x || !t.isConnected || x.contains(t)) return;
-    const y = t.getBoundingClientRect().top; ARCH_PLI.ouvert = false; x.open = false;
-    scrollBy(0, t.getBoundingClientRect().top - y); /* ce qu'on vient de cliquer ne bouge pas sous la souris */
+    const x = ARCH_PLI.ouvert && $('[data-abpli][open]');
+    refermerAilleurs(x, e.target, () => { ARCH_PLI.ouvert = false; x.open = false; });
   });
   function archBientotHtml(L, recents = []) {
     const B = archBientot(L), R = (recents || []).filter(d => d.archive?.auto === 'date' && Date.now() - Date.parse(d.archive.at || 0) < ARCH_JOURS * 864e5);
