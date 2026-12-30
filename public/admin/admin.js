@@ -1370,7 +1370,42 @@ function nomPropre(v) {
   const tcHaut = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px'; };
   const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
   const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  /* 📊 Historique (Jean-Luc 2026-12-30) : tâches faites et réponses, d'une date à une date ; le propriétaire voit les chiffres de toute l'équipe */
+  const TH = { on: false, p: 'semaine', du: '', au: '', qui: '', d: null };
+  const thPlus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const thPeriodes = () => {
+    const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }), lun = thPlus(auj, -((new Date(auj + 'T12:00:00Z').getUTCDay() + 6) % 7)), m1 = auj.slice(0, 8) + '01', finPrec = thPlus(m1, -1);
+    return [['jour', 'Aujourd’hui', auj, auj], ['semaine', 'Cette semaine', lun, thPlus(lun, 6)], ['sem1', 'Semaine dernière', thPlus(lun, -7), thPlus(lun, -1)], ['sem2', 'Semaine d’avant', thPlus(lun, -14), thPlus(lun, -8)], ['mois', 'Ce mois-ci', m1, thPlus(thPlus(m1, 31).slice(0, 8) + '01', -1)], ['mois1', 'Mois dernier', finPrec.slice(0, 8) + '01', finPrec]];
+  };
+  const thDate = (j, o = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', o).replace(/(^|\s)1 (?=\p{L})/u, '$11er ');
+  const thEntre = (a, b) => a === b ? 'le ' + thDate(a) : `du ${a.slice(0, 4) === b.slice(0, 4) ? thDate(a, { day: 'numeric', month: 'long' }) : thDate(a)} au ${thDate(b)}`;
+  const thN = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  const thLib = x => [x.faites || !x.reponses ? thN(x.faites, 'tâche') + (x.faites > 1 ? ' faites' : ' faite') : '', x.reponses ? thN(x.reponses, 'réponse') : ''].filter(Boolean).join(' · ');
+  async function thCharge() {
+    if (TH.p !== 'dates') { const x = thPeriodes().find(p => p[0] === TH.p); TH.du = x[2]; TH.au = x[3]; }
+    TH.d = await api(A + '/taches/historique?du=' + TH.du + '&au=' + TH.au + (TH.qui ? '&qui=' + encodeURIComponent(TH.qui) : ''));
+  }
+  function thHtml() {
+    const d = TH.d, moi = d.qui === d.moi, nom = moi ? '' : (d.equipe || []).find(u => u.id === d.qui)?.nom || '';
+    const eq = d.equipe || [], tot = eq.reduce((s, u) => ({ faites: s.faites + u.faites, reponses: s.reponses + u.reponses, avant: s.avant + u.avant, aFaire: s.aFaire + u.aFaire, retard: s.retard + u.retard }), { faites: 0, reponses: 0, avant: 0, aFaire: 0, retard: 0 });
+    const cases = u => `<span data-l="Faites"><b>${u.faites}</b></span><span data-l="Avant">${u.avant}</span><span data-l="Réponses">${u.reponses}</span><span data-l="À faire">${u.aFaire}</span><span data-l="Retard"${u.retard ? ' class="th-r"' : ''}>${u.retard}</span>`;
+    const table = eq.length > 1 ? `<section class="box th-eq"><h2>👥 Toute l’équipe <small>${esc(thEntre(d.du, d.au))}</small></h2>
+      <div class="th-l tete"><span>Personne</span><span>Faites</span><span>Période d’avant</span><span>Réponses</span><span>À faire</span><span>En retard</span></div>
+      ${eq.map(u => `<button type="button" class="th-l${u.id === d.qui ? ' on' : ''}" data-th-qui="${esc(u.id === d.moi ? '' : u.id)}"><span class="th-nom">${esc(u.nom)}${u.id === d.moi ? ' (vous)' : ''}</span>${cases(u)}</button>`).join('')}
+      <div class="th-l total"><span class="th-nom">Total</span>${cases(tot)}</div>
+      <p class="muted sm">Touchez un nom pour voir son détail jour par jour. « Période d’avant » : tâches faites ${esc(thEntre(d.avantDu, d.avantAu))}. « À faire » et « En retard » : la situation d’aujourd’hui.</p></section>` : '';
+    const ligne = x => `<li><span class="th-h">${esc(x.heure.replace(':', ' h '))}</span><div><b>${x.type === 'faite' ? '✓' : '✉️'} ${esc(x.titre)}</b>${x.texte ? `<p>${moi ? 'Votre réponse' : 'Sa réponse'} : ${esc(x.texte)}</p>` : ''}${x.de ? `<small>Confiée par ${esc(x.de)}</small>` : ''}${x.pour ? `<small>Tâche confiée à ${esc(x.pour)}</small>` : ''}${x.repete ? '<small>🔁 Tâche qui se répète</small>' : ''}</div></li>`;
+    const jours = d.jours.map(j => `<section class="box th-j"><h2>${esc(thDate(j.jour, { weekday: 'long', day: 'numeric', month: 'long', ...(j.jour.slice(0, 4) === d.aujourdhui.slice(0, 4) ? {} : { year: 'numeric' }) }))} <small>${thLib(j)}</small></h2>${j.lignes.length ? `<ul>${j.lignes.map(ligne).join('')}</ul>` : ''}${j.privees ? `<p class="muted sm">🔒 ${j.lignes.length ? 'Et ' : ''}${j.privees}${j.lignes.length ? (j.privees > 1 ? ' autres' : ' autre') : ''} : texte personnel, non affiché.</p>` : ''}</section>`).join('');
+    return page('📊 Historique des tâches', '<button class="btn ghost" data-th-ferme>← Mes tâches</button>', `
+      <section class="box"><nav class="tc-filtres th-p">${thPeriodes().map(([k, l]) => `<button type="button" class="tc-fb${TH.p === k ? ' on' : ''}" data-th-p="${k}">${l}</button>`).join('')}</nav>
+        <form class="th-dates" data-th-dates><label>Du <input type="date" name="du" value="${esc(d.du)}" required></label><label>au <input type="date" name="au" value="${esc(d.au)}" required></label><button class="btn">Voir ces dates</button></form></section>
+      ${table}
+      <section class="box th-res"><h2>${moi ? 'Mes tâches' : esc(nom)}</h2><p><b>${thLib(d.total)}</b> ${esc(thEntre(d.du, d.au))}.</p><p class="muted sm">Période d’avant (${esc(thEntre(d.avantDu, d.avantAu))}) : ${thLib(d.avant)}.</p>${moi ? '' : '<button type="button" class="lnk" data-th-qui="">Revenir à mes tâches</button>'}</section>
+      ${jours || '<section class="box"><p class="muted">Aucune tâche faite sur cette période.</p></section>'}
+      <p class="muted sm">Une tâche supprimée ne compte pas. Tâches qui se répètent : chaque fois est comptée depuis le 30 décembre 2026 ; avant cette date, seule la dernière fois a été gardée.</p>`);
+  }
   async function taches() {
+    if (TH.on) { await thCharge(); return thHtml(); }
     [TC.d, TC.eq, TC.conf, TC.td] = await Promise.all([api(A + '/taches'), api(A + '/taches/equipe').then(r => r.equipe).catch(() => []), api(A + '/taches/confiees').then(r => r.taches).catch(() => []), api(A + '/taches/todoist').catch(() => ({ relie: false }))]);
     const auj = TC.d.aujourdhui;
     TC.g = TC.d.google.relie ? await api(A + '/taches/google?du=' + auj + '&au=' + new Date(new Date(auj + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10)).catch(e => ({ erreur: e.message, evenements: [] })) : null;
@@ -1409,7 +1444,7 @@ function nomPropre(v) {
       ${td.relie ? `<p class="sm">Todoist est relié (jeton finissant par …${esc(td.fin)})${td.dernier ? `, dernière lecture le ${esc(new Date(td.dernier).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} à ${esc(new Date(td.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}` : ''}.</p>${td.erreur ? `<p class="err sm">${esc(td.erreur)}</p>` : ''}`
       : `<ol class="sm"><li>Ouvrez <b>Todoist</b> (sur ordinateur : app.todoist.com).</li><li>Cliquez sur votre <b>photo/nom</b> en haut à gauche › <b>Paramètres</b> › <b>Intégrations</b> › onglet <b>Développeur</b>.</li><li>Cliquez sur <b>« Copier le jeton d’API »</b>, puis collez-le ci-dessous.</li></ol><p class="muted sm">Toutes vos tâches en cours arrivent ici avec leur jour, leur heure, leur priorité et leur projet. Rien n’est modifié ni effacé dans Todoist. Une tâche déjà présente n’est pas ajoutée deux fois.</p>`}
       <form class="tc-gform" data-tc-tdform>${td.relie ? '' : '<input name="token" placeholder="Jeton d’API Todoist" autocomplete="off">'}<label class="tc-sms"><input type="checkbox" name="auto"${td.relie ? (td.auto ? ' checked' : '') : ' checked'}> Reprendre aussi mes nouvelles tâches Todoist (toutes les 15 minutes)</label><button class="btn">${td.relie ? '🔄 Importer à nouveau' : '⬇ Importer mes tâches'}</button>${td.relie ? '<button type="button" class="btn ghost" data-tc-tddelier>Délier Todoist</button>' : ''}<button type="button" class="btn ghost" data-tc-tdfermer>Fermer</button></form></section>` : '';
-    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-td>🔗 ${td.relie ? 'Todoist relié' : 'Importer de Todoist'}</button><button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button><button class="btn${TC.choix ? '' : ' ghost'}" data-tc-choix>${TC.choix ? '✖ Fermer la sélection' : '☑️ Choisir plusieurs'}</button>`, `
+    return page('✅ Mes tâches', `<button class="btn" data-th-ouvre>📊 Historique</button><button class="btn ghost" data-tc-voir-td>🔗 ${td.relie ? 'Todoist relié' : 'Importer de Todoist'}</button><button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button><button class="btn${TC.choix ? '' : ' ghost'}" data-tc-choix>${TC.choix ? '✖ Fermer la sélection' : '☑️ Choisir plusieurs'}</button>`, `
       ${TC.choix ? `<div class="tc-barre" data-tc-barre><span data-tc-n>${tcNChoix()}</span><button type="button" class="btn err" data-tc-suppr${TC.choix.size ? '' : ' disabled'}>🗑 Supprimer</button><button type="button" class="lnk" data-tc-choix>Fermer</button><small>Les tâches supprimées disparaissent : elles ne vont pas dans « Faites ».</small></div>` : ''}
       ${tdbox}${imp}${gbox}
       <section class="box tc-ajout"><form data-tc-ajout>${tcForm({})}</form>
@@ -1417,7 +1452,7 @@ function nomPropre(v) {
       ${filtres}${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
       ${!l.length && TC.filtre ? '<section class="box"><p class="muted">Aucune tâche dans ce tri.</p></section>' : ''}${!tout.length ? '<section class="box"><p class="muted">Aucune tâche. Ajoutez-en une ci-dessus, collez votre liste Todoist, ou dites à Barbara « ajoute une tâche… ».</p></section>' : ''}
       ${confiees}
-      <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button>${TC.faits ? toutCocher(faits) : ''}${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span>${t.deNom ? tcReponses(t, t.deNom) : ''}</div></li>`).join('')}</ul>` : ''}</section>`);
+      <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button> <button type="button" class="lnk" data-th-ouvre>📊 Tout l’historique, de date à date</button>${TC.faits ? toutCocher(faits) : ''}${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait">${TC.choix ? `<input type="checkbox" class="tc-sel" data-tc-sel="${esc(t.id)}"${TC.choix.has(t.id) ? ' checked' : ''} aria-label="Choisir">` : ''}<button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span>${t.deNom ? tcReponses(t, t.deNom) : ''}</div></li>`).join('')}</ul>` : ''}</section>`);
   }
   const tcNChoix = () => { const n = TC.choix?.size || 0; return n ? `${n} tâche${n > 1 ? 's' : ''} cochée${n > 1 ? 's' : ''}` : 'Cochez les tâches à supprimer'; };
   function tcForm(t) {
@@ -1427,6 +1462,11 @@ function nomPropre(v) {
   const tcRedess = () => { $('.content').innerHTML = tachesHtml(); taches.after(); };
   taches.after = () => {
     const c = $('.content');
+    $('[data-th-dates]', c)?.addEventListener('submit', e => {
+      e.preventDefault();
+      let du = e.target.du.value, au = e.target.au.value; if (du > au) [du, au] = [au, du];
+      Object.assign(TH, { p: 'dates', du, au }); render();
+    });
     $$('.tc-note, [data-tc-rep]', c).forEach(tcHaut);
     $('[data-tc-ajout]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
@@ -1438,6 +1478,10 @@ function nomPropre(v) {
     if (lier) c.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       try {
+        if (b.matches('[data-th-ouvre]')) { Object.assign(TH, { on: true, qui: '' }); await render(); return scrollTo(0, 0); }
+        if (b.matches('[data-th-ferme]')) { TH.on = false; return render(); }
+        if (b.dataset.thP) { TH.p = b.dataset.thP; return render(); }
+        if (b.dataset.thQui != null) { TH.qui = b.dataset.thQui; await render(); return $('.th-res')?.scrollIntoView({ block: 'start' }); }
         if (b.dataset.tcFait) { b.classList.add('on'); await api(A + '/taches/' + b.dataset.tcFait + '/fait', { method: 'POST', body: { fait: true } }); toast('Bravo, c’est fait.'); return render(); }
         if (b.dataset.tcDefaire) { await api(A + '/taches/' + b.dataset.tcDefaire + '/fait', { method: 'POST', body: { fait: false } }); return render(); }
         if (b.dataset.tcRepondre) {

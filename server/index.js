@@ -2982,7 +2982,7 @@ async function createApp(opts = {}) {
   }));
 
   /* ---------- « Mes tâches » + Google Agenda (Jean-Luc, 2026-12-11, server/taches.js) ---------- */
-  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE, fetchTodoist: opts.fetchTodoist || null });
+  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE, fetchTodoist: opts.fetchTodoist || null, estProprio: ctx => CONSO.estProprio(ctx, env) });
   TACHES.routes(A, { sameSite, json, wrap });
   app.locals.taches = TACHES;
   /* ---------- « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12, server/gmail.js) : chacun SA boîte ---------- */

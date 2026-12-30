@@ -7918,3 +7918,33 @@ button.jcb-j:hover { background: var(--doux); }
   .plth-d p { grid-template-columns: 1fr auto; }
   .plth-d p > span:first-child { grid-column: 1 / -1; font-size: .82rem; color: var(--gris); }
 }
+/* 📊 Historique des tâches (2026-12-30) */
+.th-dates { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.th-dates label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.th-dates input { width: auto; margin: 0; }
+.th-eq h2 small, .th-j h2 small { font-weight: 400; color: var(--gris); font-size: .85rem; margin-left: 4px; }
+.th-l { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(5, minmax(70px, 1fr)); gap: 8px; align-items: center; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 10px 14px; margin: 0 0 6px; }
+button.th-l { cursor: pointer; }
+button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
+.th-l > span:not(:first-child) { text-align: right; }
+.th-l.tete { background: none; border-color: transparent; padding-block: 2px; font-size: .82rem; color: var(--gris); }
+.th-l.total { background: var(--doux); font-weight: 700; }
+.th-nom { font-weight: 600; overflow-wrap: anywhere; }
+.th-r { color: #b3261e; font-weight: 700; }
+.th-j h2::first-letter { text-transform: uppercase; }
+.th-j ul { list-style: none; margin: 0; padding: 0; }
+.th-j li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--ligne); }
+.th-j li:last-child { border-bottom: 0; }
+.th-j li > div { min-width: 0; overflow-wrap: anywhere; }
+.th-j li p { margin: 3px 0 0; white-space: pre-line; }
+.th-j li small { display: block; color: var(--gris); }
+.th-h { flex: 0 0 58px; color: var(--gris); font-size: .9rem; }
+.th-eq { container-type: inline-size; }
+@container (max-width: 640px) {
+  .th-l.tete { display: none; }
+  .th-l { grid-template-columns: repeat(5, 1fr); gap: 4px 6px; padding: 9px 12px; }
+  .th-l > .th-nom { grid-column: 1 / -1; }
+  .th-l > span:not(:first-child) { text-align: left; }
+  .th-l > span[data-l]::before { content: attr(data-l); display: block; font-size: .72rem; font-weight: 400; color: var(--gris); }
+}
+@media (prefers-color-scheme: dark) { .th-r { color: #ff9a8f; } .th-p .tc-fb { color: #d9bf8c; border-color: #6f6243; } .th-p .tc-fb.on { background: #d9bf8c; color: #16201b; } }

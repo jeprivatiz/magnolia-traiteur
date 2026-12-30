@@ -10,6 +10,7 @@
  *   gardée dans _gagenda/<uid> (jamais montrée en entier ensuite) ; lue au plus toutes les 5 minutes.
  */
 const { rid, esc } = require('./util');
+const HISTO = require('./taches-historique');
 
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 const jourParis = (ms = Date.now()) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -197,7 +198,7 @@ Liste :
 """${String(texte).slice(0, 60000)}"""`;
 }
 
-function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetchTodoist = null }) {
+function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetchTodoist = null, estProprio = () => false }) {
   const mes = async uid => (await store.list('taches')).map(d => d.data).filter(t => t && t.uid === uid && !t.efface);
   const cacheG = new Map(); /* uid → { at, txt } */
 
@@ -224,7 +225,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
   /* comptes actifs de l'équipe (prénom NOM), pour confier une tâche */
   async function equipe(tous = false) {
     return (await store.list('_users')).filter(d => d.data && (tous || !d.data.disabled))
-      .map(({ id, data: u }) => ({ id, nom: String(u.name || u.email || '').trim(), prenom: String(u.prenom || String(u.name || '').trim().split(/\s+/)[0] || '').trim(), portable: !!u.portable }))
+      .map(({ id, data: u }) => ({ id, nom: String(u.name || u.email || '').trim(), prenom: String(u.prenom || String(u.name || '').trim().split(/\s+/)[0] || '').trim(), portable: !!u.portable, ...(tous && u.disabled ? { coupe: true } : {}) }))
       .filter(u => u.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   }
   /* confier une tâche à quelqu'un : elle arrive dans SES tâches, SMS tout de suite + rappel à l'heure dite */
@@ -341,12 +342,13 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);
       const u = await store.get('_users/' + req.ctx.uid);
-      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => ({ ...t, todo: estTodo(t), reponses: reponsesVues(t, req.ctx.uid), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+      res.set('Cache-Control', 'no-store').json({ taches: l.map(({ passages, ...t }) => ({ ...t, todo: estTodo(t), reponses: reponsesVues(t, req.ctx.uid), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
     /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
     A.get('/taches/equipe', wrap(async (req, res) => {
       res.set('Cache-Control', 'no-store').json({ equipe: (await equipe()).filter(u => u.id !== req.ctx.uid) });
     }));
+    HISTO.routes(A, { store, wrap, equipe, estProprio });
     /* tâches que j'ai confiées : où en est chacun */
     A.get('/taches/confiees', wrap(async (req, res) => {
       const noms = Object.fromEntries((await equipe(true)).map(u => [u.id, u.nom]));
@@ -389,7 +391,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       if (!t || t.uid !== req.ctx.uid) return res.status(404).json({ error: 'Tâche introuvable.' });
       const fait = req.body?.fait !== false;
       let n;
-      if (fait && t.repete && t.date) { let d = suivante(t.date, t.repete); while (d && d < jourParis()) d = suivante(d, t.repete); n = { ...t, date: d, rappele: undefined, derniereFois: new Date().toISOString() }; }
+      if (fait && t.repete && t.date) { let d = suivante(t.date, t.repete); while (d && d < jourParis()) d = suivante(d, t.repete); n = { ...t, date: d, rappele: undefined, derniereFois: new Date().toISOString(), passages: HISTO.ajoutPassage(t, new Date().toISOString()) }; }
       else n = { ...t, fait, faitLe: fait ? new Date().toISOString() : null };
       await store.set('taches/' + t.id, n);
       res.json({ ok: true, tache: n });
