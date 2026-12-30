@@ -9426,7 +9426,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     return g;
   }
-  const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug));
+  const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug), await metroListe());
+  /* plateau retiré d'un bon : plateaux qui peuvent le remplacer (Jean-Luc et Stéphanie, 2026-12-30) ; rien n'est enregistré ici */
+  A.post('/prepa-remplacants', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, liste = await metroListe(), retire = liste.find(x => x.id === b.retire);
+    if (!retire) return res.status(404).json({ error: 'Plateau introuvable.' });
+    res.set('Cache-Control', 'no-store').json(require('./remplacants').proposer({ retire, pieces: +b.pieces || 0, n: +b.n || 1, deja: (Array.isArray(b.deja) ? b.deja : []).map(String).slice(0, 200), texte: String(b.texte || '').slice(0, 3000), liste }));
+  }));
   /* formules proposées pour un cocktail venu de Teamleader : celles qui ont des plateaux cochés ; `vides` = formules sans aucun plateau coché */
   async function formulesPlateaux(produits) {
     const F = new Map((await store.list('metroFormules')).map(d => [d.id, d.data])), L = await metroListe(), out = [], vides = [];
@@ -9561,7 +9567,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     bon.lignes = await definirLignes(bon.lignes, x.devis);
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
-    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, formules: await formulesPlateaux(x.produits), consignes: PREP.consignesDevis(x.devis), bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, plateauxListe: PM.avecPieces(await metroListe()).map(p => ({ id: p.id, nom: p.nom, pieces: p.pieces, fournisseur: PM.offreRetenue(p)?.fournisseur || p.fournisseur || '', type: p.type })), formules: await formulesPlateaux(x.produits), consignes: PREP.consignesDevis(x.devis), bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
   /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
   A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
