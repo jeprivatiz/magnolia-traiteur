@@ -7692,7 +7692,7 @@ span.dvx-c { cursor: default; }
 .jcb-tete h3 { margin: 0; font-size: 1.1rem; }
 .jcb h4 { margin: 16px 0 6px; font-size: .9rem; font-weight: 600; }
 .jcb-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.jcb-cartes div { background: var(--doux); border-radius: 10px; padding: 9px 12px; }
+.jcb-cartes div, .jcb-cartes button { background: var(--doux); border-radius: 10px; padding: 9px 12px; }
 .jcb-cartes small { display: block; color: var(--gris); font-size: .78rem; line-height: 1.25; }
 .jcb-cartes b { font-size: 1.25rem; font-weight: 600; color: var(--vert); }
 .jcb-cartes .al { font-weight: 400; }
@@ -7763,3 +7763,15 @@ button.jcb-j:hover { background: var(--doux); }
 .jcb-bulle .tt-b strong { margin-left: auto; padding-left: 10px; font-weight: 600; }
 .jcb-rail u.np { background: var(--t7); }
 .jcb-rail em { position: absolute; top: 0; bottom: 0; }
+
+/* jours non travaillés et fériés : liste ouverte en touchant la case (2026-12-30) */
+.jcb-cartes button { font: inherit; color: inherit; text-align: left; border: 1px solid var(--or); cursor: pointer; }
+.jcb-cartes button b { display: block; }
+.jcb-cartes button span { font-size: .8rem; font-weight: 500; color: var(--vert); }
+.jcb-absl { margin-top: 10px; border: 1px solid var(--ligne); border-radius: 10px; padding: 10px 14px; }
+.jcb-absl > b { font-weight: 600; font-size: .9rem; }
+.jcb-absl small { font-weight: 400; color: var(--gris); }
+.jcb-absl ul { list-style: none; margin: 6px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.jcb-absl li { background: color-mix(in srgb, var(--trou) 14%, transparent); border-radius: 999px; padding: 4px 12px; font-size: .88rem; }
+.jcb-absl .fer li { background: var(--doux); }
+.jcb-j > b small { font-weight: 400; color: var(--gris); }

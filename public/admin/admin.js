@@ -14639,7 +14639,20 @@ function nomPropre(v) {
   let jcbRetour = null, jcbNum = 0, jcbObs = null;
   const jcbH = m => Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
   const jcbVoir = () => $('#jcb')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const jcbWe = j => [0, 6].includes(new Date(j + 'T12:00').getDay());
+  /* jours fériés de France (métropole), Pâques calculé : ce ne sont pas des absences (Jean-Luc, 2026-12-30 : « précise jour férié ») */
+  const jcbFeries = {};
+  const jcbFerie = j => {
+    const an = +j.slice(0, 4);
+    if (!jcbFeries[an]) {
+      const a = an % 19, b = Math.floor(an / 100), c = an % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+      const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+      const apres = x => new Date(Date.UTC(an, Math.floor(n / 31) - 1, n % 31 + 1 + x)).toISOString().slice(0, 10);
+      jcbFeries[an] = { [an + '-01-01']: 'Jour de l’An', [apres(1)]: 'Lundi de Pâques', [an + '-05-01']: 'Fête du Travail', [an + '-05-08']: 'Victoire 1945', [apres(39)]: 'Ascension', [apres(50)]: 'Lundi de Pentecôte', [an + '-07-14']: 'Fête nationale', [an + '-08-15']: 'Assomption', [an + '-11-01']: 'Toussaint', [an + '-11-11']: 'Armistice 1918', [an + '-12-25']: 'Noël' };
+    }
+    return jcbFeries[an][j] || '';
+  };
+  const jcbSamDim = j => [0, 6].includes(new Date(j + 'T12:00').getDay());
+  const jcbWe = j => jcbSamDim(j) || !!jcbFerie(j); /* jour de repos : week-end ou férié */
   const jcbTard = d => d.debut != null && d.debut >= 720 && !jcbWe(d.jour);
   const jcbTrous = d => d.trous.map(([a, b]) => `${jcbH(a)} → ${jcbH(b)} (${duree(b - a)})`).join(', ');
   /* tracé arrondi qui ne passe jamais sous zéro ni au-dessus des points (cubique monotone) */
@@ -14684,12 +14697,12 @@ function nomPropre(v) {
     const tete = `<div class="jcb-tete"><h3>📈 Heures de travail de ${esc(nom)}</h3>${jcbRetour ? '<button type="button" class="btn ghost sm" data-jcbretour>← Revenir à la période</button>' : ''}</div>`;
     if (!r.depuis) return tete + '<p class="muted">Aucune heure n’a encore été comptée pour cette personne.</p>';
     if (!J.length) return tete + `<p class="muted">Rien à montrer sur ces dates : ses heures sont comptées depuis le ${esc(dateFr(r.depuis))}.</p>`;
-    const moy = k => Math.round(T.reduce((s, d) => s + d[k], 0) / T.length), absents = J.filter(d => !d.minutes && !jcbWe(d.jour) && d.jour !== jourIci()).length;
+    const moy = k => Math.round(T.reduce((s, d) => s + d[k], 0) / T.length), absents = J.filter(d => !d.minutes && !jcbWe(d.jour) && d.jour !== jourIci()), feries = J.filter(d => jcbFerie(d.jour) && !jcbSamDim(d.jour));
     const finDe = d => d.enCours ? 'en ce moment' : jcbH(d.fin);
     const c = (n, v, cl = '') => `<div${cl ? ` class="${cl}"` : ''}><small>${n}</small><b>${v}</b></div>`;
     const cartes = !T.length ? '' : un
       ? c('Commencé à', jcbH(J[0].debut), jcbTard(J[0]) ? 'al' : '') + c(J[0].enCours ? 'Encore actif' : 'Terminé à', finDe(J[0])) + c('Temps de travail', duree(J[0].minutes)) + c('Trous de 30 min ou plus', J[0].trous.length ? `${J[0].trous.length} · ${duree(J[0].trous.reduce((s, [a, b]) => s + b - a, 0))}` : 'Aucun')
-      : c('Commence en moyenne à', jcbH(moy('debut'))) + c('Finit en moyenne à', jcbH(moy('fin'))) + c('Temps total', duree(T.reduce((s, d) => s + d.minutes, 0))) + c('Moyenne par jour travaillé', duree(moy('minutes'))) + c('Jours travaillés', `${T.length} sur ${J.length}`) + c('Jours de semaine sans activité', absents, absents ? 'al' : '');
+      : c('Commence en moyenne à', jcbH(moy('debut'))) + c('Finit en moyenne à', jcbH(moy('fin'))) + c('Temps total', duree(T.reduce((s, d) => s + d.minutes, 0))) + c('Moyenne par jour travaillé', duree(moy('minutes'))) + c('Jours travaillés', `${T.length} sur ${J.length}`) + (absents.length || feries.length ? `<button type="button" class="${absents.length ? 'al' : ''}" data-jcbabs aria-expanded="false"><small>Jours de semaine sans activité</small><b>${absents.length}</b><span>Voir les jours ▾</span></button>` : c('Jours de semaine sans activité', 0));
     /* frise : même échelle d'heures pour tous les jours */
     const lo = Math.min(8, ...T.map(d => Math.floor(d.debut / 60))), hi = Math.max(20, ...T.map(d => Math.ceil(d.fin / 60))), pc = m => ((m / 60 - lo) / (hi - lo) * 100).toFixed(2) + '%';
     const heures = []; for (let x = Math.ceil(lo / 3) * 3; x <= hi; x += 3) heures.push(x);
@@ -14697,17 +14710,18 @@ function nomPropre(v) {
     const ligne = d => {
       const j = esc(dateFr(d.jour, { weekday: 'short', day: 'numeric', month: 'short' }));
       const rail = `<span class="jcb-rail">${traits}${d.trous.map(([a, b]) => `<s style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="Trou : ${jcbH(a)} → ${jcbH(b)}">${(b - a) / 60 / (hi - lo) > .13 ? duree(b - a) : ''}</s>`).join('')}${d.plages.map(([a, b]) => `<u style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="${jcbH(a)} → ${jcbH(b)}"${d.segs.length ? ' class="np"' : ''}></u>`).join('')}${d.segs.map(([a, b, z]) => `<em style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)});background:var(--t${typeDe(z)})" title="${jcbH(a)} → ${jcbH(b)} : ${esc(zoneNom(z))}"></em>`).join('')}</span>`;
-      if (!d.minutes) return `<div class="jcb-j rien${jcbWe(d.jour) || d.jour === jourIci() ? ' we' : ''}"><b>${j}</b>${rail}<span class="jcb-hh">${jcbWe(d.jour) ? 'Week-end' : d.jour === jourIci() ? 'Rien pour l’instant' : 'Aucune activité'}</span></div>`;
-      const corps = `<b>${j}</b>${rail}<span class="jcb-hh"><span${jcbTard(d) ? ' class="al"' : ''}>${jcbTard(d) ? '⚠ ' : ''}${jcbH(d.debut)}</span> → ${finDe(d)}<strong>${duree(d.minutes)}</strong></span>`;
+      if (!d.minutes) return `<div class="jcb-j rien${jcbWe(d.jour) || d.jour === jourIci() ? ' we' : ''}"><b>${j}</b>${rail}<span class="jcb-hh">${jcbFerie(d.jour) ? 'Jour férié · ' + jcbFerie(d.jour) : jcbWe(d.jour) ? 'Week-end' : d.jour === jourIci() ? 'Rien pour l’instant' : 'Aucune activité'}</span></div>`;
+      const corps = `<b>${j}${jcbFerie(d.jour) ? ' <small>férié</small>' : ''}</b>${rail}<span class="jcb-hh"><span${jcbTard(d) ? ' class="al"' : ''}>${jcbTard(d) ? '⚠ ' : ''}${jcbH(d.debut)}</span> → ${finDe(d)}<strong>${duree(d.minutes)}</strong></span>`;
       return un ? `<div class="jcb-j">${corps}</div>` : `<button type="button" class="jcb-j" data-jcbj="${d.jour}" title="Voir cette journée">${corps}</button>`;
     };
     const TT = T.reduce((s, d) => parType(d.zones, d.minutes).map((v, i) => v + s[i]), Array(8).fill(0)), tot = TT.reduce((a, b) => a + b, 0);
     const types = !tot ? '' : `<h4>Sur quoi cette personne a travaillé</h4>${typesBarre(TT)}<div class="tt-liste">${TT.map((v, i) => [v, i]).filter(([v]) => v >= .5).sort((a, b) => (a[1] === 7) - (b[1] === 7) || b[0] - a[0]).map(([v, i]) => `<div><i style="background:var(--t${i})"></i><span>${TYPES_TRAVAIL[i][0]}</span><b>${duree(Math.round(v))}</b><small>${Math.round(v / tot * 100) || '< 1'} %</small></div>`).join('')}</div>`;
     const R = [...J].reverse(), frise = R.slice(0, 31).map(ligne).join(''), reste = R.slice(31);
     return `${tete}${cartes ? `<div class="jcb-cartes">${cartes}</div>` : ''}
+      ${un ? '' : `<div class="jcb-absl" hidden>${absents.length ? `<b>Jours non travaillés</b><ul>${absents.map(d => `<li>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</li>`).join('')}</ul>` : ''}${feries.length ? `<b>Jours fériés <small>(pas comptés comme des absences)</small></b><ul class="fer">${feries.map(d => `<li>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${jcbFerie(d.jour)}${d.minutes ? ` (a travaillé ${duree(d.minutes)})` : ''}</li>`).join('')}</ul>` : ''}</div>`}
       ${types}
       <h4>${un ? 'Minutes travaillées, heure par heure' : 'Heures travaillées chaque jour'}</h4><div class="jcb-svg" data-jcbsvg></div>
-      ${un ? '' : '<p class="jcb-leg"><span><i class="abs"></i>Jour de semaine sans activité</span><span><i class="we"></i>Week-end</span></p>'}
+      ${un ? '' : '<p class="jcb-leg"><span><i class="abs"></i>Jour de semaine sans activité</span><span><i class="we"></i>Week-end ou jour férié</span></p>'}
       <h4>${un ? 'La journée' : 'Début, fin et trous de chaque journée'}</h4>
       <div class="jcb-frise"><div class="jcb-axe" aria-hidden="true"><span>${heures.map(x => `<i style="left:${pc(x * 60)}">${x} h</i>`).join('')}</span></div>${frise}${reste.length ? `<details><summary>Afficher les ${reste.length} jours plus anciens</summary>${reste.map(ligne).join('')}</details>` : ''}</div>
       <p class="jcb-leg">${T.some(d => !d.segs.length) ? `<span><i class="tra"></i>${T.some(d => d.segs.length) ? 'Au travail, sans détail (avant le 30 décembre)' : 'Au travail sur le site'}</span>` : ''}<span><i class="trou"></i>Trou de 30 min ou plus</span>${T.some(jcbTard) ? '<span><b class="al">⚠</b> A commencé après midi, un jour de semaine</span>' : ''}</p>
@@ -14728,7 +14742,7 @@ function nomPropre(v) {
     return [J.map(d => { const we = jcbWe(d.jour), absent = !d.minutes && !we && d.jour !== jourIci();
       const types = parType(d.zones, d.minutes);
       return { v: d.minutes / 60, types: types.map(v => v / 60), val: duree(d.minutes), we, absent, x: J.length <= 7 ? dateFr(d.jour, { weekday: 'short', day: 'numeric' }) : dateFr(d.jour, { day: 'numeric', month: 'numeric' }),
-        bulle: `<span>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><b>${d.minutes ? duree(d.minutes) : 'Aucune activité'}</b>${d.minutes ? `<span>${jcbH(d.debut)} → ${d.enCours ? 'en ce moment' : jcbH(d.fin)}</span>${d.trous.length ? `<span>${d.trous.length} trou${d.trous.length > 1 ? 's' : ''} : ${duree(d.trous.reduce((s, [a, b]) => s + b - a, 0))}</span>` : ''}${jcbBulleTypes(types)}` : ''}` }; }),
+        bulle: `<span>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${jcbFerie(d.jour) ? `<span>Jour férié · ${jcbFerie(d.jour)}</span>` : ''}<b>${d.minutes ? duree(d.minutes) : 'Aucune activité'}</b>${d.minutes ? `<span>${jcbH(d.debut)} → ${d.enCours ? 'en ce moment' : jcbH(d.fin)}</span>${d.trous.length ? `<span>${d.trous.length} trou${d.trous.length > 1 ? 's' : ''} : ${duree(d.trous.reduce((s, [a, b]) => s + b - a, 0))}</span>` : ''}${jcbBulleTypes(types)}` : ''}` }; }),
     { max: Math.ceil(maxH / pas) * pas, pas, unite: ' h' }];
   };
   async function jcbCharger() {
@@ -14763,6 +14777,7 @@ function nomPropre(v) {
   });
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-jper]'); if (b) { [jrnF.du, jrnF.au] = PERIODES[b.dataset.jper](); jcbRetour = null; rechargerJournal(); return; }
+    const ab = e.target.closest?.('[data-jcbabs]'); if (ab) { const L = $('.jcb-absl'), v = L.hidden; L.hidden = !v; ab.setAttribute('aria-expanded', String(v)); $('span', ab).textContent = v ? 'Masquer ▴' : 'Voir les jours ▾'; if (v) L.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     const z = e.target.closest?.('[data-jcbj]'); if (z) { jcbRetour = [jrnF.du, jrnF.au]; jrnF.du = jrnF.au = z.dataset.jcbj; rechargerJournal().then(jcbVoir); return; }
     if (e.target.closest?.('[data-jcbretour]') && jcbRetour) { [jrnF.du, jrnF.au] = jcbRetour; jcbRetour = null; rechargerJournal().then(jcbVoir); return; }
     const t = e.target.closest?.('[data-jqui]'); if (t) { jrnF.qui = jrnF.qui === t.dataset.jqui ? '' : t.dataset.jqui; rechargerJournal().then(jcbVoir); }
