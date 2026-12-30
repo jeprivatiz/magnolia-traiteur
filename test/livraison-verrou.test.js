@@ -1,12 +1,12 @@
 'use strict';
-/* Ligne de livraison verrouillée (Jean-Luc, 2026-11-25) : un commercial ne peut ni la changer, ni l'offrir, ni la retirer. */
+/* Ligne de livraison (Jean-Luc, 2026-12-30) : un commercial l'ajoute, en change le montant, la met à 0 € ou l'offre ; il ne la supprime pas. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-test('un commercial ne touche pas à la ligne de livraison ; l’administrateur oui', async () => {
+test('un commercial change, met à 0 € ou offre la livraison, sans pouvoir la supprimer ; l’administrateur la supprime', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
   const { createApp } = require('../server/index');
@@ -27,11 +27,28 @@ test('un commercial ne touche pas à la ligne de livraison ; l’administrateur 
     const dv = (await chef('/api/admin/devis/' + id)).j;
     assert.equal((await chef('/api/admin/devis/' + id, { method: 'PUT', body: { ...dv, lignes: [buffet, liv] } })).status, 200);
     const d1 = (await romain('/api/admin/devis/' + id)).j;
-    assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [buffet, { ...liv, puCents: 0, remisePct: 100 }] } })).status, 403, 'offrir');
+    assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [buffet, { ...liv, puCents: 0, remisePct: 100, coutCents: 1 }] } })).status, 200, 'offrir');
+    assert.equal((await chef('/api/admin/devis/' + id)).j.lignes.find(l => l.livraison).coutCents, 100, 'coût réel imposé');
+    const LIVR = require('../public/js/livraison-paliers'), manuelle = LIVR.ligneManuelle({}, liv, { cents: 8550, ville: 'Massy' });
+    for (const [l, attendu] of [[manuelle, 8550], [LIVR.ligneManuelle({}, manuelle, { cents: 0 }), 0], [manuelle, 8550]]) {
+      assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [buffet, l] } })).status, 200);
+      const x = (await romain('/api/admin/devis/' + id)).j.lignes.find(y => y.livraison);
+      assert.equal(x.puCents, attendu); assert.equal(x.coutCents, 4000); assert.equal(x.manuel, true);
+    }
     assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [buffet] } })).status, 403, 'retirer');
-    assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [{ ...buffet, qte: 2 }, liv], remiseCents: 5000 } })).status, 200, 'le reste reste modifiable');
+    assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d1, lignes: [{ ...buffet, qte: 2 }, manuelle], remiseCents: 5000 } })).status, 200, 'le reste reste modifiable');
     const d2 = (await chef('/api/admin/devis/' + id)).j;
     assert.equal((await chef('/api/admin/devis/' + id, { method: 'PUT', body: { ...d2, lignes: [buffet, { ...liv, puCents: 0, remisePct: 100 }] } })).status, 200, 'l’administrateur peut l’offrir');
+    assert.equal((await chef('/api/admin/devis/' + id, { method: 'PUT', body: { ...d2, lignes: [buffet] } })).status, 200, 'l’administrateur peut la retirer');
+    /* ajoutée par le commercial sur un devis sans livraison (cas de Romain) */
+    assert.equal((await romain('/api/admin/devis/' + id, { method: 'PUT', body: { ...d2, lignes: [buffet, LIVR.ligneManuelle({}, null, { cents: 12000 })] } })).status, 200);
+    assert.equal((await romain('/api/admin/devis/' + id)).j.lignes.find(l => l.livraison).puCents, 12000);
+    /* l'événement change de ville : le montant tapé à la main ne bouge pas, celui calculé suit la distance */
+    const st = app.locals.store;
+    await st.set('demandes/d_liv', { id: 'd_liv', type: 'devis', statut: 'devis_envoye', evenement: { cp: '91300', ville: 'Massy' }, createdAt: '2026-12-01' });
+    for (const [k, l] of [['v_main', manuelle], ['v_auto', liv]]) await st.set('devis/' + k, { id: k, numero: k, statut: 'brouillon', demandeId: 'd_liv', evenement: { cp: '91300', ville: 'Massy' }, lignes: [buffet, l], createdAt: '2026-12-01' });
+    assert.equal((await chef('/api/admin/actions/evenement-demande/d_liv', { method: 'POST', body: { cp: '75011', ville: 'Paris', km: 60 } })).status, 200);
+    assert.equal((await st.get('devis/v_main')).lignes[1].puCents, 8550); assert.equal((await st.get('devis/v_auto')).lignes[1].qte, 60);
   } finally { srv.close(); }
 });
 

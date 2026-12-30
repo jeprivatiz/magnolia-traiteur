@@ -535,7 +535,7 @@ body { background: var(--bo-bg); }
 .table.jp td.act .lnk { display: block; margin-top: 8px; font-size: 12.5px; }
 .table.jp tr.new td:first-child { box-shadow: inset 3px 0 0 var(--bo-gold); }
 /* Suivi client */
-#qs { container-type: inline-size; --or: #d9822b; --orbg: #fdf1e2; --ok: #23704a; --okbg: #e2f2e7; --ko: #b8382b; --kobg: #f8e4e2; }
+#qs, #opTl { container-type: inline-size; --or: #d9822b; --orbg: #fdf1e2; --ok: #23704a; --okbg: #e2f2e7; --ko: #b8382b; --kobg: #f8e4e2; }
 #qs .qs-card { grid-template-columns: minmax(0, 1fr) auto; }
 #qs .qs-who { grid-column: 1; grid-row: 1; }
 #qs .qs-right { grid-column: 2; grid-row: 1; }
@@ -562,7 +562,7 @@ a.qs-back { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ---- styles repris tels quels du back-office Je Privatise (bo.css) ---- */
 @keyframes qpulse{50%{box-shadow:0 0 0 4px #d9822b33}}
-#qs{container-type:inline-size;--or:#d9822b;--orbg:#fdf1e2;--ok:#23704a;--okbg:#e2f2e7;--ko:#b8382b;--kobg:#f8e4e2}
+#qs,#opTl{container-type:inline-size;--or:#d9822b;--orbg:#fdf1e2;--ok:#23704a;--okbg:#e2f2e7;--ko:#b8382b;--kobg:#f8e4e2}
 .qs-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
 .qs-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1 1 640px}
 .qs-chip,.qs-arch{border:0;border-radius:99px;padding:8px 14px;background:var(--bo-card);box-shadow:var(--bo-shadow);font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--bo-ink);display:inline-flex;gap:8px;align-items:center;cursor:pointer}
@@ -7954,3 +7954,26 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
   .th-l > span[data-l]::before { content: attr(data-l); display: block; font-size: .72rem; font-weight: 400; color: var(--gris); }
 }
 @media (prefers-color-scheme: dark) { .th-r { color: #ff9a8f; } .th-p .tc-fb { color: #d9bf8c; border-color: #6f6243; } .th-p .tc-fb.on { background: #d9bf8c; color: #16201b; } }
+
+/* frise et boutons en haut de la fiche d'une opportunité : même bas de carte que « Opps en cours » (Jean-Luc et Romain, 2026-12-30) */
+#opTl { margin: 0 0 16px; }
+.occ-fiche { cursor: default; }
+.occ-fiche .occ-t { border-top: 0; margin-top: 0; }
+
+/* Devis : montant HT sous chaque prix TTC (Romain, 2026-12-30) */
+.lines .ht-v { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--gris); text-align: right; white-space: nowrap; }
+.lines td.tot { white-space: nowrap; }
+.lines td.tot b { font-weight: 600; }
+@media (max-width: 700px) { #lines tr:not(.t) { align-items: start; } }
+@media (min-width: 701px) { .lines td.c-tva select { min-width: 82px; } } /* le taux se lit en entier */
+/* 🚚 frais de livraison d'un devis : montant libre, calculé, offert ou 0 € (Jean-Luc, 2026-12-30) */
+.dv-frais{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:#f1f6ef;border:1px solid #bfd3bd}
+.dv-frais h3{margin:0 0 8px;font-size:1rem}
+.dv-frais h3 small{font-weight:500;color:#3f5a48}
+.dv-frais-l{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.dv-frais-l label{margin:0}
+.dv-frais-l .remg{display:flex;align-items:center;gap:6px}
+.dv-frais-l .remg input{width:110px}
+.dv-frais-l .remg i{font-style:normal}
+.dv-frais-m{margin:8px 0 0}
+.dv-frais-m:empty{display:none}

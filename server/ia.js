@@ -266,6 +266,7 @@ Opérations possibles (indices = numéros de ligne ci-dessous, ceux du devis AVA
 - {"op":"libre","designation":"…","detail":"","qte":1,"unite":"forfait","puTTC":150,"tva":20,"apres":3}  (seulement si rien ne convient dans le catalogue ET que l'équipe donne le prix)
 - {"op":"titre","designation":"…","apres":3}
 - {"op":"invites","nombre":80}  (change le nombre d'invités de l'événement ; si l'équipe le demande, adapte aussi avec "quantite" les lignes vendues par personne)
+- {"op":"livraison","euros":85,"offerte":false}  (frais de livraison : TOUJOURS cette opération pour les ajouter, changer leur montant TTC total, les mettre à 0 ou les enlever ("euros":0) ou les offrir ("offerte":true) ; la livraison n'est pas dans le catalogue et c'est normal ; si l'équipe demande de l'ajouter sans donner de montant, ne l'ajoute pas et demande le montant dans "explication")
 - {"op":"remise","euros":50}  (remise TTC sur le total ; 0 pour l'enlever)
 Règles : choisis les prestations UNIQUEMENT dans le catalogue ci-dessous (une ligne : identifiant | titre | rubrique | prix | minimum) ; quantité jamais sous le minimum. Si la demande est impossible ou floue, renvoie "operations":[] et explique pourquoi dans "explication".
 
@@ -290,10 +291,10 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
   const suppr = new Set(), inserts = new Map(), changes = [];
   const pos = v => { const n = Math.round(+v); return v == null || v === '' || Number.isNaN(n) ? 'fin' : n < 0 ? -1 : Math.min(n, src.length - 1); };
   const inserer = (apres, l) => { const k = pos(apres); if (!inserts.has(k)) inserts.set(k, []); inserts.get(k).push(l); };
-  let inv = evenement?.invites ?? null, remise = remiseCents || 0;
+  let inv = evenement?.invites ?? null, remise = remiseCents || 0, frais = null;
   for (const o of ops) {
     const op = str(o?.op, 20);
-    if (op === 'supprimer') { const i = idx(o.ligne); if (i != null && !suppr.has(i)) { suppr.add(i); changes.push({ type: 'retire', texte: src[i].designation + (src[i].type === 'titre' ? ' (titre)' : ` · ${src[i].qte} ${src[i].unite || ''}`.trimEnd()) }); } }
+    if (op === 'supprimer') { const i = idx(o.ligne); if (i != null && LIVR.estFrais(src[i])) { frais = frais || { cents: 0, offerte: false }; continue; } /* la livraison se met à 0 €, elle ne se retire pas */ if (i != null && !suppr.has(i)) { suppr.add(i); changes.push({ type: 'retire', texte: src[i].designation + (src[i].type === 'titre' ? ' (titre)' : ` · ${src[i].qte} ${src[i].unite || ''}`.trimEnd()) }); } }
     else if (op === 'quantite') {
       const i = idx(o.ligne); if (i == null || src[i].type === 'titre') continue;
       const p = src[i].produit ? c.bySlug?.get(src[i].produit) : null, min = Math.max(1, +(p?.min || 1));
@@ -301,6 +302,7 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       if (q && q !== +src[i].qte) { changes.push({ type: 'modifie', texte: `${src[i].designation} : quantité ${src[i].qte} → ${q}${p && q === min && +o.qte < min ? ' (minimum)' : ''}` }); src[i].qte = q; }
     } else if (op === 'prix') {
       const i = idx(o.ligne), pu = Math.round(+String(o.puTTC).replace(',', '.') * 100); if (i == null || src[i].type === 'titre' || !(pu >= 0)) continue;
+      if (LIVR.estFrais(src[i])) { frais = { cents: pu, offerte: false }; continue; }
       if (pu !== src[i].puCents) { changes.push({ type: 'modifie', texte: `${src[i].designation} : prix ${euro(src[i].puCents || 0)} → ${euro(pu)}` }); src[i].puCents = pu; }
     } else if (op === 'texte') {
       const i = idx(o.ligne); if (i == null) continue;
@@ -331,6 +333,9 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       const d = str(o.designation, 120); if (!d) continue; inserer(o.apres, { type: 'titre', designation: d }); changes.push({ type: 'ajoute', texte: `Titre « ${d} »` });
     } else if (op === 'invites') {
       const n = Math.max(1, Math.min(10000, Math.round(+o.nombre || 0))); if (n && n !== +inv) { changes.push({ type: 'modifie', texte: `Invités : ${inv || '—'} → ${n}` }); inv = n; }
+    } else if (op === 'livraison') {
+      const e = o.euros == null || o.euros === '' ? NaN : Math.round(+String(o.euros).replace(',', '.') * 100), offerte = o.offerte === true; if (!offerte && !(e >= 0)) continue;
+      frais = { cents: e >= 0 ? e : 0, offerte };
     } else if (op === 'remise') {
       const r = Math.max(0, Math.round(+String(o.euros).replace(',', '.') * 100) || 0); if (r !== remise) { changes.push({ type: 'modifie', texte: `Remise : ${euro(remise)} → ${euro(r)}` }); remise = r; }
     }
@@ -338,7 +343,15 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
   const out = [...(inserts.get(-1) || [])];
   src.forEach((l, i) => { if (!suppr.has(i)) out.push(l); out.push(...(inserts.get(i) || [])); });
   out.push(...(inserts.get('fin') || []));
-  return { lignes: out.slice(0, 300), invites: inv, remiseCents: remise, changements: changes, explication: str(rep?.explication, 400) };
+  /* frais de livraison donnés par l'équipe (Jean-Luc, 2026-12-30) : une seule ligne, montant tapé à la main */
+  let lignesF = out.slice(0, 300);
+  if (frais) {
+    const S = require('../public/js/devis-sections'), ex = lignesF.find(LIVR.estFrais), tot = l => Math.round((l?.puCents || 0) * (+l?.qte || 0));
+    lignesF = LIVR.poserFrais(tarifs, lignesF, { ...frais, ville: evenement?.ville }, (L, l) => S.inserer(L, l, 'livraison'));
+    const n = lignesF.find(LIVR.estFrais), txt = l => l.offert ? 'offerte' : euro(tot(l));
+    changes.push(ex ? { type: 'modifie', texte: `Frais de livraison : ${txt(ex)} → ${txt(n)}` } : { type: 'ajoute', texte: `Frais de livraison : ${txt(n)}` });
+  }
+  return { lignes: lignesF, invites: inv, remiseCents: remise, changements: changes, explication: str(rep?.explication, 400) };
 }
 
 /* ---------- envois groupés : e-mail et SMS d'information rédigés par l'IA ---------- */
