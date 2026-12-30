@@ -27,7 +27,7 @@ function supplementsParPart(l, p) {
 }
 const totalSupplements = s => (s || []).reduce((t, x) => t + x.n * x.puCents, 0);
 /* ligne de livraison (Jean-Luc, 2026-11-25) : vendue volontairement sous son coût (remise des paliers), jamais bloquée par le contrôle de marge,
-   jamais touchée par la remise globale du devis, et seulement modifiable par un administrateur */
+   jamais touchée par la remise globale du devis ; montant modifiable par toute l'équipe (2026-12-30) */
 const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
 /* prestations vraiment vendues sur un devis (Jean-Luc 2026-12-15, demande de Marina TEP : devis parti avec la seule livraison) :
    ni titre, ni livraison (de la commande ou d'un produit lourd), ni remise, ni cadeau, ni ligne à 0 €. Un devis envoyé tout seul
@@ -321,25 +321,26 @@ function prixLivraison(tarifs, pu) {
   return { base, remisePct: base > pu ? Math.round(1000 * (1 - pu / base)) / 10 : 0 };
 }
 
-/* Ligne de livraison verrouillée (Jean-Luc, 2026-11-25) : sans le droit Administrateur, une ligne de livraison déjà enregistrée
-   ne change pas et ne s'efface pas ; une ligne de livraison ajoutée prend le prix des paliers (total hors livraison).
-   Renvoie { lignes } corrigées, ou { erreur }. */
+/* Ligne de livraison (Jean-Luc, 2026-12-30, remplace le verrou du 2026-11-25) : toute l'équipe l'ajoute, en change le montant, la met à
+   0 € ou l'offre. Sans le droit Administrateur, une ligne déjà enregistrée ne se supprime pas (« pas les retirer, les mettre à 0 »),
+   son prix d'achat (coût réel du km) et sa TVA ne se tapent pas. Renvoie { lignes } corrigées, ou { erreur }. */
 function verrouLivraison(avant, lignes, tarifs = {}) {
   const cle = l => JSON.stringify([+l.qte || 0, l.puCents ?? null, l.puBaseCents ?? null, l.remisePct ?? null, l.coutCents ?? null, l.tva ?? null]);
-  const anciennes = ((avant && avant.lignes) || []).filter(estLivraison).map(cle);
-  const restantes = [...anciennes];
-  const horsLiv = (lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l)).reduce((s, l) => s + Math.round((l.puCents || 0) * (Number(l.qte) || 0)), 0);
-  const out = (lignes || []).map(l => {
-    if (l.type === 'titre' || !estLivraison(l)) return l;
-    const i = restantes.indexOf(cle(l));
-    if (i >= 0) { restantes.splice(i, 1); return l; }
-    const pu = LIVR.kmCents(tarifs, horsLiv), { base, remisePct } = prixLivraison(tarifs, pu);
-    const n = { ...l, livraison: true, unite: 'km', puCents: pu, coutCents: LIVR.coutKmCents(tarifs), tva: 20 };
-    delete n.puBaseCents; delete n.remisePct;
-    if (remisePct) { n.puBaseCents = base; n.remisePct = remisePct; }
-    return n;
+  const anciennes = ((avant && avant.lignes) || []).filter(l => l && l.type !== 'titre' && estLivraison(l));
+  const liv = (lignes || []).filter(l => l && l.type !== 'titre' && estLivraison(l));
+  if (liv.length < anciennes.length) return { erreur: 'La ligne de livraison ne se supprime pas : mettez-la à 0 € ou offrez-la. Seul un administrateur peut la retirer.' };
+  const restantes = [...anciennes], out = [...(lignes || [])], changees = [];
+  out.forEach((l, i) => {
+    if (!l || l.type === 'titre' || !estLivraison(l)) return;
+    const k = restantes.findIndex(a => cle(a) === cle(l));
+    if (k >= 0) restantes.splice(k, 1); else changees.push(i);
   });
-  if (restantes.length) return { erreur: 'La ligne de livraison ne peut être modifiée ou retirée que par un administrateur.' };
+  for (const i of changees) {
+    const l = out[i], a = restantes.shift(), qte = Math.max(0, Number(l.qte) || 0), km = LIVR.kmLigne(l) || LIVR.kmLigne(a);
+    const n = { ...l, qte, livraison: true, puCents: Math.max(0, Math.round(+l.puCents || 0)), tva: 20 };
+    n.coutCents = l.unite === 'km' ? LIVR.coutKmCents(tarifs) : km && qte ? Math.round(km * LIVR.coutKmCents(tarifs) / qte) : a?.coutCents ?? null;
+    out[i] = n;
+  }
   return { lignes: out };
 }
 
