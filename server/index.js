@@ -383,6 +383,22 @@ async function createApp(opts = {}) {
       log.log?.('[migr] droit « Modifier un devis signé » : Romain et Taylor');
     }
   }
+  /* une seule fois (Jean-Luc, 2026-12-30) : Hermine prépare les commandes, elle voit toutes les opportunités (Opps validées comprises) ;
+     Romain est commercial, il ne voit que ses clients (et les demandes sans commercial) : le partage avec les dossiers d'un collègue
+     s'arrête dans son sens. Se change ensuite dans Comptes & droits. L'état d'avant est gardé dans _migr/voirOpps1. */
+  if (!(await store.get('_migr/voirOpps1'))) {
+    const L = (await store.list('_users')).filter(x => x.data && !x.data.disabled), trouve = re => L.filter(x => re.test(String(x.data.name || '').trim()));
+    const h = trouve(/^hermine\b/i), r = trouve(/^romain\s+goujon$/i);
+    if (h.length === 1 && r.length === 1) {
+      const etat = u => ({ nom: u.name, droits: DR.CLES.filter(k => DR.droitsDe(u)[k]), partage: DR.partageDe(u) }), avant = [h[0], r[0]].map(x => etat(x.data)), apres = [];
+      for (const [x, plus] of [[h[0], { toutes: true, validees: true }], [r[0], { toutes: false, validees: false }]]) {
+        const dr = DR.droitsDe(x.data), next = { ...x.data, ...(dr.admin ? {} : { droits: DR.nettoyer({ ...dr, ...plus }) }), ...(x === r[0] ? { partage: [] } : {}) };
+        await store.set('_users/' + x.id, next); apres.push(etat(next));
+      }
+      await store.set('_migr/voirOpps1', { at: new Date().toISOString(), avant, apres });
+      log.log?.('[migr] opportunités : Hermine voit tout, Romain seulement les siennes');
+    }
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -2869,7 +2885,9 @@ async function createApp(opts = {}) {
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/(?:apercu|pdf)/, 'factures'],
     [/^\/actions\/(?:facture|facture-reglement|facture-reglement-retirer|facture-payee|envoyer-facture|relancer-facture|archiver-facture|avoir-facture)\/([^/]+)/, 'factures'],
-    [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande|messages-client)\/([^/]+)/, 'demandes'],
+    [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande|messages-client|discussion|prendre-demande)\/([^/]+)/, 'demandes'],
+    [/^\/boite\/opportunite\/([^/]+)/, 'demandes'],
+    [/^\/actions\/modele-devis\/([^/]+)/, 'devis'],
   ];
   A.use(wrap(async (req, res, next) => {
     const p = req.path, dr = req.ctx.droits || {};
@@ -3436,7 +3454,7 @@ ${texteAppel}`;
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
   require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
   /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
-  const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), log });
+  const DEROULES = require('./deroules').routes(app, A, { visibles, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), log });
   app.locals.deroulesTour = DEROULES.tour;
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
   /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
@@ -3466,7 +3484,7 @@ ${texteAppel}`;
   const SIREN = creerSiren({ store, log, cleEntreprise: require('./entreprises').cleEntreprise, fetchImpl: opts.fetchSiren || globalThis.fetch });
   const sirenAuto = !!opts.fetchSiren || (!opts.noTimers && env.JP_NO_TIMERS !== '1');
   const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
-  ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
+  ENT.routes(A, { visibles, sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   /* appels téléphoniques reçus par jour, tapés à la main (Jean-Luc, 2026-12-20) : case « 📞 Téléphone » des Nouvelles opportunités */
   require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit, voit: SRC_ACCES.voit });
   require('./appels-telephone').anciensNovembre(store).then(r => { if (r) console.log('[demarrage] anciens clients de novembre (Teamleader) : ' + (r.pose ? '13 posés le 30/11' : 'novembre déjà rempli, rien changé')); }).catch(e => console.error('[demarrage] anciens clients novembre', e));
@@ -5718,10 +5736,11 @@ ${texteAppel}`;
     return { texte, a: cl.email, devis, envoi };
   }
   /* « Déjà traité dans Teamleader » + bascule (Jean-Luc, 2026-12-15) : server/teamleader.js */
+  const voitToutesValidees = req => !!(req.ctx.droits?.admin || (req.ctx.droits?.toutes && req.ctx.droits?.validees));
   const OPPS = OPV.routes(A, { store, wrap, sameSite, json, audit, peut, multer, voitDoc,
     /* Jean-Luc, 2026-12-24 : « je ne veux pas que le commercial voie les Opps validées des autres personnes » : seul l'administrateur voit tout,
-       même si la case « Voir toutes les opportunités » est cochée pour un commercial */
-    aMoi: async req => { if (req.ctx.droits?.admin) return () => true; const moi = await nomsDe(req, await store.get('site/reglages')); return x => moi.has(nomCle(x.commercial)); },
+       même si la case « Voir toutes les opportunités » est cochée pour un commercial ; et la personne qui prépare les commandes (droit « validees », Hermine, 2026-12-30) */
+    voitTout: voitToutesValidees, aMoi: async req => { if (voitToutesValidees(req)) return () => true; const moi = await nomsDe(req, await store.get('site/reglages')); return x => moi.has(nomCle(x.commercial)); },
     /* « Bon incomplet » : même contrôle que l'écran Bon de commande */
     manquesDe: async () => { const bySlug = (await cat.get()).bySlug; return (bon, devis) => { let p = false; try { p = !!PCMD.estCommandePlateaux(devis, bySlug); } catch { /* */ } return PREP.manquesBon(bon, { plateaux: p, bySlug }) || []; }; },
     lieuSeulDe }); /* « Opps validées » + reprise des dossiers signés de Teamleader (Jean-Luc, 2026-12-24) */
@@ -6605,6 +6624,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       for (const r of d.relancesNotees || []) add(r.at, r.how === 'appel' ? 'appel' : 'note', r.how === 'appel' ? 'Appel téléphonique' : 'Relance faite (notée)', { par: r.par, ref: d.ref });
       if (d.notes) add(d.updatedAt || d.createdAt, 'note', 'Note sur la demande ' + (d.ref || ''), { detail: d.notes, fixe: true });
     }
+    /* envois liés à un dossier suivi par un autre commercial : cachés comme le dossier (Jean-Luc, 2026-12-30) */
+    const marques = !vis ? [] : [...dem.filter(d => d?.clientId === c.id && !vis.demandes.has(d.id)), ...dv.filter(d => d?.clientId === c.id && !vis.devis.has(d.id)), ...fac.filter(f => f?.clientId === c.id && !vis.factures.has(f.id))].flatMap(d => [d.id, d.ref, d.numero, d.token]).filter(x => typeof x === 'string' && x.length > 5);
+    const cache = o => { if (!marques.length) return false; const t = JSON.stringify(o); return marques.some(m => t.includes(m)); };
     const lies = []; /* envois déjà montrés : on ne répète pas l'e-mail correspondant */
     for (const d of devisL) {
       const t = totaux(d), num = d.numero || '';
@@ -6633,6 +6655,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     const proche = (at, txt) => lies.some(([x, num, rel]) => Math.abs(Date.parse(x) - Date.parse(at)) < 120000 && (rel || (num && String(txt).includes(num))));
     for (const o of out) {
+      if (cache(o)) continue;
       const p = o.payload || {}, ko = o.result?.error ? ' (échec : ' + o.result.error + ')' : o.result === 'test' ? ' (mode essai, non parti)' : '';
       if (o.kind === 'email' && (p.to || []).some(t => mails.includes(String(t.email || '').toLowerCase())) && !proche(o.at, p.subject)) add(o.at, 'email', 'E-mail envoyé : ' + (p.subject || ''), { detail: ko.trim() });
       if (o.kind === 'sms' && tels.length && tels.includes(telCourt(p.recipient)) && !proche(o.at, p.content)) add(o.at, 'sms', 'SMS envoyé', { detail: String(p.content || '').slice(0, 300) + ko });

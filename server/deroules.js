@@ -502,7 +502,7 @@ function rappelDu(e, aujourdhui, maintenant = Date.now()) {
 }
 
 /* ---------- routes ---------- */
-function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes = async () => [], log = console }) {
+function routes(app, A, { visibles = async () => null, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes = async () => [], log = console }) {
   const listeM = async () => (await store.list('deroules')).map(x => x.data).filter(Boolean).sort((a, b) => (b.standard - a.standard) || String(a.titre).localeCompare(String(b.titre), 'fr'));
   const listeE = async () => (await store.list('deroulesEnvois')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const parToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await listeE()).find(e => e.token === t) || null : null;
@@ -522,7 +522,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
   }
   A.get('/deroules', wrap(async (req, res) => {
     await reparerStandards();
-    res.set('Cache-Control', 'no-store').json({ modeles: await listeM(), envois: (await listeE()).slice(0, 300).map(pub), lieux: await lieuxSite(), rubriques: RUBRIQUES, champs: CHAMPS, statuts: STATUTS, ia: !!ia?.actif, brevo: !!brevo.live, rappelJours: RAPPEL_JOURS });
+    const vis = await visibles(req), aVoir = e => !vis || !e.devisId || vis.devis.has(e.devisId); /* déroulés des clients d'un autre commercial cachés (Jean-Luc, 2026-12-30) */
+    res.set('Cache-Control', 'no-store').json({ modeles: await listeM(), envois: (await listeE()).filter(aVoir).slice(0, 300).map(pub), lieux: await lieuxSite(), rubriques: RUBRIQUES, champs: CHAMPS, statuts: STATUTS, ia: !!ia?.actif, brevo: !!brevo.live, rappelJours: RAPPEL_JOURS });
   }));
   A.post('/deroules', sameSite, json, wrap(async (req, res) => {
     const b = req.body || {}, avant = b.id ? await store.get('deroules/' + b.id) : null;
@@ -630,8 +631,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
   A.get('/deroules/preparer', wrap(async (req, res) => {
     let devisId = String(req.query.devis || '');
     if (!devisId && req.query.numero) { devisId = await devisParNumero(req.query.numero); if (!devisId) return res.status(404).json({ error: `Aucun devis ni bon de préparation n° « ${String(req.query.numero).slice(0, 40)} ».` }); }
-    const { d, client, lieu, lieux } = await contexte(devisId);
-    if (devisId && !d) return res.status(404).json({ error: 'Devis introuvable.' });
+    const { d, client, lieu, lieux } = await contexte(devisId), vis = await visibles(req);
+    if (devisId && (!d || (vis && !vis.devis.has(d.id)))) return res.status(404).json({ error: 'Devis introuvable.' });
     const modeles = await listeM();
     const m = req.query.modele ? modeles.find(x => x.id === req.query.modele) : modelePour(modeles, lieux.map(l => l.slug));
     const ev = d?.evenement || {};
@@ -701,7 +702,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
   }
   /* 💾 brouillons de l'écran « Envoyer un déroulé » (Jean-Luc, 2026-12-13 : tout revenait à zéro en changeant d'écran) */
   const listeB = async () => (await store.list('deroulesBrouillons')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.majLe).localeCompare(String(a.majLe)));
-  A.get('/deroules/brouillons', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ brouillons: (await listeB()).slice(0, 60) })));
+  A.get('/deroules/brouillons', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ brouillons: await (async () => { const vis = await visibles(req); return (await listeB()).filter(e => !vis || !e.devisId || vis.devis.has(e.devisId)).slice(0, 60); })() })));
   A.get('/deroules/brouillons/:id', wrap(async (req, res) => { const x = await store.get('deroulesBrouillons/' + req.params.id); if (!x) return res.status(404).json({ error: 'Brouillon introuvable (déjà envoyé ou supprimé ?).' }); res.set('Cache-Control', 'no-store').json(x); }));
   A.post('/deroules/brouillons', sameSite, json, wrap(async (req, res) => {
     const b = req.body || {}, avant = b.brouillonId ? await store.get('deroulesBrouillons/' + ligne(b.brouillonId, 60)) : null;
