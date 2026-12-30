@@ -1175,6 +1175,7 @@ const LANDINGS = {
     surtitre: 'Traiteur français · par Magnolia Traiteur',
     signature: 'L’art de recevoir à la française',
     blocTitre: 'Nos cocktails et buffets',
+    uniteBloc: 'Nos produits à l’unité', // sous les formules : mini bagels, mini cassolettes… (Jean-Luc, 2026-12-30)
     composer: 'francais', // encadré « Nous composons votre cocktail ou buffet français » (2026-11-29)
     anime: true, // toutes les photos de la page bougent doucement : vignettes en fondu + zoom lent, photos Instagram (Jean-Luc, 2026-11-29)
     /* fond « réception petits fours » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, comme /grand-large et /entreprises
@@ -1514,14 +1515,18 @@ function gBadge(c, cls = '') {
 const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : ''
 /* même chose pour nos bandeaux copiés en local (Coffrets, Animations salées et sucrées, 2026-12-05) : fichier -1200.webp à côté */
 const bandeauSrcset = src => /^\/site\/c\/(bandeaux-lp\/[\w-]+|personnel-bandeau-serveur)\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
+/* produit à l'unité d'une rubrique de formules (option uniteBloc) : section « Produits divers à l'unité » choisie dans sa fiche,
+   sinon, sans section choisie, tout produit vendu à la pièce ou à la portion */
+const alUnite = (p, slug) => { const k = (p.rangements || {})[slug] || p.rangement; return k ? k === 'divers' : /^(pièce|portion)$/.test(p.unite || ''); };
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? compareRub(a, b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]).map(b => L.buffetsCle && b[0] === L.buffetsCle ? ['buffets', b[1], b[2]] : b) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, (L => k === 'buffets' ? parPrix(L) : L)(liste.filter(p => rangementDe(p) === k))]).filter(b => b[2].length);
+  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]).map(b => L.buffetsCle && b[0] === L.buffetsCle ? ['buffets', b[1], b[2]] : b) : rub ? [['buffets', L.blocTitre || 'Nos formules', L.uniteBloc ? liste.filter(p => !alUnite(p, r.slug)) : liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, (L => k === 'buffets' ? parPrix(L) : L)(liste.filter(p => rangementDe(p) === k))]).filter(b => b[2].length);
   const buffets = L.buffetsDansSections ? null : tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
+  const unites = rub && L.uniteBloc ? liste.filter(p => alUnite(p, r.slug)) : [];
   const blocs = tous.filter(b => b[0] !== 'buffets' || L.buffetsDansSections);
   const titreX = rub ? (L.titre || r.titrePage || r.nom) : speTitre(x), chapoX = L.chapoFixe && L.chapo ? L.chapo : rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
@@ -1537,7 +1542,7 @@ function pageLanding(c, r, x) {
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p>${P4.site('landing')}</div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
-    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
+    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} ${k === 'produits-a-l-unite' ? 'produit' : 'prestation'}${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1566,7 +1571,7 @@ function pageLanding(c, r, x) {
   /* L.mer.tel : version téléphone (portrait, recadrée) servie sous 700 px de large, comme /plateaux-repas et /entreprises */
   const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
-${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
+${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}${unites.length ? bloc(['produits-a-l-unite', L.uniteBloc, unites]) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
