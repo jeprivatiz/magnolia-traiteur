@@ -35,7 +35,7 @@
     if (x && CHOIX.includes(x.genreChoisi)) return x.genreChoisi === 'cc' ? 'retrait' : x.genreChoisi;
     const t = titreDe(x), avant = t.split('//')[0];
     const equipe = /SERV|REGI|RGI\b|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant);
-    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t) || /\bRECU[PO]S?\b/i.test(avant)) return 'retrait';
+    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t) || /\bR[EÉ]CU[PO]S?\b/i.test(avant)) return 'retrait';
     const sg = signeDe(t);
     if (sg === '#') return 'materiel';
     if (sg === '*') return 'livraison';
