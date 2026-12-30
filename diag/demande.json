@@ -1,0 +1,8 @@
+{
+ "nonce": "my9zzsv3db5b73db",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwiW1HajGdV1e5rHtv4gt\nKOU9BnTb6hh+84jdG0PMHo+u4t6nWcirP0jA89+4mlQpTjMJCK3YalFHUxqtl5Yh\n5i2p9C74IaLI0KxjU6YSTgs8I1jHVtZuUR+YITQCp/EpFRk7iWbp5AbGOnOyswAa\n5MfzEVJ94jgkBZOoVXcvQYvC3L0Wtue+MCt0GXxhEZBZrkTc9IlQDVF/DpZyZXUC\nMXlaKMYJPAP0vrqTNdE1gHb0F3pfZZ1YiImZ0AOjtGUCUXjUKD+5PoGuceT0r6vy\nxG8IIyKuJz/u/0vvW+WhuErt6vekOOAV+VbB7jNUl98CFkpbVrEt2UyAo93HXRMt\n/EwAVX1ZM2hzuUPmo8uacvm4l1TXDPLovzeI4jbufjgnHkoCpRGKrlZZCf2z3qwE\naErsDu6z4C+tfWDE+iotWv0HoPotQv+LqJACftSW9d+jdJaMS5mRiNOEOFfNQuTZ\niB5erttIkrs8KzpGIS6VGclCVCnzwASShgB+SWDoGma00fxRm+/SwDRDYEbTa4HJ\njQLYxeF8wggaYpDapHQKUFe2H2nMCBIseOWuaM7RaZY5XtkcdbGrfuVdDBL0n5t/\noCSlkieYFDjiZGw3tUpYVIFNyMUPqDzJDNruoxbqYuGZsy4ZOJhGkkt6TLfVQKQE\nc72rXDHENs7WlcLck2Yx3VECAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:_migr/fraisLivraisonReserves",
+  "liste:_users?n=30&champs=name,disabled,droits.admin,droits.fraisLivraison"
+ ]
+}
