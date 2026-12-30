@@ -16,9 +16,8 @@ test('ventilation : pièces par personne tapées ou réparties, arrondi au plate
   // deux formules qui prennent le même plateau : un seul total, arrondi une fois, rangé par fournisseur
   const B = PM.pourBon([{ produit: 'x', designation: 'Petit cocktail', qteDevis: 45 }, { type: 'titre', designation: 'Dessert' }, { produit: 'y', designation: 'Grand cocktail', qteDevis: 5 }], { x: g, y: PM.grille({ piecesParPers: 2, plateaux: [{ id: 'a' }] }, L) });
   assert.equal(B.total.find(t => t.nom === 'Saveurs des régions').plateaux, 5); // 180 + 10 = 190 pièces → 5 plateaux de 40
-  const h = PM.docHtml(B);
-  assert.match(h, /Plateaux à préparer/); assert.match(h, /DS Distribution/); assert.match(h, /<b>5<\/b> plateaux <b>Saveurs des régions<\/b>/);
-  assert.equal(PM.docHtml(PM.pourBon([], {})), '');
+  assert.deepEqual([...B.parLigne.values()].map(L => L.find(x => x.nom === 'Saveurs des régions').n), [5, 0]);
+  assert.equal(PM.pourBon([], {}).parLigne.size, 0);
   // plateau archivé : plus compté, mais gardé dans la liste et dans la formule
   const La = PM.netteListe([{ ...L[0], archive: true }, L[1]]);
   assert.equal(La[0].archive, true); assert.equal(La[1].archive, undefined);
@@ -70,9 +69,8 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     const g2 = (await call('/api/admin/prepa/' + id)).j;
     assert.ok(g2.metro[pcm.slug] && g2.metro[pcm.slug].plateaux.length === 2);
     const doc = (await call('/api/admin/prepa/' + id + '/document')).j;
-    assert.match(doc, /Plateaux à préparer/);
-    assert.match(doc, /<b>5<\/b> plateaux <b>Saveurs des régions \(canapés\)<\/b>/);
-    assert.match(doc, /<b>14<\/b> plateaux <b>Mini wraps<\/b>/);
+    assert.match(doc, /<span>Saveurs des régions \(canapés\)[\s\S]{0,60}?<td class="q">5<\/td>/);
+    assert.match(doc, /<span>Mini wraps[\s\S]{0,60}?<td class="q">14<\/td>/);
     // historique des prix (Jean-Luc, 2026-12-04) : qui a mis ou changé chaque prix, et quand
     const P1 = (await call('/api/admin/metro')).j.plateaux;
     const sr = P1.find(x => x.id === 'saveurs-regions');
@@ -127,7 +125,6 @@ test('à partir de 100 personnes : 10 % de pièces en moins, nombre normal affic
   assert.deepEqual([v.normal, v.besoin, v.plateaux], [1000, 900, 23]);
   const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
   assert.equal(PM.piecesTexte(B.formules[0]), '900 pièces : 900 salées + 0 sucrées (−10 % à partir de 100 personnes, au lieu de 1\u202f000)');
-  assert.doesNotMatch(PM.docHtml(B), /nombre normal/); // récapitulatif retiré du cadre (Jean-Luc, 2026-12-08)
 });
 
 test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubrique', () => {
@@ -176,7 +173,6 @@ test('animations sucrées de la formule : gardées et affichées sur le bon', ()
   assert.deepEqual(PM.nette({ animations: ['crepes-a-volonte', 'crepes-a-volonte', 'x y'] }).animations, ['crepes-a-volonte']);
   const M = PM.pourBon([{ produit: 'buffet-tout-sucre', designation: 'Buffet tout sucré', qteDevis: 30 }], { 'buffet-tout-sucre': { piecesParPers: null, plateaux: [], animations: ['Crêpes à volonté', 'Stand de churros'] } });
   assert.deepEqual(M.formules[0].animations, ['Crêpes à volonté', 'Stand de churros']);
-  assert.match(PM.docHtml(M), /Crêpes à volonté · Stand de churros/);
 });
 
 test('composition d’un plateau : gardée, une pièce par ligne', () => {

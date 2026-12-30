@@ -2351,7 +2351,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, ...(await (async () => { const lignes = await definirLignes(b.lignes, dvP); return { lignes, metro: await metroBon(lignes, (await cat.get()).bySlug) }; })()), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, ...(await (async () => { const lignes = await definirLignes(b.lignes, dvP); return { lignes, metro: await metroBon(lignes, (await cat.get()).bySlug) }; })()), consignes: require('./prepa').consignesDevis(dvP), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -9545,7 +9545,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     bon.lignes = await definirLignes(bon.lignes, x.devis);
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
-    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, formules: await formulesPlateaux(x.produits), bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, formules: await formulesPlateaux(x.produits), consignes: PREP.consignesDevis(x.devis), bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
   /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
   A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
@@ -9634,7 +9634,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
     bon.lignes = await definirLignes(bon.lignes, x.devis); bon.metro = await metroBon(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, consignes: PREP.consignesDevis(x.devis), especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
   const ROLE_OK = r => PREP.ROLES_MSG.some(([k]) => k === r);
@@ -9688,7 +9688,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const lien = SITE + '/preparation/' + token;
     const R = (await cat.get()).reglages || {};
     const sujet = s(b.sujet, 160) || PREP.titreBon(bon);
-    const html = PREP.emailHtml({ ...bon, lignes: await definirLignes(bon.lignes, await store.get('devis/' + req.params.id)) }, { message: txt(b.message), lien, R });
+    const html = PREP.emailHtml({ ...bon, ...(await (async () => { const lignes = await definirLignes(bon.lignes, await store.get('devis/' + req.params.id)); return { lignes, metro: await metroBon(lignes, (await cat.get()).bySlug) }; })()) }, { message: txt(b.message), lien, R });
     const faits = [];
     for (const p of dest) {
       if (canaux.includes('email') && isEmail(p.email)) { await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html, text: `${txt(b.message)}\n\nBon de préparation : ${lien}` }); faits.push(p.nom || p.email); }

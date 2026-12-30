@@ -26,6 +26,6 @@ test('Prépa : une liste « Animation salée » distincte, sans doubler un group
 });
 
 test('bon A4 : animations salées imprimées', () => {
-  const M = PM.pourBon([{ type: 'produit', produit: 'm', designation: 'Menu Magnolia', qteDevis: 30 }], { m: { plateaux: [], animations: [], animationsSalees: ['Bar à saumon'] } });
-  assert.match(PM.docHtml(M), /animations salées de la formule : <b>Bar à saumon/);
+  const L = [{ id: 'l1', type: 'produit', produit: 'm', designation: 'Menu Magnolia', qteDevis: 30, items: [] }], M = PM.pourBon(L, { m: { plateaux: [], animations: [], animationsSalees: ['Bar à saumon'] } });
+  assert.match(require('../server/prepa').documentHtml({ client: {}, evenement: {}, horaires: {}, personnelDevis: [], allergenesProduits: [], lignes: L, metro: M }), /Animations de la formule : Bar à saumon/);
 });

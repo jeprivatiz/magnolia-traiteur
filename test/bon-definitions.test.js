@@ -33,13 +33,14 @@ test('introuvable : signalé, sauf livraison ; tapé à la main : gardé', () =>
   assert.equal(n.lignes[0].definition, '- 3 mini burgers'); assert.equal(n.lignes[1].definition, undefined);
   assert.equal(lig(n.lignes[0]).definition, '- 3 mini burgers');
 });
-test('imprimée sur le bon de préparation et de livraison, sans prix', () => {
-  const b = PREP.bonDepuis({ devis: { id: 'd', lignes: [{ produit: 'ck', designation: CK.titre, qte: 20 }, { produit: PACK.slug, designation: PACK.titre, qte: 20, detail: PACK.extrait }, { designation: 'Inconnu', qte: 1 }] }, bySlug });
+test('bon simplifié (Erplain) : pas de définition des cocktails, seulement le contenu d’un pack ou un texte tapé à la main', () => {
+  const b = PREP.bonDepuis({ devis: { id: 'd', lignes: [{ produit: 'ck', designation: CK.titre, qte: 20 }, { produit: PACK.slug, designation: PACK.titre, qte: 20, detail: PACK.extrait }, { designation: 'Pack inconnu', qte: 1 }, { designation: 'Inconnu', qte: 1 }] }, bySlug });
   b.lignes = D.ajouter(b.lignes, { bySlug });
-  const h = PREP.documentHtml(b, { bySlug }), v = PREP.documentHtml(b, { bySlug, liv: true });
-  for (const x of [h, v]) { assert.match(x, /<li>Saumon-citron<\/li>/); assert.match(x, /assiettes en porcelaine/); assert.doesNotMatch(x, /6,60/); }
-  assert.match(h, /Définition à compléter/); assert.doesNotMatch(v, /Définition à compléter/);
-  assert.match(PREP.emailHtml(b), /Saumon-citron/);
+  const h = PREP.documentHtml(b, { bySlug }), v = PREP.documentHtml(b, { bySlug, liv: true }), e = PREP.emailHtml(b);
+  for (const x of [h, v, e]) { assert.doesNotMatch(x, /Saumon-citron/); assert.match(x, /assiettes en porcelaine/); assert.doesNotMatch(x, /6,60/); }
+  assert.equal((h.match(/Contenu du pack à compléter/g) || []).length, 1); assert.doesNotMatch(v, /à compléter/);
+  b.lignes = D.ajouter(b.lignes.map(l => l.produit === 'ck' ? { ...l, defMain: true, definition: '- 2 fontaines' } : l), { bySlug });
+  assert.match(PREP.documentHtml(b, { bySlug }), /<li>2 fontaines<\/li>/);
 });
 test('nom écrit autrement : même produit retrouvé et source indiquée, jamais un autre', () => {
   const tl = [{ nom: 'Planteur 10 L', descriptif: '- 10 litres de planteur' }, { nom: 'BARMAN POUR BAR À COCKTAIL', descriptif: 'Un barman' }, { nom: 'Samoussas au poulet', descriptif: 'Poulet' }];
@@ -76,8 +77,23 @@ test('nombre de plateaux : sur le bon en haut, et pour un cocktail Teamleader re
   assert.equal(n.lignes[0].formule, 'grand'); assert.equal(n.lignes[1].formule, undefined);
   assert.equal(aj({ designation: 'COCKTAIL SAINT SYLVESTRE 22 PCS' }, { choisies: D.formulesChoisies([n]) }).formule, 'grand');
   const g = { grand: { piecesParPers: 22, plateaux: [{ nom: 'Mini wraps', pieces: 48, parPers: 3 }, { nom: 'Mini clubs', pieces: 42, parPers: 2 }] } };
-  const metro = PM.pourBon([{ ...n.lignes[0], qteDevis: 15 }], g); assert.equal(PM.nbPlateaux(metro), '2 plateaux pour 15 personnes');
   const b = PREP.bonDepuis({ devis: { id: 'd', lignes: [{ designation: 'Cocktail Saint Sylvestre 22 pcs', qte: 15 }] }, bySlug: m }); b.lignes = b.lignes.map(l => l.type === 'titre' ? l : { ...l, formule: 'grand', formuleMain: true }); b.metro = PM.pourBon(b.lignes, g);
-  const h = PREP.documentHtml(b, { bySlug: m }); assert.ok(h.indexOf('2 plateaux pour 15 personnes') > 0 && h.indexOf('2 plateaux pour 15 personnes') < h.indexOf('À PRÉPARER <span>')); assert.match(h, /<b>2 plateaux<\/b>/);
-  assert.match(PM.docHtml(PM.pourBon([{ designation: 'Cocktail Y', formuleAChoisir: true }], {})), /choisir la formule/);
+  const h = PREP.documentHtml(b, { bySlug: m }); assert.match(h, /1 produit · 2 plateaux/);
+  assert.match(PREP.documentHtml({ ...b, lignes: b.lignes.map(l => ({ ...l, formule: undefined, formuleAChoisir: true })), metro: PM.pourBon([], {}) }, { bySlug: m }), /choisir la formule/);
+});
+test('une ligne par plateau : carré, nom, quantité à droite, observation propre au bon', () => {
+  const PM = require('../server/plateaux-metro');
+  const g = { ck: { piecesParPers: 9, plateaux: [{ id: 'aa', nom: 'Mini wraps', pieces: 48, parPers: 3 }, { id: 'bb', nom: 'Verrines', pieces: 16, parPers: 2 }] }, k2: { piecesParPers: 3, plateaux: [{ id: 'aa', nom: 'Mini wraps', pieces: 48, parPers: 1 }] } };
+  const base = { client: {}, evenement: {}, horaires: {}, lignes: [{ id: 'l1', type: 'produit', produit: 'ck', designation: 'Cocktail', qteDevis: 15, plateauxBon: { bb: { n: '0' }, aa: { obs: '  retirer le <saumon> ' }, 'x!': { obs: 'non' }, cc: { n: '', obs: '' } } }, { id: 'l2', type: 'produit', produit: 'k2', designation: 'Petit cocktail', qteDevis: 2 }] };
+  const b = { ...PREP.nettoyer(base, {}, bySlug), personnelDevis: [], consignes: PREP.consignesDevis({ lignes: [{ type: 'titre', note: true, designation: 'Les verrines ne sont pas à inclure' }, { type: 'titre', note: true, designation: 'Frais de livraison : ils seront ajoutés' }] }) };
+  assert.deepEqual(b.lignes[0].plateauxBon, { bb: { n: 0 }, aa: { obs: 'retirer le <saumon>' } });
+  b.metro = PM.pourBon(b.lignes, g);
+  const V = [...b.metro.parLigne.values()];
+  assert.deepEqual(V.map(L => L.map(x => [x.nom, x.auto, x.n])), [[['Mini wraps', 1, 1], ['Verrines', 2, 0]], [['Mini wraps', 0, 0]]]); /* 45 + 2 pièces = 1 seul plateau de 48 */
+  assert.equal(V[1][0].compris, true);
+  const h = PREP.documentHtml(b, { bySlug }), v = PREP.documentHtml(b, { bySlug, liv: true }), r = PREP.documentHtml({ ...b, lignes: b.lignes.map(l => ({ ...l, recup: true })) }, { bySlug, recup: true });
+  assert.match(h, /class="cb cbd" data-k="plateau l1 aa"[^>]*><\/span><span>Mini wraps <i>× 48<\/i><\/span><\/div><p class="obs">➜ retirer le &lt;saumon&gt;<\/p><\/td><td class="q">1<\/td>/);
+  assert.match(h, /Observation du devis :<\/b> Les verrines ne sont pas à inclure</); assert.match(h, /2 produits · 1 plateau</);
+  assert.match(v, /Mini wraps/); assert.doesNotMatch(v, /saumon|Verrines|verrines/); assert.doesNotMatch(r, /Mini wraps/);
+  assert.match(PREP.emailHtml(b), /<b>1<\/b> × Mini wraps[\s\S]*retirer le &lt;saumon&gt;/);
 });

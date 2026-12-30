@@ -277,22 +277,39 @@ function pourBon(lignes = [], grilles = {}) {
     const t = T.get(k); if (x.besoin == null) t.manque = true; else t.besoin += x.besoin;
   }
   const total = [...T.values()].map(t => ({ ...t, plateaux: !t.manque && t.pieces ? Math.ceil(t.besoin / t.pieces - 1e-9) : null }));
-  return { formules, total, aVerifier: formules.some(f => f.aVerifier), ...(aChoisir.length ? { aChoisir } : {}) };
+  const parLigne = plateauxParLigne(lignes, grilles);
+  return { formules, total, parLigne, aVerifier: formules.some(f => f.aVerifier), ...(aChoisir.length ? { aChoisir } : {}) };
 }
 
-/* « 10 plateaux pour 15 personnes » (Jean-Luc, 2026-12-30) */
-const nbPlateaux = M => { const n = (M?.total || []).reduce((t, x) => t + (x.plateaux || 0), 0), q = v => String(v).replace('.', ','); return n ? `${n} plateau${n > 1 ? 'x' : ''}${M.formules.length === 1 ? ` pour ${q(M.formules[0].n)} personne${M.formules[0].n > 1 ? 's' : ''}` : ''}` : ''; };
-/* cadre du bon A4 : la liste des plateaux Metro à sortir, à cocher, puis le détail par formule */
-function docHtml(M) {
-  if (!M || !(M.formules?.length || M.aChoisir?.length)) return '';
-  const q = v => String(v).replace('.', ',');
-  const F = new Map(); for (const t of M.total) { const k = t.fournisseur || 'Fournisseur à préciser'; if (!F.has(k)) F.set(k, []); F.get(k).push(t); }
-  const li = t => `<li><span class="cb cbd" data-k="${esc('plateau ' + (t.fournisseur || '') + ' ' + t.nom)}" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
-  return `<div class="rq metro"><h3>🧺 Plateaux à préparer${nbPlateaux(M) ? ` : <b>${nbPlateaux(M)}</b>` : ''}</h3>${(M.aChoisir || []).map(n => `<p class="mv">⚠ <b>${esc(n)}</b> : plateaux non calculés, choisir la formule sur le bon de commande.</p>`).join('')}${M.formules.filter(f => f.proche).map(f => `<p class="mv">⚠ <b>${esc(f.nom)}</b> : formule trouvée d’après le nom, à vérifier.</p>`).join('')}${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Bon de commande › Plateaux des cocktails et buffets).</p>' : ''}
-${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
-${/* récapitulatif par formule retiré (Jean-Luc, 2026-12-08 : « il répète les informations ») ; pièces salées / sucrées sous le produit dans « À préparer » */ M.formules.map(f => (f.animationsSalees?.length ? `<p class="md">🔥 <b>${esc(f.nom)}</b> : animations salées de la formule : <b>${f.animationsSalees.map(esc).join(' · ')}</b></p>` : '') + (f.animations?.length ? `<p class="md">🍫 <b>${esc(f.nom)}</b> : animations sucrées de la formule : <b>${f.animations.map(esc).join(' · ')}</b></p>` : '')).join('')}</div>`;
+/* PLATEAUX SOUS CHAQUE PRODUIT (Jean-Luc, 2026-12-30 : « juste le nom des plateaux, la quantité calculée par rapport au nombre de personnes, le
+   carré pour le cocher, et la possibilité de rajouter une observation », comme sur Erplain). Même règle qu'avant : un plateau pris par deux
+   formules est arrondi une seule fois, donc la 2e ligne ne compte que ce qui manque (0 = compris dans les plateaux déjà comptés).
+   `plateauxBon` de la ligne = { <id du plateau> : { n: quantité tapée à la main, obs: observation } }, propre à ce bon. Copie : pmParLigne (admin.js). */
+function plateauxParLigne(lignes = [], grilles = {}) {
+  const tot = new Map(), cum = new Map(), out = new Map(), qte = l => +String(l?.qteDevis ?? '').replace(',', '.') || 0;
+  const utiles = (lignes || []).filter(l => l && l.type !== 'titre' && grilles[cleFormule(l)] && qte(l) > 0);
+  for (const l of utiles) tot.set(cleFormule(l), (tot.get(cleFormule(l)) || 0) + qte(l));
+  for (const l of utiles) {
+    const c = cleFormule(l), k = 1 - reduction(tot.get(c)), perso = l.plateauxBon || {};
+    out.set(l, parPersonne(grilles[c]).map(x => {
+      const besoin = x.parPersEff != null ? Math.ceil(Math.ceil(qte(l) * x.parPersEff - 1e-9) * k - 1e-9) : null, cle = `${(x.fournisseur || '').toLowerCase()}|${x.nom.toLowerCase()}|${x.pieces || ''}`, deja = cum.get(cle) || 0;
+      const auto = besoin != null && x.pieces ? Math.ceil((deja + besoin) / x.pieces - 1e-9) - Math.ceil(deja / x.pieces - 1e-9) : null; if (besoin != null) cum.set(cle, deja + besoin);
+      const p = perso[x.id] || {}, main = p.n !== '' && p.n != null && Number.isFinite(+p.n);
+      return { id: x.id, nom: x.nom, pieces: x.pieces, auto, n: main ? +p.n : auto, main, obs: p.obs || '', compris: !main && auto === 0 && besoin > 0 };
+    }));
+  }
+  return out;
 }
-const CSS_DOC = `.metro { border: .5mm solid #1d3b2f; margin: 0 0 3.4mm; } .metro h3 { margin-bottom: 4px; font-size: 10pt; color: #1d3b2f; letter-spacing: .03em; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
+/* ce que l'écran envoie, nettoyé */
+function nettePlateauxBon(v) {
+  const o = {};
+  for (const [id, x] of Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 80)) {
+    if (!/^[\w-]{2,40}$/.test(id)) continue;
+    const n = x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(999, Math.round(+String(x.n).replace(',', '.')) || 0)), obs = String(x?.obs ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (n !== '' || obs) o[id] = { ...(n !== '' ? { n } : {}), ...(obs ? { obs } : {}) };
+  }
+  return Object.keys(o).length ? { plateauxBon: o } : {};
+}
 
 /* historique des prix (Jean-Luc, 2026-12-04 : « quels prix ont été changés et quand ») : compare l'ancienne et la nouvelle liste,
    offre par offre (même plateau, même fournisseur) ; un plateau ou un fournisseur retiré n'est pas noté, seulement les prix */
@@ -327,7 +344,6 @@ function choixAnimations(choix = {}, grilles = {}) {
 /* « 1 980 pièces : 1 620 salées + 360 sucrées » (Jean-Luc, 2026-12-08) pour la ligne du produit dans « À préparer » */
 const piecesTexte = f => { if (!f?.retenu) return ''; const n = v => v.toLocaleString('fr-FR'); return `${n(f.retenu)} pièces : ${n(f.salees)} salées + ${n(f.sucrees)} sucrées${f.reduction ? ` (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes, au lieu de ${n(f.normal)})` : ''}`; };
 /* colonne « Quantité à préparer » (Jean-Luc, 2026-12-09) : le total et la répartition ; la remise de quantité part dans la remarque */
-const piecesQte = f => { if (!f?.retenu) return null; const n = v => v.toLocaleString('fr-FR'); return { lignes: [`${n(f.retenu)} pièces`, `${n(f.salees)} salées`, `${n(f.sucrees)} sucrées`], remise: f.reduction ? `Quantité réduite de ${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes (${n(f.retenu)} pièces au lieu de ${n(f.normal)}).` : '' }; };
 /* PRIX DE VENTE CLIENT d'un plateau acheté (Jean-Luc, 2026-12-14 : « on a bien les prix hors taxes pour les plateaux, mais aucun prix TTC
    pour le client », Barbara ne pouvait pas chiffrer un devis avec des plateaux). Les prix de « Gestion des plateaux » sont des prix
    d'ACHAT HT. Prix client TTC, dans l'ordre :
@@ -374,4 +390,4 @@ function majPlateau(x, champs = {}) {
   if (champs.aVerifier != null) y.aVerifier = !!champs.aVerifier;
   return y;
 }
-module.exports = { cleFormule, nbPlateaux, TVA_PLATEAUX, prixClient, prixPieceFormules, estimations, majPlateau, allergenesRecette, remplirAllergenesTous, piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { cleFormule, plateauxParLigne, nettePlateauxBon, TVA_PLATEAUX, prixClient, prixPieceFormules, estimations, majPlateau, allergenesRecette, remplirAllergenesTous, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon };
