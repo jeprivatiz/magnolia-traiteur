@@ -1,7 +1,10 @@
 /* Grands gâteaux au choix à la place des petits fours sucrés (Jean-Luc, 2026-12-29, Grand Cocktail Magnolia) :
    « choisir entre les petits fours sucrés et des grands gâteaux proportionnellement au nombre d'invités ».
    Groupe de choix `mode: 'gateaux'` d'une fiche : les options qui disent « 32 parts » sont des gâteaux, l'option sans parts = les petits fours.
-   Règle : assez de parts pour tous les invités (1 part par personne), sans gâteau en trop. Le prix par personne ne change pas.
+   Règle : assez de parts pour tous les invités (1 part par personne), sans gâteau en trop.
+   Supplément (Jean-Luc, 2026-12-30 : « un forfait supplémentaire pour les gâteaux […] que on ne perde pas d'argent ») : le prix par personne
+   ne change pas ; si les gâteaux choisis valent plus que les petits fours qu'ils remplacent, la différence s'ajoute en un forfait (petits groupes
+   surtout). Les valeurs `valCents` des options sont calculées par le serveur (server/grand-cocktail-gateaux.js, `chiffrer`).
    Choix enregistré : ['petits-fours'] ou ['fraisier:1', 'craqueline:1']. Rien d'enregistré = petits fours.
    Fichier partagé : serveur (require) et site (window.MGGateaux). */
 (function (root, f) { const m = f(); if (typeof module === 'object' && module.exports) module.exports = m; else root.MGGateaux = m; })(typeof self !== 'undefined' ? self : this, function () {
@@ -29,6 +32,19 @@
     if (total(g, N) >= invites(qte)) return false;
     return !enTrop(g, { ...N, [o.id]: (N[o.id] || 0) + 1 }, qte);
   }
+  /* valeur des gâteaux − valeur des petits fours remplacés. cle = 'valCents' (vente) ou 'coutCents' (achat, serveur seulement).
+     Dès 100 invités, la cuisine prévoit 10 % de pièces en moins (server/plateaux-metro.js) : on économise donc moins de petits fours. null = valeur inconnue */
+  function ecart(g, N, qte, cle) {
+    const L = gateaux(g).filter(o => N[o.id] > 0), pf = petitsFours(g);
+    if (!L.length) return 0;
+    if (!pf || pf[cle] == null || L.some(o => o[cle] == null)) return null;
+    return L.reduce((t, o) => t + N[o.id] * o[cle], 0) - invites(qte) * pf[cle] * (invites(qte) >= 100 ? 0.9 : 1);
+  }
+  /* forfait TTC à ajouter, arrondi à l'euro supérieur ; 0 = pas de supplément */
+  function supplement(g, N, qte) { const e = ecart(g, N, qte, 'valCents'); return e > 0.5 ? Math.ceil(e / 100 - 1e-9) * 100 : 0; }
+  const ID_SUP = 'gateaux', LIGNE_SUP = 'Supplément grands gâteaux';
+  /* le supplément au format des autres suppléments d'une ligne, ou null */
+  function ligneSup(g, N, qte) { const s = supplement(g, N, qte); return s ? { id: ID_SUP, label: 'grands gâteaux', n: 1, puCents: s, ligne: LIGNE_SUP, unite: 'forfait' } : null; }
   /* complète (ou allège) un choix pour ce nombre d'invités : le plus petit gâteau qui suffit, sinon le plus grand ;
      `pris` = d'abord les gâteaux déjà choisis par le client, sinon les parfums sont variés */
   function ajuster(g, N0, qte) {
@@ -48,7 +64,23 @@
     for (let t; (t = enTrop(g, N, qte));) N[t.id]--;
     return N;
   }
-  const proposer = (g, qte) => ajuster(g, {}, qte);
+  /* première proposition : le plus petit supplément possible, puis le moins de gâteaux, des parfums variés, le moins de parts en trop */
+  function proposer(g, qte) {
+    const q = invites(qte), base = ajuster(g, {}, q);
+    if (q > 300 || !supplement(g, base, q)) return base;
+    const tailles = [...new Set(gateaux(g).map(parts))].sort((a, b) => b - a);
+    const note = N => [supplement(g, N, q), Object.values(N).reduce((a, b) => a + b, 0), -Object.values(N).filter(Boolean).length, total(g, N)];
+    let mieux = base, nm = note(base);
+    const essai = nb => { for (const tri of [(a, b) => 0, (a, b) => (a.valCents || 0) - (b.valCents || 0)]) {
+      const N = {};
+      tailles.forEach((t, i) => { const L = gateaux(g).filter(o => parts(o) === t).sort(tri); for (let k = 0; k < nb[i]; k++) { const id = L[k % L.length].id; N[id] = (N[id] || 0) + 1; } });
+      if (!complet(g, N, q)) continue;
+      const n = note(N), i = n.findIndex((x, j) => x !== nm[j]);
+      if (i >= 0 && n[i] < nm[i]) { mieux = N; nm = n; }
+    } };
+    (function tour(i, nb, reste) { if (i === tailles.length) return essai(nb); for (let k = 0; k <= Math.max(0, Math.ceil(reste / tailles[i])); k++) tour(i + 1, [...nb, k], reste - k * tailles[i]); })(0, [], q);
+    return mieux;
+  }
   /* « Fraisier 32 parts × 1, Craqueline 16 parts × 1 » ou le nom des petits fours */
   function texte(g, choix) {
     const N = nombres(g, choix), L = gateaux(g).filter(o => N[o.id] > 0).map(o => o.label + ' × ' + N[o.id]);
@@ -65,10 +97,12 @@
     return (L || []).map(l => {
       const g = l && l.gateaux; if (!g) return l;
       const ch = (l.choix || {})[g.id] || [], N = nombres(g, ch);
-      if (!total(g, N) || complet(g, N, l.qte)) return l;
+      if (!total(g, N)) return l;
+      const avecSup = (x, M) => { const s = ligneSup(g, M, l.qte), avantS = (x.supplements || []).find(y => y.id === ID_SUP); return (s?.puCents || 0) === (avantS?.puCents || 0) ? x : { ...x, supplements: [...(x.supplements || []).filter(y => y.id !== ID_SUP), ...(s ? [s] : [])] }; };
+      if (complet(g, N, l.qte)) return avecSup(l, N);
       const neuf = enChoix(g, ajuster(g, N, l.qte)), avant = texte(g, ch), apres = texte(g, neuf);
-      return { ...l, choix: { ...l.choix, [g.id]: neuf }, resume: String(l.resume || '').includes(avant) ? l.resume.replace(avant, () => apres) : apres };
+      return avecSup({ ...l, choix: { ...l.choix, [g.id]: neuf }, resume: String(l.resume || '').includes(avant) ? l.resume.replace(avant, () => apres) : apres }, nombres(g, neuf));
     });
   }
-  return { parts, gateaux, petitsFours, nombres, enChoix, total, enTrop, complet, ajoutable, ajuster, proposer, texte, probleme, panier };
+  return { parts, gateaux, petitsFours, nombres, enChoix, total, enTrop, complet, ajoutable, ajuster, proposer, ecart, supplement, ligneSup, texte, probleme, panier };
 });

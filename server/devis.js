@@ -10,6 +10,12 @@ const GAT = require('../public/js/gateaux'); /* grands gâteaux à la place des 
 function supplementsParPart(l, p) {
   const out = [];
   for (const g of p?.groupes || []) {
+    /* grands gâteaux plus chers que les petits fours remplacés : un forfait, avec le vrai surcoût d'achat (2026-12-30) */
+    if (g.mode === 'gateaux') {
+      const N = GAT.nombres(g, l.choix?.[g.id]), s = GAT.ligneSup(g, N, l.qte);
+      if (s) out.push({ ...s, coutCents: Math.max(0, Math.ceil(GAT.ecart(g, N, l.qte, 'coutCents') || 0)) });
+      continue;
+    }
     if (g.mode !== 'quantites') continue;
     for (const id of l.choix?.[g.id] || []) {
       const [oid, n] = String(id).split(':'); const o = (g.options || []).find(x => x.id === oid);
@@ -117,6 +123,14 @@ function ratioRemise(lignes, remiseCents) {
 function choixDepuisNote(note, p, qte) {
   const choix = {}, txt = ' ' + norm(note).replace(/[’']/g, ' ') + ' ';
   for (const g of p?.groupes || []) {
+    /* « Fraisier 32 parts × 1 » écrit par l'IA */
+    if (g.mode === 'gateaux') {
+      for (const o of GAT.gateaux(g)) {
+        const lab = norm(o.label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), m = new RegExp('(?:(\\d+)\\s*[×x]?\\s*)?\\b' + lab + '\\b(?:\\s*[×x:(]\\s*(\\d+))?').exec(txt);
+        if (m) (choix[g.id] = choix[g.id] || []).push(o.id + ':' + Math.max(1, +(m[2] || m[1]) || 1));
+      }
+      continue;
+    }
     if (g.mode !== 'quantites') continue;
     for (const o of g.options || []) {
       if (!o.supCents) continue;
@@ -178,6 +192,7 @@ function coutLigne(l, p) {
   const qte = Math.max(1, Number(l.qte) || 1);
   let cout = p.coutCents;
   for (const g of p.groupes || []) {
+    if (g.mode === 'gateaux') continue; /* surcoût des gâteaux : sur la ligne du supplément */
     for (const id of l.choix?.[g.id] || []) {
       const [oid, n] = String(id).split(':'); const o = (g.options || []).find(x => x.id === oid);
       if (!o) continue;
@@ -387,7 +402,7 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
     if (p.livraisonProduit && require('./livraison-produit').zone(demande.evenement?.cp) !== 'proche') r.push(`${nom} : livraison sur devis au-delà de 10 km de Paris`);
     if ((Number(l.qte) || 0) < Math.max(1, +p.min || 1)) r.push(`${nom} : quantité sous le minimum (${p.min})`);
     for (const g of p.groupes || []) {
-      if (g.mode === 'gateaux') { const pb = GAT.probleme(g, l.choix?.[g.id], l.qte); if (pb) r.push(`${nom} : ${pb}`); continue; }
+      if (g.mode === 'gateaux') { const pb = GAT.probleme(g, l.choix?.[g.id], l.qte); if (pb) r.push(`${nom} : ${pb}`); else if (GAT.ecart(g, GAT.nombres(g, l.choix?.[g.id]), l.qte, 'valCents') == null) r.push(`${nom} : prix d’achat d’un gâteau inconnu, supplément à calculer`); continue; }
       if (g.compris || g.facultatif || (g.options || []).length < 2 && !g.mode) continue;
       if ((g.variantes || []).length && (p.variantes || []).length && !g.variantes.includes(l.variante)) continue; /* groupe d'une autre formule */
       const ch = l.choix?.[g.id] || [];

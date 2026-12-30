@@ -829,7 +829,7 @@
       /* petits fours sucrés ou grands gâteaux, selon le nombre d'invités (Grand Cocktail Magnolia, Jean-Luc 2026-12-29) : public/js/gateaux.js */
       if (g.mode === 'gateaux') {
         const G = window.MGGateaux, pf = G?.petitsFours(g), L = G ? G.gateaux(g) : [];
-        if (pf && L.length) html += `<fieldset class="conf-g" data-gat="${esc(g.id)}"><legend>${esc(g.titre || 'Votre dessert')} <small>au choix · même prix</small></legend>
+        if (pf && L.length) html += `<fieldset class="conf-g" data-gat="${esc(g.id)}"><legend>${esc(g.titre || 'Votre dessert')} <small>au choix</small></legend>
           <div class="opts-r"><label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="pf" checked><span>${esc(pf.label)}</span></label><label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="gat"><span>Grands gâteaux à partager</span></label></div>
           <div data-gat-l hidden><p class="gstat" data-gat-st aria-live="polite"></p><div class="opts-q">${L.map(o => `<div class="optq" data-gat-o="${esc(o.id)}">${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}<small class="optq-why" data-why></small></span><span class="optq-c"><button type="button" data-gat-d="-1" aria-label="Moins : ${esc(o.label)}">−</button><b class="gat-n" data-gat-n>0</b><button type="button" data-gat-d="1" aria-label="Plus : ${esc(o.label)}">+</button></span></div>`).join('')}</div></div></fieldset>`;
         continue;
@@ -877,16 +877,17 @@
       const garde = +s.value > pzNb && +s.value > n && pzNb ? +s.value : n; pzNb = n;
       s.innerHTML = [0, 1, 2, 3, 4, 5].map(k => `<option>${n + k}</option>`).join(''); if (garde > n + 5) s.add(new Option(garde)); s.value = garde; });
     /* gâteaux : une proposition est faite d'office, elle suit le nombre d'invités ; le client change les parfums avec − et + */
-    const gatN = {}, gatQ = {};
+    const gatN = {}, gatQ = {}, gatM = {}; /* gatM : le client a changé les gâteaux lui-même, on garde les siens */
     const gatDe = fs => (P.groupes || []).find(x => x.id === fs.dataset.gat);
     const gatOn = fs => $('input:checked', fs)?.value === 'gat';
+    const gatSuit = (fs, qte) => { const G = window.MGGateaux, g = gatDe(fs); if (gatOn(fs) && gatQ[g.id] !== qte) { gatN[g.id] = gatM[g.id] ? G.ajuster(g, gatN[g.id] || {}, qte) : G.proposer(g, qte); gatQ[g.id] = qte; } };
     const gateaux = (fs, qte) => {
       const G = window.MGGateaux, g = gatDe(fs), on = gatOn(fs);
-      if (on && gatQ[g.id] !== qte) { gatN[g.id] = G.ajuster(g, gatN[g.id] || {}, qte); gatQ[g.id] = qte; }
+      gatSuit(fs, qte);
       const N = gatN[g.id] || {}, t = G.total(g, N), ok = G.complet(g, N, qte);
       $$('.opt-r', fs).forEach(l => l.classList.toggle('on', $('input', l).checked));
       $('[data-gat-l]', fs).hidden = !on;
-      const st = $('[data-gat-st]', fs), h = `<b>${ok ? `✓ ${t} parts pour ${qte} invités : c’est complet` : `Il manque ${qte - t} part${qte - t > 1 ? 's' : ''} (${t} sur ${qte})`}</b><span>${ok ? 'Pour changer de gâteau, retirez-en un avec −, puis ajoutez celui que vous préférez.' : 'Ajoutez un gâteau avec + : il faut une part par invité.'}</span>`;
+      const st = $('[data-gat-st]', fs), h = `<b>${ok ? `✓ ${t} parts pour ${qte} invités : c’est complet` : `Il manque ${qte - t} part${qte - t > 1 ? 's' : ''} (${t} sur ${qte})`}</b><span>${ok ? 'Pour changer de gâteau, retirez-en un avec −, puis ajoutez celui que vous préférez.' : 'Ajoutez un gâteau avec + : il faut une part par invité.'}</span>${ok ? `<span class="gat-sup">${G.supplement(g, N, qte) ? `Supplément pour ces gâteaux : <b>+ ${euros(G.supplement(g, N, qte))}</b> au total` : 'Sans supplément pour ces gâteaux'}</span>` : ''}`;
       st.className = 'gstat' + (ok ? ' ok' : ''); if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
       $$('[data-gat-o]', fs).forEach(b => {
         const o = g.options.find(x => x.id === b.dataset.gatO), n = N[o.id] || 0, plus = G.ajoutable(g, N, o, qte);
@@ -898,13 +899,13 @@
     form.addEventListener('click', e => {
       const b = e.target.closest('[data-gat-d]'); if (!b) return;
       const g = gatDe(b.closest('[data-gat]')), id = b.closest('[data-gat-o]').dataset.gatO, N = gatN[g.id] = { ...(gatN[g.id] || {}) };
-      N[id] = Math.max(0, (N[id] || 0) + (+b.dataset.gatD)); refresh();
+      N[id] = Math.max(0, (N[id] || 0) + (+b.dataset.gatD)); gatM[g.id] = true; refresh();
     });
     const read = () => {
       const qte = F.length ? fmts().reduce((t, o) => t + o.n, 0) : q ? Math.min(P.stock > 0 ? P.stock : Infinity, Math.max(P.min || 1, +q.value || 0)) : 1;
       let sup = 0; const choix = {}, labels = [], supps = [];
       $$('[data-g]', form).forEach(fs => { if (fs.hidden) return; if ($('[data-oq]', fs)) { const q2 = $$('[data-oq]', fs).filter(i => +i.value > 0); if (q2.length) choix[fs.dataset.g] = q2.map(i => i.dataset.oq + ':' + Math.round(+i.value)); q2.forEach(i => { labels.push(`${i.dataset.lab} × ${Math.round(+i.value)}`); if (+i.dataset.sup) supps.push({ id: i.dataset.oq, label: i.dataset.lab, n: Math.round(+i.value), puCents: +i.dataset.sup, ...(i.dataset.ligne ? { ligne: i.dataset.ligne } : {}), ...(i.dataset.unite ? { unite: i.dataset.unite } : {}) }); }); return; } const ids = $$('input:checked, select[data-gsel] option:checked', fs).map(i => { sup += +i.dataset.sup; labels.push(i.dataset.lab || i.parentElement.querySelector('span').firstChild.textContent); return i.value; }); if (ids.length) choix[fs.dataset.g] = ids; });
-      $$('[data-gat]', form).forEach(fs => { const g = gatDe(fs), G = window.MGGateaux, ids = gatOn(fs) ? G.enChoix(g, gatN[g.id] || {}) : [G.petitsFours(g).id]; choix[g.id] = ids; labels.push(G.texte(g, ids)); });
+      $$('[data-gat]', form).forEach(fs => { gatSuit(fs, qte); const g = gatDe(fs), G = window.MGGateaux, ids = gatOn(fs) ? G.enChoix(g, gatN[g.id] || {}) : [G.petitsFours(g).id]; choix[g.id] = ids; labels.push(G.texte(g, ids)); const s = gatOn(fs) && G.complet(g, gatN[g.id] || {}, qte) && G.ligneSup(g, gatN[g.id], qte); if (s) supps.push(s); });
       requis(qte);
       const persNb = +(form.pers_nb?.value || 0), persH = +(form.pers_h?.value || 4);
       const pack = form.querySelector('[name=pack]:checked')?.value || '';
@@ -1131,7 +1132,7 @@
       if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
       /* un format = une ligne ; personnel, pack et annotation seulement sur la première */
       if (F.length) fmts().forEach(({ x, n }, k) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: P.rubrique, unite: x.unite, min: 1, minCmd: 0, minSpe: 0, speNom: '', prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: x.titre.includes(x.contenance) ? '' : `${x.unite.charAt(0).toUpperCase() + x.unite.slice(1)} de ${x.contenance}`, note: k ? '' : r.note, personnel: !k && r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: !k && r.pack ? { id: r.pack, nb: r.qte } : null, lieu: false }));
-      else sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, ...(gGat ? { gateaux: { id: gGat.id, options: gGat.options.map(({ id, label }) => ({ id, label })) } } : {}), supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      else sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, ...(gGat ? { gateaux: { id: gGat.id, options: gGat.options.map(({ id, label, valCents }) => ({ id, label, valCents })) } } : {}), supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.filter(p => !estPz(p)).forEach(ajProp);
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
