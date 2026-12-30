@@ -61,7 +61,7 @@
     try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 40))); } catch (e) { try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 15))); } catch (e2) { /* */ } }
   }
   function nouvelleConv() { B.convId = nouvelId(); B.convJour = aujourdhui(); }
-  function nouvelle() { B.pause = null; archiver(B.msgs, B.convJour, B.convId); nouvelleConv(); B.msgs = []; B.evoques = []; B.cote = false; B.dossier = null; B.hist = null; taire(); sauver(); redessiner(); }
+  function nouvelle() { B.pause = null; marquePause(false); archiver(B.msgs, B.convJour, B.convId); nouvelleConv(); B.msgs = []; B.evoques = []; B.cote = false; B.dossier = null; B.hist = null; taire(); sauver(); redessiner(); }
   function charger() {
     try {
       var d = JSON.parse(localStorage.getItem(CLE) || '{}');
@@ -82,6 +82,7 @@
       }
       synchro();
     } catch (e) { /* */ }
+    try { if (localStorage.getItem(CLE + '_pause') && !B.pause) B.pause = { depuis: Date.now(), posee: false }; } catch (e) { /* */ } /* toujours en pause après un rechargement */
   }
 
   /* ---------- dessin ---------- */
@@ -94,12 +95,12 @@
     if (!b) { b = document.createElement('button'); b.id = 'bb-bouton'; b.type = 'button'; b.setAttribute('aria-label', 'Parler à Barbara, votre assistante'); document.body.appendChild(b); b.addEventListener('click', function () { ouvrir(); }); }
     b.hidden = B.ouvert && !B.reduit;
     b.className = 'bb-bouton' + (B.attente ? ' pense' : '') + (B.reduit ? ' reduit' : '');
-    b.innerHTML = portrait() + '<span class="bb-nom">' + (B.reduit ? 'Barbara · revenir' : 'Barbara') + '</span>';
+    b.innerHTML = portrait() + '<span class="bb-nom">' + (enVraiePause() ? 'Barbara · en pause' : B.reduit ? 'Barbara · revenir' : 'Barbara') + '</span>';
   }
   /* première ouverture de la journée (chaque collaborateur, sur chaque appareil) : Barbara apparaît d'elle-même,
      salue la personne par son prénom et fait le point de SA journée (Jean-Luc, 2026-12-11) */
   function bonjour() {
-    if (B.lu === aujourdhui() || B.ouvert) return;
+    if (B.lu === aujourdhui() || B.ouvert || enVraiePause()) return;
     ouvrir(); envoyer('', { briefing: true, auto: true });
   }
 
@@ -296,11 +297,14 @@
   /* ---------- pause dans la conversation (Jean-Luc, 2026-12-15) ----------
      « Quand on la met en pause pour chercher une information, il ne faut pas qu'elle réenchaîne sur autre chose.
      Il faut qu'elle pose la question : est-ce qu'on a terminé ? … Mais pas chevaucher des conversations. »
-     Pause = bouton ⏸, phrase « attends / je cherche / une seconde… », ou quitter l'appli au milieu d'un échange.
-     Pendant la pause : aucun rappel ni annonce, Barbara ne parle pas d'elle-même. Au retour (appli rouverte, micro repris,
-     ▶ Je suis là) ou après 2 min de silence, elle pose UNE fois QUESTION_RETOUR et attend la réponse. */
+     Pause = bouton ⏸ ou phrase « attends / je cherche / une seconde… ».
+     2026-12-30 (Jean-Luc : « quand on la met en pause, qu'elle attende simplement qu'on retire la pause pour reparler ») :
+     pendant la pause, silence complet et aucun service payant (voix, micro écrit par Google, vidéo) : plus de question au bout
+     de 2 min ni en revenant dans l'appli. Elle tient après un rechargement et dans les autres onglets. Seule la personne la
+     retire (▶ Reprendre, micro, ou une phrase tapée) ; Barbara pose alors UNE fois QUESTION_RETOUR, ou dit la réponse arrivée entre-temps.
+     Appli quittée au milieu d'un échange sans ⏸ (pause « auto ») : la question une seule fois, au retour après 20 s. */
   var QUESTION_RETOUR = 'Est-ce qu’on a terminé ? J’attends votre réponse. On passe à autre chose, ou vous avez quelque chose à me dire ?';
-  var PAUSE_SILENCE_MS = 120000, PAUSE_MAX_QUESTIONS = 3, ECHANGE_MS = 180000, ABSENCE_MS = 20000;
+  var ECHANGE_MS = 180000, ABSENCE_MS = 20000;
   function nPause(t) { return norm(t).replace(/'/g, ' ').replace(/\s+/g, ' ').trim(); }
   /* « attends », « une seconde », « je cherche l'info », « laisse-moi regarder »… (phrase courte) */
   function demandePause(t) {
@@ -333,25 +337,45 @@
   function echangeEnCours() {
     return !!(B.pause || B.attente || B.parle || morceauEnCours() >= 0 || questionOuverte() || questionRetourOuverte() || carteDuDernier() || (B.derniere && Date.now() - B.derniere < ECHANGE_MS));
   }
-  function mettreEnPause(dit) {
-    taire(); finMorceaux();
-    B.pause = { depuis: Date.now(), questions: 0, posee: false };
-    if (dit) B.msgs.push({ role: 'user', texte: dit });
-    dire({ role: 'assistant', texte: 'D’accord, je vous attends.', pauseMsg: true });
+  /* pause voulue par la personne, pas encore retirée */
+  function enVraiePause() { return !!(B.pause && !B.pause.auto && !B.pause.posee); }
+  function marquePause(on) { try { if (on) localStorage.setItem(CLE + '_pause', '1'); else localStorage.removeItem(CLE + '_pause'); } catch (e) { /* */ } }
+  /* voix, micro et vidéo coupés */
+  function toutCouper() {
+    taire();
+    if (B.conv) { try { window.MGEcoute.pause(); } catch (e) { /* */ } }
+    if (B.rec) { var rec = B.rec; B.rec = null; try { rec.abort(); } catch (e) { /* */ } }
+    try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ }
   }
-  function finPause() { if (!B.pause) return; B.pause = null; B.msgs.forEach(function (m) { if (m.retour) m.repondu = true; }); }
-  /* retour de la personne : Barbara pose la question une fois (jamais deux fois de suite sans réponse) */
-  function poserQuestionRetour(force) {
-    if (force && B.parle) taire(); /* il revient : sa phrase d'attente s'arrête */
-    if (!B.pause || B.pause.posee || B.attente || B.parle) return;
-    if (B.pause.questions >= PAUSE_MAX_QUESTIONS) return; /* plus de relance : elle attend en silence */
-    B.pause.posee = true; B.pause.questions++; B.pause.depuis = Date.now();
+  function rouvrirMicro() { try { if (B.conv && window.MGEcoute.enPause) window.MGEcoute.reprendre(); } catch (e) { /* */ } }
+  function ecrire(t) { B.msgs.push({ role: 'assistant', texte: t, pauseMsg: true }); sauver(); redessiner(); } /* écrit, jamais dit */
+  function mettreEnPause(dit) {
+    finMorceaux();
+    B.pause = { depuis: Date.now(), posee: false }; marquePause(true);
+    toutCouper();
+    if (dit) B.msgs.push({ role: 'user', texte: dit });
+    ecrire('D’accord, je me tais et je vous attends.');
+  }
+  function finPause() { if (!B.pause) return; B.pause = null; marquePause(false); B.msgs.forEach(function (m) { if (m.retour) m.repondu = true; }); rouvrirMicro(); }
+  /* la personne retire la pause : la réponse arrivée entre-temps, sinon la question du retour */
+  function retirerPause() {
+    if (!enVraiePause()) return;
+    var retenu = B.pause.retenu;
+    if (retenu || B.attente || !B.msgs.some(function (m) { return !m.cache; })) { finPause(); redessiner(); if (retenu) parler(retenu); return; }
+    rouvrirMicro();
+    poserQuestionRetour();
+  }
+  /* Barbara pose la question une fois (jamais deux fois de suite sans réponse) */
+  function poserQuestionRetour() {
+    if (!B.pause || B.pause.posee || B.attente) return;
+    if (B.parle) taire();
+    B.pause.posee = true; marquePause(false);
     if (!B.ouvert) ouvrir(); else if (B.reduit) { B.reduit = false; }
     dire({ role: 'assistant', texte: QUESTION_RETOUR, retour: true });
   }
   function repondreRetour(t, dit) {
     var r = reponseRetour(t);
-    if (r === 'attendre') { B.msgs.push({ role: 'user', texte: dit || t }); B.msgs.forEach(function (m) { if (m.retour) m.repondu = true; }); B.pause.posee = false; B.pause.depuis = Date.now(); dire({ role: 'assistant', texte: 'D’accord, je reste sur notre sujet et je vous attends.', pauseMsg: true }); return true; }
+    if (r === 'attendre') { B.msgs.push({ role: 'user', texte: dit || t }); B.msgs.forEach(function (m) { if (m.retour) m.repondu = true; }); mettreEnPause(); return true; }
     if (r === 'fini') { finPause(); B.derniere = 0; B.msgs.push({ role: 'user', texte: dit || t }); dire({ role: 'assistant', texte: 'Très bien, c’est terminé. Je vous écoute pour la suite.' }); return true; }
     if (r === 'dire') { finPause(); B.derniere = Date.now(); B.msgs.push({ role: 'user', texte: dit || t }); dire({ role: 'assistant', texte: 'Je vous écoute.' }); return true; }
     return false;
@@ -360,25 +384,30 @@
   function phraseEnPause(t) {
     if (!B.pause) { if (demandePause(t) && B.msgs.some(function (m) { return !m.cache; })) { mettreEnPause(t); return true; } return false; }
     if (questionRetourOuverte()) { if (repondreRetour(t)) return true; finPause(); envoyer(t, { reprise: true }); return true; }
-    if (demandePause(t)) { B.msgs.push({ role: 'user', texte: t }); B.pause.depuis = Date.now(); dire({ role: 'assistant', texte: 'Je vous attends.', pauseMsg: true }); return true; }
+    if (demandePause(t)) { B.msgs.push({ role: 'user', texte: t }); mettreEnPause(); return true; }
     var n = nPause(t);
-    if (n.split(' ').length <= 3 || /^(je suis (la|revenu|revenue|de retour)|me revoila|me voila|re|rebonjour|c est moi|voila|bon)\b/.test(n)) { B.msgs.push({ role: 'user', texte: t }); B.pause.posee = false; poserQuestionRetour(true); return true; }
+    if (n.split(' ').length <= 3 || /^(je suis (la|revenu|revenue|de retour)|me revoila|me voila|re|rebonjour|c est moi|voila|bon)\b/.test(n)) { B.msgs.push({ role: 'user', texte: t }); if (enVraiePause()) retirerPause(); else { B.pause.posee = false; poserQuestionRetour(); } return true; }
     finPause(); envoyer(t, { reprise: true }); return true; /* il revient avec l'information : on reste sur le même sujet */
   }
   function pauseHtml(m, mi, dernier) {
     if (mi !== dernier || !B.pause || B.attente) return '';
     if (m.retour && !m.repondu) return '<div class="bb-act bb-retour-q"><button type="button" class="bb-oui bb-gros" data-bb-pause-rep="fini">✅ C’est terminé, on passe à autre chose</button><button type="button" class="bb-oui bb-gros bb-dire" data-bb-pause-rep="dire">💬 J’ai quelque chose à vous dire</button><button type="button" class="bb-non bb-gros" data-bb-pause-rep="attendre">⏸ Pas encore, attendez</button></div>';
-    return '<div class="bb-act bb-attend"><span>⏸ Barbara vous attend, sans changer de sujet.</span><button type="button" class="bb-oui" data-bb-pause-fin>▶ Je suis là</button></div>';
+    return '';
   }
-  /* toutes les 10 s : 2 min de silence pendant la pause → la question, une fois */
-  setInterval(function () { if (B.pause && !B.pause.posee && Date.now() - B.pause.depuis >= PAUSE_SILENCE_MS) poserQuestionRetour(); }, 10000);
+  /* pause mise ou retirée dans un autre onglet du même appareil */
+  addEventListener('storage', function (e) {
+    if (!B.session || e.key !== CLE + '_pause') return;
+    if (e.newValue) { if (!enVraiePause()) { B.pause = { depuis: Date.now(), posee: false }; toutCouper(); redessiner(); } }
+    else if (enVraiePause()) { B.pause = null; rouvrirMicro(); redessiner(); }
+  });
   /* il quitte l'appli au milieu d'un échange (pour chercher une info) : pause ; il revient après 20 s ou plus : la question */
   document.addEventListener('visibilitychange', function () {
     if (!B.session || B.eteinte) return;
-    if (document.hidden) { B.cacheA = Date.now(); if (!B.pause && B.ouvert && B.derniere && Date.now() - B.derniere < ECHANGE_MS) { B.pause = { depuis: Date.now(), questions: 0, posee: false, auto: true }; } return; }
+    if (document.hidden) { B.cacheA = Date.now(); if (!B.pause && B.ouvert && B.derniere && Date.now() - B.derniere < ECHANGE_MS) { B.pause = { depuis: Date.now(), posee: false, auto: true }; } return; }
     var loin = B.cacheA ? Date.now() - B.cacheA : 0; B.cacheA = 0;
-    if (B.pause && loin >= ABSENCE_MS) { B.pause.posee = false; setTimeout(function () { poserQuestionRetour(true); }, 900); }
-    else if (B.pause && B.pause.auto && !B.pause.questions) B.pause = null; /* simple coup d'œil ailleurs : rien */
+    if (!B.pause || !B.pause.auto || B.pause.posee) return; /* pause voulue : elle attend en silence qu'on la retire */
+    if (loin >= ABSENCE_MS) setTimeout(function () { if (B.pause && B.pause.auto) poserQuestionRetour(); }, 900);
+    else B.pause = null; /* simple coup d'œil ailleurs : rien */
   });
 
   function panneau() {
@@ -409,9 +438,10 @@
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
+      + (enVraiePause() ? '<div class="bb-act bb-attend bb-attend-bas"><span>⏸ Barbara se tait jusqu’à la reprise</span><button type="button" class="bb-oui" data-bb-pause-fin>▶ Reprendre</button></div>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte data-mic-propre="1" rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
       + '<label class="bb-pj" title="Envoyer un document à Barbara : Excel, Word, PDF, photo, capture, texte…" aria-label="Envoyer un document à Barbara">📎<input type="file" data-bb-pj accept="' + ACCEPTE + '" multiple hidden></label>'
-      + (B.msgs.some(function (m) { return !m.cache; }) && !B.pause ? '<button type="button" class="bb-pause-b" data-bb-pause title="Pause : je cherche une information, Barbara attend sans changer de sujet" aria-label="Mettre Barbara en pause">⏸</button>' : '')
+      + (!enVraiePause() ? '<button type="button" class="bb-pause-b" data-bb-pause title="Pause : Barbara se tait jusqu’à ce que vous retiriez la pause" aria-label="Mettre Barbara en pause">⏸</button>' : '')
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
       + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
@@ -542,7 +572,7 @@
     B.visageSrc = src;
     B.visage = window.MGVisage.monter(p, { src: src, reperes: perso ? null : window.MGVisage.REPERES });
     p.classList.add('bb-avec-scene');
-    if (window.MGAvatar) window.MGAvatar.prechauffer($('.bb-scene', p));
+    if (window.MGAvatar && !enVraiePause()) window.MGAvatar.prechauffer($('.bb-scene', p)); /* en pause : pas de vidéo (minutes payantes) */
   }
   /* où en est Barbara, toujours visible en bas de sa photo (Jean-Luc, 2026-12-12 : « je ne sais pas si elle sait que je parle,
      ni si elle prépare la réponse ») : à vous de parler / je vous entends / j'écris / elle prépare sa réponse / elle parle */
@@ -550,7 +580,7 @@
     var e = '', t = '';
     if (B.attente) { e = 'prepare'; t = '<span class="bb-pts"><i></i><i></i><i></i></span> Je réfléchis'; }
     else if (B.parle) { e = 'parle'; t = '🔊 Je parle'; }
-    else if (B.pause) { e = 'pause'; t = '⏸ Je vous attends'; }
+    else if (B.pause) { e = 'pause'; t = B.pause.posee ? '⏸ Je vous attends' : '⏸ En pause'; }
     else if (B.conv) {
       var c = B.convEtat || 'ecoute';
       e = c; t = { ecoute: '🟢 J’écoute', entend: '🎙️ Je vous entends', ecrit: '✍️ J’écris', parle: '🔊 Je parle', pause: '⏸ En pause', erreur: '⚠️ Micro' }[c] || '🟢 J’écoute';
@@ -592,7 +622,7 @@
     if (B.lu !== aujourdhui()) { B.lu = aujourdhui(); sauver(); }
     try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* iPhone : le son doit partir d'un appui */ }
     redessiner();
-    var sc = $('#bb-pan .bb-scene'); if (sc && window.MGAvatar) window.MGAvatar.prechauffer(sc);
+    var sc = $('#bb-pan .bb-scene'); if (sc && window.MGAvatar && !enVraiePause()) window.MGAvatar.prechauffer(sc);
     var ta = $('[data-bb-texte]'); if (ta && !matchMedia('(max-width: 640px)').matches) ta.focus();
   }
   function fermer() { B.cote = false; B.dossier = null; B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
@@ -600,7 +630,8 @@
   /* ---------- voix ---------- */
   var anim = null;
   function aLOral(t) { return String(t || '').replace(/^\s*-\s+/gm, '').replace(/€/g, ' euros').replace(/\bTTC\b/g, 'T T C').replace(/\bHT\b/g, 'hors taxes'); }
-  function parler(t, puis) {
+  function parler(t, puis, voulu) {
+    if (enVraiePause() && !voulu) { if (t) B.pause.retenu = t; return; } /* en pause : rien n'est dit, c'est gardé pour la reprise */
     if (!B.voix || !t || !window.MGVoix) { if (puis) puis(); return; }
     B.parle = true; B.dit = t; B.guetDebut = Date.now(); B.guetErr = 0; marquerParle(true); guetter();
     var tour = (B.tourVoix = (B.tourVoix || 0) + 1);
@@ -683,14 +714,15 @@
   /* ---------- micro ---------- */
   function micro() {
     try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* */ }
+    if (enVraiePause()) { if (B.conv) return retirerPause(); finPause(); }
     if (B.parle) { interrompre(false); if (B.conv || B.rec) return; }
-    if (B.conv) { if (window.MGEcoute && window.MGEcoute.enPause) { window.MGEcoute.reprendre(); if (B.pause) { B.pause.posee = false; poserQuestionRetour(true); } return; } arreterMicro(); redessiner(); return; }
+    if (B.conv) { if (window.MGEcoute && window.MGEcoute.enPause) { window.MGEcoute.reprendre(); return; } arreterMicro(); redessiner(); return; }
     if (B.rec) { try { B.rec.stop(); } catch (e) { /* */ } return; }
     taire();
     var go = function (mainsLibres) {
       if (mainsLibres) {
         B.conv = true; B.convEtat = 'ecoute'; redessiner();
-        window.MGEcoute.demarrer({ texte: entendu, etat: function (e, m) { B.convEtat = e; B.convMsg = m; if (e === 'arret') B.conv = false; var el = $('.bb-etat'); if (el || e === 'arret') redessiner(); else majPastille(); } }).then(function (ok) { if (!ok) { B.conv = false; redessiner(); } });
+        window.MGEcoute.demarrer({ texte: function (t) { if (!enVraiePause()) entendu(t); }, etat: function (e, m) { B.convEtat = e; B.convMsg = m; if (e === 'arret') B.conv = false; var el = $('.bb-etat'); if (el || e === 'arret') redessiner(); else majPastille(); } }).then(function (ok) { if (!ok) { B.conv = false; redessiner(); } });
         return;
       }
       if (SR) {
@@ -1198,14 +1230,14 @@
       if (t.matches('[data-bb-carnet]')) { if (B.carnet) { finDictee(); B.carnet = false; return redessiner(); } return api(API + '/barbara/memo').then(function (r) { B.memo = r.texte || ''; B.carnet = true; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-memo-mic]')) return dicterCarnet(t);
       if (t.matches('[data-bb-memo-ok]')) { finDictee(); var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
-      if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
+      if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte, null, true); } return; }
       if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; if (x[3]) { location.hash = x[3]; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; } return envoyer(x[1], { briefing: !!x[2] }); }
       if (t.matches('[data-bb-suite]')) return morceauSuite();
       if (t.matches('[data-bb-repete]')) return morceauRepete();
       if (t.matches('[data-bb-assez]')) return morceauStop();
       if (t.matches('[data-bb-ouinon]')) return envoyer(t.dataset.bbOuinon);
-      if (t.matches('[data-bb-pause]')) return mettreEnPause('⏸ Pause, je cherche une information');
-      if (t.matches('[data-bb-pause-fin]')) { if (B.pause) { B.pause.posee = false; poserQuestionRetour(true); } return; }
+      if (t.matches('[data-bb-pause]')) return mettreEnPause('⏸ Pause');
+      if (t.matches('[data-bb-pause-fin]')) return retirerPause();
       if (t.matches('[data-bb-pause-rep]')) { var pr = t.dataset.bbPauseRep; if (B.pause) repondreRetour(pr === 'fini' ? 'c est termine' : pr === 'dire' ? 'j ai quelque chose a vous dire' : 'pas encore', t.textContent.replace(/^\W+/, '')); return; }
       if (t.matches('[data-bb-star]')) { var st = t.dataset.bbStar.split('-'), ps = B.msgs[+st[0]].props[+st[1]]; lireCarte(ps, st[0] + '-' + st[1]); var lp = photosDe(ps, +st[2]); lp.unshift(lp.splice(+st[3], 1)[0]); sauver(); redessiner(); return; }
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
