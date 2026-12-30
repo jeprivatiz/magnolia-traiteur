@@ -337,10 +337,25 @@ h3.sub { margin: 22px 0 4px; font-size: 1rem; }
 @media (max-width: 700px) { .cal-d { min-height: 64px; } .cal-e { font-size: 0; height: 6px; padding: 0; border-left: 0; background: var(--c, var(--or)); } .mois b { min-width: 0; } }
 
 /* équipe, journal, avis, outils */
-.journal { list-style: none; padding: 0; margin: 0; font-size: .85rem; max-height: 520px; overflow-y: auto; }
+.journal { list-style: none; padding: 0; margin: 0; font-size: .85rem; max-height: max(520px, 75vh); overflow-y: auto; }
 .journal li { padding: 7px 0; border-bottom: 1px solid var(--ligne); }
 .journal time { color: var(--gris); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .journal small { display: block; color: var(--gris); word-break: break-word; }
+.journal li.jrn-l { padding: 0; }
+.jrn-b { display: flex; width: 100%; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 6px 9px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.jrn-b > span { min-width: 0; }
+.jrn-b i { flex: none; font-style: normal; color: var(--gris); transition: transform .15s; }
+.jrn-b[aria-expanded="true"] i { transform: rotate(180deg); }
+.jrn-b:hover, .jrn-b[aria-expanded="true"] { background: rgba(201, 162, 39, .1); }
+.jrn-d { margin: 0 0 10px; padding: 10px 12px; background: var(--doux); border: 1px solid var(--ligne); border-radius: 10px; overflow-wrap: anywhere; }
+.jrn-d h4 { margin: 4px 0 8px; font-size: .88rem; color: var(--vert); }
+.jrn-d p { margin: 0 0 8px; }
+.jrn-d blockquote { margin: 0 0 8px; padding: 8px 12px; border-left: 3px solid var(--or, #b8955a); background: var(--carte, #fff); border-radius: 0 8px 8px 0; white-space: pre-line; font-size: .95rem; }
+.jrn-d dl { margin: 0; }
+.jrn-d dt { font-size: .78rem; font-weight: 600; color: var(--gris); }
+.jrn-d dd { margin: 0 0 8px; white-space: pre-line; }
+.jrn-d del { color: #a33; }
+.jrn-d ins { color: #1f6b3a; text-decoration: none; font-weight: 600; }
 .avl { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 12px; align-items: start; }
 .avl .av { margin: 0; min-width: 0; background: var(--doux); box-shadow: none; }
 .box.avx > h2.bp-h { padding-right: 150px; }

@@ -1566,7 +1566,11 @@ async function createApp(opts = {}) {
   let auditQueue = Promise.resolve();
   /* « 🏷 Modification prix et produit » (Jean-Luc, 2026-12-18) : chaque création de fiche et chaque prix changé, par qui, quand (server/journal-produits.js) */
   const JPROD = require('./journal-produits').createJournal(store, { log });
-  function audit(ctx, op, p, resume = '') {
+  /* détail de chaque ligne, montré au clic dans « Qui a fait quoi » (Jean-Luc, 2026-12-30, server/journal-detail.js) */
+  const JDET = require('./journal-detail');
+  const demandeDe = new WeakMap(); /* ctx de la requête → ce que la personne a tapé ou choisi */
+  function audit(ctx, op, p, resume = '', detail = null) {
+    if (!detail && ctx && typeof ctx === 'object') try { detail = demandeDe.get(ctx)?.() || null; } catch { detail = null; }
     if (ctx && typeof ctx === 'object') ctx._note = true; /* la requête a déjà sa ligne : le filet ci-dessous n'en ajoute pas */
     auditQueue = auditQueue.then(async () => {
       const meta = (await store.get('_auditmeta/last')) || { hash: '0'.repeat(64), n: 0 };
@@ -1575,6 +1579,7 @@ async function createApp(opts = {}) {
       row.hash = sha(JSON.stringify(row));
       await store.set('_audit/' + String(n).padStart(10, '0'), row);
       await store.set('_auditmeta/last', { hash: row.hash, n });
+      if (detail) await store.set(JDET.cleDe(n), detail);
     }).catch(e => log.error?.('[journal]', e.message));
     return auditQueue;
   }
@@ -1662,6 +1667,8 @@ async function createApp(opts = {}) {
   app.use((req, res, next) => {
     if (!/^(POST|PUT|PATCH|DELETE)$/.test(req.method) || !req.path.startsWith('/api/admin/') || SANS_FILET.test(req.path)) return next();
     const chemin = req.path, methode = req.method; /* figés ici : le routeur /api/admin raccourcit req.path ensuite */
+    if (JDET.technique(chemin.slice(10))) return next(); /* voix, vidéo, sauvegarde de la conversation : pas une action de la personne */
+    demandeDe.set(req.ctx, () => req._detail || JDET.deRequete(chemin.slice(10), req.body));
     res.on('finish', () => {
       const ctx = req.ctx; if (!ctx?.uid || ctx._note || res.statusCode >= 400) return;
       const seg = chemin.slice(11).split('/').filter(Boolean), cle = seg[0] === 'actions' ? seg[1] : seg[0];
@@ -2857,7 +2864,7 @@ async function createApp(opts = {}) {
     if (/^\/(?:factures(?:\/|$)|actions\/(?:factures$|facture\/|facture-|envoyer-facture|relancer-facture|archiver-facture|avoir-facture|reglement-devis))/.test(p) && !dr.factures) return refus(res, 'factures');
     if (/^\/(?:diffusion\/|ia\/diffusion-)/.test(p) && !dr.diffusion) return refus(res, 'diffusion');
     if (/^\/ia\/(?:seo|texte-produit)$/.test(p) && !dr.produits) return refus(res, 'produits');
-    if (/^\/actions\/(?:journal|presence-courbe|envois|remuneration(?:\/.*)?)$/.test(p) && !dr.equipe) return refus(res, 'equipe');
+    if (/^\/actions\/(?:journal(?:\/.*)?|presence-courbe|envois|remuneration(?:\/.*)?)$/.test(p) && !dr.equipe) return refus(res, 'equipe');
     if (req.method !== 'GET' && p !== '/actions/presence') presence(req.ctx, Date.now(), req.ctx.stockSeul ? 'stocks' : String(req.get('x-mg-zone') || '')); /* une action compte aussi comme un signe de vie, dans la rubrique affichée */
     if (req.method !== 'GET') {
       const coll = p.split('/')[1];
@@ -3164,6 +3171,7 @@ ${texteAppel}`;
       /* documents joints à la conversation (📎) : les 3 derniers sont relus à chaque question */
       const ids = (Array.isArray(b.documents) ? b.documents : []).map(x => String(x || '')).filter(Boolean).slice(-3);
       const documents = ids.map(id => DOCS.lire(req.ctx.uid, id) || { id, perdu: true });
+      req._detail = JDET.deBarbara(b, null); /* « Qui a fait quoi » : la question posée */
       const opts = { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents, convId: b.convId };
       /* réponse au fil de l'eau (2026-12-13) : une ligne JSON par événement (etat, texte), la dernière porte la réponse complète (fin) ou l'erreur */
       if (req.get('x-mg-flux') === '1') {
@@ -3173,6 +3181,7 @@ ${texteAppel}`;
         const veille = setInterval(() => ecrire({ ping: 1 }), 15000); /* garde la connexion ouverte pendant une longue réflexion */
         try {
           const r = await BARBARA.repondre(req, opts, { texte: t => ecrire({ t }), etat: e => ecrire({ etat: e }) });
+          req._detail = JDET.deBarbara(b, r);
           ecrire({ fin: r });
         } catch (e) {
           log.error?.('[barbara]', e.code || '', e.message);
@@ -3181,6 +3190,7 @@ ${texteAppel}`;
         return;
       }
       const r = await BARBARA.repondre(req, opts);
+      req._detail = JDET.deBarbara(b, r);
       res.set('Cache-Control', 'no-store').json(r);
     } catch (e) {
       log.error?.('[barbara]', e.code || '', e.message);
@@ -4192,7 +4202,7 @@ ${texteAppel}`;
         if (JSON.stringify(contact) !== JSON.stringify(dm.contact || {})) await store.set('demandes/' + dm.id, { ...dm, contact });
       }
     }
-    audit(req.ctx, before ? 'modification' : 'création', coll + '/' + id, data.titre || data.nom || data.numero || data.ref || '');
+    audit(req.ctx, before ? 'modification' : 'création', coll + '/' + id, data.titre || data.nom || data.numero || data.ref || '', before ? JDET.changements(before, data) : null);
     res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}), ...(opportuniteA ? { opportuniteA } : {}) });
   }));
   A.post('/:coll', sameSite, json, wrap(async (req, res, next) => {
@@ -7583,6 +7593,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     for (const { data: l } of await store.list('stockLiens')) if (l?.id && !l.compteId) pers.set('stock-' + l.id, { cle: 'stock-' + l.id, who: (l.nom || '') + ' (lien Stock)', actions: 0, minutes: 0, jours: 0, zones: {} });
     const lignes = [];
     for (const r of rows) {
+      if (JDET.generique(r) && JDET.technique(r.path)) continue; /* anciennes lignes « barbara : action /barbara/voix » : pas des actions */
       const cle = cleDe(r.uid, r.who), j = jourParis(r.at);
       if (!pers.has(cle)) pers.set(cle, { cle, who: r.who || 'Système', actions: 0, minutes: 0, jours: 0, zones: {} });
       if (!dansDates(j)) continue;
@@ -7601,7 +7612,25 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     for (const p of pers.values()) p.zones = Object.fromEntries(Object.entries(p.zones).map(([z, ms]) => [z, Math.round(ms / 60e3)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]));
     const personnes = [...pers.values()].sort((a, b) => b.minutes - a.minutes || b.actions - a.actions || a.who.localeCompare(b.who, 'fr'));
-    res.json({ intact, total: rows.length, nb: lignes.length, lignes: lignes.slice(-500).reverse(), personnes, depuis, du, au, qui });
+    const chef = CONSO.estProprio(req.ctx, env);
+    const vues = await Promise.all(lignes.slice(-500).reverse().map(async r => {
+      const d = await store.get(JDET.cleDe(r.n)), dit = JDET.phrase(r, d);
+      const extrait = d?.barbara && !chef ? '' : JDET.extrait(d);
+      return { ...r, ...(dit ? { dit } : {}), ...(extrait ? { extrait } : {}) };
+    }));
+    res.json({ intact, total: rows.length, nb: lignes.length, lignes: vues, personnes, depuis, du, au, qui });
+  }));
+  /* clic sur une ligne : ce qui a été demandé ou changé, et la fiche concernée */
+  A.get('/actions/journal/:n/detail', wrap(async (req, res) => {
+    const r = /^\d{1,10}$/.test(req.params.n) ? await store.get('_audit/' + req.params.n.padStart(10, '0')) : null;
+    if (!r) return res.status(404).json({ error: 'Ligne introuvable.' });
+    res.set('Cache-Control', 'no-store');
+    const d = await store.get(JDET.cleDe(r.n)), chef = CONSO.estProprio(req.ctx, env);
+    if (d?.barbara || JDET.estQuestion(r.path)) {
+      if (!chef) return res.json({ reserve: true });
+      return res.json(d ? { detail: d } : { conversation: await JDET.conversationDuMoment(store, r.uid, r.at) });
+    }
+    res.json({ detail: d, personnel: JDET.PERSONNEL.test(r.path || ''), resume: r.resume || '', fiche: await JDET.ficheDe(store, r.path) });
   }));
   /* courbe des heures de travail d'une personne (Jean-Luc, 2026-12-30, server/presence-courbe.js) */
   A.get('/actions/presence-courbe', wrap(async (req, res) => {
