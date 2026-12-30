@@ -34,7 +34,9 @@ const TL = require('./avis-teamleader');
 const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', LUS = '_avisLus', TAG = 'demande-avis', TOK = '_avistoken/';
 const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
 const BON = { pct: 10, dureeMois: 3 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 3 mois, pas plus (Jean-Luc, 2026-12-23), une fois */
+const OBJET_RE = /omment s(.est|e sont) passé|otre avis compte pour nous|otre avis sur notre prestation/;
 const dernierEnvoi = d => d.relances?.at(-1)?.at || d.envoyeLe;
+const sansLiens = h => String(h).replace(/\shref=("[^"]*"|'[^']*')/gi, '');
 const mailNet = e => String(e || '').trim().toLowerCase();
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
@@ -52,6 +54,49 @@ const GENRES = {
   personnel: { nom: 'Personnel de réception', objet: 'notre équipe', phrase: 'Notre équipe était à vos côtés {date}.', question: 'Le service vous a-t-il plu ?' },
   animation: { nom: 'Animation', objet: 'votre animation', phrase: 'Nous avons animé votre événement {date}.', question: 'Vos invités ont-ils passé un bon moment ?' },
 };
+/* ---------- demande sur mesure (Jean-Luc, 2026-12-30) : le mot de l'événement (« votre mariage »), et une question seulement sur ce que le client a eu.
+   Événement inconnu : formule neutre, rien n'est deviné. Deuil : le mot n'est jamais écrit et on ne demande pas si « ça s'est bien passé ». ---------- */
+const DEUIL_RE = /funerailles|obseques|deuil|enterrement(?! de vie)|condoleance/;
+const EVENEMENTS = [
+  [/anniversaire de mariage/, 'votre anniversaire de mariage'], [/anniversaire/, 'votre anniversaire'], [/mariage/, 'votre mariage'], [/fiancailles/, 'vos fiançailles', 'fp'], [/\bpacs\b/, 'votre PACS'], [/bapteme/, 'votre baptême'], [/communion/, 'votre communion', 'f'],
+  [/fete de famille/, 'votre fête de famille', 'f'], [/reunion de famille/, 'votre réunion de famille', 'f'], [/mitzvah|enterrement de vie/, 'votre fête', 'f'], [/noel/, 'votre fête de Noël', 'f'],
+  [/assemblee generale/, 'votre assemblée générale', 'f'], [/seminaire/, 'votre séminaire'], [/conference/, 'votre conférence', 'f'], [/inauguration/, 'votre inauguration', 'f'], [/after.?work/, 'votre after-work'], [/pot de depart/, 'votre pot de départ'], [/remise de prix/, 'votre remise de prix', 'f'],
+  [/repas d.affaires/, 'votre repas d’affaires'], [/repas de fin d.annee/, 'votre repas de fin d’année'], [/fete d.entreprise/, 'votre fête d’entreprise', 'f'], [/soiree d.entreprise/, 'votre soirée d’entreprise', 'f'], [/soiree/, 'votre soirée', 'f'], [/reunion/, 'votre réunion', 'f'],
+  [/cocktail/, 'votre cocktail'], [/entreprise/, 'votre événement d’entreprise'],
+];
+function evenementDe(type) {
+  const t = String(type || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (DEUIL_RE.test(t)) return { deuil: true };
+  const e = EVENEMENTS.find(([re]) => re.test(t));
+  return e ? { votre: e[1], accord: e[2] || 'm' } : null;
+}
+const maj1 = t => t[0].toUpperCase() + t.slice(1);
+const TL_LIEU_A_TROUVER = new Set(['57436']); /* importée avant le 30/12 sans savoir ce qui était commandé */
+/* ce que le client a eu : lu dans son devis, sinon déduit de la famille enregistrée */
+function partsDe(x) {
+  if (x.parts) return x.parts;
+  if (x.tl && TL_LIEU_A_TROUVER.has(String(x.tl))) return {};
+  return { lieu: { lieu: 1 }, complet: { lieu: !!x.lieu, repas: 1, personnel: !x.lieu }, livraison: { repas: 1 }, personnel: { personnel: 1 }, animation: { animation: 1 } }[x.genre] || {};
+}
+const TOUT = 'Tout s’est-il passé comme vous le vouliez ?';
+function questionParts(x) {
+  const p = partsDe(x), L = [p.lieu && 'le lieu', p.repas && 'le repas', p.personnel && 'le service', p.animation && 'l’animation'].filter(Boolean);
+  if (!L.length) return TOUT;
+  if (L.length === 1 && p.lieu) L.push('l’accueil');
+  const plu = L.length > 1 ? `${maj1(L.slice(0, -1).join(', '))} et ${L.at(-1)} vous ont-ils plu` : `${maj1(L[0])} vous a-t-${p.animation ? 'elle' : 'il'} plu`;
+  return plu + (x.genre === 'livraison' ? ', et la livraison s’est-elle bien passée ?' : ' ?');
+}
+/* { sujet (sans prénom), phrase, question, votre } de l'e-mail et de la page d'avis */
+function textesDe(x) {
+  const g = GENRES[x.genre] || GENRES.livraison, e = evenementDe(x.evenement), lieu = x.lieu && x.lieu !== 'notre lieu' ? ` (${x.lieu})` : '', le = 'le ' + jourLong(x.date);
+  const neutre = g.phrase.replace('{date}', le).replace('{lieu}', lieu);
+  const fixe = ['plateaux', 'materiel'].includes(x.genre);
+  if (e?.deuil) return { sujet: 'votre avis sur notre prestation', phrase: x.genre === 'complet' ? `Nous étions à vos côtés ${le}${lieu}.` : x.genre === 'animation' ? `Nous étions à vos côtés ${le}.` : x.genre === 'lieu' ? `Vous avez été reçus chez nous ${le}${lieu}.` : neutre, question: fixe ? g.question : questionParts(x).replace(TOUT, 'Notre prestation a-t-elle été à la hauteur ?'), votre: 'votre prestation' };
+  if (!e || fixe) return { sujet: `comment s’est passée ${/^(vos|notre)/.test(g.objet) ? 'votre prestation' : g.objet} ?`, phrase: neutre, question: fixe ? g.question : questionParts(x), votre: 'votre prestation' };
+  const [aux, il, e1] = { m: ['s’est', 'il', ''], f: ['s’est', 'elle', 'e'], fp: ['se sont', 'elles', 'es'] }[e.accord];
+  const phrase = { lieu: `${maj1(e.votre)} ${e.accord === 'fp' ? 'ont' : 'a'} eu lieu ${le}${lieu}.`, complet: `Nous avons eu le plaisir de nous occuper de ${e.votre} ${le}${lieu}.`, personnel: `Notre équipe était à vos côtés ${le} pour ${e.votre}.`, animation: `Nous avons animé ${e.votre} ${le}.` }[x.genre] || `Nous avons livré votre commande ${le} pour ${e.votre}.`;
+  return { sujet: `comment ${aux} passé${e1} ${e.votre} ?`, phrase, question: `${maj1(e.votre)} ${aux}-${il} bien passé${e1} ? ${questionParts(x)}`.replace(' ' + TOUT, ''), votre: e.votre };
+}
 const LIEU_RE = /^location (?:du lieu|de la salle)\b/i, PERSONNEL_RE = /\b(serveur|serveuse|ma[iî]tre d.h[oô]tel|barman|barmaid|chef de rang|cuisinier|h[oô]tesse|r[ée]gisseur)/i;
 function genreDe(devis, { bySlug = new Map() } = {}) {
   const lignes = devis.flatMap(d => d.lignes || []).filter(l => l && l.type !== 'titre' && !l.cadeau && !(+l.puCents < 0));
@@ -73,7 +118,7 @@ function genreDe(devis, { bySlug = new Map() } = {}) {
   else if (animation) genre = 'animation';
   else if (materiel) genre = 'materiel';
   else genre = 'livraison';
-  return { genre, lieu };
+  return { genre, lieu, parts: { lieu: !!lieu, repas: repas > 0, personnel: personnel > 0, animation: animation > 0 } };
 }
 
 /* ---------- prestations terminées ou proches : une ligne par client et par date (fonction pure, testée) ---------- */
@@ -136,15 +181,13 @@ Réponds seulement en JSON : {"rappeler": true ou false, "raison": "en 12 mots m
 /* ---------- l'e-mail ---------- */
 const NOTES = [[5, 'Excellent'], [4, 'Très bien'], [3, 'Moyen'], [2, 'Décevant'], [1, 'Pas du tout satisfait']];
 function email(x, { prenom = '', lien = '', bon = null, desinscription = '', R = {}, siteUrl = '', relance = false } = {}) {
-  const g = GENRES[x.genre] || GENRES.livraison;
-  const lieu = x.lieu && x.lieu !== 'notre lieu' ? ` (${x.lieu})` : '';
-  const phrase = g.phrase.replace('{date}', 'le ' + jourLong(x.date)).replace('{lieu}', lieu);
+  const t = textesDe(x), phrase = t.phrase;
   const rappel = relance ? 'Nous vous avons déjà écrit et nous n’avons pas encore votre avis : il nous aide vraiment à progresser.' : '';
-  const sujet = relance ? `${prenom ? prenom + ', v' : 'V'}otre avis compte pour nous` : `${prenom ? prenom + ', c' : 'C'}omment s’est passée ${/^(vos|notre)/.test(g.objet) ? 'votre prestation' : g.objet} ?`;
-  const bouton = ([n, t]) => `<tr><td style="padding:0 0 8px"><a href="${esc(lien)}?note=${n}" style="display:block;background:#faf5ea;border:1px solid #d9c49a;border-radius:8px;padding:11px 16px;text-decoration:none;color:#22312a;font-size:15px;font-weight:600"><span style="color:#b08a4f;font-size:18px;letter-spacing:2px">${'★'.repeat(n)}<span style="color:#ddd3bd">${'★'.repeat(5 - n)}</span></span> &nbsp;${esc(t)}</a></td></tr>`;
+  const sujet = relance ? `${prenom ? prenom + ', v' : 'V'}otre avis compte pour nous` : prenom ? `${prenom}, ${t.sujet}` : maj1(t.sujet);
+  const bouton = ([n, mot]) => `<tr><td style="padding:0 0 8px"><a href="${esc(lien)}?note=${n}" style="display:block;background:#faf5ea;border:1px solid #d9c49a;border-radius:8px;padding:11px 16px;text-decoration:none;color:#22312a;font-size:15px;font-weight:600"><span style="color:#b08a4f;font-size:18px;letter-spacing:2px">${'★'.repeat(n)}<span style="color:#ddd3bd">${'★'.repeat(5 - n)}</span></span> &nbsp;${esc(mot)}</a></td></tr>`;
   const contenu = `<p style="margin:0 0 14px">Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>
 <p style="margin:0 0 14px">${esc(phrase)} Merci de votre confiance.</p>
-${rappel ? `<p style="margin:0 0 14px">${esc(rappel)}</p>\n` : ''}<p style="margin:0 0 16px"><b>${esc(g.question)}</b><br>Cliquez sur votre note, puis ajoutez quelques mots : cela prend une minute.</p>
+${rappel ? `<p style="margin:0 0 14px">${esc(rappel)}</p>\n` : ''}<p style="margin:0 0 16px"><b>${esc(t.question).replace(/ \?/g, '\u00a0?')}</b><br>Cliquez sur votre note, puis ajoutez quelques mots : cela prend une minute.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto 14px">${NOTES.map(bouton).join('')}</table>
 <p style="margin:0 0 14px">Quelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.</p>
 ${bon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px"><tr><td align="center" style="background:#1d3b2f;border-radius:10px;padding:20px 18px;color:#f7f1e3">
@@ -158,7 +201,7 @@ ${bon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
   return {
     sujet,
     html: MRL.cadre({ contenu, R, siteUrl }).replace('<!--pied-->', '<!--pied-->' + pied),
-    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.${rappel ? '\n\n' + rappel : ''}\n\n${g.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable 3 mois, une fois, jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
+    text: `Bonjour${prenom ? ' ' + prenom : ''},\n\n${phrase} Merci de votre confiance.${rappel ? '\n\n' + rappel : ''}\n\n${t.question}\nDonnez votre avis en une minute : ${lien}\n\nQuelque chose n’a pas été à la hauteur ? Dites-le-nous aussi : nous vous rappelons.${bon ? `\n\nPour vous remercier de votre confiance : ${bon.pct} % offerts sur votre prochaine commande sur notre nouveau site, que vous laissiez un avis ou non.\nCode ${bon.code}, valable 3 mois, une fois, jusqu’au ${dateLongue(bon.fin)}, hors location de lieux et livraison, non cumulable : ${bon.lien}` : ''}\n\nVotre avis pourra être publié sur notre site, avec le nom que vous choisirez.${desinscription ? '\nNe plus recevoir nos e-mails : ' + desinscription : ''}`,
   };
 }
 
@@ -192,7 +235,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     for (const t of tl) {
       const id = 'tl-' + t.id, jumeau = parQui.get(t.clientId + '|' + t.date) || parQui.get(mailNet(t.email) + '|' + t.date);
       if (jumeau) { if (await store.get(COLL + '/' + id)) retires.add(jumeau.id); else continue; }
-      out.push({ id, tl: t.id, date: t.date, clientId: t.clientId || '', nom: t.nom, societe: t.societe || '', evenement: t.evenement, genre: t.genre, lieu: t.lieu || '', devisIds: [], numeros: [] });
+      out.push({ id, tl: t.id, date: t.date, clientId: t.clientId || '', nom: t.nom, societe: t.societe || '', evenement: t.evenement, genre: t.genre, lieu: t.lieu || '', ...(t.parts ? { parts: t.parts } : {}), devisIds: [], numeros: [] });
     }
     return [...L.filter(x => !retires.has(x.id)), ...out];
   }
@@ -277,19 +320,28 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   }
   /* ce que Brevo sait de chaque e-mail : reçu, ouvert, lien cliqué, refusé */
   async function suivi(vis = null) {
-    const evts = await brevo.evenements?.(TAG);
-    if (!evts) return null;
+    const L = (await lister(COLL)).filter(d => d.envoyeLe && !d.efface && Date.now() - Date.parse(dernierEnvoi(d)) < REPONSE_J * 864e5 && (!vis || (d.devisIds || []).some(i => vis.devis.has(i)))).sort((a, b) => dernierEnvoi(b).localeCompare(dernierEnvoi(a))).slice(0, 100);
+    const evts = new Map(), mails = [...new Set(L.map(d => mailNet(d.email)))];
+    for (let i = 0; i < mails.length; i += 8) await Promise.all(mails.slice(i, i + 8).map(async m => evts.set(m, await brevo.evenements?.(m))));
+    if (mails.length && ![...evts.values()].some(Boolean)) return null;
     const out = {};
-    for (const d of await lister(COLL)) {
-      if (!d.envoyeLe || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) continue;
+    for (const d of L) {
       const ids = new Set([d.messageId, ...(d.relances || []).map(r => r.messageId)].filter(Boolean)), debut = Date.parse(d.envoyeLe) - 6e4;
-      const E = evts.filter(e => (ids.has(e.messageId) || (!d.messageId && mailNet(e.email) === mailNet(d.email))) && Date.parse(e.date) >= debut).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+      /* envois d'avant le 30/12 : numéro de message pas gardé, on reconnaît l'objet */
+      const E = (evts.get(mailNet(d.email)) || []).filter(e => (ids.has(e.messageId) || (!d.messageId && OBJET_RE.test(e.subject || ''))) && Date.parse(e.date) >= debut).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
       const un = (...n) => E.find(e => n.includes(e.event))?.date || '';
       const ko = E.filter(e => ['hardBounces', 'softBounces', 'bounces', 'blocked', 'invalid', 'spam', 'error'].includes(e.event)).pop();
       const recuLe = un('delivered');
       out[d.id] = { recuLe, ouvertLe: un('opened'), cliqueLe: un('clicks'), refuse: ko && (ko.event === 'spam' || !recuLe) ? (ko.event === 'spam' ? 'Classé en indésirable par le client' : 'Refusé par sa messagerie' + (ko.reason ? ' : ' + s(ko.reason, 140) : '')) : '' };
     }
     return out;
+  }
+  /* bouton 👁 (Jean-Luc, 2026-12-30) : les e-mails exacts partis à ce client, relus dans le journal des envois et reconnus à son lien personnel.
+     Liens retirés : cliquer sur une étoile dans l'aperçu répondrait à la place du client */
+  async function messages(d) {
+    if (!d?.token) return [];
+    const L = (await store.list('_outbox')).map(x => x.data).filter(o => o?.kind === 'email' && !o.result?.error && String(o.payload?.htmlContent || '').includes('/votre-avis/' + d.token));
+    return L.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ at: o.at, a: o.payload.to?.[0]?.email || '', objet: o.payload.subject || '', html: sansLiens(o.payload.htmlContent) }));
   }
   /* réponses pas encore vues, comptées pour chaque personne de l'équipe (numéro rouge du menu) */
   const lusDe = async uid => (await store.get(LUS + '/' + uid))?.ids || {};
@@ -395,7 +447,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     app.get('/votre-avis/:token', wrap(async (req, res, next) => {
       const d = await parToken(req.params.token);
       if (!d) return next();
-      prive(res).send(views.votreAvis(await cat.get(), { d, note: Math.min(5, Math.max(0, +req.query.note | 0)), question: (GENRES[d.genre] || GENRES.livraison).question, quand: jourLong(d.date), auteur: nomPublic(d.nom), notes: NOTES, repondu: !!d.reponduLe }));
+      prive(res).send(views.votreAvis(await cat.get(), { d, note: Math.min(5, Math.max(0, +req.query.note | 0)), question: textesDe(d).question, quoi: maj1(textesDe(d).votre), quand: jourLong(d.date), auteur: nomPublic(d.nom), notes: NOTES, repondu: !!d.reponduLe }));
     }));
     app.post('/api/votre-avis/:token', sameSite, json, wrap(async (req, res) => {
       if (!essais(req.ip)) return res.status(429).json({ error: 'Trop d’essais. Réessayez dans quelques minutes ou appelez-nous.' });
@@ -426,6 +478,19 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       res.json({ ok: true });
     }));
     A.get('/actions/envoi-avis/suivi', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json({ suivi: await suivi(await visibles(req)) }); }));
+    A.get('/actions/envoi-avis/messages/:id', peut('site'), wrap(async (req, res) => {
+      const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
+      if (!d || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });
+      res.set('Cache-Control', 'no-store').json({ nom: d.nom, messages: await messages(d) });
+    }));
+    /* la relance telle que ce client la recevra (liens retirés) */
+    A.get('/actions/envoi-avis/relance-apercu/:id', peut('site'), wrap(async (req, res) => {
+      const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
+      if (!d?.envoyeLe || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });
+      const cl = await clientDe(d), bon = d.bon && d.bon.fin >= jourParis(Date.now()) ? d.bon : null;
+      const m = email(d, { prenom: d.tl ? cl?.prenomAvis || '' : prenomDe(nomPropre(cl?.nom || d.nom || '')), bon, lien: SITE, desinscription: SITE, R: (await cat.get()).reglages || {}, siteUrl: SITE, relance: true });
+      res.set('Cache-Control', 'no-store').type('html').send(sansLiens(m.html));
+    }));
     A.post('/actions/envoi-avis/relancer/:id', sameSite, json, peut('site'), wrap(async (req, res) => {
       const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
       if (!d || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });
@@ -447,7 +512,7 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     }));
     A.get('/actions/envoi-avis/apercu/:genre', peut('site'), wrap(async (req, res) => {
       const genre = Object.hasOwn(GENRES, req.params.genre) ? req.params.genre : 'complet', R = (await cat.get()).reglages;
-      const m = email({ genre, date: jourParis(Date.now() - 864e5), lieu: '' }, { prenom: 'Marie', lien: SITE + '/temoignages', bon: { pct: BON.pct, code: 'MAG-XXXX-XXXX', fin: finBon(Date.now()), lien: SITE + '/boutique' }, desinscription: SITE + '/desinscription', R, siteUrl: SITE, relance: req.query.relance === '1' });
+      const m = email({ genre, date: jourParis(Date.now() - 864e5), lieu: '', evenement: { complet: 'Mariage', lieu: 'Mariage', livraison: 'Anniversaire' }[genre] || '' }, { prenom: 'Marie', lien: SITE + '/temoignages', bon: { pct: BON.pct, code: 'MAG-XXXX-XXXX', fin: finBon(Date.now()), lien: SITE + '/boutique' }, desinscription: SITE + '/desinscription', R, siteUrl: SITE, relance: req.query.relance === '1' });
       res.set('Cache-Control', 'no-store').type('html').send(m.html);
     }));
     A.put('/actions/envoi-avis/reglages', sameSite, json, peut('site'), wrap(async (req, res) => {
@@ -500,4 +565,4 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   return { tour, routes, tableau, classer, reglages, importerTl };
 }
 
-module.exports = { creerEnvoiAvis, finBon, prestations, genreDe, email, sembleSouci, nomPublic, jourEnvoi, blocage, GENRES, NOTES, COLL, REGL };
+module.exports = { creerEnvoiAvis, finBon, textesDe, prestations, genreDe, email, sembleSouci, nomPublic, jourEnvoi, blocage, GENRES, NOTES, COLL, REGL };

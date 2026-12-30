@@ -25,6 +25,22 @@ test('l’e-mail suit ce que le client a eu', () => {
   for (const n of [1, 2, 3, 4, 5]) assert.ok(pl.html.includes(`https://x/votre-avis/t?note=${n}`));
 });
 
+test('demande sur mesure : le mot de l’événement, et une question seulement sur ce qui a été commandé', () => {
+  const t = (genre, evenement, o = {}) => EA.textesDe({ genre, evenement, date: '2026-12-28', ...o });
+  const m = t('lieu', 'Mariage', { lieu: 'Loft' });
+  assert.equal(m.sujet, 'comment s’est passé votre mariage ?');
+  assert.equal(m.question, 'Votre mariage s’est-il bien passé ? Le lieu et l’accueil vous ont-ils plu ?');
+  assert.doesNotMatch(JSON.stringify(m), /repas|traiteur|régal/, 'lieu seul : rien sur le repas');
+  assert.match(t('livraison', 'Anniversaire').question, /^Votre anniversaire s’est-il bien passé \? Le repas vous a-t-il plu, et la livraison/);
+  assert.match(t('livraison', 'Fiançailles').sujet, /se sont passées vos fiançailles/); assert.match(t('livraison', 'Communion').question, /s’est-elle bien passée/);
+  assert.match(t('complet', 'Anniversaire de mariage', { parts: { lieu: true, personnel: true } }).question, /votre anniversaire de mariage s’est-il.*Le lieu et le service vous ont-ils plu \?$/i);
+  assert.match(t('complet', 'PACS', { parts: { lieu: true, repas: true, personnel: true, animation: true } }).question, /Le lieu, le repas, le service et l’animation vous ont-ils plu/);
+  for (const e of ['', 'Autre', 'Associatif']) { const x = t('livraison', e); assert.equal(x.sujet, 'comment s’est passée votre commande ?'); assert.doesNotMatch(x.question, /événement/); }
+  assert.match(t('complet', 'Mariage', { parts: {} }).question, /^Votre mariage s’est-il bien passé \?$/, 'commande inconnue : rien de supposé');
+  for (const g of Object.keys(EA.GENRES)) { const x = JSON.stringify(t(g, 'Funérailles')); assert.doesNotMatch(x, /funérailles|bien passé \?|plaisir|animé|régal/i, g); }
+  assert.match(t('plateaux', 'Entreprise').question, /à l’heure/);
+});
+
 test('bon de 10 % : valable 3 mois, jamais plus', () => {
   const f = j => EA.finBon(Date.parse(j + 'T10:00:00Z'));
   assert.equal(f('2026-12-26'), '2027-03-26');
@@ -58,12 +74,12 @@ test('un problème dans un avis très bien noté est repéré, même sans IA', (
 test('parcours complet : envoi, avis positif publié, avis négatif à rappeler, archive', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const mails = [], sms = [];
-  let evts = null;
-  const brevo = { live: false, async evenements() { return evts; }, async sendEmail(m) { mails.push(m); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
+  let evts = null, journal = null;
+  const brevo = { live: false, async evenements(m) { return evts && (evts[m] || []); }, async sendEmail(m) { mails.push(m); if (journal) await journal.set('_outbox/o' + mails.length + Math.random(), { kind: 'email', at: new Date(Date.now() + mails.length).toISOString(), payload: { to: [{ email: m.to }], subject: m.subject, htmlContent: m.html }, result: 'test' }); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
   let ia = '{"rappeler": false, "raison": ""}';
   const { createApp } = require('../server/index');
   const app = await createApp({ brevo, iaAsk: async () => ia, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', SITE_URL: 'https://site.test', BREVO_API_KEY: '', DB_HOST: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
-  const store = app.locals.store, AV = app.locals.envoiAvis;
+  const store = journal = app.locals.store, AV = app.locals.envoiAvis;
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => {
@@ -93,7 +109,7 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await AV.tour(now, { forcer: true })).envoyes, 2, 'un e-mail par client ; ni sans e-mail, ni désinscrit, ni trop ancien, ni à venir');
     assert.equal((await AV.tour(now, { forcer: true })).envoyes, 0, 'jamais deux fois');
     const m1 = mails.find(m => m.to === 'c1@client.test');
-    assert.match(m1.subject, /^Claire, comment s’est passée votre commande/);
+    assert.match(m1.subject, /^Claire, comment s’est passé votre mariage \?/);
     /* bon de 10 % offert dans le même e-mail, à tous, utilisable sur le site */
     const code = m1.html.match(/MAG-[A-Z0-9]{4}-[A-Z0-9]{4}/)[0];
     assert.match(m1.html, /10 % offerts/); assert.match(m1.html, /que vous laissiez un avis ou non/); assert.ok(m1.text.includes(code));
@@ -145,9 +161,14 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await relancer('c2')).status, 409); assert.equal((await relancer('c1')).status, 409, 'a déjà répondu'); assert.equal((await relancer('zz')).status, 404);
     const lr = (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === id('c2'));
     assert.equal(lr.relances.length, 1); assert.ok(!('messageId' in lr));
-    /* suivi Brevo : rattaché par numéro de message, ou par adresse pour les envois d'avant */
+    /* 👁 l'e-mail exact reçu par le client, première demande et relance, sans lien actif ni jeton */
+    const ms = (await call('/api/admin/actions/envoi-avis/messages/' + id('c2'))).j.messages;
+    assert.deepEqual(ms.map(m => m.objet.includes('votre avis compte')), [false, true]);
+    assert.equal(ms[0].a, 'c2@client.test'); assert.match(ms[0].html, /10 % offerts/); assert.doesNotMatch(JSON.stringify(ms), /href=/); assert.ok(!JSON.stringify(ms).includes(dc2.token));
+    assert.equal((await call('/api/admin/actions/envoi-avis/messages/zz')).status, 404);
+    /* suivi Brevo : rattaché par numéro de message, ou par objet pour les envois d'avant */
     const tE = new Date(now + 6e4).toISOString();
-    evts = [{ email: 'C2@client.test', date: tE, event: 'delivered', messageId: 'm' }, { email: 'c2@client.test', date: tE, event: 'opened', messageId: 'm' }, { email: 'autre@client.test', date: tE, event: 'clicks', messageId: 'n' }];
+    evts = { 'c2@client.test': [{ date: tE, event: 'delivered', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'opened', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'clicks', messageId: 'n', subject: 'Votre devis' }] };
     const sv = (await call('/api/admin/actions/envoi-avis/suivi')).j.suivi[id('c2')];
     assert.equal(sv.recuLe, tE); assert.equal(sv.ouvertLe, tE); assert.equal(sv.cliqueLe, ''); assert.equal(sv.refuse, '');
     await call('/api/admin/site', { method: 'PUT', body: { alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '06 58 22 69 69, 06 00 00 00 02' } } }); sms.length = 0;

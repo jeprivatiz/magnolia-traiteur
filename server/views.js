@@ -2650,9 +2650,9 @@ function temoignages(c, { retour = '' } = {}) {
 }
 
 /* page « Votre avis » ouverte depuis l'e-mail envoyé après la prestation (Jean-Luc, 2026-12-23, server/envoi-avis.js) */
-function votreAvis(c, { d, note = 0, question = '', quand = '', auteur = '', notes = [], repondu = false }) {
+function votreAvis(c, { d, note = 0, question = '', quoi = 'Votre prestation', quand = '', auteur = '', notes = [], repondu = false }) {
   const R = c.reglages, merci = '<h1>Merci pour votre réponse</h1><p class="lead">Nous l’avons bien reçue.</p><p><a class="btn btn-line" href="/">Retour au site</a></p>';
-  const form = `<h1>Votre avis</h1><p class="lead">Votre prestation du ${esc(quand)}. ${esc(question)}</p>
+  const form = `<h1>Votre avis</h1><p class="lead">${esc(quoi)} du ${esc(quand)}. ${esc(question)}</p>
   <form class="card-form va-form" data-votre-avis novalidate><fieldset class="va-notes"><legend>Votre note</legend><div class="va-et">${[...notes].map(([n, t]) => `<input type="radio" name="note" value="${n}" id="va-${n}" data-mot="${esc(t)}"${n === note ? ' checked' : ''}><label for="va-${n}" title="${esc(t)}"><span aria-hidden="true">★</span><span class="va-sr">${n} sur 5, ${esc(t)}</span></label>`).join('')}</div><p class="va-mot" data-va-mot aria-live="polite">${esc((notes.find(x => x[0] === note) || [, 'Touchez une étoile'])[1])}</p></fieldset>
   <label>Quelques mots<textarea name="texte" rows="5" maxlength="1500" placeholder="Ce qui vous a plu, ou ce qui n’allait pas"></textarea></label>
   <label>Nom affiché avec votre avis<input name="auteur" maxlength="60" value="${esc(auteur)}"></label>
