@@ -2351,7 +2351,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, lignes: await definirLignes(b.lignes, dvP), metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, ...(await (async () => { const lignes = await definirLignes(b.lignes, dvP); return { lignes, metro: await metroBon(lignes, (await cat.get()).bySlug) }; })()), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -7989,7 +7989,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* définition de chaque produit (Jean-Luc, 2026-12-29) : ce qu'il contient, lu à chaque affichage dans la ligne du devis, la fiche ou le produit Teamleader (server/definitions.js) */
   async function definirLignes(lignes, devis, c0 = null) {
     const [c, tl, bons] = await Promise.all([c0 || cat.get(), store.list('produitsTl'), store.list('prepas')]), DEF = require('./definitions');
-    return DEF.ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, tl: [...tl.map(x => x.data).filter(Boolean), ...DEF.dejaTapees(bons.map(x => x.data))] });
+    return DEF.ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, choisies: DEF.formulesChoisies(bons.map(x => x.data)), tl: [...tl.map(x => x.data).filter(Boolean), ...DEF.dejaTapees(bons.map(x => x.data))] });
   }
   /* noms proposés dans les listes déroulantes : comptes de l'équipe + prestataires (fiches « Prestataire » des contacts) */
   async function personnesPrepa() {
@@ -9322,9 +9322,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   async function metroGrilles(lignes = [], bySlug = new Map()) {
     const L = await metroListe(), g = {};
     for (const l of lignes || []) {
-      if (!l?.produit || g[l.produit]) continue;
-      const p = bySlug.get(l.produit); if (!p) continue;
-      const f = await store.get('metroFormules/' + l.produit);
+      const cle = l?.type === 'titre' ? '' : PM.cleFormule(l); if (!cle || g[cle]) continue;
+      const p = bySlug.get(cle); if (!p) continue;
+      const f = await store.get('metroFormules/' + cle);
       if (!f && !PM.estFormule(p)) continue;
       const gr = PM.grille(f ? PM.nette(f) : PM.depart(p), L);
       /* animations sucrées cochées dans la formule (Jean-Luc, 2026-12-04) : affichées sur la prépa et le bon à préparer */
@@ -9332,11 +9332,18 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       gr.animations = titres(nf.animations);
       /* animations salées (Jean-Luc, 2026-12-08) : choix distinct des sucrées */
       gr.animationsSalees = titres(nf.animationsSalees);
-      if (gr.plateaux.length || gr.animations.length || gr.animationsSalees.length) g[l.produit] = gr;
+      if (gr.plateaux.length || gr.animations.length || gr.animationsSalees.length) g[cle] = gr;
     }
     return g;
   }
   const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug));
+  /* formules proposées pour un cocktail venu de Teamleader : celles qui ont des plateaux cochés ; `vides` = formules sans aucun plateau coché */
+  async function formulesPlateaux(produits) {
+    const F = new Map((await store.list('metroFormules')).map(d => [d.id, d.data])), L = await metroListe(), out = [], vides = [];
+    for (const p of produits) { if (!F.has(p.slug) && !PM.estFormule(p)) continue; const f = F.get(p.slug); (PM.grille(f ? PM.nette(f) : PM.depart(p), L).plateaux.length ? out : vides).push({ slug: p.slug, titre: String(p.titre || '').replace(/\*\*/g, '').trim() }); }
+    return { choix: out.sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), vides: vides.map(x => x.slug) };
+  }
+  A.get('/metro-grille/:slug', wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json({ metro: await metroGrilles([{ formule: req.params.slug }], (await cat.get()).bySlug) }); }));
   A.get('/metro', wrap(async (req, res) => {
     const prod = (await store.list('produits')).map(d => d.data).filter(Boolean);
     const mf = await store.list('metroFormules'), enr = new Set(mf.map(d => d.id)), effacees = new Set(mf.filter(d => d.data?.efface).map(d => d.id));
@@ -9461,10 +9468,10 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const neuf = PREP.bonDepuis(x);
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
-    const metroG = await metroGrilles(bon.lignes, x.bySlug);
     bon.lignes = await definirLignes(bon.lignes, x.devis);
+    const metroG = await metroGrilles(bon.lignes, x.bySlug);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
-    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+    res.set('Cache-Control', 'no-store').json({ manques: avant ? PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) : null, plateaux: platM, metro: metroG, formules: await formulesPlateaux(x.produits), bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
   /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
   A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
@@ -9527,7 +9534,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
-    bon.metro = await metroBon(bon.lignes, x.bySlug); bon.lignes = await definirLignes(bon.lignes, x.devis);
+    bon.lignes = await definirLignes(bon.lignes, x.devis); bon.metro = await metroBon(bon.lignes, x.bySlug);
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */

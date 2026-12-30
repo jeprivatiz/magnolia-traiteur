@@ -100,13 +100,33 @@ function detailNet(l, p) {
 const EVIDENT = /\b(vigile|remise|arrondi|heures?|h|croisiere|peniche|loft|demeure|cuisinier|cuisine|service|animateurs?|photographe|dj|tables?|chaises?|mange|chafing|tente|vasque|verres?|coupes?|tireuse|four|percolateur|rehausseurs?|plot|pied|micro|videoprojecteur|frais|livraison|nappe|nappes|nappage|nettoyage|privatisation|location de salle|regisseur|glacons|personnes? de service|personnel|serveurs?|serveuses?|maitre d hotel|barman|chauffeur)\b/;
 const LISTE_PROPRE = new Set(['kit', 'nappes', 'materiel', 'softs']);
 
+/* formule de cocktail / buffet d'une ligne venue de Teamleader, sans lien vers le catalogue (Jean-Luc, 2026-12-30 : « on n'a pas le nombre de
+   plateaux par rapport au nombre de personnes ») : choisie sur un bon > déjà choisie pour ce nom sur un autre bon > même nom > nom proche.
+   `formule` = fiche dont on prend les plateaux, `formuleAVerifier` = nom proche, `formuleAChoisir` = cocktail sans formule trouvée. */
+const estFormule = p => require('./plateaux-metro').estFormule(p);
+const COCKTAIL = /\bcocktails?\b/, PAS_FORMULE = /\b(bars?|barman|barmaid|stand|nappage|table|pack|sauce|verres?|animation|remise)\b/;
+function formuleLigne(l, bySlug, ixF, choisies) {
+  if (l.produit || l.liste) return {};
+  if (l.formuleMain) return { formule: l.formule || '', formuleMain: true };
+  const k = norm(l.designation); if (choisies.has(k)) return { formule: choisies.get(k) };
+  if (!/\b(cocktails?|buffets?)\b/.test(k)) return {};
+  const ex = ficheLibre(l.designation, ixF.bySlug, ixF); if (ex) return { formule: ex.slug };
+  if (PAS_FORMULE.test(k)) return /\bremise\b/.test(k) && COCKTAIL.test(k) ? { formuleAChoisir: true } : {};
+  const c = proche(l.designation, ixF); if (c?.p) return { formule: c.p.slug, formuleAVerifier: true };
+  return COCKTAIL.test(k) ? { formuleAChoisir: true } : {};
+}
+/* choix faits sur les bons, par nom de produit : le plus récent gagne */
+const formulesChoisies = bons => new Map((bons || []).filter(Boolean).sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')))
+  .flatMap(b => (b.lignes || []).filter(l => l?.formuleMain && !l.produit && norm(l.designation)).map(l => [norm(l.designation), l.formule || ''])));
+
 /* ajoute `definition` (et `defManque`) aux lignes du bon, sans rien enregistrer */
-function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux = [] } = {}) {
+function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux = [], choisies = new Map() } = {}) {
+  const bySlugF = new Map([...bySlug].filter(([, p]) => estFormule(p))), ixF = { ...index(bySlugF), bySlug: bySlugF };
   const ix = index(bySlug, tl), nomsLieux = new Set(lieux.map(x => norm(x.nom || x.titre)).filter(Boolean));
   const LD = (devis?.lignes || []).filter(l => l && l.type !== 'titre');
   return lignes.map(l => {
     if (!l || l.type === 'titre') return l;
-    const { definition, defManque, ...reste } = l;
+    const { definition, defManque, formule, formuleMain, formuleAVerifier, formuleAChoisir, ...reste } = l;
     const p = bySlug.get(l.produit) || (l.produit ? null : ficheLibre(l.designation, bySlug, ix));
     let def = l.defMain ? String(definition || '') : '';
     if (!def && l.liste !== 'kit') {
@@ -115,7 +135,7 @@ function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux
     }
     let source = '';
     if (!def && l.liste !== 'kit' && !(l.produit && p)) { const c = proche(l.designation, ix); if (c) { def = c.p ? deFiche(c.p, l.items, null, ix.generiques) : deTexte(c.tl.descriptif); if (def) source = String(c.nom).replace(/\*\*/g, ''); } }
-    const r = { ...reste, definition: def };
+    const r = { ...reste, definition: def, ...formuleLigne(l, bySlug, ixF, choisies) };
     delete r.defSource; if (source) r.defSource = source;
     if (!def) delete r.defMain;
     r.detailBon = detailNet(r, p);
@@ -126,7 +146,8 @@ function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux
 /* ce qui est gardé avec le bon : seulement une définition tapée à la main */
 function garder(l) {
   const d = l?.defMain ? String(l.definition || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 8000) : '';
-  return d ? { definition: d, defMain: true } : {};
+  const f = !l?.produit && l?.formuleMain ? { formule: /^[\w-]{1,160}$/.test(l.formule || '') ? l.formule : '', formuleMain: true } : {};
+  return { ...(d ? { definition: d, defMain: true } : {}), ...f };
 }
 
 /* rubriques d'une définition. Un carré devant chaque tête de rubrique (Jean-Luc, 2026-12-29 : « si on peut pas le cocher, c'est compliqué
@@ -183,4 +204,4 @@ tr.dfr.dfn td { border-bottom: 0; padding-bottom: 0; }
 const dejaTapees = bons => (bons || []).filter(Boolean).sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')))
   .flatMap(b => (b.lignes || []).filter(l => l?.defMain && l.definition && !l.produit).map(l => ({ nom: l.designation, descriptif: l.definition })));
 
-module.exports = { dejaTapees, ajouter, garder, rangs, texteCases, texteHtml, CSS, sansPrix, deFiche };
+module.exports = { dejaTapees, formulesChoisies, ajouter, garder, rangs, texteCases, texteHtml, CSS, sansPrix, deFiche };

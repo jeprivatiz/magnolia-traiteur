@@ -4580,6 +4580,19 @@ function nomPropre(v) {
     const sous = Object.keys(tot).length > 1 || Object.values(tot).some(v => v) ? `<small class="pc-ittot">${Object.entries(tot).map(([g, n]) => `${esc(g)} : <b>${n}</b>`).join(' · ')}</small>` : '';
     return `<div class="pc-it"><small class="pc-ith">${esc(PC_LIB[l.liste] || PC_LIB.compo)}</small>${rows}${sous}${acc}<div class="pc-itadd">${L.length ? `<select data-itadd="${i}" aria-label="Ajouter"><option value="">➕ Ajouter ${l.liste === 'softs' ? 'un soft' : 'du matériel'}…</option>${L.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : ''}<button type="button" class="btn ghost sm" data-itlibre="${i}">✏ ${L.length ? 'Autre (à taper)' : l.liste === 'kit' ? 'Ajouter un composant' : 'Ajouter un choix'}</button></div></div>`;
   }
+  /* nombre de plateaux sur la ligne du cocktail (Jean-Luc, 2026-12-30 : « on n'a pas le nombre de plateaux par rapport au nombre de personnes ») */
+  const pcCle = l => l.produit || l.formule || '';
+  function pcPlateauxHtml(l, i) {
+    const F = PC.x?.formules || { choix: [], vides: [] }, g = (PC.x?.metro || {})[pcCle(l)], n = +String(l.qteDevis ?? '').replace(',', '.') || 0;
+    const sel = !l.produit && !l.liste && (l.formule || l.formuleMain || l.formuleAChoisir) ? `<label class="pc-plsel${l.formule || l.formuleMain ? '' : ' pc-plvide'}">${l.formule || l.formuleMain ? (l.formuleAVerifier ? 'Formule proposée d’après le nom, à vérifier :' : 'Plateaux de la formule :') : '⚠ Quelle formule du catalogue correspond à ce cocktail ? Le nombre de plateaux se calcule dès que vous la choisissez.'}<select data-pcformule="${i}">${l.formuleAChoisir ? '<option value="" selected>— Choisir la formule —</option>' : ''}<option value="aucune"${l.formuleMain && !l.formule ? ' selected' : ''}>Aucune (pas de plateaux)</option>${F.choix.map(f => `<option value="${esc(f.slug)}"${f.slug === l.formule ? ' selected' : ''}>${esc(f.titre)}</option>`).join('')}</select></label>` : '';
+    const V = g && n ? pmVentiler(g, n) : [];
+    if (V.length) {
+      const nb = V.reduce((t, x) => t + (x.plateaux || 0), 0), manque = V.some(x => x.plateaux == null);
+      return `<div class="pc-pl"><p><b>🧺 ${nb} plateau${nb > 1 ? 'x' : ''}</b> pour ${pmAff(n)} personne${n > 1 ? 's' : ''}${manque ? ' <span class="pc-plm">⚠ incomplet : pièces à renseigner</span>' : ''}</p><ul>${V.map(x => `<li><b>${x.plateaux ?? '…'}</b> × ${esc(x.nom)}</li>`).join('')}</ul>${sel}</div>`;
+    }
+    if (F.vides.includes(pcCle(l)) && !(g && (g.animations?.length || g.animationsSalees?.length))) return `<div class="pc-pl pc-plvide"><p>⚠ Aucun plateau n’est coché pour cette formule : le nombre de plateaux ne peut pas être calculé. <a href="#/prepa/plateaux" data-pmgo="${esc(pcCle(l))}">Cocher ses plateaux</a></p>${sel}</div>`;
+    return sel ? `<div class="pc-pl">${g && !n ? '<p>⚠ Indiquez la quantité (nombre de personnes) pour calculer les plateaux.</p>' : ''}${sel}</div>` : '';
+  }
   function pcLignesHtml(b) {
     let n = 0;
     return b.lignes.map((l, i) => l.type === 'titre'
@@ -4589,7 +4602,7 @@ function nomPropre(v) {
         <div class="pc-q"><small>Quantité du devis</small>${l.produit ? `<b>${pcQte(l)}</b>` : `<input data-lf="qteDevis" inputmode="decimal" value="${esc(l.qteDevis ?? '')}" placeholder="—" aria-label="Quantité">`}</div>
         <label class="pc-q pc-qp"><small>Quantité à préparer</small><textarea data-lf="qtePrepa" rows="${String(l.qtePrepa || '').length > 14 ? 2 : 1}" placeholder="à venir">${esc(l.qtePrepa || '')}</textarea></label>
         <div class="pc-nt"><label><small>Remarque pour la préparation</small><input data-lf="note" value="${esc(l.note || '')}" placeholder="ex. sans piment, à part…"></label><label class="pc-recup${l.recup ? ' on' : ''}" title="Coché : la ligne sort sur le bon de récupération"><input type="checkbox" data-lr${l.recup ? ' checked' : ''}> ♻ À récupérer</label></div>
-        <button type="button" class="pc-x" data-pclrm="${i}" title="Retirer cette ligne" aria-label="Retirer">🗑</button>${l.liste === 'kit' ? '' : `<label class="pc-def${l.defManque ? ' pc-defv' : ''}"><small>${l.defManque ? '⚠ Définition à compléter : que contient ce produit ?' : l.defSource ? `Définition reprise de « ${esc(l.defSource)} » : à vérifier (imprimée sur le bon)` : 'Définition · ce que contient le produit (imprimée sur le bon)'}</small><textarea data-lf="definition" rows="${Math.min(9, Math.max(l.defManque ? 2 : 1, String(l.definition || '').split('\n').reduce((t, x) => t + Math.max(1, Math.ceil(x.length / 110)), 0)))}" placeholder="Une ligne par élément, ex. - 4 canapés froids">${esc(l.definition || '')}</textarea></label>`}${pcItemsHtml(l, i)}</div>`).join('') || '<p class="muted">Aucune ligne : ajoutez un produit ci-dessous, ou reprenez les lignes du devis.</p>';
+        <button type="button" class="pc-x" data-pclrm="${i}" title="Retirer cette ligne" aria-label="Retirer">🗑</button><div class="pc-plz" data-pcplz="${i}">${pcPlateauxHtml(l, i)}</div>${l.liste === 'kit' ? '' : `<label class="pc-def${l.defManque ? ' pc-defv' : ''}"><small>${l.defManque ? '⚠ Définition à compléter : que contient ce produit ?' : l.defSource ? `Définition reprise de « ${esc(l.defSource)} » : à vérifier (imprimée sur le bon)` : 'Définition · ce que contient le produit (imprimée sur le bon)'}</small><textarea data-lf="definition" rows="${Math.min(9, Math.max(l.defManque ? 2 : 1, String(l.definition || '').split('\n').reduce((t, x) => t + Math.max(1, Math.ceil(x.length / 110)), 0)))}" placeholder="Une ligne par élément, ex. - 4 canapés froids">${esc(l.definition || '')}</textarea></label>`}${pcItemsHtml(l, i)}</div>`).join('') || '<p class="muted">Aucune ligne : ajoutez un produit ci-dessous, ou reprenez les lignes du devis.</p>';
   }
   /* packs d'organisation (Jean-Luc, 2026-11-27) : proposés d'après les produits de la commande (même règle que server/kits.js kitsPour) */
   const pcNorm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
@@ -4645,7 +4658,7 @@ function nomPropre(v) {
   /* cadre « Plateaux à préparer » de Prépa de commande : total par fournisseur, puis le détail par formule */
   function pmBonHtml(lignes, grilles) {
     const F = new Map();
-    for (const l of lignes || []) { if (l.type === 'titre' || !grilles[l.produit]) continue; const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue; if (!F.has(l.produit)) F.set(l.produit, { nom: String(l.designation || '').replace(/\*\*/g, ''), n: 0, g: grilles[l.produit] }); F.get(l.produit).n += n; }
+    for (const l of lignes || []) { const cle = l.produit || l.formule || ''; if (l.type === 'titre' || !grilles[cle]) continue; const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue; if (!F.has(cle)) F.set(cle, { nom: String(l.designation || '').replace(/\*\*/g, ''), n: 0, g: grilles[cle] }); F.get(cle).n += n; }
     if (!F.size) return '<p class="pm-go"><a class="btn vt-or" href="#/prepa/plateaux">➕ Ajouter ou modifier des plateaux</a></p><p class="muted sm">Aucune formule de cocktail ou de buffet avec des plateaux cochés dans cette commande.</p>';
     const fo = [...F.values()].map(f => ({ ...f, L: pmVentiler(f.g, f.n) })), T = new Map();
     /* total de pièces, dont salées et sucrées (Jean-Luc, 2026-12-03 : pour pouvoir vérifier) */
@@ -5888,6 +5901,7 @@ function nomPropre(v) {
         <div class="pc-roles">${x.roles.map(([k, lab]) => pcRole(k, lab)).join('')}</div>
       </section>
       <section class="box pc-box pp-box" data-ppbox><h2>📸 Photo prestation <small class="muted pc-nb" data-ppnb></small></h2><div data-ppc><p class="muted">Chargement…</p></div></section>
+      <section class="box pc-box pc-metro" data-pcmetro${Object.keys(x.metro || {}).length ? '' : ' hidden'}><h2>🧺 Plateaux à préparer <small class="pc-nb pc-plnb" data-pcplnb></small></h2><div data-pcmetroc></div></section>
       <section class="box pc-box"><h2>📋 À préparer <small class="muted pc-nb" data-pcnb></small></h2>
         <div class="pc-kits" data-pckits></div>
         <p class="muted sm">Toutes les lignes du devis (sans les prix, la livraison et le personnel). La colonne <b>Quantité à préparer</b> est prête pour les quantités détaillées de la cuisine.</p>
@@ -5895,7 +5909,6 @@ function nomPropre(v) {
         <div class="pc-cat"><label class="pc-catl">🔍 Ajouter un produit du catalogue<input data-pccatq type="search" placeholder="Tapez un nom : accras, Grand Cocktail, tiramisu…" autocomplete="off"></label><div class="pc-catr" data-pccatr></div></div>
         <div class="row pc-addl"><button type="button" class="btn ghost sm" data-pcadd="produit" title="Ligne écrite à la main, hors catalogue">➕ Ligne libre (hors catalogue)</button><button type="button" class="btn ghost sm" data-pcadd="titre">➕ Ajouter un intertitre</button><button type="button" class="btn ghost sm" data-pcadd="materiel">➕ Matériel traiteur</button><button type="button" class="btn ghost sm" data-pcadd="softs">➕ Pack softs</button><button type="button" class="btn ghost sm" data-pcadd="nappes">➕ Nappes</button><button type="button" class="btn ghost sm" data-pcrep>↻ Reprendre les lignes du devis</button></div>
       </section>
-      <section class="box pc-box pc-metro" data-pcmetro${Object.keys(x.metro || {}).length ? '' : ' hidden'}><h2>🧺 Plateaux à préparer <small class="muted pc-nb">cocktails et buffets</small></h2><div data-pcmetroc></div></section>
       <section class="box pc-box"><h2>📝 Remarque pour la préparation</h2><textarea data-f="remarques" rows="3" placeholder="Tout ce que la préparation doit savoir : présentation, vaisselle, ordre de sortie…">${esc(b.remarques)}</textarea></section>
       <section class="box pc-box pc-recupbox"><h2>♻ Bon de récupération <small class="muted pc-nb" data-pcnbr2></small></h2>
         <p class="muted sm">Ce que le livreur doit reprendre après l’événement : les lignes cochées <b>♻ À récupérer</b> dans « À préparer ». Indiquez le jour, l’heure, le lieu et qui récupère.</p>
@@ -5940,9 +5953,15 @@ function nomPropre(v) {
     };
     majRecup();
     pcRepliables('mg_prepa_plis', '#pcF .pc-box');
+    $('[data-pcmetro]')?.classList.remove('plie'); /* le nombre de plateaux est toujours visible à l'ouverture (Jean-Luc, 2026-12-30) */
     ppCadre(id);
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
-    const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
+    const majMetro = () => {
+      const z = $('[data-pcmetroc]'); if (!z) return; z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {});
+      const nbp = $$('.pm-n', z).reduce((t, x) => t + (+x.textContent || 0), 0), t = $('[data-pcplnb]'); if (t) t.textContent = nbp ? `${nbp} plateau${nbp > 1 ? 'x' : ''}` : '';
+      const s = $('[data-pcmetro]'); if (s) s.hidden = !b().lignes.some(l => l.type !== 'titre' && (PC.x.metro || {})[pcCle(l)]);
+      $$('[data-pcplz]').forEach(d => { const l = b().lignes[+d.dataset.pcplz]; if (l) d.innerHTML = pcPlateauxHtml(l, +d.dataset.pcplz); });
+    };
     const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
     majMetro();
     /* ajouter un produit du catalogue (Jean-Luc, 2026-12-03) : recherche par nom, la ligne arrive comme si elle venait du devis
@@ -5996,6 +6015,13 @@ function nomPropre(v) {
     };
     f.addEventListener('change', e => {
       if (e.target.matches('[data-pckit]')) { if (e.target.value) ajouterKit(e.target.value); return; }
+      if (e.target.matches('[data-pcformule]')) {
+        const v = e.target.value, l = b().lignes[+e.target.dataset.pcformule]; if (!v || !l) return;
+        pcLire(); PC.sale = true; l.formule = v === 'aucune' ? '' : v; l.formuleMain = true; delete l.formuleAVerifier; delete l.formuleAChoisir;
+        if (!l.formule || (PC.x.metro || {})[l.formule]) { majMetro(); return; }
+        api(A + '/metro-grille/' + encodeURIComponent(l.formule)).then(r => { PC.x.metro = { ...(PC.x.metro || {}), ...r.metro }; majMetro(); toast('Plateaux calculés. Pensez à enregistrer.'); }).catch(err => toast(err.message, true));
+        return;
+      }
       if (e.target.matches('[data-lr]')) { pcLire(); PC.sale = true; majRecup(); }
       if (e.target.closest('.pc-itr')) pcLire();
       const sg = e.target.closest('[data-itaddg]');

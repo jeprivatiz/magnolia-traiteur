@@ -381,12 +381,13 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   /* allergènes (Jean-Luc, 2026-12-08) : le récapitulatif du haut suffit ; sous un produit, seulement un allergène qui n'y figure pas */
   const pcsDe = new Map(((b.metro || {}).formules || []).map(f => [f.produit, PM.piecesQte(f)]).filter(x => x[1]));
   /* « Quantité à préparer » jamais vide (Jean-Luc, 2026-12-09) : tapée à la main > pièces d'un cocktail (total, salées, sucrées) > choix du client > quantité du devis */
-  const qPrep = l => { const tape = l.qtePrepa && !l.qteAuto, pc = pcsDe.get(l.produit);
+  const qPrep = l => { const tape = l.qtePrepa && !l.qteAuto, pc = pcsDe.get(PM.cleFormule(l));
     if (tape) return esc(l.qtePrepa).split(' · ').join('<br>');
-    if (pc) return `<b>${esc(pc.lignes[0])}</b><br>${pc.lignes.slice(1).map(esc).join('<br>')}`;
+    if (pc) return `${nbPl ? `<b>${nbPl}</b><br>` : ''}<b>${esc(pc.lignes[0])}</b><br>${pc.lignes.slice(1).map(esc).join('<br>')}`;
     if (l.qtePrepa) return esc(l.qtePrepa).split(' · ').join('<br>');
     return esc(qteTexte(l)); };
-  const noteP = l => [nl(l.note), pcsDe.get(l.produit)?.remise ? `<span class="rem">${esc(pcsDe.get(l.produit).remise)}</span>` : ''].filter(Boolean).join('<br>');
+  const M1 = b.metro && (b.metro.formules || []).length === 1 ? b.metro.total.reduce((t, x) => t + (x.plateaux || 0), 0) : 0, nbPl = M1 ? `${M1} plateau${M1 > 1 ? 'x' : ''}` : '';
+  const noteP = l => [nl(l.note), pcsDe.get(PM.cleFormule(l))?.remise ? `<span class="rem">${esc(pcsDe.get(PM.cleFormule(l)).remise)}</span>` : ''].filter(Boolean).join('<br>');
   const alHaut = new Set(b.allergenesProduits || []), alEnPlus = l => (l.allergenes || []).filter(a => !alHaut.has(a));
   const E = R.entreprise || {};
   const nomM = E.raisonSociale || 'Magnolia Traiteur';
@@ -527,9 +528,10 @@ ${!recup ? cautionDoc(b.cautionRecup) : ''}
 ${!recup && (b.allergies || b.allergenesProduits.length) ? `<div class="alerte">${b.allergies ? `<p><b>⚠ Allergies / régimes signalés :</b> ${nl(b.allergies)}</p>` : ''}${b.allergenesProduits.length ? `<p><b>Allergènes présents dans la commande :</b> ${esc(b.allergenesProduits.join(', '))}</p>` : ''}</div>` : ''}
 ${recup ? `<div class="hor" style="grid-template-columns:1fr 1fr 2fr"><div><small>Jour de la récupération</small><b>${esc(RI.quand)}</b></div><div><small>Heure</small><b>${RI.heure ? esc(RI.heure) : '<span class="pt"></span>'}</b></div><div class="lr"><small>Lieu de la récupération</small><b>${esc(RI.lieu)}</b></div></div>` : hor.length ? `<div class="hor">${hor.map(([k, lab]) => `<div><small>${esc(lab)}</small><b>${esc(HV[k])}</b></div>`).join('')}</div>` : ''}
 <div class="equipe${recup || liv ? ' eq2' : ''}">${roles.map(([k, lab]) => equipe(k, lab)).join('')}</div>
+${/* plateaux en haut du bon, avant les produits (Jean-Luc, 2026-12-30) : après les définitions, ils finissaient en dernière page */ !recup && !liv ? PM.docHtml(b.metro) : ''}
 <h2>${recup ? 'À RÉCUPÉRER' : liv ? 'LIVRÉ' : 'À PRÉPARER'} <span>${prod.length} produit${prod.length > 1 ? 's' : ''}${b.evenement.invites ? ' · ' + esc(b.evenement.invites) + ' invités' : ''}</span></h2>
 <table><thead><tr><th class="no">N°</th><th>☐ Produit et choix</th><th class="q">Quantité du devis</th><th class="q">${recup || liv ? 'Quantité livrée' : 'Quantité à préparer'}</th><th class="nt">${recup || liv ? 'Remarque' : 'Remarque pour la préparation'}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${recup ? 'Rien à récupérer : cochez « À récupérer » sur les lignes du bon de préparation.' : 'Aucun produit.'}</td></tr>`}</tbody></table>
-${!recup && !liv ? totauxDoc(prod) + PM.docHtml(b.metro) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
+${!recup && !liv ? totauxDoc(prod) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
 <div class="sig">${recup ? '<div><b>Récupéré par</b>Nom, date et heure</div><div><b>Contrôlé au retour au laboratoire par</b>Nom, date et heure</div>' : liv ? '<div><b>Livré par</b>Nom, date et heure</div><div><b>Reçu par le client</b>Nom, date, heure et signature</div>' : '<div><b>Préparé par</b>Nom, date et heure</div><div><b>Vérifié au départ par</b>Nom, date et heure</div>'}</div>
 <footer><span>${liv ? `${esc(nomM)} · bon de livraison · sans prix` : `Document interne · ${esc(nomM)} · ne pas remettre au client`}</span><span>${esc(b.client.nom)}${b.evenement.date ? ' · ' + esc(dateCourte(b.evenement.date)) : ''}</span></footer>
 </section>
