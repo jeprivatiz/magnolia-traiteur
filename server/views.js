@@ -2304,6 +2304,7 @@ function livraison(c) {
   const o = { lat: 48.692674, lon: 2.212317, nom: 'Villebon-sur-Yvette', ...(R.origine || {}) };
   const PAL = LIVR.paliers(T), km = PAL[0].kmCents, seuil = LIVR.offerteDes(T) ?? 0, tranches = LIVR.tranches(T); /* paliers (Jean-Luc, 2026-11-25) */
   const kmMin = Math.min(...PAL.map(x => x.kmCents).filter(Boolean)) || km;
+  const dernier = PAL.length > 1 ? PAL[PAL.length - 2].jusquaCents : 0, curseurMax = Math.max(150000, Math.round(dernier * 1.2 / 10000) * 10000);
   const euros = c => (c % 100 ? _euros(c) : _euros(c).replace(/,00(?=\s?€)/, '')); /* « 1 € », « 700 € » */
   const tel = (R.telephone || '').replace(/\s/g, '');
   const offerteTxt = seuil > 0 ? `offerte au-delà de ${euros(seuil)} TTC de commande` : '';
@@ -2316,7 +2317,7 @@ function livraison(c) {
   ];
   const faq = [
     ['Comment les frais sont-ils calculés ?', `Par la distance aller-retour entre notre laboratoire de ${o.nom} et la commune de votre événement. Le prix du kilomètre baisse avec le montant de votre commande : ${tranches.map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(', ')} (TTC). L’estimation en ligne est confirmée dans votre devis.`],
-    ['À partir de quel montant la livraison est-elle offerte ?', seuil > 0 ? `Au-delà de ${euros(seuil)} TTC de commande, la livraison et la reprise sont offertes, partout en Île-de-France.` : 'Les frais de livraison sont indiqués dans votre devis.'],
+    ...(seuil > 0 ? [['À partir de quel montant la livraison est-elle offerte ?', `Au-delà de ${euros(seuil)} TTC de commande, la livraison et la reprise sont offertes, partout en Île-de-France.`]] : []),
     ['Livrez-vous le week-end et les jours fériés ?', 'Oui, 7 jours sur 7. Indiquez l’horaire souhaité dans votre demande : nous convenons ensemble du créneau exact.'],
     ['Et en dehors de l’Île-de-France ?', `Nous consulter : c’est souvent possible, selon votre événement : contactez-nous au ${R.telephone} ou par le formulaire de contact, nous vous faisons une proposition.`],
     ['La reprise du matériel est-elle comprise ?', 'Oui, le prix au kilomètre comprend l’aller et le retour. Le devis précise la livraison et la récupération pour chaque prestation (matériel, animations, packs).'],
@@ -2331,14 +2332,14 @@ function livraison(c) {
     <p class="eyebrow">Livraison 7 jours sur 7</p>
     <h1>Nos zones de livraison</h1>
     <p class="lead">Les huit départements d’Île-de-France, livrés depuis notre laboratoire de ${esc(o.nom)} par nos propres véhicules.</p>
-    <ul class="zl-cles"><li><b>${esc(euros(km))}</b><span>TTC du km A/R<br>jusqu’à ${esc(euros(PAL[0].jusquaCents ?? 0))}</span></li>${seuil > 0 ? `<li class="or"><b>Offerte</b><span>au-delà de ${esc(euros(seuil))}<br>TTC de commande</span></li>` : ''}<li><b>Hors IDF</b><span>nous<br>consulter</span></li></ul>
+    <ul class="zl-cles"><li><b>${esc(euros(km))}</b><span>TTC du km A/R<br>${esc(LIVR.jusqua(PAL[0].jusquaCents ?? 0)).replace(/(\d)\s(?=\d|€)/g, '$1&nbsp;')}</span></li>${seuil > 0 ? `<li class="or"><b>Offerte</b><span>au-delà de ${esc(euros(seuil))}<br>TTC de commande</span></li>` : kmMin < km ? `<li class="or"><b>${esc(euros(kmMin))}</b><span>TTC du km A/R<br>au-delà de ${esc(euros(dernier)).replace(/\s/g, '&nbsp;')}</span></li>` : ''}<li><b>Hors IDF</b><span>nous<br>consulter</span></li></ul>
     <form class="zl-sim" data-zl-form autocomplete="off" onsubmit="return false">
       <label for="zl-q">Où a lieu votre événement ?</label>
       <div class="zl-q"><input id="zl-q" type="search" placeholder="Code postal ou ville (ex. Versailles)" data-zl-q aria-describedby="zl-aide"><ul class="zl-sugg" data-zl-sugg role="listbox" hidden></ul></div>
       <p class="small" id="zl-aide">Ou cliquez directement sur la carte.</p>
       <label for="zl-m">Montant de votre commande : <output data-zl-mout>${esc(euros(40000))}</output> TTC</label>
-      <input id="zl-m" type="range" min="0" max="${Math.max(150000, Math.round(seuil * 1.2 / 10000) * 10000)}" step="1000" value="40000" data-zl-m>
-      <div class="zl-jauge" aria-hidden="true">${PAL.filter(x => x.jusquaCents != null).map(x => `<span style="left:${Math.min(100, Math.round(x.jusquaCents / Math.max(150000, seuil * 1.2) * 100))}%">${esc(euros(x.jusquaCents))}</span>`).join('')}</div>
+      <input id="zl-m" type="range" min="0" max="${curseurMax}" step="1000" value="40000" data-zl-m>
+      <div class="zl-jauge" aria-hidden="true">${PAL.filter(x => x.jusquaCents != null).map(x => `<span style="left:${Math.min(100, Math.round(x.jusquaCents / curseurMax * 100))}%">${esc(euros(x.jusquaCents % 100 === 99 ? x.jusquaCents + 1 : x.jusquaCents))}</span>`).join('')}</div>
       <div class="zl-res" data-zl-res aria-live="polite"><p>Choisissez une ville pour voir le trajet et les frais de livraison.</p></div>
     </form>
   </div>
@@ -2346,7 +2347,7 @@ function livraison(c) {
 </section>
 
 <section class="wrap zl-tarifs">
-  <article><p class="eyebrow">Le tarif</p><p class="zl-big">${esc(euros(kmMin))}<small> à </small>${esc(euros(km))}</p><h2>du kilomètre aller-retour</h2><p>Depuis ${esc(o.nom)}, pour la livraison et la reprise. Plus votre commande est importante, moins le kilomètre est cher. Le montant exact figure dans votre devis.</p></article>
+  <article><p class="eyebrow">Le tarif</p><p class="zl-big zl-big-2">${esc(euros(kmMin))}<small> à </small>${esc(euros(km))}</p><h2>du kilomètre aller-retour</h2><p>Depuis ${esc(o.nom)}, pour la livraison et la reprise. Plus votre commande est importante, moins le kilomètre est cher. Le montant exact figure dans votre devis.</p></article>
   <article class="or"><p class="eyebrow">Selon le montant de la commande (TTC)</p><table class="zl-paliers">${tranches.map(t => `<tr${t.kmCents === 0 ? ' class="off"' : ''}><th>${esc(t.libelle)}</th><td>${esc(t.prix)}</td></tr>`).join('')}</table></article>
   <article><p class="eyebrow">Hors Île-de-France</p><p class="zl-big zl-big-t">Nous consulter</p><h2>pour une livraison plus loin</h2><p>Province, grand événement, horaire particulier : appelez-nous, nous trouvons une solution.</p><p class="row"><a class="btn btn-vert" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone)}</span></a><a class="btn btn-line" href="/contact">Nous écrire</a></p></article>
 </section>
@@ -2355,14 +2356,14 @@ function livraison(c) {
   <div class="wrap">
     <div class="zl-flotte-h"><div><p class="eyebrow">Notre flotte</p><h2>Des véhicules prêts à partir, 7 jours sur 7</h2></div>
     <p>Fourgons, camions réfrigérés, véhicules du Traiteur Antillais : nos livreurs chargent au laboratoire, respectent la chaîne du froid et installent tout sur place. Vous n’avez rien à transporter.</p></div>
-    <ul class="zl-chiffres"><li><b data-zl-count="800">800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>y compris le week-end</span></li><li><b data-zl-count="8">8</b><span>départements livrés</span></li><li><b>${seuil > 0 ? '0 €' : esc(euros(km))}</b><span>${seuil > 0 ? `de livraison au-delà de ${esc(euros(seuil))}` : 'TTC du km'}</span></li></ul>
+    <ul class="zl-chiffres"><li><b data-zl-count="800">800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>y compris le week-end</span></li><li><b data-zl-count="8">8</b><span>départements livrés</span></li><li><b>${seuil > 0 ? '0 €' : esc(euros(kmMin))}</b><span>${seuil > 0 ? `de livraison au-delà de ${esc(euros(seuil))}` : `TTC du km au-delà de ${esc(euros(dernier))} de commande`}</span></li></ul>
     <div class="zl-photos">${flotte.map(([src, alt, t, d], i) => `<figure class="zl-ph${i === 0 ? ' big' : ''}">${img(src, alt)}<figcaption><b>${esc(t)}</b><span>${esc(d)}</span></figcaption></figure>`).join('')}</div>
   </div>
 </section>
 
 <section class="wrap zl-villes">
   <p class="eyebrow">Exemples de frais</p><h2>Combien coûte la livraison chez vous ?</h2>
-  <p class="lead">Estimations aller-retour depuis ${esc(o.nom)}, pour une commande jusqu’à ${esc(euros(PAL[0].jusquaCents ?? 0))} TTC (le km baisse ensuite). Touchez une ville pour voir le trajet sur la carte.</p>
+  <p class="lead">Estimations aller-retour depuis ${esc(o.nom)}, pour une commande ${esc(LIVR.jusqua(PAL[0].jusquaCents ?? 0))} TTC (le km baisse ensuite). Touchez une ville pour voir le trajet sur la carte.</p>
   <div class="zl-vgrid">${villes.map(v => `<button type="button" class="zl-v" data-zl-ville="${esc(JSON.stringify({ nom: v.nom, dep: v.dep, lat: v.lat, lon: v.lon }))}"><span class="zl-v-n">${esc(v.nom)}<small>${esc(v.dep)}</small></span><span class="zl-v-k">${v.km} km A/R</span><b>${esc(euros(v.km * km))}</b>${PAL.length > 1 ? '<em>' + esc(PAL.filter(x => x.kmCents).slice(1).map(x => euros(v.km * x.kmCents)).join(' · ')) + (seuil > 0 ? ' · offerte' : '') + ' selon la commande</em>' : ''}</button>`).join('')}</div>
   <ul class="deps">${DEPS_IDF.map(([n, t]) => `<li><b>${n}</b>${esc(t)}</li>`).join('')}</ul>
 </section>

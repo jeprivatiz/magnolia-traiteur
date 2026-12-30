@@ -29,7 +29,7 @@ test('Règles d’envoi : réglages réels (interrupteurs, lieu remplacé, acomp
     assert.equal(j.acompte.pct, 50);
     assert.equal(j.acompte.delaiJours, 10);
     assert.ok(j.livraison.tranches.length >= 2);
-    assert.equal(j.livraison.offerteDesCents, 250000);
+    assert.equal(j.livraison.offerteDesCents, null); /* plus offerte automatiquement (Jean-Luc, 2026-12-30) */
     const champs = j.lieuxRemplaces.find(l => /champs/i.test(l.nom));
     assert.ok(champs, 'Champs-Élysées remplacé');
     assert.match(champs.par, /Tito/);

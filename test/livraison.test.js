@@ -1,5 +1,5 @@
 'use strict';
-/* Livraison par paliers (Jean-Luc, 2026-11-25) : 0-400 € → 1 €/km, 401-700 → 0,80, 701-990 → 0,50, 991-2 500 → 0,30, au-delà offerte. */
+/* Livraison par paliers (Jean-Luc, 2026-11-25) : depuis le 2026-12-30 : < 1 000 € → 1,20 €/km, 1 000-3 000 → 1 €, jusqu'à 6 000 → 0,50 €, au-delà 0,20 €. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { lignesDepuisDemande, raisonsDevisManuel } = require('../server/devis');
@@ -7,25 +7,21 @@ const L = require('../public/js/livraison-paliers');
 
 test('prix du km selon le montant de la commande', () => {
   const T = {};
-  assert.equal(L.kmCents(T, 0), 100);
-  assert.equal(L.kmCents(T, 40000), 100);
-  assert.equal(L.kmCents(T, 40100), 80);
-  assert.equal(L.kmCents(T, 70000), 80);
-  assert.equal(L.kmCents(T, 70100), 50);
-  assert.equal(L.kmCents(T, 99000), 50);
-  assert.equal(L.kmCents(T, 99100), 30);
-  assert.equal(L.kmCents(T, 250000), 30);
-  assert.equal(L.kmCents(T, 250100), 0);
-  assert.equal(L.frais(T, 65000, 40), 3200);
-  assert.equal(L.offerteDes(T), 250000);
+  for (const [total, km] of [[0, 120], [99999, 120], [100000, 100], [300000, 100], [300001, 50], [600000, 50], [600001, 20], [5000000, 20]]) assert.equal(L.kmCents(T, total), km, String(total));
+  assert.equal(L.frais(T, 65000, 40), 4800);
+  assert.equal(L.offerteDes(T), null, 'plus de livraison offerte automatiquement');
+  assert.deepEqual(L.tranches(T).map(t => (t.libelle + ' : ' + t.prix).replace(/\s/g, ' ')), ['Moins de 1 000 € : 1,20 € du km', 'De 1 000 à 3 000 € : 1 € du km', 'De 3 001 à 6 000 € : 0,50 € du km', 'Plus de 6 000 € : 0,20 € du km']);
 });
 
 test('message du palier suivant', () => {
-  assert.match(L.message({}, 65000), /^Plus que 50\s€ de commande pour des frais de livraison réduits\.$/);
+  assert.match(L.message({}, 65000), /^Plus que 350\s€ de commande pour des frais de livraison réduits\.$/);
   /* phrase simple, montant arrondi à l'euro, sans km ni seuil entre parenthèses (Jean-Luc, 2026-12-08) */
-  assert.match(L.message({}, 100274), /^Plus que 1\s497\s€ de commande pour une livraison offerte\.$/);
-  assert.doesNotMatch(L.message({}, 100274), /km|au-delà|,/);
-  assert.equal(L.message({}, 300000), 'La livraison vous est offerte.');
+  assert.match(L.message({}, 450274), /^Plus que 1\s497\s€ de commande pour des frais de livraison réduits\.$/);
+  assert.equal(L.message({}, 700000), '');
+  /* un palier à 0 € remis dans le back-office : la promesse revient toute seule */
+  const T = { livraisonPaliers: [{ jusquaCents: 250000, kmCents: 30 }, { jusquaCents: null, kmCents: 0 }] };
+  assert.match(L.message(T, 100274), /^Plus que 1\s497\s€ de commande pour une livraison offerte\.$/);
+  assert.equal(L.message(T, 300000), 'La livraison vous est offerte.');
 });
 
 test('paliers modifiables et rangés', () => {
@@ -38,17 +34,12 @@ test('paliers modifiables et rangés', () => {
 test('la ligne de livraison du devis suit le palier', () => {
   const c = { bySlug: new Map() };
   const d = k => lignesDepuisDemande({ lignes: [], sousTotalCents: k, evenement: { ville: 'Versailles' }, livraison: { km: 37 } }, c, {}).at(-1);
-  assert.equal(d(30000).puCents, 100);
-  assert.equal(d(30000).remisePct, undefined);
-  assert.equal(d(80000).puCents, 50);
-  assert.equal(d(80000).puBaseCents, 100);
-  assert.equal(d(80000).remisePct, 50);
-  assert.equal(d(50000).remisePct, 20);
-  assert.equal(d(150000).remisePct, 70);
-  assert.equal(d(300000).puCents, 0);
-  assert.equal(d(300000).remisePct, 100);
-  assert.equal(d(300000).coutCents, 100);
-  assert.match(d(300000).designation, /offerte/);
+  assert.equal(d(30000).puCents, 120); /* au-dessus du coût réel : pas de remise affichée, coût toujours 1 € */
+  assert.equal(d(30000).remisePct, undefined); assert.equal(d(30000).coutCents, 100);
+  assert.equal(d(150000).puCents, 100); assert.equal(d(150000).remisePct, undefined);
+  assert.equal(d(400000).puCents, 50); assert.equal(d(400000).puBaseCents, 100); assert.equal(d(400000).remisePct, 50);
+  assert.equal(d(700000).puCents, 20); assert.equal(d(700000).remisePct, 80); assert.equal(d(700000).coutCents, 100);
+  assert.doesNotMatch(d(700000).designation, /offerte/);
   assert.equal(lignesDepuisDemande({ lignes: [], livraison: { km: 37, kmCents: 80 } }, c, {}).at(-1).puCents, 80);
 });
 
@@ -112,4 +103,26 @@ test('IA : frais de livraison ajoutés, changés, offerts ou mis à 0 €', () =
   r = fait([B, l], { op: 'livraison', offerte: true }); assert.equal(r.lignes[1].offert, true);
   r = fait([B, l], { op: 'supprimer', ligne: 1 }); assert.equal(r.lignes.length, 2); assert.equal(r.lignes[1].puCents, 0);
   r = fait([B], { op: 'livraison' }); assert.equal(r.lignes.length, 1);
+});
+
+test('site déjà en ligne : nouveaux tarifs posés une seule fois, textes sans livraison offerte, puis modifiables', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), DB = path.join(dir, 'db.json');
+  const env = { DB_FILE: DB, UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const { createApp } = require('../server/index'), { initSousRubriques } = require('../server/seed');
+  const app = await createApp({ env, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const h = (await (await fetch(base + '/zone-de-livraison')).text()).replace(/[\u00a0\u202f]/g, ' ');
+    assert.match(h, /<th>Moins de 1 000 €<\/th><td>1,20 € du km/); assert.match(h, /<th>Plus de 6 000 €<\/th><td>0,20 € du km/);
+    assert.match(h, /en dessous de 1 000 €/); assert.doesNotMatch(h, /999,99|2 500 €|livraison est-elle offerte|au-delà de 0 €/);
+    /* ancien réglage enregistré → remplacé une fois, le reste gardé ; un réglage tapé ensuite n'est plus touché */
+    const m = new Map([['site/reglages', { tarifs: { acomptePct: 50, livraisonPaliers: [{ jusquaCents: 250000, kmCents: 30 }, { jusquaCents: null, kmCents: 0 }] } }]]);
+    const store = { get: async k => structuredClone(m.get(k) ?? null), set: async (k, v) => { m.set(k, structuredClone(v)); }, del: async k => { m.delete(k); }, list: async () => [] };
+    await initSousRubriques(store, { log: { log() {}, warn() {}, error() {} } });
+    assert.deepEqual(m.get('site/reglages').tarifs.livraisonPaliers, L.DEFAUT); assert.equal(m.get('site/reglages').tarifs.acomptePct, 50);
+    const r = m.get('site/reglages'); r.tarifs.livraisonPaliers = [{ jusquaCents: null, kmCents: 77 }];
+    await initSousRubriques(store, { log: { log() {}, warn() {}, error() {} } });
+    assert.equal(m.get('site/reglages').tarifs.livraisonPaliers[0].kmCents, 77);
+  } finally { srv.close(); }
 });

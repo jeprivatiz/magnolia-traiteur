@@ -992,6 +992,7 @@ body.noscroll .partage { display: none; }
 .zl-big { font-family: var(--serif); font-size: 4.2rem; line-height: 1; color: var(--or); margin: 0 0 4px !important; }
 .zl-big small { font-size: 1.4rem; }
 .zl-big-t { font-size: 2.6rem; padding: 10px 0 6px; }
+.zl-big.zl-big-2 { font-size: 2.3rem; white-space: nowrap; }
 .zl-tarifs article.or .zl-big { color: #e2c495; }
 .zl-tarifs .row { margin-top: 14px; }
 
