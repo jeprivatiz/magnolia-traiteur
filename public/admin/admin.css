@@ -7798,6 +7798,7 @@ button.jcb-j:hover { background: var(--doux); }
 .plt-dates label, .plt-h label { display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; }
 .plt-dates input, .plt-h input[type=time] { width: auto; margin: 0; }
 .plt-fil { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.plt-fil + .plt-fil { margin-top: -4px; }
 .plt-tab { display: grid; gap: 6px; }
 .plt-l { display: grid; grid-template-columns: 124px minmax(170px, 1fr) minmax(380px, 1.7fr); gap: 14px; align-items: start; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ligne); border-left: 7px solid #9aa39d; }
 .plt-l.tete { border: 0; border-left: 7px solid transparent; padding-block: 2px; font-size: .84rem; font-weight: 600; color: var(--gris); }
