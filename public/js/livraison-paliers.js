@@ -118,7 +118,17 @@
     if (i >= 0) { L[i] = n; return L; }
     return inserer ? inserer(L, n) : [...L, n];
   }
+  /* Livraison offerte par un commercial (Jean-Luc, 2026-12-30 : « ils peuvent, à la rigueur, les offrir si la marge est importante ») :
+     même ligne, 0 € pour le client, coût réel gardé dans la marge ; `avantOffre` = de quoi remettre exactement le montant d'avant. */
+  const AVANT = ['designation', 'detail', 'puCents', 'puBaseCents', 'remisePct'];
+  function offrirLigne(l) {
+    const plein = l.puBaseCents != null ? l.puBaseCents : l.puCents || 0;
+    return { ...l, designation: String(l.designation || 'Livraison').replace(/ \(offerte\)$/, '') + ' (offerte)', detail: String(l.detail || '').replace(/ · remise selon.*$/, ''),
+      puCents: 0, ...(plein > 0 ? { puBaseCents: plein } : {}), remisePct: 100, offert: true, livraison: true, offerteCom: true, avantOffre: Object.fromEntries(AVANT.filter(k => l[k] != null).map(k => [k, l[k]])) };
+  }
+  function retablirLigne(l) { const n = { ...l }; for (const k of [...AVANT, 'offert', 'offerteCom', 'avantOffre']) delete n[k]; return { ...n, ...(l.avantOffre || {}) }; }
+  const estOfferte = l => !!(l && !(+l.puCents > 0) && (l.offert || +l.remisePct >= 100));
   /* minimum de commande des plateaux repas (Jean-Luc, 2026-12-03) : 3 plateaux OU 100 € de commande (l'un ou l'autre suffit) */
   const MIN_PLATEAUX = 3;
-  return { estFrais, kmLigne, ligneManuelle, poserFrais, MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
+  return { offrirLigne, retablirLigne, estOfferte, estFrais, kmLigne, ligneManuelle, poserFrais, MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
 });

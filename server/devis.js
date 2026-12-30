@@ -27,7 +27,7 @@ function supplementsParPart(l, p) {
 }
 const totalSupplements = s => (s || []).reduce((t, x) => t + x.n * x.puCents, 0);
 /* ligne de livraison (Jean-Luc, 2026-11-25) : vendue volontairement sous son coût (remise des paliers), jamais bloquée par le contrôle de marge,
-   jamais touchée par la remise globale du devis ; montant modifiable par toute l'équipe (2026-12-30) */
+   jamais touchée par la remise globale du devis ; montant réservé au droit « Modifier les frais de livraison » (2026-12-30) */
 const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
 /* prestations vraiment vendues sur un devis (Jean-Luc 2026-12-15, demande de Marina TEP : devis parti avec la seule livraison) :
    ni titre, ni livraison (de la commande ou d'un produit lourd), ni remise, ni cadeau, ni ligne à 0 €. Un devis envoyé tout seul
@@ -321,8 +321,8 @@ function prixLivraison(tarifs, pu) {
   return { base, remisePct: base > pu ? Math.round(1000 * (1 - pu / base)) / 10 : 0 };
 }
 
-/* Ligne de livraison (Jean-Luc, 2026-12-30, remplace le verrou du 2026-11-25) : toute l'équipe l'ajoute, en change le montant, la met à
-   0 € ou l'offre. Sans le droit Administrateur, une ligne déjà enregistrée ne se supprime pas (« pas les retirer, les mettre à 0 »),
+/* Ligne de livraison (Jean-Luc, 2026-12-30), pour les personnes qui ont le droit « Modifier les frais de livraison » (les autres :
+   verrouFrais) : elles l'ajoutent, en changent le montant, la mettent à 0 € ou l'offrent. Sans le droit Administrateur, une ligne déjà enregistrée ne se supprime pas (« pas les retirer, les mettre à 0 »),
    son prix d'achat (coût réel du km) et sa TVA ne se tapent pas. Renvoie { lignes } corrigées, ou { erreur }. */
 function verrouLivraison(avant, lignes, tarifs = {}) {
   const cle = l => JSON.stringify([+l.qte || 0, l.puCents ?? null, l.puBaseCents ?? null, l.remisePct ?? null, l.coutCents ?? null, l.tva ?? null]);
@@ -340,6 +340,64 @@ function verrouLivraison(avant, lignes, tarifs = {}) {
     const n = { ...l, qte, livraison: true, puCents: Math.max(0, Math.round(+l.puCents || 0)), tva: 20 };
     n.coutCents = l.unite === 'km' ? LIVR.coutKmCents(tarifs) : km && qte ? Math.round(km * LIVR.coutKmCents(tarifs) / qte) : a?.coutCents ?? null;
     out[i] = n;
+  }
+  return { lignes: out };
+}
+
+/* Livraison offerte par un commercial : il faut que la marge du devis, livraison offerte comprise, reste d'au moins 40 %
+   (même objectif que la marge verte de l'écran Devis). Marge inconnue (un prix d'achat manque) = pas d'offre. */
+const MARGE_OFFRIR = 40;
+function peutOffrirLivraison(doc) {
+  const m = marge(doc), pct = String(m.pct ?? '').replace('.', ',');
+  if (m.manquants.length) return { ok: false, pct: m.pct, raison: `marge inconnue, prix d’achat manquant : ${m.manquants.slice(0, 3).join(', ')}` };
+  if (m.pct == null) return { ok: false, pct: null, raison: 'le devis n’a pas encore de prestation' };
+  return m.pct >= MARGE_OFFRIR ? { ok: true, pct: m.pct, raison: '' } : { ok: false, pct: m.pct, raison: `la marge du devis serait de ${pct} %, il faut au moins ${MARGE_OFFRIR} %` };
+}
+const FRAIS_RESERVES = 'Seuls Jean-Luc et Stéphanie peuvent modifier les frais de livraison.';
+/* Frais de livraison réservés (Jean-Luc, 2026-12-30) : pour une personne sans le droit « Modifier les frais de livraison ».
+   Une ligne déjà enregistrée garde son montant ; une ligne ajoutée ou recalculée prend le prix du palier et la vraie distance (kmDe, async) ;
+   l'offrir demande une marge suffisante. Renvoie { lignes } ou { erreur }. */
+async function verrouFrais(avant, doc, tarifs = {}, kmDe = async () => 0) {
+  const PRIX = ['designation', 'qte', 'unite', 'puCents', 'puBaseCents', 'remisePct', 'coutCents', 'tva', 'offert', 'livraison', 'manuel', 'km', 'offerteCom', 'avantOffre'];
+  const estF = l => !!(l && l.type !== 'titre' && (estLivraison(l) || LIVR.estFrais(l)));
+  const cle = l => JSON.stringify([+l.qte || 0, l.unite || '', l.puCents || 0, l.remisePct ? l.puBaseCents ?? null : null, +l.remisePct || 0]);
+  const comme = (l, a) => { const n = { ...l }; for (const k of PRIX) { delete n[k]; if (a[k] !== undefined) n[k] = a[k]; } return n; };
+  const out = [...(doc.lignes || [])], anciennes = ((avant && avant.lignes) || []).filter(estF), noms = new Set(((avant && avant.lignes) || []).map(l => String(l?.designation || '')));
+  /* « Livraison Paris 12 » tapée en ligne libre : même chose que des frais tapés à la main */
+  if (out.some(l => l && l.type !== 'titre' && !estF(l) && !l.produit && !l.produitTl && !l.livraisonProduit && !noms.has(String(l.designation || '')) && /^\W*(frais de )?livraison\b/i.test(String(l.designation || '')))) return { erreur: FRAIS_RESERVES + ' Ajoutez la livraison avec « Calculer selon la distance ».' };
+  const idx = out.map((l, i) => (estF(l) ? i : -1)).filter(i => i >= 0);
+  if (idx.length < anciennes.length) return { erreur: 'La ligne de livraison ne se supprime pas. ' + FRAIS_RESERVES };
+  const restantes = [...anciennes], changees = [];
+  for (const i of idx) { const k = restantes.findIndex(a => cle(a) === cle(out[i])); if (k >= 0) out[i] = comme(out[i], restantes.splice(k, 1)[0]); else changees.push(i); }
+  const horsLiv = out.filter(l => l && l.type !== 'titre' && !estF(l)).reduce((t, l) => t + Math.round((l.puCents || 0) * (+l.qte || 0)), 0);
+  let refusOffre = null, offreEnCours = out.some(l => estF(l) && l.offerteCom);
+  const calculee = async (l, a) => {
+    const km = await kmDe(LIVR.kmLigne(l), LIVR.kmLigne(a)); if (!km) return null;
+    const pu = LIVR.kmCents(tarifs, horsLiv), { base, remisePct } = prixLivraison(tarifs, pu), ville = String(doc.evenement?.ville || '').trim();
+    return { ...comme(l, {}), designation: pu === 0 ? 'Livraison et reprise (offerte)' : 'Livraison et reprise', detail: `${ville ? ville + ' · ' : ''}${km} km aller-retour${pu === 0 ? '' : remisePct ? ' · remise selon le montant de la commande' : ''}`,
+      qte: km, unite: 'km', puCents: pu, ...(remisePct ? { puBaseCents: base, remisePct } : {}), coutCents: LIVR.coutKmCents(tarifs), tva: 20, livraison: true };
+  };
+  for (const i of changees) {
+    const l = out[i], a = restantes.shift(), fige = !!(a && (a.manuel || (a.unite !== 'km' && !(/sur consultation/.test(a.designation || '') && !(+a.puCents > 0))))); /* « hors Île-de-France » à 0 € : pas encore un montant */
+    if (a?.offerteCom && !LIVR.estOfferte(l)) { out[i] = comme(l, LIVR.retablirLigne(a)); continue; } /* « Ne plus offrir » : montant d'avant */
+    if (LIVR.estOfferte(l)) {
+      if (a && LIVR.estOfferte(a)) { out[i] = comme(l, a); continue; }
+      const base = fige ? comme(l, a) : (await calculee(l, a)) || (a ? comme(l, a) : null);
+      if (!base) return { erreur: 'Pour offrir la livraison, ajoutez-la d’abord avec « Calculer selon la distance » (il faut l’adresse de livraison).' };
+      if (LIVR.estOfferte(base)) { out[i] = base; continue; } /* déjà offerte par le palier de la commande */
+      out[i] = LIVR.offrirLigne(base); offreEnCours = true; refusOffre = refusOffre || { nouvelle: true }; continue;
+    }
+    if (!a && !(+l.puCents > 0) && l.unite !== 'km' && LIVR.horsZone(doc.evenement?.cp)) { out[i] = { ...comme(l, {}), designation: 'Livraison hors Île-de-France (sur consultation)', qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 }; continue; }
+    if (fige || l.unite !== 'km') return { erreur: FRAIS_RESERVES + (a ? ' Le montant de ce devis reste comme il est.' : ' Ajoutez la livraison avec « Calculer selon la distance ».') };
+    const n = await calculee(l, a);
+    if (!n) return { erreur: 'La distance n’a pas pu être vérifiée : contrôlez le code postal et la ville de livraison, puis réessayez.' };
+    out[i] = n;
+  }
+  if (offreEnCours) {
+    const p = peutOffrirLivraison({ ...doc, lignes: out });
+    /* offre déjà enregistrée : bloquée seulement si ce changement fait baisser la marge sous le minimum */
+    const av = refusOffre ? null : marge(avant || {}).pct;
+    if (!p.ok && (refusOffre || p.pct == null || av == null || p.pct < av)) return { erreur: `Livraison offerte impossible : ${p.raison}. ${refusOffre ? 'Demandez à Jean-Luc ou à Stéphanie.' : 'Touchez « Ne plus offrir », ou demandez à Jean-Luc ou à Stéphanie.'}` };
   }
   return { lignes: out };
 }
@@ -434,4 +492,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { horsRemise, ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, chacunSonTour, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { horsRemise, ratioRemise, estOffert, lignesVendues, achatPersonnelService, achatPack, achatLigneLibre, achatManquant, achatPlateauLigne, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, verrouFrais, peutOffrirLivraison, FRAIS_RESERVES, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, chacunSonTour, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };

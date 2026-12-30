@@ -40,7 +40,7 @@ test('Stéphanie et Hermine modifient les devis de tous les commerciaux, signés
       assert.equal((await x('POST', '/api/admin/actions/adresses-devis/' + U[1].split('/').pop(), { ville: 'Massy ' + n })).status, 200);
     }
     const E = (await compteChef()).filter(u => !/chef/.test(u.email)), dr = p => Object.keys(E.find(u => u.nom.startsWith(p)).droits).filter(k => E.find(u => u.nom.startsWith(p)).droits[k]).sort();
-    assert.deepEqual(dr('Stéphanie'), ['devisSignes', 'diffusion', 'factures', 'stock', 'toutes']); assert.deepEqual(dr('Hermine'), ['devisSignes', 'diffusion', 'stock', 'toutes']); assert.deepEqual(dr('Paul'), ['diffusion', 'stock']);
+    assert.deepEqual(dr('Stéphanie'), ['devisSignes', 'diffusion', 'factures', 'fraisLivraison', 'stock', 'toutes']); assert.deepEqual(dr('Hermine'), ['devisSignes', 'diffusion', 'stock', 'toutes']); assert.deepEqual(dr('Paul'), ['diffusion', 'stock']);
     x = await entrer('paul'); assert.equal((await x('GET', U[0])).status, 404);
   } finally { srv.close(); }
 });

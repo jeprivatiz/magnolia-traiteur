@@ -15,6 +15,9 @@ const DROITS = [
   { k: 'effacerDevis', nom: 'Effacer des devis', aide: 'Mettre des devis à la corbeille (jamais un devis signé ou facturé).' },
   { k: 'effacerContacts', nom: 'Effacer des contacts et des entreprises', aide: 'Cocher des contacts dans Contacts et les effacer (jamais un contact qui a une demande, un devis ou une facture, annulable), et supprimer une fiche entreprise (ses contacts sont gardés).' },
   { k: 'devisSignes', nom: 'Modifier un devis signé', aide: 'Changer un devis déjà signé par le client.' },
+  /* Jean-Luc, 2026-12-30 : « je veux que les commerciaux, à part Stéphanie et moi-même, ne puissent pas modifier les frais de livraison ».
+     horsAdmin : être Administrateur ne suffit pas ; seul le propriétaire (qui l'a toujours) coche cette case. */
+  { k: 'fraisLivraison', nom: 'Modifier les frais de livraison', aide: 'Sur un devis : taper le montant, le changer ou le mettre à 0 €. Sinon, la personne ajoute seulement la livraison calculée selon la distance, et peut l’offrir si la marge du devis reste d’au moins 40 %. Même un Administrateur a besoin de cette case ; seul le propriétaire du site peut la cocher.', horsAdmin: true },
   { k: 'site', nom: 'Photos et textes du site', aide: 'Avis clients et médiathèque. (Photos & textes du site, Pages du site et Blog sont dans « Mon espace perso », réservés à l’Administrateur.)' },
   { k: 'entreprise', nom: 'Mon entreprise', aide: 'SIRET, assurance, banque et IBAN, logo des devis et factures. Réservé à l’Administrateur.', adminSeul: true },
   { k: 'stock', nom: 'Gérer le stock', aide: 'Gestion des stocks : dire ou saisir les entrées et sorties, retours, inventaires, voir l’état du stock et l’historique.' },
@@ -32,10 +35,11 @@ const MODELES = {
   admin: { nom: 'Administrateur', droits: { admin: true } },
 };
 
-const tout = () => Object.fromEntries(CLES.map(k => [k, true]));
+const HORS_ADMIN = DROITS.filter(d => d.horsAdmin).map(d => d.k);
+const tout = () => Object.fromEntries(CLES.map(k => [k, !HORS_ADMIN.includes(k)]));
 function nettoyer(d) {
   const o = Object.fromEntries(CLES.map(k => [k, !!(d && d[k] === true)]));
-  if (o.admin) return tout();
+  if (o.admin) return { ...tout(), ...Object.fromEntries(HORS_ADMIN.map(k => [k, o[k]])) };
   /* Équipe & activité et Mon entreprise : seulement l'Administrateur (le manager), Jean-Luc 2026-11-27 */
   for (const x of DROITS) if (x.adminSeul) o[x.k] = false;
   return o;
@@ -50,4 +54,4 @@ function droitsDe(u) {
 const partageDe = u => (Array.isArray(u?.partage) ? u.partage.filter(x => typeof x === 'string' && x) : []);
 const roleDe = d => (d.admin ? 'manager' : 'collab');
 
-module.exports = { DROITS, CLES, MODELES, droitsDe, nettoyer, roleDe, partageDe, COLLAB_AVANT };
+module.exports = { DROITS, CLES, HORS_ADMIN, MODELES, droitsDe, nettoyer, roleDe, partageDe, COLLAB_AVANT };
