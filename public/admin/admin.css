@@ -7961,3 +7961,19 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
 .lines td.tot b { font-weight: 600; }
 @media (max-width: 700px) { #lines tr:not(.t) { align-items: start; } }
 @media (min-width: 701px) { .lines td.c-tva select { min-width: 82px; } } /* le taux se lit en entier */
+/* 🚚 frais de livraison d'un devis : montant libre, calculé, offert ou 0 € (Jean-Luc, 2026-12-30) */
+.dv-frais{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:#f1f6ef;border:1px solid #bfd3bd}
+.dv-frais h3{margin:0 0 8px;font-size:1rem}
+.dv-frais h3 small{font-weight:500;color:#3f5a48}
+.dv-frais-l{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.dv-frais-l label{margin:0}
+.dv-frais-l .remg{display:flex;align-items:center;gap:6px}
+.dv-frais-l .remg input{width:110px}
+.dv-frais-l .remg i{font-style:normal}
+.dv-frais-m{margin:8px 0 0}
+.dv-frais-m:empty{display:none}
+
+/* Devis : montant HT sous chaque prix TTC (Romain, 2026-12-30) */
+.lines .ht-v { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--gris); text-align: right; white-space: nowrap; }
+.lines td.tot { white-space: nowrap; }
+.lines td.tot b { font-weight: 600; }

@@ -97,7 +97,28 @@
     if (f.offerte) return `🎁 Livraison offerte (zone de ${f.de} à ${f.a} km, dès ${eur(f.offerteDesCents)} de commande).`;
     return `Zone de ${f.de} à ${f.a} km : livraison ${eur(f.plein)} TTC. Plus que ${eur(f.manqueOfferteCents)} de commande pour une livraison offerte.`;
   }
+  /* Frais de livraison tapés à la main sur un devis (Jean-Luc, 2026-12-30 : « qu'on puisse de nous-mêmes rajouter les frais de
+     livraison », ou les mettre à 0, ou les offrir). La ligne porte `manuel: true` : son montant n'est plus jamais recalculé tout seul. */
+  const FRAIS = /^(frais de )?livraison(\s*$|\s*\(|\s+(et reprise|hors |offerte|des plateaux repas))/i;
+  function estFrais(l) { return !!(l && l.type !== 'titre' && !l.produit && !l.livraisonProduit && (l.livraison || l.unite === 'km' || FRAIS.test(String(l.designation || '').replace(/\*\*/g, '').trim()))); }
+  /* km aller-retour connus de la ligne (servent au coût réel, jamais montrés au client sur un montant tapé) */
+  function kmLigne(l) { return l ? Math.max(0, +l.km || (l.unite === 'km' ? +l.qte : 0) || 0) : 0; }
+  /* ex = ligne de livraison actuelle (ou rien) ; o = { cents (TTC), offerte, km, ville } */
+  function ligneManuelle(T, ex, o) {
+    const cents = Math.max(0, Math.round(+o.cents || 0)), km = +o.km > 0 ? Math.round(+o.km) : kmLigne(ex);
+    const plein = ex ? Math.round((+(ex.puBaseCents != null ? ex.puBaseCents : ex.puCents) || 0) * (+ex.qte || 0)) : 0;
+    const coutCents = km ? km * coutKmCents(T) : ex && ex.coutCents != null && ex.coutCents !== '' ? Math.round(ex.coutCents * (+ex.qte || 0)) : null;
+    const prix = o.offerte ? cents || plein || coutCents || 0 : cents;
+    return { designation: o.offerte ? 'Livraison et reprise (offerte)' : 'Livraison et reprise', detail: String(o.ville || (ex && ex.ville) || '').trim(), qte: 1, unite: 'forfait',
+      puCents: o.offerte ? 0 : prix, coutCents, tva: 20, livraison: true, manuel: true, ...(km ? { km } : {}), ...(o.offerte ? { ...(prix ? { puBaseCents: prix } : {}), remisePct: 100, offert: true } : {}) };
+  }
+  /* pose la ligne sur le devis : à la place de l'ancienne ligne de livraison, sinon avec inserer(lignes, ligne) */
+  function poserFrais(T, lignes, o, inserer) {
+    const L = [...(lignes || [])], i = L.findIndex(estFrais), n = ligneManuelle(T, i >= 0 ? L[i] : null, o);
+    if (i >= 0) { L[i] = n; return L; }
+    return inserer ? inserer(L, n) : [...L, n];
+  }
   /* minimum de commande des plateaux repas (Jean-Luc, 2026-12-03) : 3 plateaux OU 100 € de commande (l'un ou l'autre suffit) */
   const MIN_PLATEAUX = 3;
-  return { MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
+  return { estFrais, kmLigne, ligneManuelle, poserFrais, MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
 });
