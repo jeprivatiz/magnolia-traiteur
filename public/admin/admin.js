@@ -323,7 +323,7 @@ function nomPropre(v) {
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const crm = R.crm.filter(voitEcran), perso = R.perso.filter(voitEcran);
     const chip = m => m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="${crm.map(nom).join(', ')}">CRM<span>${nb}</span></button>`
-      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'avis' ? `<span class="bx-badge" title="Avis de clients reçus, pas encore vus">${cache.avisNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
+      : oaMenu(m[0], `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span class="bx-badge" title="Nouvelles demandes à traiter">${nb}</span>` : m[0] === 'suivi' ? `<span class="bx-badge" title="Opportunités en cours (ni réservées, ni refusées, ni archivées)">${cache.oppsNb || ''}</span>` : m[0] === 'validees' ? `<span class="bx-badge" title="Opportunités signées à venir (sans les archivées)">${cache.ovNb || ''}</span>` : m[0] === 'prepa' || m[0] === 'deroules' ? `<span class="urg-badge" title="${m[0] === 'prepa' ? 'Bons de commande urgents (événement dans 3 jours ou moins)' : 'Urgent : déroulés pas envoyés ou bons pas faits, à 3 jours ou moins'}">${(m[0] === 'prepa' ? cache.urgBon : cache.urgDr) || ''}</span>` : m[0] === 'planning' ? `<span class="urg-badge" title="Lignes du planning sans livreur ou sans personnel">${cache.plManque || ''}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'depenses' ? `<span class="bx-badge" title="Factures reçues par e-mail à rattacher à une opportunité">${cache.depRec?.recues.length || ''}</span>` : m[0] === 'taches' ? `<span class="bx-badge" title="Tâches à faire">${cache.tachesNb || ''}</span>` : m[0] === 'avis' ? `<span class="bx-badge" title="Avis de clients reçus, pas encore vus">${cache.avisNb || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'envois' ? `<span class="urg-badge" title="Messages aux clients en attente de votre validation">${cache.envoisNb || ''}</span>` : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`);
     const ligne = (k, sous) => k === '-' ? '<hr>' : `<div class="mr-l${sous ? ' mr-crm' : ''}" data-mr="${k}"><button type="button" class="mr-p" aria-label="Déplacer « ${esc(nom(k))} » (flèches haut et bas au clavier)" title="Maintenez et glissez pour déplacer cet onglet">${MR_ICO}</button>${chip(MENU.find(m => m[0] === k))}</div>${k === 'crm' ? crm.map(x => ligne(x, true)).join('') : ''}`;
     const equipe = R.equipe.filter(k => k === '-' || k === 'crm' || voitEcran(k)).filter((k, i, l) => k !== '-' || (i > 0 && l[i - 1] !== '-' && l.slice(i + 1).some(x => x !== '-')));
     return `<nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${equipe.map(k => ligne(k)).join('')}<div class="tabs-perso${perso.length ? '' : ' vide'}"><p class="tabs-lab" title="Votre coin à vous. ${session.compteurIa ? 'Un onglet de l’équipe glissé ici vous est réservé ; ressortez-le pour le rendre à l’équipe.' : 'Y glisser un onglet change seulement sa place dans votre menu, pas qui peut le voir.'}">🔒 Mon espace perso</p>${perso.map(k => ligne(k)).join('')}</div>${session.menu ? '<button type="button" class="mr-orig" data-mrorig>↺ Remettre le menu d’origine</button>' : ''}</nav>`;
@@ -545,6 +545,7 @@ function nomPropre(v) {
     tcCompteur(); /* pastille « Mes tâches », remise à jour à chaque écran */
     if (cache.ovNb == null && cache.nouvelles != null) { cache.ovNb = 0; chargerValidees(); }
     if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
+    if (cache.plManque == null && voitEcran('planning')) { cache.plManque = 0; plAlerteCharger(); }
     if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
     if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(async ([l, dv]) => { await chargerValidees(); cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); badgesCrm(l, dv); }).catch(() => {});
@@ -10763,7 +10764,117 @@ function nomPropre(v) {
   const estSemaine = (du, au) => !!(du && au) && new Date(du + 'T12:00').getDay() === 1 && Math.round((new Date(au + 'T12:00') - new Date(du + 'T12:00')) / 864e5) === 6;
   const jLoc = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const decaleJ = (j, n) => { const d = new Date(j + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /* ---------- 📝 tableau des noms + ⏱ heures par personne (Jean-Luc, 2026-12-30), calculs dans server/planning-heures.js ----------
+     #/planning/tableau : toutes les lignes, rouge sans nom / vert avec ; le nom tapé va dans le planning ; durée et horaires réels par personne.
+     #/planning/heures : total de chacun sur une période (administrateurs). */
+  const PLT = { d: null, filtre: 'toutes', ouverts: new Set(), qui: '' };
+  const PLT_PER = [['alerte', 'À remplir maintenant'], ['jour', 'Aujourd’hui'], ['semaine', 'Cette semaine'], ['semaineP', 'Semaine prochaine'], ['mois', 'Ce mois-ci'], ['moisD', 'Mois dernier'], ['moisDD', 'Le mois d’avant'], ['moisP', 'Mois prochain']];
+  function pltPeriode(k) {
+    const auj = jLoc(new Date());
+    if (k === 'alerte') return [decaleJ(auj, -7), decaleJ(auj, 14)];
+    if (k === 'moisDD') { const t = new Date(); return [jLoc(new Date(t.getFullYear(), t.getMonth() - 2, 1, 12)), jLoc(new Date(t.getFullYear(), t.getMonth() - 1, 0, 12))]; }
+    return periodeAg(k);
+  }
+  const pltPer = ecran => { const x = memJ('mg_plt_' + ecran, {}); if (x.k) return { k: x.k, du: pltPeriode(x.k)[0], au: pltPeriode(x.k)[1] }; if (x.du && x.au) return { k: '', du: x.du, au: x.au }; const k = ecran === 'heures' ? 'mois' : 'alerte', [du, au] = pltPeriode(k); return { k, du, au }; };
+  const pltDuree = m => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? ' ' + String(r).padStart(2, '0') : ''}` : m ? r + ' min' : '0 h'; };
+  const pltOnglets = on => `<nav class="df-tabs plt-tabs"><a class="df-tab${on === '' ? ' on' : ''}" href="#/planning">📋 Planning</a><a class="df-tab${on === 'tableau' ? ' on' : ''}" href="#/planning/tableau">📝 Tableau des noms${cache.plManque ? ` <span class="plt-nb">${cache.plManque}</span>` : ''}</a>${peut('equipe') ? `<a class="df-tab${on === 'heures' ? ' on' : ''}" href="#/planning/heures">⏱ Heures par personne</a>` : ''}</nav>`;
+  const pltBarre = (ecran, P) => `<div class="plt-per">${PLT_PER.filter(([k]) => ecran === 'tableau' || k !== 'alerte').map(([k, l]) => `<button type="button" class="ag-racc${P.k === k ? ' on' : ''}" data-pltper="${k}">${l}</button>`).join('')}<span class="plt-dates"><label>Du <input type="date" data-pltd="du" value="${esc(P.du)}"></label><label>au <input type="date" data-pltd="au" value="${esc(P.au)}"></label></span></div>`;
+  const PLT_TYPE = { livraison: '🚚 Livraison', recup: '♻ Récupération', prestation: '🍽 Prestation' }, PLT_COUL = { livraison: 'livraison', recup: 'retrait', prestation: 'prestation' };
+  const PLT_SRC = { bon: 'bon de commande', deroule: 'déroulé', titre: 'lu dans le titre' };
+  /* alerte en haut du planning et pastille rouge du menu */
+  function plAlerteBadge(r) { cache.plAlerte = r; cache.plManque = r.n; $$('#side .chip[data-tab=planning] .urg-badge').forEach(x => { x.textContent = r.n || ''; }); }
+  const plAlerteCharger = () => api(A + '/planning/alerte').then(r => { plAlerteBadge(r); return r; }).catch(() => null);
+  function plAlerteHtml(r) {
+    if (!r) return '';
+    if (!r.n) return '<p class="plt-ok">✓ Tous les noms sont mis, des 7 derniers jours aux 14 prochains.</p>';
+    const auj = jLoc(new Date()), L = [...r.liste.filter(l => l.date >= auj), ...r.liste.filter(l => l.date < auj).reverse()];
+    return `<section class="plt-alerte" role="alert"><h2>⚠ ${r.n} ligne${r.n > 1 ? 's' : ''} du planning sans nom</h2><ul>${L.slice(0, 5).map(l => `<li><b>${esc(dateFr(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}${l.heure ? ' · ' + esc(l.heure.replace(':', ' h ')) : ''}</b> ${PLT_TYPE[l.type]} ${esc(l.client)} : ${esc(l.manque)}</li>`).join('')}</ul><p>${r.n > 5 ? `<span>et ${r.n - 5} autre${r.n > 6 ? 's' : ''} </span>` : ''}<a class="btn" href="#/planning/tableau">📝 Remplir le tableau</a></p></section>`;
+  }
+  function pltPersonne(l, p) {
+    const k = p.mission, ouvert = PLT.ouverts.has(k) || p.corrige || p.note, retirable = !PLT_SRC[p.source] || p.source === 'titre';
+    return `<div class="plt-p" data-m="${k}" data-nom="${esc(p.nom)}"><span class="plt-nom">✓ ${esc(p.nom)}${PLT_SRC[p.source] ? ` <small>${PLT_SRC[p.source]}</small>` : ''}${retirable ? `<button type="button" class="plt-x" data-pltrm title="Retirer ${esc(p.nom)}" aria-label="Retirer ${esc(p.nom)}">×</button>` : ''}</span>
+      ${p.double ? '<span class="muted sm">déjà compté sur l’autre ligne du même trajet</span>' : `<span class="plt-t"><input data-pltdur value="${esc(pltDuree(p.minutes))}" aria-label="Temps de ${esc(p.nom)}" class="${p.corrige ? 'corr' : ''}"><button type="button" class="btn ghost sm" data-pltplus="30">+ 30 min</button><button type="button" class="btn ghost sm" data-pltplus="60">+ 1 h</button>${ouvert ? '' : '<button type="button" class="btn ghost sm" data-pltouvre>✏ Horaires</button>'}</span>
+      ${ouvert ? `<span class="plt-h"><label>De <input type="time" data-plth="debut" value="${esc(p.debut || '')}"></label><label>à <input type="time" data-plth="fin" value="${esc(p.fin || '')}"></label><input data-pltnote value="${esc(p.note || '')}" placeholder="Pourquoi ? panne, embouteillage…" aria-label="Motif">${p.corrige ? `<button type="button" class="lnk sm" data-pltraz>↺ Remettre ${esc(pltDuree(p.prevu))}</button>` : ''}</span>` : ''}`}</div>`;
+  }
+  function pltLigne(l) {
+    const et = l.manque ? 'non' : l.personnes.length ? 'oui' : 'gris', trajet = l.type !== 'prestation';
+    return `<div class="plt-l ${et}" data-l="${esc(l.id)}" data-type="${l.type}">
+      <div class="plt-q"><b>${esc(dateFr(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</b><span>${l.heure ? esc(l.heure.replace(':', ' h ')) + (l.heureFin ? ' – ' + esc(l.heureFin.replace(':', ' h ')) : '') : 'heure ?'}</span></div>
+      <div class="plt-c"><span class="plt-ty" style="--c:var(--pl-${PLT_COUL[l.type]})">${PLT_TYPE[l.type]}</span> <a href="${esc(l.lien.replace('#/agenda/', '#/planning/'))}" title="${esc(l.titre)}"><b>${esc(l.client)}</b></a>${trajet ? `<small>${l.km != null ? `≈ ${l.km} km du laboratoire` : 'distance inconnue : trajet moyen compté'}</small>` : ''}</div>
+      <div class="plt-g">${l.manque ? `<p class="plt-m">⚠ ${esc(l.manque)}</p>` : et === 'gris' ? `<p class="muted sm">${l.sansObjet ? 'Pas besoin de personnel. <button type="button" class="lnk" data-pltobj="0">Annuler</button>' : l.meme ? 'Même trajet que l’autre ligne de ce client : rien à remplir ici.' : ''}</p>` : ''}${l.personnes.map(p => pltPersonne(l, p)).join('')}
+        ${l.meme || l.sansObjet ? '' : `<form class="plt-f" data-pltf><input name="nom" list="plt-noms" autocomplete="off" placeholder="${l.manque ? (trajet ? 'Nom du livreur' : 'Nom de la personne') : '+ une autre personne'}" aria-label="Ajouter un nom pour ${esc(l.client)}"><button class="btn sm">OK</button>${l.manque && !l.personnes.length ? '<button type="button" class="lnk sm" data-pltobj="1">Pas besoin de personnel</button>' : ''}</form>`}</div></div>`;
+  }
+  function pltCorps() {
+    const d = PLT.d, nn = d.lignes.filter(l => l.manque).length, no = d.lignes.filter(l => !l.manque && l.personnes.length).length;
+    const L = d.lignes.filter(l => PLT.filtre === 'non' ? l.manque : PLT.filtre === 'oui' ? !l.manque && l.personnes.length : true);
+    return `<div class="plt-fil">${[['toutes', 'Toutes', d.lignes.length], ['non', '🔴 Noms manquants', nn], ['oui', '🟢 Noms mis', no]].map(([k, l, n]) => `<button type="button" class="btn sm${PLT.filtre === k ? '' : ' ghost'}" data-pltfil="${k}">${l} (${n})</button>`).join('')}</div>
+      <div class="plt-tab"><div class="plt-l tete"><div>Jour</div><div>Prestation</div><div>Qui, et combien de temps</div></div>${L.map(pltLigne).join('') || '<p class="muted plt-vide">Rien à afficher sur cette période.</p>'}</div><datalist id="plt-noms">${d.connus.map(p => `<option value="${esc(p.nom)}">`).join('')}</datalist>`;
+  }
+  const pltCharger = async P => { PLT.d = await api(`${A}/planning/heures?du=${P.du}&au=${P.au}`); };
+  async function plTableau() {
+    const P = pltPer('tableau'); const [, , coul] = await Promise.all([pltCharger(P), plAlerteCharger(), api(A + '/planning/couleurs').catch(() => ({}))]); plCouleurs(coul);
+    return page('📋 Planning des prestations', '', `${pltOnglets('tableau')}<section class="box plt" data-plt><h2>📝 Tableau des noms</h2>
+      <p class="muted">Tapez le nom puis Entrée : il va tout seul dans le planning et vous passez à la ligne rouge suivante. Les noms mis sur un bon de commande, un déroulé ou dans le planning arrivent ici tout seuls. Le temps se corrige directement.</p>
+      ${pltBarre('tableau', P)}<div data-pltc>${pltCorps()}</div></section>`);
+  }
+  const PLH_G = [['livraison', 'Livraisons'], ['recup', 'Récupérations'], ['prestation', 'Prestations']];
+  function pltHeuresCorps() {
+    const d = PLT.d, P = d.personnes.filter(p => !PLT.qui || p.cle === PLT.qui), tot = P.reduce((s, p) => s + p.total, 0);
+    const detail = p => `<div class="plth-d">${d.lignes.flatMap(l => l.personnes.filter(q => q.cle === p.cle && !q.double).map(q => `<p><span>${esc(dateFr(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span>${PLT_TYPE[q.genre]} <b>${esc(l.client)}</b>${q.genre === 'prestation' ? ` <small>${esc(q.debut || l.heure)}${q.fin || l.heureFin ? ' – ' + esc(q.fin || l.heureFin) : ''}${q.sansFin && !q.corrige ? ', fin non notée : 4 h comptées' : ''}</small>` : ` <small>${l.km != null ? '≈ ' + l.km + ' km, aller-retour' : 'distance inconnue'}</small>`}${q.corrige ? ` <small class="plth-c">corrigé${q.note ? ' : ' + esc(q.note) : ''}</small>` : ''}${q.compte < q.minutes ? ` <small>(${esc(pltDuree(q.minutes - q.compte))} en même temps qu’une autre mission)</small>` : ''}</span><b>${esc(pltDuree(q.compte))}</b></p>`)).join('')}<p class="plth-l"><a class="lnk" href="${A}/planning/heures.xlsx?du=${d.du}&au=${d.au}&cle=${encodeURIComponent(p.cle)}">⬇ Excel de ${esc(p.nom)}</a></p></div>`;
+    return `<div class="plth-h"><label>Personne <select data-plthq><option value="">Tout le monde (${d.personnes.length})</option>${[...d.personnes].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(p => `<option value="${esc(p.cle)}"${PLT.qui === p.cle ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label><span class="plth-tot">Total <b>${esc(pltDuree(tot))}</b></span><a class="btn ghost sm" href="${A}/planning/heures.xlsx?du=${d.du}&au=${d.au}">⬇ Excel</a></div>
+      ${d.manquants ? `<p class="plt-m">⚠ ${d.manquants} ligne${d.manquants > 1 ? 's' : ''} sans nom sur cette période : ces heures ne sont comptées pour personne. <a href="#/planning/tableau" data-plthv>Remplir le tableau</a></p>` : ''}
+      ${P.length ? `<div class="plth"><div class="plth-r tete"><span>Personne</span>${PLH_G.map(([, l]) => `<span>${l}</span>`).join('')}<span>Total</span></div>${P.map(p => `<details${PLT.qui ? ' open' : ''}><summary class="plth-r"><span><b>${esc(p.nom)}</b><small>${p.jours} jour${p.jours > 1 ? 's' : ''}${p.avenir ? ` · dont ${esc(pltDuree(p.avenir))} à venir` : ''}</small></span>${PLH_G.map(([k, l]) => `<span data-l="${l}">${p[k] ? esc(pltDuree(p[k])) : '—'}</span>`).join('')}<span class="plth-t">${esc(pltDuree(p.total))}</span></summary>${detail(p)}</details>`).join('')}</div>` : '<p class="muted plt-vide">Aucun nom noté dans le planning sur cette période.</p>'}`;
+  }
+  function pltBaremeHtml(b) {
+    return `<details class="box plt-bar"><summary><b>Comment les heures sont calculées</b></summary>
+      <ul><li><b>Prestation</b> : du début à la fin.</li><li><b>Livraison ou récupération</b> : le créneau ne compte pas. On compte l’aller et le retour, selon la distance depuis le laboratoire.</li><li><b>Deux missions en même temps</b> pour la même personne : le temps commun compte une seule fois.</li><li><b>Temps corrigé</b> dans le tableau : c’est lui qui compte.</li></ul>
+      <form data-pltbar><div class="plt-btab"><span>Distance</span><span>Un aller (min)</span><span>Compté</span>${b.paliers.map((p, i) => `<span>${i ? 'de ' + b.paliers[i - 1].km + ' à ' : 'jusqu’à '}${p.km} km</span><input type="number" min="5" max="600" step="5" name="p${i}" value="${p.min}" aria-label="Minutes pour ${p.km} km"><b data-b="${i}">${esc(pltDuree(p.min * 2 + b.surPlace))}</b>`).join('')}<span>distance inconnue</span><input type="number" min="5" max="600" step="5" name="inconnu" value="${b.inconnu}" aria-label="Minutes si distance inconnue"><b>${esc(pltDuree(b.inconnu * 2 + b.surPlace))}</b></div>
+      <p class="muted sm">Au-delà de ${b.paliers[b.paliers.length - 1].km} km : 1 h par 60 km.</p><label>Temps sur place à ajouter (décharger, installer), en minutes <input type="number" min="0" max="240" step="5" name="surPlace" value="${b.surPlace}"></label><button class="btn sm">Enregistrer le barème</button></form></details>`;
+  }
+  async function plHeures() {
+    if (!peut('equipe')) return sansAcces();
+    const P = pltPer('heures'); await Promise.all([pltCharger(P), plAlerteCharger()]);
+    return page('📋 Planning des prestations', '', `${pltOnglets('heures')}<section class="box plt" data-plt="heures"><h2>⏱ Heures par personne</h2>${pltBarre('heures', P)}<div data-pltc>${pltHeuresCorps()}</div></section>${pltBaremeHtml(PLT.d.bareme)}`);
+  }
+  function pltBrancher(ecran) {
+    const box = $('[data-plt]'); if (!box) return;
+    const zone = $('[data-pltc]', box), dessiner = () => { zone.innerHTML = ecran === 'heures' ? pltHeuresCorps() : pltCorps(); };
+    const per = x => { mem.set('mg_plt_' + ecran, JSON.stringify(x)); render(); };
+    $$('[data-pltper]', box).forEach(b => b.addEventListener('click', () => per({ k: b.dataset.pltper })));
+    $$('[data-pltd]', box).forEach(i => i.addEventListener('change', () => { const du = $('[data-pltd=du]', box).value, au = $('[data-pltd=au]', box).value; if (du && au) per(du <= au ? { du, au } : { du: au, au: du }); }));
+    if (ecran === 'heures') {
+      box.addEventListener('change', e => { if (e.target.matches('[data-plthq]')) { PLT.qui = e.target.value; dessiner(); } });
+      box.addEventListener('click', e => { if (e.target.closest('[data-plthv]')) { const P = pltPer('heures'); PLT.filtre = 'non'; mem.set('mg_plt_tableau', JSON.stringify(P.k ? { k: P.k } : { du: P.du, au: P.au })); } });
+      $('[data-pltbar]')?.addEventListener('submit', async e => { e.preventDefault(); const f = e.target; try { await api(A + '/planning/bareme', { method: 'POST', body: { paliers: PLT.d.bareme.paliers.map((_, i) => ({ min: f['p' + i].value })), inconnu: f.inconnu.value, surPlace: f.surPlace.value } }); toast('Barème enregistré.'); render(); } catch (err) { toast(err.message, true); } });
+      return;
+    }
+    /* après chaque enregistrement : tableau relu, puis curseur sur la ligne rouge suivante */
+    const relire = async suite => { await Promise.all([pltCharger(pltPer('tableau')), plAlerteCharger()]); if (!document.contains(zone)) return; const y = scrollY; dessiner(); scrollTo(0, y);
+      const n = $('.plt-nb'); if (n) n.textContent = cache.plManque || ''; if (n && !cache.plManque) n.remove();
+      if (suite) { const T = $$('.plt-l[data-l]', zone), i = T.findIndex(x => x.dataset.l === suite), c = T[i]?.classList.contains('non') ? T[i] : T.slice(i + 1).find(x => x.classList.contains('non')) || T.find(x => x.classList.contains('non')); c?.querySelector('[name=nom]')?.focus(); } };
+    const envoi = async (chemin, body, suite) => { try { await api(A + chemin, { method: 'POST', body }); await relire(suite); return true; } catch (err) { toast(err.message, true); return false; } };
+    const ligneDe = el => PLT.d.lignes.find(l => l.id === el.closest('[data-l]').dataset.l), persDe = el => ligneDe(el).personnes.find(p => p.mission === el.closest('[data-m]').dataset.m);
+    const duree = (el, x) => { const l = ligneDe(el), p = persDe(el); return envoi('/planning/duree', { id: l.id, mission: p.mission, nom: p.nom, note: p.note || '', ...(p.debut ? { debut: p.debut, fin: p.fin } : p.corrige ? { duree: p.minutes } : {}), ...x }); };
+    box.addEventListener('submit', async e => { const f = e.target.closest('[data-pltf]'); if (!f) return; e.preventDefault(); const nom = f.nom.value.trim(); if (!nom) return; const l = ligneDe(f), bt = $('button', f); if (bt.disabled) return; bt.disabled = true; if (await envoi('/planning/personne', { id: l.id, nom, role: l.type === 'prestation' ? '' : 'livreur' }, l.id)) toast('C’est dans le planning.'); else bt.disabled = false; });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pltfil) { PLT.filtre = b.dataset.pltfil; dessiner(); }
+      else if (b.dataset.pltobj) envoi('/planning/personne', { id: ligneDe(b).id, sansObjet: b.dataset.pltobj === '1' });
+      else if (b.matches('[data-pltrm]')) envoi('/planning/personne', { id: ligneDe(b).id, retirer: persDe(b).nom });
+      else if (b.matches('[data-pltouvre]')) { PLT.ouverts.add(persDe(b).mission); dessiner(); }
+      else if (b.dataset.pltplus) { const p = persDe(b); PLT.ouverts.add(p.mission); duree(b, { debut: '', fin: '', duree: p.minutes + +b.dataset.pltplus }); }
+      else if (b.matches('[data-pltraz]')) { PLT.ouverts.delete(persDe(b).mission); duree(b, { debut: '', fin: '', duree: '', note: '' }); }
+    });
+    box.addEventListener('change', e => {
+      const t = e.target;
+      if (t.matches('[data-pltdur]')) duree(t, { debut: '', fin: '', duree: t.value.trim() }).then(ok => { if (!ok) t.value = pltDuree(persDe(t).minutes); });
+      else if (t.matches('[data-pltnote]')) duree(t, { note: t.value.trim() });
+      else if (t.matches('[data-plth]')) { const h = t.closest('.plt-h'), debut = $('[data-plth=debut]', h).value, fin = $('[data-plth=fin]', h).value; if (debut && fin) duree(t, { debut, fin, duree: '' }); }
+    });
+  }
   async function agenda(id, rdvId) {
+    if (/^#\/planning\/tableau/.test(location.hash)) return plTableau();
+    if (/^#\/planning\/heures/.test(location.hash)) return plHeures();
     /* lien ouvert par Barbara (« montre-moi ma semaine ») : #/agenda/p/2026-12-07_2026-12-13 → période choisie, affichée en grille */
     if (id === 'p' && /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(rdvId || '')) {
       const [du, au] = rdvId.split('_').sort(), pl = /^#\/planning/.test(location.hash), K = pl ? 'mg_plcrit' : 'mg_agcrit';
@@ -10826,7 +10937,7 @@ function nomPropre(v) {
           ${rv.clientId ? '' : `<label>Titre<input name="titre" value="${esc(titre)}" required></label><label>Détail<textarea name="notes" rows="6">${esc(notes)}</textarea></label>`}<label>Adresse<input name="lieu" value="${esc(rv.lieu || '')}"></label><div class="row"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-agmod>Annuler la modification</button></div></form></section>`;
     })() : '<div class="ag-fond" data-agferme></div><section class="box ag-pop"><p class="muted">Ce rendez-vous n’existe plus (déjà supprimé ?).</p><a class="btn ghost" href="' + AG + esc(id || '') + '">Fermer</a></section>') : '';
     return page(enPl ? '📋 Planning des prestations' : 'Agenda', `<a class="btn ghost" href="${AG}${ym(y, m - 1)}">←</a><span class="mois">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span><a class="btn ghost" href="${AG}${ym(y, m + 1)}">→</a>`, `
-      ${cadre}<div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
+      ${enPl ? pltOnglets('') + `<div id="pltAlerte">${plAlerteHtml(cache.plAlerte)}</div>` : ''}${cadre}<div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
       <div class="ag-barre" id="agBarre"><div class="ag-nav"><a class="btn ghost" href="${AG}${ym(y, m - 1)}" aria-label="Mois précédent">←</a><b class="ag-mois">${esc(first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()))}</b><a class="btn ghost" href="${AG}${ym(y, m + 1)}" aria-label="Mois suivant">→</a>${ym(y, m) !== today.slice(0, 7) ? `<a class="btn ghost sm" href="${AG}${today.slice(0, 7)}">Aujourd’hui</a>` : ''}<select data-agmois aria-label="Aller au mois">${Array.from({ length: 25 }, (_, k) => ym(new Date().getFullYear(), new Date().getMonth() - 6 + k)).map(v => `<option value="${v}"${v === ym(y, m) ? ' selected' : ''}>${esc(new Date(v + '-01T12:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))}</option>`).join('')}</select></div>
         <div class="ag-rubs${rubs.length ? ' isole' : ''}" role="group" aria-label="Rubriques à afficher"><button type="button" class="ag-rub tout${rubs.length ? '' : ' on'}" data-agrub="">Tout</button>${rubsDispo.map(([k, l, c]) => { const n = tous.filter(x => (periode ? dansPer(x) : String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`) && (!enPl || estPlanning(x)) && rubDe(x) === k).length; return `<button type="button" class="ag-rub${rubs.includes(k) ? ' on' : ''}" data-agrub="${k}" style="--c:${c}" aria-pressed="${rubs.includes(k)}">${l} <small>${n}</small></button>`; }).join('')}</div>
         <div class="ag-filtres">${PL_CRIT.map(c => `<label>${esc(c.lab)}<input data-plcrit="${c.k}" value="${esc(crit[c.k] || '')}" placeholder="client, lieu, serveur…"></label>`).join('')}<label>Du<input type="date" data-plcrit="du" value="${esc(crit.du || '')}"></label><label>Au<input type="date" data-plcrit="au" value="${esc(crit.au || '')}"${crit.du ? ` min="${esc(crit.du)}"` : ''}></label></div>
@@ -10909,6 +11020,8 @@ function nomPropre(v) {
     });
   }
   agenda.after = (id, rdvId) => {
+    if (/^#\/planning\//.test(location.hash) && ['tableau', 'heures'].includes(id)) return pltBrancher(id);
+    if ($('#pltAlerte')) plAlerteCharger().then(r => { const z = $('#pltAlerte'); if (z) z.innerHTML = plAlerteHtml(r); const o = $('.plt-tabs'); if (o) o.outerHTML = pltOnglets(''); });
     if (/^jour-/.test(rdvId || '')) rdvId = undefined; /* jour ouvert dans Heure par heure, pas un rendez-vous */
     const AGB = /^#\/planning/.test(location.hash) ? '#/planning/' : '#/agenda/';
     /* on garde la place dans la page : ouvrir ou fermer la fenêtre ne remonte pas en haut */

@@ -92,7 +92,20 @@ function dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux 
   return out;
 }
 
-function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, facDe }) {
+/* 🎩 noms mis sur le déroulé du client (Jean-Luc, 2026-12-30 : « le nom ira automatiquement dans le planning ») ; le bon de commande et le
+   déroulé se complètent, et pour le régisseur c'est le dernier enregistré des deux qui compte */
+function gensDuDeroule(deroules, ds, bonsG) {
+  const ids = new Set(ds.map(d => d.id)), out = [];
+  const L = (deroules || []).map(x => ({ at: x.data?.majLe || x.data?.createdAt || '', ...(x.data || {}) })).filter(e => ids.has(e.devisId) && e.statut !== 'annule');
+  if (!L.length) return { gens: out, regDeroule: false };
+  const t = v => Date.parse(v) || 0, e = L.sort((a, b) => t(b.at) - t(a.at))[0];
+  const regs = s(e.regisseur, 200).split(/\s*[,;/]\s*/).filter(Boolean), majBon = Math.max(0, ...bonsG.map(b => t(b.updatedAt)));
+  const bonReg = bonsG.some(b => (b.regisseurs || []).some(p => p?.nom)), regDeroule = regs.length > 0 && (!bonReg || t(e.at) > majBon);
+  if (regDeroule) for (const nom of regs) out.push({ role: 'Régisseur', nom, tel: regs.length === 1 ? s(e.telRegisseur, 30) : '', deroule: true });
+  for (const p of e.equipe || []) if (p?.nom && !/r[ée]gisseur/i.test(p.role || '')) out.push({ role: /livr/i.test(p.role || '') ? 'Livreur' : 'Personnel', nom: s(p.nom, 80), tel: s(p.tel, 30), deroule: true });
+  return { gens: out, regDeroule };
+}
+function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, facDe, deroules }) {
   const p = ds[0] || {}, h = b.horaires || {}, val = k => choisir(k, sources), societe = s(p.teamleader?.societe || client?.societe || dem?.contact?.societe, 80);
   const horaire = s(val('horaire').v, 80), debut = heure(h.debut) || heure(h.livraison) || heure(horaire), fin = heure(h.debut) ? heure(h.fin) : '';
   const nom = s(b.client?.nom || p.clientNom || dem?.contact?.nom || 'Client', 80), invites = val('invites').v;
@@ -123,16 +136,21 @@ function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, fac
   const dossier = { devisId: p.id || '', demandeId: dem?.id || '', numeros, client: nom, lien, lieu, adresseLe, acces: acces.split('\n').join(' · ').slice(0, 160), lignes };
   /* titre au format Teamleader (« CODE //CLIENT// détail ») : le planning sait le lire (genre, client en gras) */
   const motif = `${plat ? 'LIV ' : ''}✅ ${ds.length ? 'DEVIS SIGNÉ ' + numeros.join(' + ') : 'ACCORD CLIENT ' + s(dem?.ref, 30)}`.trim() + ` //${nom}// ${quoi}`.trimEnd();
-  const gens = [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livreur']].flatMap(([k, role]) => bonsG.flatMap(x => (x[k] || []).filter(y => y?.nom).map(y => ({ role, nom: s(y.nom, 80), tel: s(y.tel, 30) }))));
-  const personnelBon = gens.filter((x, i) => gens.findIndex(y => y.role === x.role && y.nom === x.nom) === i), liv = personnelBon.find(x => x.role === 'Livreur');
+  const DR = gensDuDeroule(deroules, ds, bonsG);
+  const gens = [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livreur']].flatMap(([k, role]) => bonsG.flatMap(x => (x[k] || []).filter(y => y?.nom).map(y => ({ role, nom: s(y.nom, 80), tel: s(y.tel, 30) })))).filter(y => !(DR.regDeroule && y.role === 'Régisseur')).concat(DR.gens);
+  const personnelBon = gens.filter((x, i) => gens.findIndex(y => y.role === x.role && norm(y.nom) === norm(x.nom)) === i), liv = personnelBon.find(x => x.role === 'Livreur');
+  /* personnes prévues au devis (« 3 pers. × 5 h ») et équipe de la récupération : pour le tableau des heures (server/planning-heures.js) */
+  const attendus = ds.flatMap(d => d.lignes || []).filter(l => l?.personnel).reduce((n, l) => n + (+(/(\d+)\s*pers/i.exec(l.detail || '') || [])[1] || 1), 0);
+  const recup = bonsG.flatMap(x => (x.recuperateurs || []).filter(y => y?.nom).map(y => ({ nom: s(y.nom, 80), tel: s(y.tel, 30) }))), hr = heure(h.reprise) || heure(b.recuperation?.heure);
+  const recupBon = recup.length ? { noms: recup, date: estJour(b.recuperation?.date) ? b.recuperation.date : date, heure: hr } : null;
   return { id: p.id ? 'devis-' + p.id : 'opp-' + dem.id, type: 'devisSigne', devisId: p.id || '', demandeId: dem?.id || '', ids: ds.map(d => 'devis-' + d.id), societe, anciennes, calendrier: 'Planning des PRESTATIONS', date, heure: debut, heureFin: fin,
     titre: (debut ? debut + ' · ' : '') + motif, motif, detail: [quoi, lieu ? '📍 ' + lieu : ''].filter(Boolean).join('\n'), description: texteDossier(dossier), lieu, participants: [...new Set(gens.map(x => x.nom))], typeImport: plat ? 'Livraison' : 'Rendez-vous',
-    statut: 'signe', commerciaux: [], personnelBon, dossier, lien, ...(liv ? { livreurBon: { nom: liv.nom, tel: liv.tel } } : {}) };
+    statut: 'signe', commerciaux: [], personnelBon, attendus, ...(recupBon ? { recupBon } : {}), dossier, lien, ...(liv ? { livreurBon: { nom: liv.nom, tel: liv.tel } } : {}) };
 }
 const texteDossier = d => d.lignes.map(l => `${l.ico} ${l.lab} : ${l.texte}`).join('\n');
 
-function prestationsSignees({ devis, bons, demandes, factures, clients, estPlateaux = () => false }) {
-  return dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux }).map(enCase);
+function prestationsSignees({ devis, bons, demandes, factures, clients, deroules = [], estPlateaux = () => false }) {
+  return dossiersSignes({ devis, bons, demandes, factures, clients, estPlateaux }).map(g => enCase({ ...g, deroules }));
 }
 
 /* ---------- rapprochement avec les lignes déjà au planning (import Teamleader, lignes ajoutées à la main) ----------
@@ -185,7 +203,8 @@ function fusionner(cases, rdvs) {
       if (x.lieu && (!r.lieu || x.dossier.adresseLe > vue)) o.lieu = x.lieu; /* adresse absente, ou corrigée depuis dans l'opportunité */
       if (x.personnelBon.length) o.personnelBon = x.personnelBon;
       if (x.livreurBon) o.livreurBon = x.livreurBon;
-      o.ids = x.ids;
+      if (x.recupBon) o.recupBon = x.recupBon;
+      o.attendus = x.attendus; o.ids = x.ids;
     }
     nouvelles.set(r, o);
   });

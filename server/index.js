@@ -7105,18 +7105,18 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.json(resumeCampagne(c));
   }));
 
-  A.get('/actions/agenda', wrap(async (req, res) => {
+  async function lignesAgenda(req) {
     const [dem, rdv, vis] = await Promise.all([store.list('demandes'), store.list('rdv'), visibles(req)]);
     const rdvs = rdv.filter(r => !vis || !(r.data.commerciaux || []).length || r.data.commerciaux.some(n => vis.moi.has(nomCle(n)))).map(r => ({ id: r.id, type: 'rdv', ...r.data, rdv: true, rdvType: r.data.type || 'rdv', visio: r.data.lien || '', lien: '#/agenda/' + String(r.data.date || '').slice(0, 7) + '/' + r.id, ...(r.updatedAt ? { majLigne: new Date(r.updatedAt).toISOString() } : {}) })); /* le rendez-vous lui-même, pas la fiche client (Jean-Luc, 2026-12-11) */
     /* opportunités signées : la prestation est dans le Planning dès la signature (Jean-Luc, 2026-12-14), une seule case par dossier, réunie avec la
        ligne reprise de Teamleader quand elle existe, et complétée par ce qu'on ajoute au dossier (2026-12-25) : server/planning-signes.js */
     let lignes = rdvs, enCase = new Set();
     try {
-      const PSI = require('./planning-signes'), [dv, bons, fa] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures')]), bySlugS = (await cat.get()).bySlug;
+      const PSI = require('./planning-signes'), [dv, bons, fa, dre, drb] = await Promise.all([store.list('devis'), store.list('prepas'), store.list('factures'), store.list('deroulesEnvois'), store.list('deroulesBrouillons')]), deroules = [...dre, ...drb], bySlugS = (await cat.get()).bySlug;
       const devis = dv.filter(x => !vis || vis.devis.has(x.data?.id || x.id)), demandes = dem.filter(d => !vis || vis.demandes.has(d.data?.id || d.id));
       const cids = [...new Set([...devis.filter(x => x.data?.statut === 'accepte'), ...demandes.filter(x => ['accord', 'reserve', 'termine'].includes(x.data?.statut))].map(x => x.data.clientId).filter(Boolean))];
       const clients = new Map((await Promise.all(cids.map(async id => [id, await store.get('clients/' + id)]))).filter(x => x[1]));
-      const signes = PSI.prestationsSignees({ devis, bons, demandes, factures: fa, clients, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } });
+      const signes = PSI.prestationsSignees({ devis, bons, demandes, factures: fa, clients, deroules, estPlateaux: d => { try { return !!PCMD.estCommandePlateaux(d, bySlugS); } catch { return false; } } });
       enCase = new Set(signes.map(x => x.demandeId).filter(Boolean));
       lignes = PSI.fusionner(signes, rdvs);
     } catch (e) { console.error('[planning] opportunités signées', e.message); }
@@ -7129,11 +7129,108 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     /* livreur de chaque ligne du Planning (Jean-Luc, 2026-12-14) : celui tapé dans le Planning, sinon le 1er livreur du bon de commande */
     const cles = it => [it.id, ...(it.ids || [])];
     const livs = new Map((await store.list('planningLivreurs')).map(x => [x.id, x.data]));
-    for (const it of items) { const l = cles(it).map(k => livs.get(k)).find(y => y?.nom); if (l) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = it.livreurBon; delete it.livreurBon; }
+    for (const it of items) { const l = cles(it).map(k => livs.get(k)).find(y => y?.nom); if (l) it.livreur = { nom: l.nom, tel: l.tel || '' }; else if (it.livreurBon?.nom) it.livreur = { ...it.livreurBon, bon: true }; delete it.livreurBon; }
     /* type (donc couleur) choisi à la main pour un événement (Jean-Luc, 2026-12-14) : il passe avant le titre */
     const typs = new Map((await store.list('planningTypes')).map(x => [x.id, x.data]));
-    for (const it of items) { const y = cles(it).map(k => typs.get(k)).find(z => z?.type); if (y) it.genreChoisi = y.type; for (const k of ['ids', 'anciennes', 'majLigne', 'societe']) delete it[k]; }
-    res.json(items.sort((a, b) => String(a.date).localeCompare(String(b.date))));
+    /* personnes ajoutées dans le tableau du Planning (Jean-Luc, 2026-12-30) : vues dans la case et la fenêtre, à côté de celles du bon */
+    const eqs = new Map((await store.list('planningEquipe')).map(x => [x.id, x.data]));
+    for (const it of items) {
+      const y = cles(it).map(k => eqs.get(k)).find(z => z?.personnes?.length), bon = it.personnelBon || [];
+      const typ = it.livreur && cles(it).some(k => livs.get(k)?.nom) ? nomCle(it.livreur.nom) : '';
+      if (typ && !bon.some(p => p.role === 'Livreur' && nomCle(p.nom) === typ)) { const i = bon.findIndex(p => p.role === 'Livreur'); if (i >= 0) it.personnelBon = bon.filter((_, k) => k !== i); }
+      if (!y) continue;
+      const deja = new Set((it.personnelBon || []).map(p => nomCle(p.nom)));
+      it.personnelBon = [...(it.personnelBon || []), ...y.personnes.filter(p => !deja.has(nomCle(p.nom))).map(p => ({ role: '', nom: p.nom, tel: p.tel || '', ajoute: true }))];
+      it.participants = [...new Set(it.personnelBon.map(p => p.nom))]; /* les vrais noms remplacent les « participants » de Teamleader (ceux qui voient l'agenda) */
+    }
+    for (const it of items) { const y = cles(it).map(k => typs.get(k)).find(z => z?.type); if (y) it.genreChoisi = y.type; if (it.ids?.length > 1) it.autresIds = it.ids; for (const k of ['ids', 'anciennes', 'majLigne', 'societe']) delete it[k]; }
+    return items.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+  A.get('/actions/agenda', wrap(async (req, res) => { res.json(await lignesAgenda(req)); }));
+
+  /* ---------- heures par personne + tableau des noms à remplir (Jean-Luc, 2026-12-30), règles dans server/planning-heures.js ---------- */
+  const PLHR = require('./planning-heures'), PLMO = require('./planning-modifs');
+  /* km (un aller, par la route) d'un code postal, gardés ; un calcul trop lent n'attend pas : le département sert en attendant */
+  const kmMem = new Map();
+  async function kmDesCp(cps, R) {
+    for (const x of await store.list('planningKm')) if (x.data?.km) kmMem.set(x.id, x.data.km);
+    const manquants = cps.filter(c => !kmMem.has(c)).slice(0, 40);
+    const calcul = (async () => { for (let i = 0; i < manquants.length; i += 8) await Promise.all(manquants.slice(i, i + 8).map(async cp => { const ar = await kmServeur(cp, '', R).catch(() => 0); kmMem.set(cp, ar ? ar / 2 : 0); if (ar) await store.set('planningKm/' + cp, { km: ar / 2 }); else setTimeout(() => kmMem.delete(cp), 36e5).unref?.(); })); })().catch(() => {});
+    if (manquants.length) await Promise.race([calcul, new Promise(r => setTimeout(r, 2500).unref?.())]);
+    return kmMem;
+  }
+  /* personnes connues : équipe, livreurs, intervenants extérieurs, et tous les noms déjà mis sur un bon ou dans le planning */
+  async function connusPlanning() {
+    const [us, livr, ext, bons, eqs, pl] = await Promise.all([personnesPrepa(), plLivreurs().catch(() => []), store.list('hsExterieurs'), store.list('prepas'), store.list('planningEquipe'), store.list('planningLivreurs')]);
+    const L = [...us.filter(p => p.groupe === 'Équipe Magnolia'), ...livr, ...ext.map(x => ({ nom: x.data?.name || [x.data?.prenom, x.data?.nomFamille].filter(Boolean).join(' '), tel: x.data?.portable || '' })),
+      ...bons.flatMap(b => ['regisseurs', 'personnel', 'livreurs', 'recuperateurs'].flatMap(k => b.data?.[k] || [])), ...eqs.flatMap(x => x.data?.personnes || []), ...pl.map(x => x.data || {})];
+    const m = new Map();
+    for (const p of L) { const k = PLHR.cleP(p?.nom); if (!k.includes(' ')) continue; const d = m.get(k); if (!d) m.set(k, { nom: nomPropre(p.nom), tel: p.tel || '' }); else if (!d.tel && p.tel) d.tel = p.tel; }
+    return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  }
+  async function heuresPlanning(req, du, au) {
+    const [ag, connus, eqs, corr, bar, c] = await Promise.all([lignesAgenda(req), connusPlanning(), store.list('planningEquipe'), store.list('planningHeures'), store.get('planningReglages/bareme'), cat.get()]);
+    const lignes = ag.filter(x => PLMO.estPlanning(x) && x.date >= plusJ(du, -3) && x.date <= plusJ(au, 3)), equipes = new Map(eqs.map(x => [x.id, x.data]));
+    for (const x of lignes) if (!equipes.has(x.id)) { const k = (x.autresIds || []).find(i => equipes.has(i)); if (k) equipes.set(x.id, equipes.get(k)); }
+    const kmParCp = await kmDesCp([...new Set(lignes.map(x => PLHR.ouEstCe(x).cp).filter(Boolean))], c.reglages);
+    const bareme = PLHR.baremeNet(bar);
+    return { ...PLHR.calculer({ lignes, du, au, connus, bareme, kmParCp, equipes, corrections: new Map(corr.map(x => [x.id, x.data])), aujourdhui: aujourdhui() }), bareme, connus, du, au };
+  }
+  const plusJ = (j, n) => new Date(Date.parse(j + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const perHeures = q => { const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d + 'T12:00:00Z')), auj = aujourdhui(); let du = ok(q.du) ? q.du : plusJ(auj, -7), au = ok(q.au) ? q.au : plusJ(auj, 14); if (au < du) [du, au] = [au, du]; return [du, au > plusJ(du, 800) ? plusJ(du, 800) : au]; };
+  A.get('/planning/heures', wrap(async (req, res) => {
+    const r = await heuresPlanning(req, ...perHeures(req.query));
+    if (!req.ctx.droits?.equipe) { delete r.personnes; delete r.bareme; } /* le total de chacun : administrateurs seulement, comme « Heures de travail » */
+    res.set('Cache-Control', 'no-store').json(r);
+  }));
+  /* alerte du Planning : ce qui n'a pas de nom, des 7 derniers jours aux 14 prochains */
+  A.get('/planning/alerte', wrap(async (req, res) => {
+    const r = await heuresPlanning(req, ...perHeures({})), L = r.lignes.filter(l => l.manque);
+    res.set('Cache-Control', 'no-store').json({ n: L.length, du: r.du, au: r.au, liste: L.map(l => ({ id: l.id, date: l.date, heure: l.heure, type: l.type, client: l.client, manque: l.manque })) });
+  }));
+  A.get('/planning/heures.xlsx', peut('equipe'), wrap(async (req, res) => {
+    const [du, au] = perHeures(req.query), r = await heuresPlanning(req, du, au);
+    res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="heures-planning-${du}-au-${au}.xlsx"`).send(require('./tableur').ecrireXlsx(PLHR.feuilles(r, { du, au, cle: s(req.query.cle, 80) })));
+  }));
+  A.post('/planning/bareme', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const b = PLHR.baremeNet(req.body); await store.set('planningReglages/bareme', b);
+    audit(req.ctx, 'barème des trajets modifié', 'planning/bareme', b.paliers.map(p => p.km + ' km : ' + p.min + ' min').join(', ')); res.json(b);
+  }));
+  /* tableau : { id, nom, tel } ajoute ; { id, retirer: nom } enlève ; { id, sansObjet } = pas besoin de personnel */
+  A.post('/planning/personne', sameSite, json, wrap(async (req, res) => {
+    const id = String(req.body?.id || '').slice(0, 120), b = req.body || {};
+    if (!/^[\w~-]+$/.test(id)) return res.status(400).json({ error: 'Prestation inconnue.' });
+    const x = (await lignesAgenda(req)).find(y => y.id === id.replace(/~recup$/, '') && PLMO.estPlanning(y));
+    if (!x) return res.status(404).json({ error: 'Cette ligne n’est plus dans le planning.' });
+    const doc = { personnes: [], exclus: [], ...((await store.get('planningEquipe/' + id)) || {}) }, maj = d => store.set('planningEquipe/' + id, { ...d, par: req.ctx.name || '', at: new Date().toISOString() });
+    if (b.sansObjet !== undefined) { await maj({ ...doc, sansObjet: b.sansObjet === true }); audit(req.ctx, b.sansObjet ? 'pas besoin de personnel' : 'personnel à noter', 'planning/' + id, PLMO.titreDe(x)); return res.json({ ok: true }); }
+    const connus = await connusPlanning();
+    if (b.retirer) {
+      const k = PLHR.cleP(b.retirer);
+      if (x.livreur?.nom && PLHR.resoudre(x.livreur.nom, connus)?.cle === k && !id.endsWith('~recup')) await majLivreurPlanning(req.ctx, id, '', '');
+      await maj({ ...doc, personnes: doc.personnes.filter(p => PLHR.resoudre(p.nom, connus)?.cle !== k), exclus: [...new Set([...doc.exclus, k])] });
+      audit(req.ctx, 'personne retirée du planning', 'planning/' + id, s(b.retirer, 80)); return res.json({ ok: true });
+    }
+    const brut = s(b.nom, 80); if (PLHR.cleP(brut).length < 2) return res.status(400).json({ error: 'Écrivez le nom de la personne.' });
+    const r = PLHR.resoudre(nomPropre(brut), connus), tel = s(b.tel, 30) || r.tel, g = require('../public/js/planning-creneaux').genreDe(x);
+    /* livraison ou récupération sans livreur : c'est lui (visible sur la case du planning et le bon de commande) */
+    const livreur = !id.endsWith('~recup') && !x.livreur?.nom && b.role === 'livreur' && g !== 'tache';
+    if (livreur) await majLivreurPlanning(req.ctx, id, r.nom, tel);
+    else audit(req.ctx, 'personne ajoutée au planning', 'planning/' + id, r.nom);
+    await maj({ ...doc, sansObjet: false, exclus: doc.exclus.filter(k => k !== r.cle), personnes: livreur ? doc.personnes : [...doc.personnes.filter(p => PLHR.cleP(p.nom) !== r.cle), { nom: r.nom, tel }].slice(0, 40) });
+    res.json({ ok: true, nom: r.nom, tel });
+  }));
+  /* durée ou horaires réels d'une personne (panne, embouteillage…) : le planning prévu ne bouge pas */
+  A.post('/planning/duree', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, m = String(b.mission || ''); if (!/^[0-9a-f]{24}$/.test(m)) return res.status(400).json({ error: 'Ligne inconnue.' });
+    const hh = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? v : ''), debut = hh(b.debut), fin = hh(b.fin), note = s(b.note, 200), vide = b.duree === undefined || b.duree === '' || b.duree === null;
+    if (!!debut !== !!fin) return res.status(400).json({ error: 'Mettez l’heure de début ET l’heure de fin.' });
+    const minutes = vide ? null : typeof b.duree === 'number' ? b.duree : PLHR.lireDuree(b.duree);
+    if (!vide && (minutes == null || minutes < 0 || minutes > 48 * 60)) return res.status(400).json({ error: 'Durée illisible : écrivez par exemple 2 h 30.' });
+    if (!debut && vide && !note) await store.delete('planningHeures/' + m);
+    else await store.set('planningHeures/' + m, { ...(debut ? { debut, fin } : minutes != null ? { minutes: Math.round(minutes) } : {}), note, ligne: s(b.id, 120), par: req.ctx.name || '', at: new Date().toISOString() });
+    audit(req.ctx, 'heures corrigées dans le planning', 'planning/' + s(b.id, 120), [s(b.nom, 80), debut ? debut + ' → ' + fin : minutes != null ? PLHR.dureeTxt(minutes) : 'barème', note].filter(Boolean).join(' · '));
+    res.json({ ok: true });
   }));
   /* couleurs du Planning (livraison, récupération, prestation, Click & Collect, tâche), communes à toute l'équipe (Jean-Luc, 2026-12-14) */
   A.get('/planning/couleurs', wrap(async (req, res) => { res.json((await store.get('planningReglages/couleurs')) || {}); }));

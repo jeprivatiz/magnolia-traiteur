@@ -7785,6 +7785,81 @@ button.jcb-j:hover { background: var(--doux); }
 .jcb-absl .fer li { background: var(--doux); }
 .jcb-j > b small { font-weight: 400; color: var(--gris); }
 
+/* 📝 Planning : tableau des noms, alerte et heures par personne (2026-12-30) */
+.plt-nb { background: #d93025; color: #fff; border-radius: 999px; padding: 1px 8px; font-size: .78rem; margin-left: 4px; }
+.plt-alerte { background: color-mix(in srgb, #d93025 11%, var(--carte)); border: 1px solid color-mix(in srgb, #d93025 40%, var(--carte)); border-left: 6px solid #d93025; border-radius: 12px; padding: 14px 18px; margin: 0 0 16px; }
+.plt-alerte h2 { margin: 0 0 6px; font-size: 1.1rem; color: var(--plt-r); }
+.plt-alerte ul { margin: 0 0 10px; padding-left: 18px; }
+.plt-alerte li { margin: 3px 0; }
+.plt-alerte p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.plt-ok { color: var(--vert); font-weight: 500; margin: 0 0 14px; }
+.plt-per { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.plt-dates { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.plt-dates label, .plt-h label { display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; }
+.plt-dates input, .plt-h input[type=time] { width: auto; margin: 0; }
+.plt-fil { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.plt-tab { display: grid; gap: 6px; }
+.plt-l { display: grid; grid-template-columns: 124px minmax(170px, 1fr) minmax(380px, 1.7fr); gap: 14px; align-items: start; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ligne); border-left: 7px solid #9aa39d; }
+.plt-l.tete { border: 0; border-left: 7px solid transparent; padding-block: 2px; font-size: .84rem; font-weight: 600; color: var(--gris); }
+.plt-l.non { background: color-mix(in srgb, #d93025 11%, var(--carte)); border-color: color-mix(in srgb, #d93025 35%, var(--carte)); border-left-color: #d93025; }
+.plt-l.oui { background: color-mix(in srgb, #1e9d50 12%, var(--carte)); border-color: color-mix(in srgb, #1e9d50 38%, var(--carte)); border-left-color: #1e7d45; }
+.plt-q b, .plt-q span, .plt-c small { display: block; }
+.plt-c small { color: var(--gris); margin-top: 3px; }
+.plt-c a { color: inherit; overflow-wrap: anywhere; }
+.plt-ty { display: inline-block; font-size: .78rem; font-weight: 600; color: #fff; background: var(--c); border-radius: 999px; padding: 2px 9px; margin-bottom: 3px; }
+.plt-m { color: var(--plt-r); font-weight: 600; margin: 0 0 6px; }
+.plt-g > p.muted { margin: 0; }
+.plt-p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 3px 0; }
+.plt-p + .plt-p { border-top: 1px solid var(--ligne); }
+.plt-nom { font-weight: 600; min-width: 170px; color: var(--vert); }
+.plt-nom small { font-weight: 400; color: var(--gris); }
+.plt-x { border: 0; background: none; color: var(--plt-r); font-size: 1.15rem; line-height: 1; padding: 6px 8px; cursor: pointer; }
+.plt-t, .plt-h { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plt-h { flex-basis: 100%; }
+.plt-t input { width: 92px; margin: 0; text-align: center; font-weight: 600; }
+.plt-t input.corr { border-color: #b8862b; background: color-mix(in srgb, #d99a1b 20%, var(--carte)); }
+.plt-h > input { flex: 1 1 190px; width: auto; margin: 0; }
+.plt-f { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; }
+.plt-f input { flex: 0 1 240px; margin: 0; }
+.plt-vide { padding: 16px 0; }
+.plth-h { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 12px 0; }
+.plth-h label { display: inline-flex; align-items: center; gap: 8px; margin: 0; width: auto; }
+.plth-h select { width: auto; margin: 0; }
+.plth-tot b { font-size: 1.25rem; }
+.plth-r { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(84px, 1fr)); gap: 10px; align-items: center; padding: 11px 14px; font-variant-numeric: tabular-nums; }
+.plth-r.tete { font-size: .84rem; font-weight: 600; color: var(--gris); }
+.plth-r > span:not(:first-child) { text-align: right; }
+.plth-r small { display: block; color: var(--gris); }
+.plth details { border: 1px solid var(--ligne); border-radius: 10px; margin-bottom: 6px; }
+.plth summary { cursor: pointer; list-style: none; }
+.plth summary::-webkit-details-marker { display: none; }
+.plth summary b::before { content: '▸ '; color: var(--or); }
+.plth details[open] summary b::before { content: '▾ '; }
+.plth-t { font-weight: 700; font-size: 1.08rem; }
+.plth-d { padding: 2px 14px 10px; border-top: 1px solid var(--ligne); }
+.plth-d p { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--ligne); }
+.plth-d small { color: var(--gris); }
+.plth-d small.plth-c { color: var(--or); font-weight: 600; }
+.plth-d p.plth-l { display: block; border: 0; }
+.plt-btab { display: grid; grid-template-columns: minmax(130px, 200px) 110px 90px; gap: 6px 14px; align-items: center; margin: 10px 0; }
+.plt-btab input, .plt-bar form > label input { margin: 0; width: 96px; }
+.plt-bar form > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+@media (max-width: 860px) {
+  .plt-l { grid-template-columns: 1fr; gap: 6px; padding: 10px 12px; }
+  .plt-l.tete, .plth-r.tete { display: none; }
+  .plt-q b, .plt-q span { display: inline; margin-right: 8px; }
+  .plt-nom { min-width: 0; flex-basis: 100%; }
+  .plt-f input { flex: 1 1 150px; }
+  .plth-r { grid-template-columns: 1fr 1fr 1fr; }
+  .plth-r > span:first-child { grid-column: 1 / 3; }
+  .plth-r > .plth-t { grid-column: 3; grid-row: 1; }
+  .plth-r > span:not(:first-child):not(.plth-t) { text-align: left; font-size: .92rem; }
+  .plth-r > span[data-l]::before { content: attr(data-l); display: block; font-size: .72rem; color: var(--gris); }
+  .plth-d p { grid-template-columns: 1fr auto; }
+  .plth-d p > span:first-child { grid-column: 1 / -1; font-size: .82rem; color: var(--gris); }
+}
+:root { --plt-r: #a3190d; }
+@media (prefers-color-scheme: dark) { :root { --plt-r: #ff9d92; } }
 /* 🥧 camembert « qui a travaillé » (2026-12-30) */
 .cam h3 { font-size: 1.1rem; }
 .cam-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; margin: 10px 0 14px; }
