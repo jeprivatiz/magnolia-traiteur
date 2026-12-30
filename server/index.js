@@ -1594,6 +1594,8 @@ async function createApp(opts = {}) {
   const jourParis = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const presMem = new Map(); /* uid -> { cle, doc, ecrit } */
   let presQueue = Promise.resolve();
+  /* suite des rubriques dans la journée (Jean-Luc, 2026-12-30 : « une couleur, sur quoi il a travaillé ») : [début, fin, rubrique] */
+  const segment = (d, a, b, z) => { const S = d.segs || (d.segs = []), der = S[S.length - 1]; if (der && der[2] === z && der[1] === a) der[1] = b; else if (S.length < 800) S.push([a, b, z]); };
   function presence(ctx, t = Date.now(), zone = '') {
     const z = /^[a-z][a-z0-9-]{0,24}$/.test(zone) ? zone : 'autre';
     if (!ctx?.uid) return presQueue;
@@ -1606,8 +1608,8 @@ async function createApp(opts = {}) {
       let neuve = false;
       /* temps par rubrique (Jean-Luc, 2026-12-06 : « quel que soit l'endroit… commercial, gestion de stock ») */
       const zones = d.zones || (d.zones = {});
-      if (der && t >= der[0] && t - der[1] <= PRES_PAUSE) { if (t > der[1]) zones[z] = (zones[z] || 0) + (t - der[1]); der[1] = Math.max(der[1], t); }
-      else if (!der || t > der[1]) { d.plages.push([t, t]); neuve = true; zones[z] = (zones[z] || 0) + 60e3; }
+      if (der && t >= der[0] && t - der[1] <= PRES_PAUSE) { if (t > der[1]) { zones[z] = (zones[z] || 0) + (t - der[1]); segment(d, der[1], t, z); } der[1] = Math.max(der[1], t); }
+      else if (!der || t > der[1]) { d.plages.push([t, t]); segment(d, t, t, z); neuve = true; zones[z] = (zones[z] || 0) + 60e3; }
       if (neuve || t - m.ecrit >= PRES_ECRIT) { m.ecrit = t; await store.set(cle, d); }
     }).catch(e => log.error?.('[présence]', e.message));
     return presQueue;

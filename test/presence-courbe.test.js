@@ -26,6 +26,13 @@ test('courbe : heures de Paris, trous de 30 min, jours vides, rien avant le prem
   assert.deepEqual(courbe([], { aujourdhui: '2026-12-30', minutesDe }), { depuis: '', jours: [] });
 });
 
+test('types de travail : minutes par rubrique et place dans la journée', () => {
+  const a = t('2026-12-30T08:00:00Z'), b = t('2026-12-30T09:00:00Z'), c = t('2026-12-30T10:00:00Z');
+  const r = courbe([{ jour: '2026-12-30', plages: [[a, c]], zones: { devis: 36e5, stocks: 366e4 }, segs: [[a, a, 'accueil'], [a, b, 'devis'], [b, c, 'stocks']] }], { aujourdhui: '2026-12-30', maintenant: c, minutesDe }).jours[0];
+  assert.deepEqual(r.zones, { devis: 60, stocks: 61 });
+  assert.deepEqual(r.segs, [[540, 600, 'devis'], [600, 661, 'stocks']], 'à la suite, sans trou, jusqu’à la dernière minute');
+});
+
 test('route : réservée au droit Équipe, mêmes minutes que le journal', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
@@ -39,6 +46,8 @@ test('route : réservée au droit Équipe, mêmes minutes que le journal', async
     await romain('/api/auth/login', { email: 'romain@magnolia.test', password: 'provisoire-123' });
     const id = (await chef('/api/admin/actions/equipe')).j.find(u => u.email === 'romain@magnolia.test').id;
     await app.locals.store.set('_presence/' + id + '_2026-12-21', { uid: id, jour: '2026-12-21', who: 'Romain', plages: [[t('2026-12-21T13:00:00Z'), t('2026-12-21T16:00:00Z')]] });
+    await romain('/api/admin/actions/presence?z=devis', {}); await new Promise(r => setTimeout(r, 50));
+    assert.deepEqual((await chef(C + '?qui=' + id)).j.jours.at(-1).segs.map(x => x[2]), ['devis'], 'la rubrique est notée avec son heure');
     assert.equal((await romain(C + '?qui=' + id)).status, 403);
     assert.equal((await chef(C)).status, 400);
     const q = 'qui=' + id + '&du=2026-12-21&au=2026-12-21', r = (await chef(C + '?' + q)).j;
