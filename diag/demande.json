@@ -1,0 +1,33 @@
+{
+ "nonce": "my9vmqjd0670032a",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA94lzbq0we6C2c/oJELum\nEul90chCWBEfqEP5b39/VWNmrBAVkTMBb7Z7pyD8PPBQsD51SFqZixdlSScGczR5\nWpGSSFC+nXJycWaB0KX+YcG+LlXS9g4QF2OcMqknYOINQvVG02Y4Q6LYMjGFJKnO\n58NbM0/8nrf42p1RsXJ7eoLzQCn7g2SocAD9EPkWvEm6htHGhuZpcx3vFfk3b2ke\ndHFhE4oqB94uUlZKtn6CjDUp7fdE2NlDoRXld3sUGMTf/06YwzFTBmpv5H+kFhq2\nYTYSZ+RvwjrCn0Cq2TbxSxMHpISEdpfGntqS4K/T3YQ9ZEGFt3Awt4hZaVN7cMXc\npoxIVcg7Ps+iM0wCG5MKVwVj1bCFEbg1Lld+BsNerx5bIV0CGYJeRpceMXIZMmDr\nrTjepmlgzJg26DxobiR56O08KzMni8xssCwl870Ix+v9wTwe67cHtfJy8eZJD6TU\nrI4YfIMMSFdcskSYDQejFQKaKowJftKu3c/T1AdQPreLJ8ubcAzdDVhJD5erEH1b\nt3GWEszlAqHkVIRAUaY2mhmmVnO/W2bfBb4tvZhe9kUv4P6Tplvc/0qMNoFH54EW\nmOvoImbbuwrbmETpi+0yUV5YLlDbIJcGFTUy82nb4yT3OCuTAsBa/TvI94UQkEoz\nfWEvXZo3jpK3TLio9jUorEUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:metroFormules/cocktail-fete-de-fin-d-annee-magnolia",
+  "doc:metroFormules/buffet-vegetarien",
+  "doc:metroFormules/cocktail-premium-15-pieces",
+  "doc:metroFormules/cocktail-sans-gluten",
+  "doc:metroFormules/cocktail-premium-22-pieces-avec-animation",
+  "doc:metroFormules/cocktail-magnolia-avec-2-animations",
+  "doc:metroFormules/cocktail-gourmand",
+  "doc:metroFormules/cocktail-signature-magnolia",
+  "doc:metroFormules/cocktail-vegane-15-pieces",
+  "doc:metroFormules/cocktail-22-pieces-halal",
+  "doc:metroFormules/cocktail-18-pieces-halal",
+  "doc:metroFormules/cocktail-14-pieces",
+  "doc:metroFormules/petit-cocktail-vegetarien-14-pieces-salees",
+  "doc:metroFormules/buffet-des-traditions",
+  "doc:metroFormules/cocktail-premium-magnolia",
+  "doc:metroFormules/cocktail-corporate-magnolia",
+  "doc:metroFormules/petit-cocktail-festif",
+  "doc:metroFormules/cocktail-vegane-14-pieces",
+  "doc:metroFormules/grand-cocktail-magnolia",
+  "doc:metroFormules/grand-cocktail-dinatoire-vegetarien-sale-et-sucre",
+  "doc:metroFormules/petit-cocktail-magnolia-18-pieces-salees-et-sucrees",
+  "doc:metroFormules/petit-cocktail-aperitif",
+  "doc:metroFormules/cocktail-street-food",
+  "doc:metroFormules/menu-prestige-c0gk",
+  "doc:metroFormules/buffet-tout-sucre",
+  "doc:produits/petit-cocktail-magnolia-18-pieces-salees-et-sucrees",
+  "doc:prepas/v_5j5hzG2A830"
+ ]
+}
