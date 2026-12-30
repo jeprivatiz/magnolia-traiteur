@@ -102,17 +102,19 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     return { expediteurs: Array.isArray(S) ? S.map(x => ({ nom: x.name, email: x.email, actif: x.active })) : S, domaines: Array.isArray(D) ? D.map(x => ({ domaine: x.domain_name, authentifie: x.authenticated })) : D };
   }
 
-  /* suivi des e-mails d'une étiquette (reçu, ouvert, cliqué, refusé) sur 90 jours, relu toutes les 2 minutes au plus ; null = pas de réponse de Brevo */
+  /* suivi des e-mails envoyés à une adresse (reçu, ouvert, cliqué, refusé) sur 90 jours, relu toutes les 5 minutes au plus ; null = pas de réponse de Brevo.
+     Par adresse et non par étiquette : le filtre « tags » de Brevo ne renvoyait rien (constaté le 2026-12-30) */
   const evtCache = new Map();
-  async function evenements(tag) {
-    if (!live) return null;
-    const c = evtCache.get(tag); if (c && Date.now() - c.at < 120e3) return c.v;
+  async function evenements(email) {
+    const m = String(email || '').trim().toLowerCase();
+    if (!live || !isEmail(m)) return null;
+    const c = evtCache.get(m); if (c && Date.now() - c.at < 300e3) return c.v;
     try {
-      const q = new URLSearchParams({ limit: '2500', days: '90', tags: JSON.stringify([tag]) });
-      const r = await fetch(API + '/smtp/statistics/events?' + q, { headers: { 'api-key': key, accept: 'application/json' } });
+      const r = await fetch(API + '/smtp/statistics/events?' + new URLSearchParams({ limit: '500', days: '90', email: m }), { headers: { 'api-key': key, accept: 'application/json' } });
       if (!r.ok) throw new Error('Brevo ' + r.status + ' : ' + (await r.text()).slice(0, 300));
-      const v = ((await r.json())?.events || []).filter(e => !e.tag || String(e.tag).includes(tag)).map(({ email, date, event, messageId, reason }) => ({ email, date, event, messageId, reason }));
-      evtCache.set(tag, { at: Date.now(), v });
+      const v = ((await r.json())?.events || []).map(({ date, event, messageId, reason, subject, tag }) => ({ date, event, messageId, reason, subject, tag }));
+      if (evtCache.size > 500) evtCache.clear();
+      evtCache.set(m, { at: Date.now(), v });
       return v;
     } catch (e) { log.warn?.('[brevo] suivi des e-mails', e.message); return null; }
   }

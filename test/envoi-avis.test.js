@@ -59,7 +59,7 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const mails = [], sms = [];
   let evts = null;
-  const brevo = { live: false, async evenements() { return evts; }, async sendEmail(m) { mails.push(m); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
+  const brevo = { live: false, async evenements(m) { return evts && (evts[m] || []); }, async sendEmail(m) { mails.push(m); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
   let ia = '{"rappeler": false, "raison": ""}';
   const { createApp } = require('../server/index');
   const app = await createApp({ brevo, iaAsk: async () => ia, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', SITE_URL: 'https://site.test', BREVO_API_KEY: '', DB_HOST: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
@@ -145,9 +145,9 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await relancer('c2')).status, 409); assert.equal((await relancer('c1')).status, 409, 'a déjà répondu'); assert.equal((await relancer('zz')).status, 404);
     const lr = (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === id('c2'));
     assert.equal(lr.relances.length, 1); assert.ok(!('messageId' in lr));
-    /* suivi Brevo : rattaché par numéro de message, ou par adresse pour les envois d'avant */
+    /* suivi Brevo : rattaché par numéro de message, ou par objet pour les envois d'avant */
     const tE = new Date(now + 6e4).toISOString();
-    evts = [{ email: 'C2@client.test', date: tE, event: 'delivered', messageId: 'm' }, { email: 'c2@client.test', date: tE, event: 'opened', messageId: 'm' }, { email: 'autre@client.test', date: tE, event: 'clicks', messageId: 'n' }];
+    evts = { 'c2@client.test': [{ date: tE, event: 'delivered', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'opened', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'clicks', messageId: 'n', subject: 'Votre devis' }] };
     const sv = (await call('/api/admin/actions/envoi-avis/suivi')).j.suivi[id('c2')];
     assert.equal(sv.recuLe, tE); assert.equal(sv.ouvertLe, tE); assert.equal(sv.cliqueLe, ''); assert.equal(sv.refuse, '');
     await call('/api/admin/site', { method: 'PUT', body: { alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '06 58 22 69 69, 06 00 00 00 02' } } }); sms.length = 0;
