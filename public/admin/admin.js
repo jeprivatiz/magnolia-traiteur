@@ -28,7 +28,7 @@
   /* période parallèle avec Teamleader (Jean-Luc 2026-12-16) : finie dès que la boîte répond aux vrais clients
      (Réponse auto IA cochée + mode essai coupé) → plus de bouton « Déjà traité dans Teamleader » */
   const tlActif = cf => !(cf && cf.auto && !cf.essai);
-  const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 3800); };
+  const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, Math.min(12000, Math.max(3800, String(m).length * 55))); };
   /* lien « application » de la gestion des stocks (/stock/<jeton>, server/stock-lien.js) : chaque appel le dit au serveur */
   const STOCK_APP = /^\/stock\//.test(location.pathname);
   /* chaque appel dit d'où il vient : le lien Stock (x-mg-app: stock) ou le back-office (x-mg-app: admin, jamais pris pour le lien Stock) */
@@ -5857,9 +5857,10 @@ function nomPropre(v) {
       PP.form = false; PP.autre = false; location.hash = '#/photos/' + encodeURIComponent(id);
     }));
   };
+  const pcAdr = b => ({ adresse: b?.evenement?.adresse || '', cp: b?.evenement?.cp || '', ville: b?.evenement?.ville || '' });
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
-    PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
+    PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise); PC.adrVue = pcAdr(x.bon);
     const b = x.bon, c = b.client, e = b.evenement, h = b.horaires;
     /* horaires en listes déroulantes (Jean-Luc, 2026-11-27 : « ça ira plus vite ») : de 5 h à 2 h du matin, par quart d'heure ; une valeur tapée avant reste proposée */
     const PC_HEURES = Array.from({ length: 22 * 4 }, (_, i) => { const m = 5 * 60 + i * 15, hh = Math.floor(m / 60) % 24, mm = m % 60; return `${hh} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}`; });
@@ -5890,7 +5891,7 @@ function nomPropre(v) {
       <section class="box pc-box"><h2>🎉 Événement et livraison</h2>
         <div class="g2">${inp('evenement.date', 'Date', e.date, ' type="date"')}${inp('evenement.invites', 'Nombre d’invités', e.invites, ' type="number" min="0" inputmode="numeric"')}</div>
         <div class="g2">${inp('evenement.type', 'Type d’événement', e.type)}${inp('evenement.lieu', 'Lieu', e.lieu, ' placeholder="ex. Salle des fêtes, domicile…"')}</div>
-        ${inp('evenement.adresse', 'Adresse de livraison', e.adresse)}
+        ${inp('evenement.adresse', 'Adresse de livraison <small class="muted">(la même sur l’opportunité, le devis et les bons)</small>', e.adresse)}
         <div class="g2">${inp('evenement.cp', 'Code postal', e.cp, ' inputmode="numeric" maxlength="5"')}${inp('evenement.ville', 'Ville', e.ville)}</div>
         <label>Accès pour les livreurs <small class="muted">(étage, digicode, stationnement…)</small><textarea data-f="acces" rows="2">${esc(b.acces)}</textarea></label>
       </section>
@@ -5937,7 +5938,10 @@ function nomPropre(v) {
   }
   async function pcSauver(silence) {
     const b = pcLire();
-    const r = await api(A + '/prepa/' + encodeURIComponent(PC.id), { method: 'PUT', body: b });
+    const r = await api(A + '/prepa/' + encodeURIComponent(PC.id), { method: 'PUT', body: { ...b, adresseVue: PC.adrVue } });
+    /* l'adresse enregistrée revient à l'écran ; si elle a changé, elle a changé partout (Jean-Luc, 2026-12-30) */
+    PC.adrVue = pcAdr(r.bon); for (const k of ['adresse', 'cp', 'ville']) { const i = $(`#pcF [data-f="evenement.${k}"]`); if (i) i.value = r.bon.evenement[k] || ''; }
+    const ad = r.adresse; if (ad) setTimeout(() => toast(ad.refus || `Adresse de livraison changée aussi sur : ${ad.faits.join(', ')}.${ad.alertes.length ? ` ⚠ ${ad.alertes.join(' ')}` : ''}`, !!ad.refus), silence ? 0 : 2500);
     PC.x.bon = { ...r.bon }; PC.x.existe = true; PC.sale = false; PC.x.manques = r.manques; const zm = $('[data-pcmanq]'); if (zm) zm.innerHTML = pcComplet(r.manques, true);
     if (!silence) toast('Bon de commande enregistré. Le client est prêt dans « Déroulé client › À envoyer » : il ne reste qu’à vérifier et envoyer.');
     return r.bon;
@@ -7388,9 +7392,9 @@ function nomPropre(v) {
         <label>Adresse de livraison<textarea name="adresse" rows="2" placeholder="N° et rue, bâtiment…">${esc(ev0.adresse)}</textarea></label>
         <div class="g2"><label>Code postal<input name="cp" value="${esc(ev0.cp)}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(ev0.ville)}"></label></div>
         <p class="pf-l">🧾 Facturation</p>${champsFact(fa0)}
-        <p class="muted sm">Ces deux adresses se retrouvent toutes seules sur les devis et les factures de cette opportunité.</p>
-        <p class="muted sm">${ouverts.length ? `Le${ouverts.length > 1 ? 's' : ''} devis ${ouverts.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} ${ouverts.length > 1 ? 'seront mis' : 'sera mis'} à jour en même temps (date, invités, adresses, créneau ; frais de livraison recalculés si la ville change). Les quantités des prestations ne changent pas : ajustez-les dans le devis si le nombre d’invités change.` : 'Aucun devis à mettre à jour : seule la demande change.'}</p>
-        ${signes.length ? `<p class="dm-warn">⚠ Le devis ${signes.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} est déjà <b>signé</b> : il ne sera pas modifié ici. Pour changer sa date ou ses adresses, ouvrez-le : ${signes.map(x => `<a href="#/devis/${esc(x.id)}" data-close>✏ ${esc(x.numero)}</a>`).join(', ')}, puis « 📅 Date et adresses ».</p>` : ''}
+        <p class="muted sm">Ces deux adresses se retrouvent toutes seules partout : devis (même signé), bon de commande, bon de livraison et factures pas encore envoyées.</p>
+        <p class="muted sm">${ouverts.length ? `Le${ouverts.length > 1 ? 's' : ''} devis pas encore signé${ouverts.length > 1 ? 's' : ''} ${ouverts.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} ${ouverts.length > 1 ? 'seront mis' : 'sera mis'} à jour en même temps (date, invités, adresses, créneau ; frais de livraison recalculés si la ville change). Les quantités des prestations ne changent pas : ajustez-les dans le devis si le nombre d’invités change.` : signes.length ? '' : 'Aucun devis à mettre à jour : seule la demande change.'}</p>
+        ${signes.length ? `<p class="dm-warn">⚠ Le devis ${signes.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} est déjà <b>signé</b> : ses deux adresses suivront, mais pas la date, le nombre d’invités ni le créneau. Pour changer sa date, ouvrez-le : ${signes.map(x => `<a href="#/devis/${esc(x.id)}" data-close>✏ ${esc(x.numero)}</a>`).join(', ')}, puis « 📅 Date et adresses ».</p>` : ''}
         <p class="sm" data-evmsg></p>
         <div class="row"><button class="btn">Enregistrer les changements</button><button type="button" class="btn ghost" data-close>Annuler</button></div>
       </form></div>`;
@@ -7414,7 +7418,7 @@ function nomPropre(v) {
         const r = await api(`${A}/actions/evenement-demande/${d.id}`, { method: 'POST', body });
         md.remove();
         const dvTxt = r.devis?.length ? ` Devis mis à jour : ${r.devis.map(x => x.numero + (x.livraison ? ` (livraison ${x.livraison})` : '')).join(', ')}.` : '';
-        toast(r.rien ? 'Rien n’a changé.' : `Événement modifié.${dvTxt}${r.signes?.length ? ` Le devis signé ${r.signes.join(', ')} n’a pas été touché.` : ''}${r.devis?.some(x => x.statut === 'envoye') ? ' Pensez à renvoyer le devis au client.' : ''}`);
+        toast(r.rien ? 'Rien n’a changé.' : `Événement modifié.${dvTxt}${r.signes?.length ? ` Devis signé ${r.signes.join(', ')} : sa date, ses invités et son créneau n’ont pas changé.` : ''}${r.signesMaj?.length ? ` Adresse changée aussi sur le devis signé ${r.signesMaj.map(x => x.numero + (x.suivis.includes('le bon de commande') ? ' et ses bons' : '')).join(', ')}.` : ''}${r.alertes?.length ? ` ⚠ ${r.alertes.join(' ')}` : ''}${r.devis?.some(x => x.statut === 'envoye') ? ' Pensez à renvoyer le devis au client.' : ''}`);
         render();
       } catch (err) { btn.disabled = false; msg.textContent = err.message; }
     });
@@ -10379,14 +10383,19 @@ function nomPropre(v) {
     $('[data-dphauto]')?.addEventListener('click', async () => { phD.choix = []; phSlot = -1; dirty(); await majPhotos(); phPick(); });
     majPhotos();
     /* commercial changé à la main : le serveur fait suivre l'opportunité (Jean-Luc, 2026-12-28) */
-    let comChoisi = false;
+    let comChoisi = false, adrChoisie = false;
+    /* adresse de livraison : la même sur l'opportunité, les devis et les bons (Jean-Luc, 2026-12-30) */
+    const adrDe = e => ({ adresse: e?.adresse || '', cp: e?.cp || '', ville: e?.ville || '' }); let adrVue = adrDe(d.evenement);
+    for (const k of ['ev_adresse', 'ev_cp', 'ev_ville']) form.elements[k]?.addEventListener('input', e => { if (e.isTrusted) adrChoisie = true; });
+    $('[data-dvlivcl]')?.addEventListener('click', () => { adrChoisie = true; });
     form.elements.commercial?.addEventListener('change', () => { comChoisi = true; });
     const enregistrer = async () => {
       const f = Object.fromEntries(new FormData(form));
       const cl = cache.clients.find(c => c.id === f.clientId);
       const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, facturation: lireFact(form), validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...commerciauxDevis(), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true, ajouts: phD.ajouts } : phD.choix.length || phD.ajouts.length ? { choix: phD.choix, ajouts: phD.ajouts } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes: lignes.filter(l => !obsVide(l)) };
-      const rep = await api(`${A}/devis/${id}`, { method: 'PUT', body: comChoisi ? { ...next, commercialChoisi: true } : next }); cache.devis = next; $('#dirty').textContent = ''; comChoisi = false;
-      return rep?.opportuniteA ? `Devis enregistré. L’opportunité passe aussi à ${rep.opportuniteA}.` : 'Devis enregistré.';
+      const rep = await api(`${A}/devis/${id}`, { method: 'PUT', body: { ...next, adresseVue: adrVue, ...(adrChoisie ? { adresseChoisie: true } : {}), ...(comChoisi ? { commercialChoisi: true } : {}) } }); cache.devis = next; $('#dirty').textContent = ''; comChoisi = adrChoisie = false; adrVue = adrDe(next.evenement);
+      const ap = rep?.adressePartout;
+      return `Devis enregistré.${rep?.opportuniteA ? ` L’opportunité passe aussi à ${rep.opportuniteA}.` : ''}${ap ? ` Adresse de livraison changée partout : opportunité${ap.devis.length ? `, devis ${ap.devis.join(', ')}` : ''} et bons.${ap.alertes.length ? ` ⚠ ${ap.alertes.join(' ')}` : ''}` : ''}`;
     };
     form.addEventListener('submit', async e => {
       e.preventDefault();

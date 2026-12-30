@@ -265,7 +265,10 @@ function catalogueAjout(produits = [], rubriques = []) {
 }
 /* bon pré-rempli (rien n'est enregistré) */
 function bonDepuis({ devis, client = null, demande = null, facture = null, bySlug = new Map(), entreprise = null }) {
-  const e = devis.evenement || {}, a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
+  const e0 = devis.evenement || {}, eo = demande?.evenement || {};
+  /* adresse absente du devis : celle de l'opportunité, avant celle de la fiche client (Jean-Luc, 2026-12-30) */
+  const e = !e0.adresse && eo.adresse && !e0.lieu && (!e0.cp || !eo.cp || e0.cp === eo.cp) ? { ...e0, adresse: eo.adresse, cp: e0.cp || eo.cp || '', ville: e0.ville || eo.ville || '' } : e0;
+  const a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
   const memeVille = !e.cp || !a.cp || a.cp === e.cp;
   const lignes = lignesDepuisDevis(devis, bySlug);
   return {
@@ -279,7 +282,7 @@ function bonDepuis({ devis, client = null, demande = null, facture = null, bySlu
     evenement: {
       type: s(e.type || demande?.evenement?.type || '', 60), date: /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : (demande?.evenement?.date || ''),
       invites: e.invites || demande?.evenement?.invites || '', lieu: s(e.lieu || '', 160),
-      adresse: s(e.adresse || (memeVille ? a.adresse : '') || '', 200), cp: s(e.cp || a.cp || '', 5), ville: s(e.ville || a.ville || '', 80),
+      adresse: s(e.adresse || (memeVille ? a.adresse : '') || '', 300), cp: s(e.cp || a.cp || '', 5), ville: s(e.ville || a.ville || '', 80),
     },
     acces: txt(e.livreurs || LC.infosLivreurs(liv), 800),
     contactSurPlace: s([liv.contact, liv.contactTel].filter(Boolean).join(' · '), 160),
@@ -306,7 +309,7 @@ function nettoyer(b = {}, avant = {}, bySlug = new Map()) {
   return {
     id: avant.id || s(b.devisId, 60), devisId: avant.devisId || s(b.devisId, 60), devisNumero: s(b.devisNumero ?? avant.devisNumero, 40), factureNumero: s(b.factureNumero ?? avant.factureNumero, 40),
     client: { nom: nomPropre(s(c.nom, 120)), societe: s(c.societe, 120), tel: s(c.tel, 40), email: s(c.email, 160) },
-    evenement: { type: s(e.type, 60), date: /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : '', invites: Math.max(0, Math.min(100000, parseInt(e.invites, 10) || 0)) || '', lieu: s(e.lieu, 160), adresse: s(e.adresse, 200), cp: s(e.cp, 5).replace(/\D/g, ''), ville: s(e.ville, 80) },
+    evenement: { type: s(e.type, 60), date: /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : '', invites: Math.max(0, Math.min(100000, parseInt(e.invites, 10) || 0)) || '', lieu: s(e.lieu, 160), adresse: s(e.adresse, 300), cp: s(e.cp, 5).replace(/\D/g, ''), ville: s(e.ville, 80) },
     acces: txt(b.acces, 800), contactSurPlace: s(b.contactSurPlace, 160), allergies: txt(b.allergies, 800),
     horaires: Object.fromEntries(HORAIRES.map(([k]) => [k, s(k === 'reprise' ? h.reprise || b.recuperation?.heure : h[k], 60)])),
     regisseurs: personnes(b.regisseurs), livreurs: personnes(b.livreurs), personnel: personnes(b.personnel),

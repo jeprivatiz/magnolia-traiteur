@@ -2434,6 +2434,8 @@ async function createApp(opts = {}) {
     if (adrSig) { /* l'adresse suit sur la demande et sur la fiche client (si elle n'en a pas) */
       const dm = d.demandeId ? await store.get('demandes/' + d.demandeId) : null, cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
       if (dm) await store.set('demandes/' + d.demandeId, { ...dm, evenement: { ...(dm.evenement || {}), ...adrSig } });
+      if (dm) await reporterAdresse(dm.id, adrSig, { name: 'Client (signature en ligne)', droits: { devisSignes: true } }, d.id);
+      await suivreBon(d.id, ADR.LIV, d.evenement || {}, next.evenement, 'Client (signature en ligne)', now);
       if (cl && !cl.livraison?.identique && !cl.livraison?.adresse && (!cl.livraison?.cp || cl.livraison.cp === adrSig.cp)) await store.set('clients/' + d.clientId, { ...cl, livraison: LC.nette({ ...(cl.livraison || {}), ...adrSig }) });
     }
     /* refuser une petite péniche proposée en complément ne ferme pas l'opportunité tant qu'un autre devis est ouvert ou signé (Jean-Luc 2026-12-22) */
@@ -4081,6 +4083,8 @@ ${texteAppel}`;
     const before = await store.get(coll + '/' + id);
     if (before && !(await voitDoc(req, coll, id))) return res.status(404).json({ error: 'Introuvable : ce dossier est suivi par un autre commercial.' });
     let data = { ...(req.body || {}) };
+    /* adresse de livraison tapée à la main (`adresseChoisie`) et adresse affichée à l'ouverture (`adresseVue`) : un devis ouvert avant un changement ne remet pas l'ancienne */
+    const adrChoisie = coll === 'devis' && data.adresseChoisie === true, adrVue = coll === 'devis' ? data.adresseVue : null; if (coll === 'devis') { delete data.adresseChoisie; delete data.adresseVue; }
     const comChoisi = coll === 'devis' && data.commercialChoisi === true; delete data.commercialChoisi; /* case « Commercial » du devis changée à la main */
     if (coll === 'demandes') {
       const p = before ? null : await OPJ.principalDe(id);
@@ -4119,6 +4123,8 @@ ${texteAppel}`;
       if (before?.similaires) data.similaires = before.similaires; else delete data.similaires; /* « Ces lieux pourraient aussi vous plaire » : posés par la boîte mail (1001/ABC Salles) */
       for (const k of ['complementaire', 'devisPrincipal', 'complements']) if (before?.[k]) data[k] = before[k]; else delete data[k]; /* petites péniches en complément : posé à la création par l'IA */
       if (before?.demandeId && !data.demandeId) data.demandeId = before.demandeId; /* opportunité reliée après coup (Rappelez-moi) : un onglet ouvert avant ne la détache pas */
+      if (before && adrVue && ADR.memeLiv(adrVue, data.evenement) && !ADR.memeLiv(before.evenement, data.evenement)) data.evenement = { ...(data.evenement || {}), ...ADR.partieLiv(before.evenement) };
+      if (before && !ADR.memeLiv(before.evenement, data.evenement) && (adrChoisie || before.evenement?.adresse) && data.statut !== 'refuse' && !(await cheNous())(data)) { const refus = await refusAdresse(req.ctx, data.demandeId || before.demandeId, ADR.partieLiv(data.evenement), id); if (refus) return res.status(403).json({ error: refus }); }
       /* date de chaque correction de l'événement : la plus récente se lit dans l'agenda (server/planning-signes.js) */
       if (before) data.evenementMaj = require('./planning-signes').noterMaj(before.evenement, data.evenement, before.evenementMaj); else delete data.evenementMaj;
       if (data.evenementMaj && !Object.keys(data.evenementMaj).length) delete data.evenementMaj;
@@ -4197,6 +4203,19 @@ ${texteAppel}`;
     if (['clients', 'demandes', 'devis'].includes(coll)) { if (before && require('./relances-devis-auto').memeContenu(before, data)) { if (before.modifieLe) data.modifieLe = before.modifieLe; else delete data.modifieLe; } else data.modifieLe = data.updatedAt; }
     if (coll === 'devis' && before?.statut === 'accepte' && data.statut === 'accepte') { await suivreAvenant(before, data, req.ctx); await suivreDevisSigne(before, data, req.ctx); }
     await store.set(coll + '/' + id, data);
+    /* devis pas encore signé : l'adresse changée ici suit sur l'opportunité, ses autres devis et les bons (Jean-Luc, 2026-12-30) */
+    let adressePartout = null;
+    if (coll === 'devis' && before && ['brouillon', 'envoye'].includes(data.statut) && !ADR.memeLiv(before.evenement, data.evenement)) {
+      const adr = ADR.partieLiv(data.evenement);
+      await suivreBon(id, ADR.LIV, before.evenement || {}, data.evenement || {}, req.ctx.name || req.ctx.email || '', data.updatedAt);
+      const dm = data.demandeId && (adrChoisie || before.evenement?.adresse) && !(await cheNous())(data) ? await store.get('demandes/' + data.demandeId) : null;
+      if (dm) {
+        const em = dm.evenement || {}, dont = ADR.LIV.filter(k => String(em[k] ?? '') !== String(adr[k]));
+        if (!ADR.memeLiv(em, adr)) await store.set('demandes/' + dm.id, { ...dm, evenement: { ...em, ...adr }, modifsEvenement: [...(dm.modifsEvenement || []), { at: data.updatedAt, par: req.ctx.name || '', champs: dont, avant: Object.fromEntries(dont.map(k => [k, em[k] ?? ''])), texte: `Adresse de livraison : ${ADR.enLigne(em) || '—'} → ${ADR.enLigne(adr) || '—'} (devis ${data.numero || ''})` }] });
+        const r = await reporterAdresse(dm.id, adr, req.ctx, id);
+        adressePartout = { devis: r.devis, alertes: r.alertes };
+      }
+    }
     /* devis pas encore signé : une adresse tapée ici remplit celle de l'opportunité si elle y manque (jamais écrasée) */
     if (coll === 'devis' && data.demandeId && ['brouillon', 'envoye'].includes(data.statut)) {
       const dm = await store.get('demandes/' + data.demandeId), e = data.evenement || {}, em = dm?.evenement || {};
@@ -4233,7 +4252,7 @@ ${texteAppel}`;
       }
     }
     audit(req.ctx, before ? 'modification' : 'création', coll + '/' + id, data.titre || data.nom || data.numero || data.ref || '', before ? JDET.changements(before, data) : null);
-    res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}), ...(opportuniteA ? { opportuniteA } : {}) });
+    res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}), ...(opportuniteA ? { opportuniteA } : {}), ...(adressePartout ? { adressePartout } : {}) });
   }));
   A.post('/:coll', sameSite, json, wrap(async (req, res, next) => {
     const { coll } = req.params;
@@ -6715,7 +6734,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
      l'historique du client ; si elle parle d'un rappel, la date est lue (IA, sinon lecture simple) et proposée pour l'agenda */
   /* « ✏ Modifier l'événement » depuis la page d'une demande (Jean-Luc, 2026-12-08) : le client change la date, le nombre
      d'invités, l'adresse ou le créneau → la demande ET ses devis non signés suivent (frais de livraison recalculés si la
-     commune change), une note dans l'historique du client. Un devis signé n'est jamais touché : on prévient. */
+     commune change), une note dans l'historique du client. Devis signé : ses adresses suivent (Jean-Luc, 2026-12-30), le reste
+     (date, invités, créneau) se change sur le devis : on prévient. */
   A.post('/actions/evenement-demande/:id', sameSite, json, wrap(async (req, res) => {
     const d = await store.get('demandes/' + req.params.id);
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
@@ -6739,6 +6759,10 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const fact = 'facturation' in b && (!!factN?.identique !== !!ADR.nette(base0.facturation)?.identique || !ADR.memes(factDe(base0), factDe({ evenement: { ...ev0, ...nv }, facturation: factN })));
     const poseFact = o => { if (!fact) return o; const { facturation, ...x } = o; return factN ? { ...x, facturation: factN } : x; };
     if (!champs.length && !fact) return res.json({ ok: true, rien: true, signes: signes.map(v => v.numero) });
+    const chAdr = champs.filter(k => ADR.LIV.includes(k)), nous = await cheNous();
+    /* adresse complète de l'opportunité ; une case vide jamais remplie n'efface pas celle d'un devis */
+    const adrOpp = chAdr.length ? Object.fromEntries(ADR.LIV.filter(k => k in nv || ev0[k]).map(k => [k, k in nv ? nv[k] : ev0[k]])) : null;
+    { const refus = !req.ctx.droits.devisSignes && signes.length ? (adrOpp ? await refusAdresse(req.ctx, d.id, adrOpp) : '') || (fact ? `Le devis ${signes[0].numero} est signé : il faut le droit « Modifier un devis signé » pour changer l’adresse de facturation.` : '') : ''; if (refus) return res.status(403).json({ error: refus }); }
     const NOMS = { type: 'Type', date: 'Date', invites: 'Nombre d’invités', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', horaire: 'Créneau' };
     const jour = v => v ? new Date(v + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—';
     const val = (k, v) => k === 'date' ? jour(v) : k === 'invites' ? (v ? v + ' invités' : '—') : (v === '' || v == null ? '—' : String(v));
@@ -6759,12 +6783,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     await store.set('demandes/' + d.id, x);
     const majDevis = [];
     for (const v of ouverts) {
-      const ev = { ...(v.evenement || {}) };
-      for (const k of champs) ev[k] = nv[k];
+      const ici = nous(v) ? champs.filter(k => !ADR.LIV.includes(k)) : champs; /* devis dans un de nos lieux : l'adresse reste celle du lieu */
+      const ev = { ...(v.evenement || {}), ...(adrOpp && !nous(v) ? adrOpp : {}) };
+      for (const k of ici) ev[k] = nv[k];
       let lignes = v.lignes;
       const iL = (lignes || []).findIndex(l => l && (l.livraison || l.unite === 'km'));
       let liv = '';
-      if (commune && km && iL >= 0) {
+      if (commune && km && iL >= 0 && !nous(v)) {
         const cp = ev.cp || '', hz = LIVR.horsZone(cp);
         lignes = lignes.slice();
         if (hz) { lignes[iL] = { designation: 'Livraison hors Île-de-France (sur consultation)', detail: `${ev.ville || ''} · tarif à préciser par l’équipe`, qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 }; liv = 'hors Île-de-France, tarif à proposer'; }
@@ -6776,7 +6801,17 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
         }
       }
       await store.set('devis/' + v.id, poseFact({ ...v, evenement: ev, lignes, modifsEvenement: [...(v.modifsEvenement || []), modifs] }));
+      await suivreBon(v.id, ADR.CHAMPS.filter(k => String(v.evenement?.[k] ?? '') !== String(ev[k] ?? '')), v.evenement || {}, ev, par, now);
       majDevis.push({ numero: v.numero, statut: v.statut, livraison: liv, livraisonAbsente: commune && iL < 0 });
+    }
+    /* devis signés : adresse de livraison et adresse de facturation seulement */
+    const majSignes = [], alertes = [];
+    if (adrOpp || fact) for (const v of signes) {
+      const ev = { ...(v.evenement || {}), ...(adrOpp && !nous(v) && !ADR.memeLiv(v.evenement, { ...(v.evenement || {}), ...adrOpp }) ? adrOpp : {}) };
+      const next = poseFact({ ...v, evenement: ev, evenementMaj: require('./planning-signes').noterMaj(v.evenement, ev, v.evenementMaj, now) });
+      const r = await suivreDevisSigne(v, next, req.ctx, true); if (!r.phrases.length) continue;
+      next.updatedAt = next.modifieLe = now; await store.set('devis/' + v.id, next);
+      majSignes.push({ numero: v.numero, suivis: r.suivis }); alertes.push(...r.alertes.map(a => `${v.numero} : ${a}`));
     }
     if (d.clientId) {
       const c = await store.get('clients/' + d.clientId);
@@ -6784,12 +6819,54 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (c) await store.set('clients/' + d.clientId, { ...c, ...(vide ? { adresse: factN.adresse, cp: factN.cp, ville: factN.ville } : {}), derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: `📅 Événement ${d.ref || ''} modifié : ${phrases.join(' · ')}${majDevis.length ? ` (devis ${majDevis.map(m => m.numero).join(', ')} mis à jour)` : ''}`, par }] });
     }
     audit(req.ctx, 'événement modifié', 'demandes/' + d.id, phrases.join(' · ').slice(0, 120));
-    res.json({ ok: true, phrases, devis: majDevis, signes: signes.map(v => v.numero) });
+    res.json({ ok: true, phrases, devis: majDevis, signes: champs.some(k => !ADR.LIV.includes(k)) ? signes.map(v => v.numero) : [], signesMaj: majSignes, alertes });
   }));
 
   /* Devis signé dont la date ou une adresse change (Jean-Luc, 2026-12-29) : l'opportunité, le bon de commande, l'agenda et les
      factures pas encore envoyées suivent. Les prix signés ne bougent jamais. `apres` est complété (trace « avant → après »), à enregistrer ensuite. */
-  async function suivreDevisSigne(avant, apres, ctx) {
+  /* le bon de commande (et le bon de livraison, tiré du même bon) suit les champs changés sur son devis */
+  async function suivreBon(id, champs, ev0, ev, par, now) {
+    const b = await store.get('prepas/' + id);
+    if (!b) return null;
+    const bev = { ...(b.evenement || {}), ...Object.fromEntries(champs.filter(k => k !== 'horaire').map(k => [k, ev[k] ?? ''])) };
+    const h = { ...(b.horaires || {}) }, rc = { ...(b.recuperation || {}) };
+    if (champs.includes('horaire') && (!h.livraison || h.livraison === ev0.horaire)) h.livraison = ev.horaire ?? '';
+    /* reprise du matériel : le même écart en jours est gardé */
+    if (champs.includes('date') && rc.date && ev0.date && ev.date) { const j = Math.round((Date.parse(rc.date) - Date.parse(ev0.date)) / 864e5); if (j >= 0 && j <= 7) rc.date = new Date(Date.parse(ev.date) + j * 864e5).toISOString().slice(0, 10); }
+    await store.set('prepas/' + id, { ...b, evenement: bev, horaires: h, recuperation: rc, evenementMaj: require('./planning-signes').noterMaj(b.evenement, bev, b.evenementMaj, now), updatedAt: now, majPar: par });
+    return b;
+  }
+  /* Une seule adresse de livraison par opportunité (Jean-Luc, 2026-12-30 : « si on change l'adresse de livraison, il faut qu'elle change partout ») :
+     changée sur l'opportunité, un devis ou un bon, elle est reportée sur tous les devis de l'opportunité, signés compris, et leurs bons.
+     Seule exception : un devis dans un de NOS lieux garde l'adresse du lieu. */
+  async function cheNous() { const LS = require('./lieu-seul'), noms = LS.nomsLieux((await cat.get()).lieux); return v => !!v?.evenement?.lieu && LS.chezNous(v.evenement.lieu, noms); }
+  async function devisALivrer(demandeId, adr, sauf) {
+    if (!demandeId) return [];
+    const nous = await cheNous();
+    return (await store.list('devis')).map(x => x.data).filter(v => v && v.demandeId === demandeId && v.id !== sauf && ['brouillon', 'envoye', 'accepte'].includes(v.statut) && !nous(v) && !ADR.memeLiv(v.evenement, { ...(v.evenement || {}), ...adr }));
+  }
+  /* devis signé concerné et pas le droit de le changer : phrase à montrer, rien ne bouge nulle part */
+  async function refusAdresse(ctx, demandeId, adr, sauf) {
+    if (ctx.droits.devisSignes) return '';
+    const v = (await devisALivrer(demandeId, adr, sauf)).find(x => x.statut === 'accepte');
+    return v ? `L’adresse de livraison est la même partout et le devis ${v.numero} est signé : il faut le droit « Modifier un devis signé » pour la changer.` : '';
+  }
+  async function reporterAdresse(demandeId, adr, ctx, sauf) {
+    const now = new Date().toISOString(), par = ctx.name || ctx.email || '', devis = [], alertes = [];
+    for (const v of await devisALivrer(demandeId, adr, sauf)) {
+      const ev = { ...(v.evenement || {}), ...adr }, next = { ...v, evenement: ev, evenementMaj: require('./planning-signes').noterMaj(v.evenement, ev, v.evenementMaj, now) };
+      if (v.statut === 'accepte') { const r = await suivreDevisSigne(v, next, ctx, true); next.updatedAt = next.modifieLe = now; alertes.push(...r.alertes.map(a => `${v.numero} : ${a}`)); }
+      else {
+        const { champs, phrases } = ADR.changements(v, next, null), dont = champs.filter(k => ADR.LIV.includes(k));
+        next.modifsEvenement = [...(v.modifsEvenement || []), { at: now, par, champs: dont, avant: Object.fromEntries(dont.map(k => [k, v.evenement?.[k] ?? ''])), texte: phrases[0] || '' }];
+        await suivreBon(v.id, dont, v.evenement || {}, ev, par, now);
+        if (dont.some(k => k !== 'adresse') && (v.lignes || []).some(l => estLivraison(l))) alertes.push(`${v.numero} : la ville a changé, vérifiez les frais de livraison.`);
+      }
+      await store.set('devis/' + v.id, next); devis.push(v.numero);
+    }
+    return { devis, alertes };
+  }
+  async function suivreDevisSigne(avant, apres, ctx, suite = false) {
     const cl = apres.clientId ? await store.get('clients/' + apres.clientId) : null;
     const { champs, fact, phrases } = ADR.changements(avant, apres, cl);
     if (!phrases.length) return { phrases, suivis: [], alertes: [] };
@@ -6797,21 +6874,16 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const modifs = { at: now, par, champs, avant: Object.fromEntries(champs.map(k => [k, ev0[k] ?? ''])), texte: phrases.join(' · ') };
     apres.modifsEvenement = [...(avant.modifsEvenement || []), { ...modifs, signe: true, ...(fact ? { facturationAvant: ADR.enLigne(ADR.facturation(avant, cl)) } : {}) }];
     const neufs = Object.fromEntries(champs.map(k => [k, ev[k] ?? '']));
-    if ((champs.length || fact) && apres.demandeId) {
+    if (!suite && (champs.length || fact) && apres.demandeId) {
       const dm = await store.get('demandes/' + apres.demandeId);
       if (dm) { const { facturation: _f, ...dm0 } = dm; await store.set('demandes/' + apres.demandeId, { ...(fact ? { ...dm0, ...(apres.facturation ? { facturation: apres.facturation } : {}) } : dm), evenement: { ...(dm.evenement || {}), ...neufs }, modifsEvenement: [...(dm.modifsEvenement || []), modifs] }); suivis.push('l’opportunité'); }
-      const autres = (await store.list('devis')).map(x => x.data).filter(v => v && v.demandeId === apres.demandeId && v.id !== apres.id && ['envoye', 'accepte'].includes(v.statut) && champs.some(k => String(v.evenement?.[k] ?? '') !== String(ev[k] ?? '')));
+      if (champs.some(k => ADR.LIV.includes(k)) && !(await cheNous())(apres)) { const r = await reporterAdresse(apres.demandeId, ADR.partieLiv(ev), ctx, apres.id); if (r.devis.length) suivis.push(`l’adresse du devis ${r.devis.join(', ')}`); alertes.push(...r.alertes); }
+      const autres = (await store.list('devis')).map(x => x.data).filter(v => v && v.demandeId === apres.demandeId && v.id !== apres.id && ['envoye', 'accepte'].includes(v.statut) && champs.some(k => !ADR.LIV.includes(k) && String(v.evenement?.[k] ?? '') !== String(ev[k] ?? '')));
       if (autres.length) alertes.push(`Autre devis de la même opportunité, non modifié : ${autres.map(v => v.numero).join(', ')}.`);
     }
     if (champs.length) {
-      const b = await store.get('prepas/' + apres.id);
+      const b = await suivreBon(apres.id, champs, ev0, ev, par, now);
       if (b) {
-        const bev = { ...(b.evenement || {}), ...Object.fromEntries(champs.filter(k => k !== 'horaire').map(k => [k, neufs[k]])) };
-        const h = { ...(b.horaires || {}) }, rc = { ...(b.recuperation || {}) };
-        if (champs.includes('horaire') && (!h.livraison || h.livraison === ev0.horaire)) h.livraison = neufs.horaire;
-        /* reprise du matériel : le même écart en jours est gardé */
-        if (champs.includes('date') && rc.date && ev0.date && ev.date) { const j = Math.round((Date.parse(rc.date) - Date.parse(ev0.date)) / 864e5); if (j >= 0 && j <= 7) rc.date = new Date(Date.parse(ev.date) + j * 864e5).toISOString().slice(0, 10); }
-        await store.set('prepas/' + apres.id, { ...b, evenement: bev, horaires: h, recuperation: rc, evenementMaj: require('./planning-signes').noterMaj(b.evenement, bev, b.evenementMaj, now), updatedAt: now, majPar: par });
         suivis.push('le bon de commande');
         if ((b.envois || []).length) alertes.push('Le bon de commande a déjà été envoyé à l’équipe : renvoyez-le.');
       }
@@ -9490,14 +9562,39 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!x) return res.status(404).json({ error: 'Devis introuvable.' });
     const avant = (await store.get('prepas/' + req.params.id)) || {};
     const bon = { ...PREP.nettoyer({ ...req.body, devisId: req.params.id }, { id: req.params.id, devisId: req.params.id, creePar: req.ctx.name || '', ...avant }, x.bySlug), updatedAt: new Date().toISOString(), majPar: req.ctx.name || '' };
+    /* une seule adresse de livraison (Jean-Luc, 2026-12-30) : changée sur le bon, elle change aussi sur le devis, l'opportunité et les autres devis ;
+       `adresseVue` = celle affichée à l'ouverture, pour qu'un bon resté ouvert ne remette pas l'ancienne */
+    const refA = (avant.id ? avant : PREP.bonDepuis(x)).evenement || {}, vueA = req.body?.adresseVue || refA;
+    let adresse = null;
+    if (ADR.memeLiv(vueA, bon.evenement)) { if (!ADR.memeLiv(refA, bon.evenement)) bon.evenement = { ...bon.evenement, ...ADR.partieLiv(refA) }; }
+    else if (!ADR.memeLiv(refA, bon.evenement)) {
+      const adr = ADR.partieLiv(bon.evenement), dv = x.devis, change = !ADR.memeLiv(dv.evenement, adr), nous = (await cheNous())(dv);
+      const refus = !change ? '' : dv.statut === 'accepte' && !req.ctx.droits.devisSignes ? `Le devis ${dv.numero} est signé : il faut le droit « Modifier un devis signé » pour changer l’adresse de livraison.` : nous ? '' : await refusAdresse(req.ctx, dv.demandeId, adr, dv.id);
+      if (refus) { bon.evenement = { ...bon.evenement, ...ADR.partieLiv(refA) }; adresse = { refus }; } else if (change) adresse = { adr, nous };
+    }
     { /* premier enregistrement : comparé au bon proposé, pour ne dater que ce qui a vraiment été changé */
       const ref = avant.id ? avant : PREP.bonDepuis(x), maj = require('./planning-signes').noterMaj(ref.evenement, bon.evenement, avant.evenementMaj);
       if (String(ref.acces || '') !== String(bon.acces || '')) maj.acces = { at: bon.updatedAt, avant: '' };
       if (Object.keys(maj).length) bon.evenementMaj = maj; }
     await store.set('prepas/' + req.params.id, bon); await store.delete('prepasRetires/' + req.params.id);
+    if (adresse?.adr) {
+      const dv = await store.get('devis/' + req.params.id), ev = { ...(dv.evenement || {}), ...adresse.adr }, now = bon.updatedAt, faits = [`le devis ${dv.numero || ''}`], alertes = [];
+      const next = { ...dv, evenement: ev, evenementMaj: require('./planning-signes').noterMaj(dv.evenement, ev, dv.evenementMaj, now), updatedAt: now, modifieLe: now };
+      if (dv.statut === 'accepte') { const r = await suivreDevisSigne(dv, next, req.ctx); faits.push(...r.suivis.filter(t => t !== 'le bon de commande')); alertes.push(...r.alertes); }
+      else {
+        const dm = dv.demandeId && !adresse.nous ? await store.get('demandes/' + dv.demandeId) : null;
+        const modif = e => { const dont = ADR.LIV.filter(k => String(e?.[k] ?? '') !== String(adresse.adr[k])); return { at: now, par: req.ctx.name || '', champs: dont, avant: Object.fromEntries(dont.map(k => [k, e?.[k] ?? ''])), texte: `Adresse de livraison : ${ADR.enLigne(ADR.partieLiv(e)) || '—'} → ${ADR.enLigne(adresse.adr) || '—'} (bon de commande)` }; };
+        next.modifsEvenement = [...(dv.modifsEvenement || []), modif(dv.evenement)];
+        if (dm) {
+          if (!ADR.memeLiv(dm.evenement, adresse.adr)) { await store.set('demandes/' + dm.id, { ...dm, evenement: { ...(dm.evenement || {}), ...adresse.adr }, modifsEvenement: [...(dm.modifsEvenement || []), modif(dm.evenement)] }); faits.push('l’opportunité'); }
+          const r = await reporterAdresse(dm.id, adresse.adr, req.ctx, dv.id); if (r.devis.length) faits.push(`le devis ${r.devis.join(', ')}`); alertes.push(...r.alertes);
+        }
+      }
+      await store.set('devis/' + dv.id, next); adresse = { faits, alertes };
+    }
     audit(req.ctx, avant.id ? 'bon de préparation modifié' : 'bon de préparation créé', 'prepas/' + req.params.id, `${x.devis.numero || ''} · ${bon.client.nom}`);
     let platM = false; try { platM = !!PCMD.estCommandePlateaux(x.devis, x.bySlug); } catch { /* */ }
-    res.json({ ok: true, bon: { ...bon, lignes: await definirLignes(bon.lignes, x.devis) }, manques: PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) });
+    res.json({ ok: true, ...(adresse ? { adresse } : {}), bon: { ...bon, lignes: await definirLignes(bon.lignes, x.devis) }, manques: PREP.manquesBon(bon, { plateaux: platM, bySlug: x.bySlug }) });
   }));
   /* effacer un bon de préparation (le devis et la facture ne sont jamais touchés) : on repart du devis à la prochaine ouverture */
   A.delete('/prepa/:id', sameSite, wrap(async (req, res) => {

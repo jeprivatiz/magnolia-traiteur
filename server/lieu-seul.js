@@ -40,4 +40,6 @@ function lieuSeul(devis, { noms = [], bon = null } = {}) {
   const G = (devis.lignes || []).filter(l => l && l.type !== 'titre').map(l => genreLigne(l, noms));
   return G.includes('lieu') && !G.includes('autre');
 }
-module.exports = { lieuSeul, nomsLieux, aDuMonde };
+/* lieu d'un devis = un de nos lieux (péniche, loft…) : son adresse n'est pas celle du client */
+const chezNous = (lieu, noms) => { const t = net(lieu); return !!t && noms.some(n => ` ${t} `.includes(` ${n} `)); };
+module.exports = { chezNous, lieuSeul, nomsLieux, aDuMonde };
