@@ -2511,6 +2511,11 @@ async function initSousRubriques(store, { log = console } = {}) {
       tarifs: { ...(RL.tarifs || {}), livraisonOfferteCents: RL.tarifs?.livraisonOfferteCents ?? 70000 }, zoneLivraison2026: true });
   }
 
+  /* nouveaux frais de livraison (Jean-Luc, 2026-12-30, effet immédiat) : 1,20 € / 1 € / 0,50 € / 0,20 € du km. Posés une fois,
+     modifiables ensuite dans Tarifs communs ; les devis déjà faits ne changent pas. */
+  const RLiv = await store.get('site/reglages');
+  if (RLiv && !RLiv.livraison20261230) await store.set('site/reglages', { ...RLiv, tarifs: { ...(RLiv.tarifs || {}), livraisonPaliers: require('../public/js/livraison-paliers').DEFAUT }, livraison20261230: true });
+
   /* acompte (Jean-Luc, 2026-11-24) : 50 % au-dessus de 800 € TTC, totalité en dessous. Une fois :
      réglages mis à jour et devis non signés repassés en « automatique ». */
   const RAc = await store.get('site/reglages');

@@ -11,7 +11,7 @@ Même méthode que JEPRIVATIZ : Node/Express, base MySQL (ou un simple fichier p
 - Recherche instantanée, avec dictée à la voix.
 - Boutique de 355 prestations du brouillon (13 rubriques), prix TTC ou « Sur devis », filtres et tri.
 - Fiches avec photos et vidéo, choix (variantes, options, compositions), personnel de service, packs traiteur, minimum, allergènes et total estimé.
-- « Ma sélection » : livraison estimée (1 € TTC du km aller-retour depuis Villebon), puis envoi de la demande.
+- « Ma sélection » : livraison estimée (de 1,20 € à 0,20 € TTC du km aller-retour depuis Villebon, selon le montant), puis envoi de la demande.
 - 22 lieux de réception, témoignages, la maison, livraison, comment commander, contact, pages légales.
 - Espace client par lien reçu par e-mail : demandes, devis, factures.
 - Devis en ligne avec signature, factures imprimables.

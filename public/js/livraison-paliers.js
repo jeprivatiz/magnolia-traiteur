@@ -1,15 +1,15 @@
 /* Frais de livraison par paliers (Jean-Luc, 2026-11-25) : le prix du km aller-retour dépend du total TTC de la commande.
-   De 0 à 400 € : 1 € · de 401 à 700 € : 0,80 € · de 701 à 990 € : 0,50 € · de 991 à 2 500 € : 0,30 € · plus de 2 500 € : offerte.
+   Depuis le 2026-12-30 (Jean-Luc) : moins de 1 000 € : 1,20 € · de 1 000 à 3 000 € : 1 € · plus de 3 000 à 6 000 € : 0,50 € · plus de 6 000 € : 0,20 €.
+   Plus de livraison offerte automatiquement (l'équipe peut toujours l'offrir sur un devis).
    Fichier partagé : utilisé par le serveur (require) et par le site / le back-office (window.MGLivr). Modifiable dans Réglages > Tarifs communs. */
 (function (root, f) { const m = f(); if (typeof module === 'object' && module.exports) module.exports = m; else root.MGLivr = m; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   /* jusquaCents = borne haute INCLUSE du total de commande TTC (null = au-delà, dernier palier) ; kmCents = prix du km aller-retour TTC */
   const DEFAUT = [
-    { jusquaCents: 40000, kmCents: 100 },
-    { jusquaCents: 70000, kmCents: 80 },
-    { jusquaCents: 99000, kmCents: 50 },
-    { jusquaCents: 250000, kmCents: 30 },
-    { jusquaCents: null, kmCents: 0 },
+    { jusquaCents: 99999, kmCents: 120 }, /* 999,99 € : à 1 000 € pile, palier suivant */
+    { jusquaCents: 300000, kmCents: 100 },
+    { jusquaCents: 600000, kmCents: 50 },
+    { jusquaCents: null, kmCents: 20 },
   ];
   const nb = v => (v === null || v === undefined || v === '' ? null : Math.max(0, Math.round(+v) || 0));
   function paliers(T) {
@@ -37,13 +37,16 @@
     return null;
   }
   const eur = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }).replace(/ /g, ' ') + ' €';
-  /* lignes lisibles : « De 0 à 400 € », « De 401 à 700 € », « Plus de 2 500 € » */
+  /* lignes lisibles : « Moins de 1 000 € », « De 1 000 à 3 000 € », « De 3 001 à 6 000 € », « Plus de 6 000 € ».
+     Une borne en ,99 (999,99 €) se lit « moins de 1 000 € » */
+  const strict = c => c != null && c % 100 === 99;
+  const jusqua = c => (strict(c) ? `en dessous de ${eur(c + 1)}` : `jusqu’à ${eur(c)}`);
   function tranches(T) {
     const p = paliers(T);
     return p.map((x, i) => {
       const de = i === 0 ? 0 : p[i - 1].jusquaCents;
-      const deTxt = i === 0 ? '0' : eur(de + 100).replace(/ €$/, '');
-      const libelle = x.jusquaCents == null ? `Plus de ${eur(de)}` : `De ${deTxt} à ${eur(x.jusquaCents)}`;
+      const deTxt = i === 0 ? '0' : eur(strict(de) ? de + 1 : de + 100).replace(/\s€$/, '');
+      const libelle = x.jusquaCents == null ? (strict(de) ? `À partir de ${eur(de + 1)}` : `Plus de ${eur(de)}`) : strict(x.jusquaCents) ? (i ? `De ${deTxt} à moins de ${eur(x.jusquaCents + 1)}` : `Moins de ${eur(x.jusquaCents + 1)}`) : `De ${deTxt} à ${eur(x.jusquaCents)}`;
       return { libelle, kmCents: x.kmCents, prix: x.kmCents === 0 ? 'Offerte' : `${eur(x.kmCents)} du km` };
     });
   }
@@ -130,5 +133,5 @@
   const estOfferte = l => !!(l && !(+l.puCents > 0) && (l.offert || +l.remisePct >= 100));
   /* minimum de commande des plateaux repas (Jean-Luc, 2026-12-03) : 3 plateaux OU 100 € de commande (l'un ou l'autre suffit) */
   const MIN_PLATEAUX = 3;
-  return { offrirLigne, retablirLigne, estOfferte, estFrais, kmLigne, ligneManuelle, poserFrais, MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
+  return { offrirLigne, retablirLigne, estOfferte, estFrais, kmLigne, ligneManuelle, poserFrais, MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, jusqua, message, eur };
 });

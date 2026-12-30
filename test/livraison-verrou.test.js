@@ -44,13 +44,13 @@ test('Stéphanie change le montant de la livraison, un commercial ou un autre ad
       await refusee(qui, [buffet], /ne se supprime pas/); await refusee(qui, [buffet, liv, { designation: 'Livraison Massy', qte: 1, unite: 'forfait', puCents: 500, tva: 20 }], /Seuls Jean-Luc/);
     }
     assert.equal((await PUT(romain, d1, [buffet, { ...liv, qte: 12, puCents: 10 }])).status, 200);
-    let x = await ligne(); assert.equal(x.puCents, 80, 'prix du palier'); assert.equal(x.puBaseCents, 100); const km = x.qte; assert.ok(km > 12 && km < 40, 'vraie distance, pas 12 km');
+    let x = await ligne(); assert.equal(x.puCents, 120, 'prix du palier'); assert.equal(x.puBaseCents, undefined); const km = x.qte; assert.ok(km > 12 && km < 40, 'vraie distance, pas 12 km');
     /* offrir : marge de 54 % une fois la livraison offerte → oui ; remise qui la fait passer sous 40 % → refusée ; « Ne plus offrir » remet le montant */
     assert.equal((await PUT(romain, d1, [buffet, LIVR.offrirLigne(x)])).status, 200);
     x = await ligne(); assert.equal(x.puCents, 0); assert.equal(x.offert, true); assert.equal(x.coutCents, 100); assert.equal(x.offerteCom, true);
     await refusee(romain, [buffet, x], /marge du devis serait/, { remiseCents: 20000 });
     assert.equal((await PUT(romain, d1, [{ ...buffet, qte: 2 }, x])).status, 200, 'le reste du devis se modifie');
-    assert.equal((await PUT(romain, d1, [buffet, LIVR.retablirLigne(x)])).status, 200); x = await ligne(); assert.equal(x.puCents, 80); assert.equal(x.offert, undefined); assert.equal(x.qte, km);
+    assert.equal((await PUT(romain, d1, [buffet, LIVR.retablirLigne(x)])).status, 200); x = await ligne(); assert.equal(x.puCents, 120); assert.equal(x.offert, undefined); assert.equal(x.qte, km);
     await refusee(romain, [{ ...buffet, coutCents: 40000 }, LIVR.offrirLigne(x)], /il faut au moins 40/);
     await refusee(romain, [{ ...buffet, designation: 'Truc', coutCents: null }, LIVR.offrirLigne(x)], /prix d’achat manquant/);
     /* Stéphanie tape le montant, le met à 0 € ; il reste ensuite figé pour les autres, et le devis s'enregistre toujours */
