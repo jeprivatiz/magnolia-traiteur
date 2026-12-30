@@ -567,7 +567,7 @@ function nomPropre(v) {
   /* la liste d'une source (« E-mail », « 1001 Salles »…) ne reste pas affichée quand on quitte « Nouvelles opportunités », ou quand on
      reclique sur son menu : on retombe toujours sur « À traiter » (Jean-Luc, 2026-12-26 : des clients déjà pris y passaient pour des nouveaux).
      Ouvrir une fiche de la liste puis revenir la garde. */
-  addEventListener('hashchange', () => { if (!/^#\/demandes(\/|\?|$)/.test(location.hash)) demandes.src = ''; });
+  addEventListener('hashchange', () => { ARCH_PLI.ouvert = false; if (!/^#\/demandes(\/|\?|$)/.test(location.hash)) demandes.src = ''; });
   document.addEventListener('click', e => { if (demandes.src && location.hash === '#/demandes' && e.target.closest?.('#side a[href="#/demandes"]')) { e.preventDefault(); demandes.src = ''; render(); } });
   addEventListener('hashchange', render);
 
@@ -7356,7 +7356,15 @@ function nomPropre(v) {
       .filter(x => x.jours >= 1 && x.jours <= ARCH_JOURS).sort((a, b) => a.date.localeCompare(b.date));
   }
   /* L = opportunités de la page ; recents = celles déjà archivées toutes seules ces 7 derniers jours */
-  const ARCH_PLI = { ouvert: true };
+  /* fermé à l'arrivée, le nombre reste sur le titre ; ouvert au clic, il se referme tout seul dès qu'on clique ailleurs ou qu'on change
+     d'écran (Jean-Luc, 2026-12-30 : « à chaque fois qu'on regarde, il est toujours ouvert ») */
+  const ARCH_PLI = { ouvert: false };
+  document.addEventListener('click', e => {
+    const x = ARCH_PLI.ouvert && $('[data-abpli][open]'), t = e.target;
+    if (!x || !t.isConnected || x.contains(t)) return;
+    const y = t.getBoundingClientRect().top; ARCH_PLI.ouvert = false; x.open = false;
+    scrollBy(0, t.getBoundingClientRect().top - y); /* ce qu'on vient de cliquer ne bouge pas sous la souris */
+  });
   function archBientotHtml(L, recents = []) {
     const B = archBientot(L), R = (recents || []).filter(d => d.archive?.auto === 'date' && Date.now() - Date.parse(d.archive.at || 0) < ARCH_JOURS * 864e5);
     if (!B.length && !R.length) return '';
