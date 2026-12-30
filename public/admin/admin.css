@@ -358,9 +358,17 @@ h3.sub { margin: 22px 0 4px; font-size: 1rem; }
 .jrn-d ins { color: #1f6b3a; text-decoration: none; font-weight: 600; }
 .avl { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 12px; align-items: start; }
 .avl .av { margin: 0; min-width: 0; background: var(--doux); box-shadow: none; }
-.box.avx > h2.bp-h { padding-right: 150px; }
-.avx > .bp-h::after { content: 'Replier'; position: absolute; right: 58px; top: 50%; transform: translateY(-50%); font-size: 15px; font-weight: 600; }
-.avx.bp-plie > .bp-h::after { content: 'Déplier'; }
+/* bouton « Replier / Déplier » écrit en toutes lettres (Jean-Luc, 2026-12-30), à la place du rond */
+.box.bp-mot > h2.bp-h { padding-right: 150px; }
+.bp-mot > .bp-h .bp-chev { display: none; }
+.bp-mot > .bp-h::after { content: '▴ Replier'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--vert, #1d3b2f); color: #fff; border-radius: 999px; padding: 10px 20px; font-size: 15px; line-height: 1.2; font-weight: 700; }
+.bp-mot.bp-plie > .bp-h::after { content: '▾ Déplier'; }
+.bp-mot > .bp-h:hover::after, .bp-mot > .bp-h:focus-visible::after { background: var(--or, #b08a4f); }
+.avx-bas { text-align: center; margin: 18px 0 4px; }
+.ea-act { display: inline-flex; margin: 4px 0 8px; }
+.ea-oeil { margin-top: 8px; white-space: nowrap; }
+.ea-msg { width: min(760px, 100%); height: 88vh; } .ea-msg iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; }
+.ea-msg-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ea-msg-h h2 { margin: 0; }
 .avl .av > h2 { font-size: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .avl .av-h { overflow-wrap: anywhere; }
 .avl .av textarea { margin-bottom: 8px; }
@@ -7117,11 +7125,9 @@ details.dm-pli[open]>summary{margin-bottom:10px}
 /* 📨 Envoi des avis clients (Jean-Luc, 2026-12-23) : tableau en lignes séparées, bande de couleur selon la réponse */
 .ea { margin-bottom: 22px; container-type: inline-size; } /* largeur du cadre, pas de l’écran : le panneau de Barbara rétrécit la page */
 .ea-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
-.ea-h h2 { margin: 0; }
 .ea-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; min-height: 40px; }
 .ea-v .chip { font: inherit; font-size: 14px; font-weight: 600; background: var(--carte); color: var(--encre, #1d2b24); border: 1px solid var(--ligne); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
 .ea-v .chip.on { background: #1f3a30; border-color: #1f3a30; color: #fff; }
-.ea-n { color: var(--rouge); }
 .ea-p { display: inline-block; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 14px; background: #e6e3da; color: #4d544e; }
 .ea-p.ok { background: #dcefe2; color: #1f6a3f; } .ea-p.ko { background: #f8dfda; color: #a33424; }
 .ea-o { white-space: nowrap; }

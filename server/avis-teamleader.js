@@ -25,6 +25,12 @@ function genreTl({ titre = '', options = '', lieu = '' }) {
   return personnel ? 'personnel' : 'livraison';
 }
 
+/* ce que le client a commandé, pour ne poser de question que là-dessus ; options pas encore choisies = rien n'est supposé */
+function partsTl({ titre = '', options = '', lieu = '' }) {
+  const t = (sansAcc(options) + (/\btraiteur\b/.test(sansAcc(titre)) ? ', traiteur' : '')).replace(PAS_REPAS_RE, ' ');
+  return { lieu: !!lieu, repas: REPAS_RE.test(t), personnel: PERSONNEL_RE.test(sansAcc(options)), animation: /\bdj\b|\banimation|magicien|musicien/.test(sansAcc(options)) };
+}
+
 const accents = e => e.replace(/^Evenement/, 'Événement').replace(/bapteme/i, m => (m[0] === 'B' ? 'Baptême' : 'baptême')).replace(/^Assemblee generale/, 'Assemblée générale').replace(/^Pacs/, 'PACS');
 
 /* lignes du tableur (la première = titres) → { prestations, ecartes: [{ nom, date, raison }] } */
@@ -55,7 +61,7 @@ function lire(lignes, { auj }) {
     vus.add(email + date);
     const lieu = /lieu du client|a nous de trouver|non_trouve|abonne/.test(sansAcc(lieuBrut)) ? '' : a.lieu;
     const prenom = societe && !contact ? '' : prenomDe(nom);
-    prestations.push({ numero, date, nom, prenom: prenom.length > 1 ? prenom : '', societe, email, tel: a.tel, telE164: a.telE164, evenement: accents(a.evenement), lieu, commercial: a.commercial, genre: /a nous de trouver/.test(sansAcc(lieuBrut)) ? 'complet' : genreTl({ titre, options: g(iOptions), lieu }) });
+    prestations.push({ numero, date, nom, prenom: prenom.length > 1 ? prenom : '', societe, email, tel: a.tel, telE164: a.telE164, evenement: accents(a.evenement), lieu, commercial: a.commercial, parts: partsTl({ titre, options: g(iOptions), lieu }), genre: /a nous de trouver/.test(sansAcc(lieuBrut)) ? 'complet' : genreTl({ titre, options: g(iOptions), lieu }) });
   }
   return { prestations, ecartes };
 }
