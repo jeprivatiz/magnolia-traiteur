@@ -1,9 +1,0 @@
-{
- "nonce": "my9ztsqed8d579c9",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAryow9JKS0r71j0DOaa8w\nrLqUL/vUi7YvoU1ULjEbjKv5rog1UY9e6ebXL34L4b7VYiUp5yNxlPcp6baxSnQv\nDRwpoJvJ6vjmqtrcDd7KozMfSl1yDtcBgO1b18RKn0BkikodOFaQz7NE/2SmdKWC\nG9pKlHgDy41sB/m4QAXuzH3WtOiOvqX1LbFm5vXmicFIGwM/C0XuAmNrFSJV8tiH\no18H+LtQ6dif1eKjXdAcNFSjHFVQlhJ3iEEyzPGqlBCjHLmid0oWTiSnfWBwhNgY\n2iIJksAvsFo8E9rNyXsUSh7uq1fyASaoqiZZTAGEkwy8l1QEm/3PW70F2c/wLLvN\nPetGAPNfhXaGMtVzOVXyoZworSSrhYLVg7zwoGSy+N+0c4SmmglRqZWaskZrHkjQ\n8k2UOReHoQHyqBMU/plHw4+8K76w3av4oxuhL20id3RJArbsHwb3Cbz0dv9ZEDQp\n+mHnKeKNn59LNKJReVcHjqnu0Jbn9iNFuep4YJZhp8+zQZmo88foiK33b8aJMQhP\nCjEO1QIw6WRth0vSN263K/b9gqsz25pov16fOsf8gtopoNVfanD/KlV04Yawlo+A\nbEDwb57VRaw0BXWw2ZyhJ0XtmOI0TeiO/z2KEYLpnQwXfX2ebOiolranB2mnhA/a\niB6kHxxz31TMIbHAb3dPxlkCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:lieux?n=120&champs=nom,statut,proprietaire,telProprietaire,emailProprietaire,remplacePar",
-  "liste:clients?n=5&champs=nom,fonction,societe,tags",
-  "cherche:clients:Responsable de salle"
- ]
-}
