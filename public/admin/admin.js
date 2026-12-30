@@ -13997,17 +13997,35 @@ function nomPropre(v) {
     const neg = x.note < 4 || (x.statut === 'rappeler' && /problème/i.test(x.raison || '')); /* 4-5 étoiles et simple demande de rappel : l'avis reste positif */
     return `<span class="ea-p ${neg ? 'ko' : 'ok'}">${neg ? 'Négatif' : 'Positif'}</span><small>${x.note}/5</small>`;
   };
+  /* 👁 : ce que le client a reçu (la première demande, puis chaque relance), sans lien actif */
+  async function eaMessages(id) {
+    let r; try { r = await api(eaBase + '/messages/' + encodeURIComponent(id)); } catch (e) { toast(e.message, true); return; }
+    if (!r.messages.length) { toast('Cet e-mail n’est plus dans le journal des envois.', true); return; }
+    const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'E-mail envoyé au client');
+    const dessine = i => {
+      const x = r.messages[i];
+      m.innerHTML = `<div class="modal-in ea-msg"><div class="ea-msg-h"><h2>👁 E-mail reçu par ${esc(r.nom)}</h2><button type="button" class="x df-x" data-x aria-label="Fermer">×</button></div>${r.messages.length > 1 ? `<div class="ea-v">${r.messages.map((y, k) => `<button type="button" class="chip${k === i ? ' on' : ''}" data-k="${k}">${k ? `Relance${r.messages.length > 2 ? ' ' + k : ''}` : 'Première demande'}</button>`).join('')}</div>` : ''}
+        <p class="sm"><b>Objet :</b> ${esc(x.objet)}<br><b>À :</b> ${esc(x.a)}<br><b>Envoyé le</b> ${eaQuand(x.at)}</p><iframe title="E-mail envoyé au client" sandbox=""></iframe><p class="muted sm">Aperçu exact. Les boutons ne sont pas actifs ici, pour ne pas répondre à la place du client.</p></div>`;
+      $('iframe', m).srcdoc = x.html;
+    };
+    const fin = () => { m.remove(); document.removeEventListener('keydown', echap); }, echap = e => { if (e.key === 'Escape') fin(); };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) return fin(); const k = e.target.closest('[data-k]'); if (k) dessine(+k.dataset.k); });
+    document.addEventListener('keydown', echap);
+    dessine(r.messages.length - 1); document.body.append(m); $('[data-x]', m).focus();
+  }
+  const eaOeil = x => (x.envoyeLe && x.statut !== 'echec' ? `<button type="button" class="btn ghost sm ea-oeil" data-eamsg="${esc(x.id)}">👁 Voir l’e-mail envoyé</button>` : '');
   async function envoiAvis() {
     const t = await api(eaBase); EA.t = t; EA.sel.clear();
     if (t.lignes.some(x => x.nouveau)) { t.lignes.forEach(x => { if (x.nouveau) EA.neufs.add(x.id); }); if (EA.vue !== 'envoyes') EA.vue = 'encours'; } /* une réponse arrivée s'affiche tout de suite */
     const env = t.lignes.filter(x => x.envoyeLe).sort((a, b) => b.envoyeLe.localeCompare(a.envoyeLe));
     if (EA.vue === 'envoyes') EA.suivi = (await api(eaBase + '/suivi').catch(() => ({}))).suivi;
+    const nNeufs = t.lignes.filter(x => x.nouveau).length;
     const neuf = x => (EA.neufs.has(x.id) ? ' <span class="ea-p ea-new">Nouveau</span>' : ''), qui = x => (x.clientId ? `<a href="#/clients/${esc(x.clientId)}">${esc(x.nom || 'Client')}</a>` : esc(x.nom || 'Client')) + neuf(x);
     const tel = x => (x.tel ? `<a href="tel:${esc(x.tel.replace(/\s/g, ''))}">${esc(x.tel)}</a>` : '');
     /* « E-mails envoyés » (Jean-Luc, 2026-12-30) : chaque demande d'avis partie, ce que le client en a fait, et la relance */
-    const envoyes = () => (env.length ? `${EA.suivi ? '' : '<p class="muted sm">Le suivi « arrivé / ouvert » n’est pas disponible pour le moment.</p>'}<div class="ea-t ea-env"><table><thead><tr><th><input type="checkbox" data-eatout aria-label="Tout cocher"></th><th>Envoyé le</th><th>Client</th><th>Événement</th><th>Ce qui s’est passé</th><th>A répondu</th><th>Avis</th><th>Suivi</th></tr></thead><tbody>${env.map(x => `<tr class="ea-${esc(x.statut)}${x.rappele ? ' fait' : ''}"><td class="ea-c"><input type="checkbox" data-eack="${esc(x.id)}" aria-label="Choisir ${esc(x.nom)}"></td><td class="ea-d">${dateFr(x.envoyeLe)}</td><td class="ea-cl">${qui(x)}<small>${esc(x.email || '')}</small>${x.tel ? `<small>${tel(x)}</small>` : ''}</td><td class="ea-ty">${esc(x.evenement || '—')}<small>${dateFr(x.date)}</small><small>${esc(x.prestation)}</small></td><td class="ea-ty">${eaHisto(x)}</td><td class="ea-o" data-l="A répondu">${eaRepondu(x)}</td><td class="ea-o" data-l="Avis">${eaAvis(x)}</td><td class="ea-r">${eaReponse(x)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="ea-vide">Aucune demande d’avis envoyée pour le moment.</p>');
+    const envoyes = () => (env.length ? `${EA.suivi ? '' : '<p class="muted sm">Le suivi « arrivé / ouvert » n’est pas disponible pour le moment.</p>'}<div class="ea-t ea-env"><table><thead><tr><th><input type="checkbox" data-eatout aria-label="Tout cocher"></th><th>Envoyé le</th><th>Client</th><th>Événement</th><th>Ce qui s’est passé</th><th>A répondu</th><th>Avis</th><th>Suivi</th></tr></thead><tbody>${env.map(x => `<tr class="ea-${esc(x.statut)}${x.rappele ? ' fait' : ''}"><td class="ea-c"><input type="checkbox" data-eack="${esc(x.id)}" aria-label="Choisir ${esc(x.nom)}"></td><td class="ea-d">${dateFr(x.envoyeLe)}</td><td class="ea-cl">${qui(x)}<small>${esc(x.email || '')}</small>${x.tel ? `<small>${tel(x)}</small>` : ''}</td><td class="ea-ty">${esc(x.evenement || '—')}<small>${dateFr(x.date)}</small><small>${esc(x.prestation)}</small></td><td class="ea-ty">${eaHisto(x)}${eaOeil(x)}</td><td class="ea-o" data-l="A répondu">${eaRepondu(x)}</td><td class="ea-o" data-l="Avis">${eaAvis(x)}</td><td class="ea-r">${eaReponse(x)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="ea-vide">Aucune demande d’avis envoyée pour le moment.</p>');
     const arch = t.lignes.filter(x => x.archive), loin = t.lignes.filter(x => !x.archive && x.loin), cours = t.lignes.filter(x => !x.archive && !x.loin), L = { archives: arch, loin }[EA.vue] || cours, aRap = cours.filter(x => x.statut === 'rappeler' && !x.rappele).length;
-    return `<section class="box ea" id="envoi-avis"><div class="ea-h"><h2>📨 Envoi des avis clients</h2><label class="chk"><input type="checkbox" data-eaactif${t.actif ? ' checked' : ''}> Envoi automatique ${t.actif ? 'en marche' : 'arrêté'}</label></div>
+    return `<section class="box ea bp-mot" id="envoi-avis" data-bp-cle="envoi-avis"><h2>📨 Envoi des avis clients${nNeufs ? `<span class="pill d-refuse">${nNeufs} nouveau${nNeufs > 1 ? 'x' : ''}</span>` : ''}${aRap ? `<span class="pill d-refuse">${aRap} à rappeler</span>` : ''}</h2><label class="chk ea-act"><input type="checkbox" data-eaactif${t.actif ? ' checked' : ''}> Envoi automatique ${t.actif ? 'en marche' : 'arrêté'}</label>
       <p class="muted sm">Le lendemain de chaque prestation, le client reçoit un e-mail qui lui demande son avis et lui offre un bon de 10 %, valable 3 mois, pour sa prochaine commande (événements à partir du ${dateFr(t.depuis)}). Avis positif : publié tout seul. Problème signalé : l’équipe est prévenue, et l’avis paraît une fois le client rappelé. <a href="${eaBase}/apercu/complet" target="_blank" rel="noopener">👁 Voir l’e-mail</a> (<a href="${eaBase}/apercu/plateaux" target="_blank" rel="noopener">plateaux repas</a>, <a href="${eaBase}/apercu/lieu" target="_blank" rel="noopener">lieu</a>, <a href="${eaBase}/apercu/livraison" target="_blank" rel="noopener">livraison</a>)</p>
       <div class="ea-v"><button type="button" class="chip${EA.vue === 'encours' ? ' on' : ''}" data-eavue="encours">En cours (${cours.length})</button><button type="button" class="chip${EA.vue === 'envoyes' ? ' on' : ''}" data-eavue="envoyes">📤 E-mails envoyés (${env.length})</button><button type="button" class="chip${EA.vue === 'loin' ? ' on' : ''}" data-eavue="loin">Plus tard (${loin.length})</button><button type="button" class="chip${EA.vue === 'archives' ? ' on' : ''}" data-eavue="archives">Archivés (${arch.length})</button>${aRap ? `<b class="ea-n">${aRap} client${aRap > 1 ? 's' : ''} à rappeler</b>` : ''}<label class="btn ghost sm ea-imp">⬆ Ajouter depuis Teamleader<input type="file" accept=".xlsx,.xls,.csv" hidden data-eaimp></label>
         <span class="ea-lot" data-ealot hidden><b data-eanb></b><button type="button" class="btn ghost sm" data-eado="${EA.vue === 'archives' ? 'desarchiver' : 'archiver'}">${EA.vue === 'archives' ? '↩ Remettre en cours' : '🗄 Archiver'}</button><button type="button" class="btn ghost sm" data-eado="effacer">🗑 Effacer</button></span></div>
@@ -14015,8 +14033,15 @@ function nomPropre(v) {
   }
   envoiAvis.after = () => {
     const z = $('#envoi-avis'); if (!z) return;
-    const vus = EA.t.lignes.filter(x => x.nouveau).map(x => x.id); /* affichées ici : elles ne comptent plus dans le menu, « Nouveau » reste jusqu'au prochain chargement */
-    if (vus.length) api(eaBase + '/lu', { method: 'POST', body: { ids: vus } }).then(avCompteur).catch(() => {});
+    /* réponses affichées ici : elles ne comptent plus dans le menu, « Nouveau » reste jusqu'au prochain chargement ; cadre replié = pas encore vues */
+    const lire = () => {
+      const vus = EA.t.lignes.filter(x => x.nouveau).map(x => x.id); if (!vus.length || z.classList.contains('bp-plie')) return;
+      EA.t.lignes.forEach(x => { x.nouveau = false; });
+      api(eaBase + '/lu', { method: 'POST', body: { ids: vus } }).then(avCompteur).catch(() => {});
+    };
+    plisPartout(); lire();
+    new MutationObserver(lire).observe(z, { attributes: true, attributeFilter: ['class'] });
+    $$('[data-eamsg]', z).forEach(b => b.addEventListener('click', () => eaMessages(b.dataset.eamsg)));
     $$('[data-earel]', z).forEach(b => b.addEventListener('click', async () => {
       const x = EA.t.lignes.find(l => l.id === b.dataset.earel);
       if (!(await confirmer(`<h2>Relancer ${esc(x.nom)} ?</h2><p>Un e-mail part tout de suite à <b>${esc(x.email)}</b> : il lui redemande gentiment son avis, avec le même lien et son bon de 10 % s’il est encore valable.</p><p><a href="${eaBase}/apercu/${esc(x.genre)}?relance=1" target="_blank" rel="noopener">👁 Voir l’e-mail de relance</a></p>`, '🔁 Envoyer la relance'))) return;
@@ -14086,10 +14111,11 @@ function nomPropre(v) {
     const list = (await api(A + '/avis')).sort((a, b) => (b.statut === 'attente') - (a.statut === 'attente') || (a.ordre ?? 0) - (b.ordre ?? 0));
     cache.avis = list;
     const aLire = list.filter(a => a.statut === 'attente').length;
-    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(carteAvis).join('')}</div></section>`);
+    return page('Avis clients', '<button class="btn" data-newa>+ Ajouter un avis</button>', `${envoi}<section class="box avx bp-mot" data-bp-cle="liste-avis" data-bp-ferme="1"><h2>⭐ Les avis (${list.length})${aLire ? `<span class="pill d-envoye">${aLire} à relire</span>` : ''}</h2><p class="muted">Les 3 avis « En vedette » apparaissent sur l’accueil ; tous les avis visibles sont sur la page Témoignages.</p><div class="avl">${list.map(carteAvis).join('')}</div><p class="avx-bas"><button type="button" class="btn" data-avplier>▴ Replier les avis</button></p></section>`);
   }
   avis.after = () => {
     envoiAvis.after();
+    $('[data-avplier]').addEventListener('click', () => { bpMettre($('.avx'), true); $('.avx').scrollIntoView({ block: 'center' }); });
     $$('.av').forEach(b => $('[data-save]', b).addEventListener('click', async () => { await api(`${A}/avis/${b.dataset.id}`, { method: 'PUT', body: { ...(cache.avis.find(x => x.id === b.dataset.id) || {}), texte: $('[data-t]', b).value, auteur: $('[data-a]', b).value, statut: $('[data-s]', b).value, dateEvenement: $('[data-e]', b).value, ...($('[data-n]', b) ? { note: +$('[data-n]', b).value || null } : {}) } }); toast('Avis enregistré.'); render(); }));
     $('[data-newa]').addEventListener('click', async () => { await api(A + '/avis', { method: 'POST', body: { texte: 'Nouvel avis…', auteur: '', statut: 'masque', ordre: -1, note: null } }); bpMettre($('.avx'), false); render(); });
   };

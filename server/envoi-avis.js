@@ -294,6 +294,13 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
     }
     return out;
   }
+  /* bouton 👁 (Jean-Luc, 2026-12-30) : les e-mails exacts partis à ce client, relus dans le journal des envois et reconnus à son lien personnel.
+     Liens retirés : cliquer sur une étoile dans l'aperçu répondrait à la place du client */
+  async function messages(d) {
+    if (!d?.token) return [];
+    const L = (await store.list('_outbox')).map(x => x.data).filter(o => o?.kind === 'email' && !o.result?.error && String(o.payload?.htmlContent || '').includes('/votre-avis/' + d.token));
+    return L.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ at: o.at, a: o.payload.to?.[0]?.email || '', objet: o.payload.subject || '', html: o.payload.htmlContent.replace(/\shref=("[^"]*"|'[^']*')/gi, '') }));
+  }
   /* réponses pas encore vues, comptées pour chaque personne de l'équipe (numéro rouge du menu) */
   const lusDe = async uid => (await store.get(LUS + '/' + uid))?.ids || {};
   const estNouveau = (d, lus, now = Date.now()) => !!d.reponduLe && !d.efface && !lus[d.id] && now - Date.parse(d.reponduLe) < REPONSE_J * 864e5;
@@ -429,6 +436,11 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
       res.json({ ok: true });
     }));
     A.get('/actions/envoi-avis/suivi', peut('site'), wrap(async (req, res) => { res.set('Cache-Control', 'no-store').json({ suivi: await suivi(await visibles(req)) }); }));
+    A.get('/actions/envoi-avis/messages/:id', peut('site'), wrap(async (req, res) => {
+      const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
+      if (!d || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });
+      res.set('Cache-Control', 'no-store').json({ nom: d.nom, messages: await messages(d) });
+    }));
     A.post('/actions/envoi-avis/relancer/:id', sameSite, json, peut('site'), wrap(async (req, res) => {
       const vis = await visibles(req), d = await store.get(COLL + '/' + req.params.id);
       if (!d || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) return res.status(404).json({ error: 'Ligne introuvable.' });

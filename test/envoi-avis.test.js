@@ -145,6 +145,11 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await relancer('c2')).status, 409); assert.equal((await relancer('c1')).status, 409, 'a déjà répondu'); assert.equal((await relancer('zz')).status, 404);
     const lr = (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === id('c2'));
     assert.equal(lr.relances.length, 1); assert.ok(!('messageId' in lr));
+    /* 👁 l'e-mail exact reçu par le client, première demande et relance, sans lien actif ni jeton */
+    const ms = (await call('/api/admin/actions/envoi-avis/messages/' + id('c2'))).j.messages;
+    assert.deepEqual(ms.map(m => m.objet.includes('votre avis compte')), [false, true]);
+    assert.equal(ms[0].a, 'c2@client.test'); assert.match(ms[0].html, /10 % offerts/); assert.doesNotMatch(JSON.stringify(ms), /href=/); assert.ok(!JSON.stringify(ms).includes(dc2.token));
+    assert.equal((await call('/api/admin/actions/envoi-avis/messages/zz')).status, 404);
     /* suivi Brevo : rattaché par numéro de message, ou par objet pour les envois d'avant */
     const tE = new Date(now + 6e4).toISOString();
     evts = { 'c2@client.test': [{ date: tE, event: 'delivered', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'opened', messageId: 'm', subject: 'Claire, comment s’est passée votre commande ?' }, { date: tE, event: 'clicks', messageId: 'n', subject: 'Votre devis' }] };
