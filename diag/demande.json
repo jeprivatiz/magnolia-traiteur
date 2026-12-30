@@ -1,9 +1,0 @@
-{
- "nonce": "my9p1rrnabe252f5",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAz3XwLg72Y2mW5WmDnqM3\nlU4eJSAKtdEliVHEmsiU3A8qLH/FgWQ7USZWyE2LX3W/0URe6fYqPfmsu6Fyag5X\nbuyavF8VC392Rq5x8n7b43mMU1Rv0zb13ePTfcWrjc0D0gBOIpAd3X7zXvI2xtZU\ntFbrW0pG4EOK9XaVv1eJn5DHz8ZL563KPVjbjggB3/s+9I+4sBEBeq89kGqMZ76A\n2z/5goUeLAZOik0yfDCjqiNNS5iIwdKz2D525k3Xr1uKjmzwvqBzq/tonmvsk+Zz\nCeZi3GlN+luQdNXezeQm73YOacMqh1W4Dza0RsWpJ/RYv56OVIU6mM6ZT+dOlyRY\nPGSuyj0Zigq+ZyK7wq+iJPSDW1E3wrbx22nMGqTHiQiFAak5sXZy0O5N51IWU1mY\nkxbEiWmpbT39khlmDVie+HiHgJZYa4Ngh3k2gof3ph9ej9yCOoZcSkbZYV1TfRhs\nOd8iZr7onroIz73EZF161s5WoBzzYDz+kWO8AjM5ZPnSSowPe6PUEXGHcviC9ffr\nFGmtUkutn0/kJMyuptCfjImODYLriqQ9wKJjxACqg72WGob9lr6UjJB1aonjNWnx\niJ5YqN+SqWR8xxe72e5Ciz19xWc3Fnm2Dkpa/TeXmugoajSbHn/xNzkH3z+giUMK\njVWXrS4csK6GrA3J9MK9fXUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:_presence?n=400&champs=uid,who,jour,plages",
-  "liste:stockLiens?n=50&champs=id,nom,compteId",
-  "liste:hsExterieurs?n=50&champs=prenom,nom,metier"
- ]
-}
