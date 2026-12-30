@@ -10767,7 +10767,7 @@ function nomPropre(v) {
   /* ---------- 📝 tableau des noms + ⏱ heures par personne (Jean-Luc, 2026-12-30), calculs dans server/planning-heures.js ----------
      #/planning/tableau : toutes les lignes, rouge sans nom / vert avec ; le nom tapé va dans le planning ; durée et horaires réels par personne.
      #/planning/heures : total de chacun sur une période (administrateurs). */
-  const PLT = { d: null, filtre: 'toutes', ouverts: new Set(), qui: '' };
+  const PLT = { d: null, filtre: 'toutes', type: '', ouverts: new Set(), qui: '' };
   const PLT_PER = [['alerte', 'À remplir maintenant'], ['jour', 'Aujourd’hui'], ['semaine', 'Cette semaine'], ['semaineP', 'Semaine prochaine'], ['mois', 'Ce mois-ci'], ['moisD', 'Mois dernier'], ['moisDD', 'Le mois d’avant'], ['moisP', 'Mois prochain']];
   function pltPeriode(k) {
     const auj = jLoc(new Date());
@@ -10805,10 +10805,14 @@ function nomPropre(v) {
         ${l.meme || l.sansObjet ? '' : `<form class="plt-f" data-pltf><input name="nom" list="plt-noms" autocomplete="off" placeholder="${l.manque ? (trajet ? 'Nom du livreur' : 'Nom de la personne') : '+ une autre personne'}" aria-label="Ajouter un nom pour ${esc(l.client)}"><button class="btn sm">OK</button>${l.manque && !l.personnes.length ? '<button type="button" class="lnk sm" data-pltobj="1">Pas besoin de personnel</button>' : ''}</form>`}</div></div>`;
   }
   function pltCorps() {
-    const d = PLT.d, nn = d.lignes.filter(l => l.manque).length, no = d.lignes.filter(l => !l.manque && l.personnes.length).length;
-    const L = d.lignes.filter(l => PLT.filtre === 'non' ? l.manque : PLT.filtre === 'oui' ? !l.manque && l.personnes.length : true);
-    return `<div class="plt-fil">${[['toutes', 'Toutes', d.lignes.length], ['non', '🔴 Noms manquants', nn], ['oui', '🟢 Noms mis', no]].map(([k, l, n]) => `<button type="button" class="btn sm${PLT.filtre === k ? '' : ' ghost'}" data-pltfil="${k}">${l} (${n})</button>`).join('')}</div>
-      <div class="plt-tab"><div class="plt-l tete"><div>Jour</div><div>Prestation</div><div>Qui, et combien de temps</div></div>${L.map(pltLigne).join('') || '<p class="muted plt-vide">Rien à afficher sur cette période.</p>'}</div><datalist id="plt-noms">${d.connus.map(p => `<option value="${esc(p.nom)}">`).join('')}</datalist>`;
+    /* deux rangées qui se combinent : le type (Jean-Luc, 2026-12-30) et les noms ; chaque chiffre tient compte de l'autre rangée */
+    const d = PLT.d, parNom = (l, k) => k === 'non' ? l.manque : k === 'oui' ? !l.manque && l.personnes.length : true, parType = (l, k) => !k || l.type === k;
+    const L = d.lignes.filter(l => parNom(l, PLT.filtre) && parType(l, PLT.type));
+    const rang = (cle, actif, titre, C) => `<div class="plt-fil" role="group" aria-label="${titre}">${C.map(([k, l, n]) => `<button type="button" class="btn sm${actif === k ? '' : ' ghost'}" aria-pressed="${actif === k}" ${cle}="${k}">${l} (${n})</button>`).join('')}</div>`;
+    const nT = k => d.lignes.filter(l => parType(l, k) && parNom(l, PLT.filtre)).length, nN = k => d.lignes.filter(l => parNom(l, k) && parType(l, PLT.type)).length;
+    return `${rang('data-plttype', PLT.type, 'Type', [['', 'Tout', nT('')], ['prestation', '🍽 Prestations', nT('prestation')], ['livraison', '🚚 Livraisons', nT('livraison')], ['recup', '♻ Récupérations', nT('recup')]])}
+      ${rang('data-pltfil', PLT.filtre, 'Noms', [['toutes', 'Avec ou sans nom', nN('toutes')], ['non', '🔴 Noms manquants', nN('non')], ['oui', '🟢 Noms mis', nN('oui')]])}
+      <div class="plt-tab"><div class="plt-l tete"><div>Jour</div><div>Prestation</div><div>Qui, et combien de temps</div></div>${L.map(pltLigne).join('') || `<p class="muted plt-vide">${PLT.filtre === 'non' ? '✅ Aucun nom ne manque sur cette période.' : 'Rien à afficher sur cette période.'}</p>`}</div><datalist id="plt-noms">${d.connus.map(p => `<option value="${esc(p.nom)}">`).join('')}</datalist>`;
   }
   const pltCharger = async P => { PLT.d = await api(`${A}/planning/heures?du=${P.du}&au=${P.au}`); };
   /* Barème affiché en tête du Tableau des noms (Jean-Luc, 2026-12-30) : toujours celui réglé dans « Heures par personne » */
@@ -10854,7 +10858,7 @@ function nomPropre(v) {
     $$('[data-pltd]', box).forEach(i => i.addEventListener('change', () => { const du = $('[data-pltd=du]', box).value, au = $('[data-pltd=au]', box).value; if (du && au) per(du <= au ? { du, au } : { du: au, au: du }); }));
     if (ecran === 'heures') {
       box.addEventListener('change', e => { if (e.target.matches('[data-plthq]')) { PLT.qui = e.target.value; dessiner(); } });
-      box.addEventListener('click', e => { if (e.target.closest('[data-plthv]')) { const P = pltPer('heures'); PLT.filtre = 'non'; mem.set('mg_plt_tableau', JSON.stringify(P.k ? { k: P.k } : { du: P.du, au: P.au })); } });
+      box.addEventListener('click', e => { if (e.target.closest('[data-plthv]')) { const P = pltPer('heures'); PLT.filtre = 'non'; PLT.type = ''; mem.set('mg_plt_tableau', JSON.stringify(P.k ? { k: P.k } : { du: P.du, au: P.au })); } });
       $('[data-pltbar]')?.addEventListener('submit', async e => { e.preventDefault(); const f = e.target; try { await api(A + '/planning/bareme', { method: 'POST', body: { paliers: PLT.d.bareme.paliers.map((_, i) => ({ min: f['p' + i].value })), inconnu: f.inconnu.value, surPlace: f.surPlace.value } }); toast('Barème enregistré.'); render(); } catch (err) { toast(err.message, true); } });
       return;
     }
@@ -10869,6 +10873,7 @@ function nomPropre(v) {
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pltfil) { PLT.filtre = b.dataset.pltfil; dessiner(); }
+      else if (b.dataset.plttype != null) { PLT.type = b.dataset.plttype; dessiner(); }
       else if (b.dataset.pltobj) envoi('/planning/personne', { id: ligneDe(b).id, sansObjet: b.dataset.pltobj === '1' });
       else if (b.matches('[data-pltrm]')) envoi('/planning/personne', { id: ligneDe(b).id, retirer: persDe(b).nom });
       else if (b.matches('[data-pltouvre]')) { PLT.ouverts.add(persDe(b).mission); dessiner(); }
