@@ -85,7 +85,7 @@ test('remise globale : jamais sur la livraison', () => {
   assert.equal(tout.ttcCents, 2500); /* une remise de 100 % laisse la livraison */
 });
 
-test('ligne de livraison : montant libre pour un commercial, jamais supprimée, coût imposé', () => {
+test('ligne de livraison : montant libre pour Stéphanie, jamais supprimée, coût imposé', () => {
   const { verrouLivraison, totaux } = require('../server/devis'), L = require('../public/js/livraison-paliers');
   const liv = { designation: 'Livraison et reprise', qte: 40, unite: 'km', puCents: 80, puBaseCents: 100, remisePct: 20, coutCents: 100, tva: 20, livraison: true };
   const avant = { lignes: [{ designation: 'Buffet', qte: 1, puCents: 50000 }, liv] };

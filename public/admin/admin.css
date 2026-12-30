@@ -6111,6 +6111,9 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-ins { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; }
 .dr-orig { white-space: pre-wrap; background: #f6f1e6; border-radius: 10px; padding: 10px; max-height: 320px; overflow: auto; font-size: .85rem; }
 .dr-tout { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.dr-pre .dr-prel { grid-column: 1 / -1; }
+.dr-pre textarea { line-height: 1.5; }
+.dr-pre .aq-info ul { margin: 6px 0 0; padding-left: 20px; }
 .dr-numl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .dr-numl input { flex: 1 1 220px; margin: 0; }
 .dr-numl select { flex: 0 1 260px; margin: 0; }
@@ -7994,3 +7997,6 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
 @media (max-width: 760px) { .prl-b .btn, .prl-c .btn { min-height: 44px; } }
 .ovc-f > :nth-child(5):last-child { grid-column: 1 / -1; }
 @container (min-width: 900px) { .ovc-f:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .ovc-f > :nth-child(5):last-child { grid-column: auto; } }
+.dv-frais-r{margin:8px 0 0;color:#3f5a48}
+#lines tr.liv-lock input:disabled{background:#ece4d3;color:#4a4a42;-webkit-text-fill-color:#4a4a42;cursor:not-allowed}
+.dv-frais .btn:disabled,tr.liv-lock .off-b:disabled{opacity:.5;cursor:not-allowed}

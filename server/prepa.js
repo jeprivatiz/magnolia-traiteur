@@ -681,7 +681,7 @@ ${consigne ? 'Consigne de la personne qui envoie (prioritaire) : ' + consigne + 
 Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
-module.exports = { manquesBon,
+module.exports = { manquesBon, qteTexte, nomItem,
   THEMES, themeDe, grouperLignes,
   cautionNette, cautionDoc,
   catalogueAjout,

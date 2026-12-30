@@ -371,6 +371,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
       if (input.livraisonOfferte === true) return { cents: 0, offerte: true };
       return l ? { cents: Math.round(l.puCents * l.qte), offerte: false } : null;
     };
+    const FRAIS_NON = require('./devis').FRAIS_RESERVES + ' Le montant est calculé selon la distance. Dis-le simplement à la personne ; elle peut seulement demander d’offrir la livraison si la marge du devis est assez grande. Rappelle l’outil sans frais de livraison pour le reste.';
     const tarifsLiv = async () => (await get('/site').catch(() => null))?.tarifs || {};
     const texteFrais = l => l.offert ? 'offerts' : eurosC(Math.round((l.puCents || 0) * (+l.qte || 0)));
     const texteLibre = l => `${l.designation} × ${String(l.qte).replace('.', ',')}${l.unite && l.unite !== 'forfait' ? ' ' + l.unite + (l.qte > 1 && l.unite === 'plateau' ? 'x' : '') : ''} · ${l.prixAConfirmer ? 'prix à confirmer' : eurosC(l.puCents) + (l.plateauMetro && /estim/.test(l.detail) ? ' (estimé)' : '')}${l.plateauMetro ? '' : ' (hors catalogue)'}`;
@@ -678,6 +679,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         const plM = await lignesPlateaux(input.plateaux);
         if (plM.inconnus.length) return { erreur: `Plateau(x) introuvable(s) dans Gestion des plateaux : ${plM.inconnus.join(', ')}. Cherche-les avec plateaux_gestion.` };
         const fraisM = fraisDemandes(input, libresM);
+        if (fraisM && !fraisM.offerte && !ctx.droits.fraisLivraison) return { erreur: FRAIS_NON };
         libresM.push(...plM.lignes);
         const avecAchat = !!input.prixAchat || /prix d.?achat|achat ht/i.test(consigne);
         const adaptM = (Array.isArray(input.adaptations) ? input.adaptations : []).slice(0, 20);
@@ -700,7 +702,15 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
           if (L !== r.lignes) { r.lignes = L; r.changements = [...(r.changements || []).filter(x => !/^Pizza[iï]olo · .*toujours compté/.test(x.texte)), { type: 'ajoute', texte: `Pizzaïolo · ${L.find(l => l.produit === PIZZ.PERS).detail} (toujours compté avec les pizzas)` }]; }
         }
         if (libresM.length) { r.lignes = [...(r.lignes || []), ...libresM]; r.changements = [...(r.changements || []), ...libresM.map(l => ({ type: 'ajoute', texte: texteLibre(l) }))]; }
-        if (fraisM) {
+        if (r.refusLivraison) return { erreur: r.refusLivraison + ' Dis-le simplement à la personne ; pour le reste de sa demande, rappelle l’outil sans parler de la livraison.' };
+        if (fraisM && !ctx.droits.fraisLivraison) { /* commercial : offrir seulement, si la marge le permet (Jean-Luc, 2026-12-30) */
+          const i = r.lignes.findIndex(LIVR.estFrais); if (i < 0) return { erreur: 'Ce devis n’a pas de ligne de livraison : il faut d’abord l’ajouter avec « Calculer selon la distance » sur le devis.' };
+          if (!LIVR.estOfferte(r.lignes[i])) {
+            const L = r.lignes.slice(), avantL = L[i]; L[i] = LIVR.offrirLigne(avantL);
+            const p = require('./devis').peutOffrirLivraison({ ...d, lignes: L, remiseCents: r.remiseCents }); if (!p.ok) return { erreur: `Livraison offerte impossible : ${p.raison}. Il faut demander à Jean-Luc ou à Stéphanie.` };
+            r.lignes = L; r.changements = [...(r.changements || []).filter(x => !/^Frais de livraison : /.test(x.texte)), { type: 'modifie', texte: `Frais de livraison : ${texteFrais(avantL)} → offerts` }];
+          }
+        } else if (fraisM) {
           const T = await tarifsLiv(), avantL = (d.lignes || []).find(LIVR.estFrais);
           r.lignes = LIVR.poserFrais(T, r.lignes, { ...fraisM, ville: ev.ville }, (L, l) => SECTIONS.inserer(L, l, 'livraison'));
           const n = r.lignes.find(LIVR.estFrais);
@@ -1118,6 +1128,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
         const plD = await lignesPlateaux(input.plateaux, +f.invites || 0);
         if (plD.inconnus.length) return { erreur: `Plateau(x) introuvable(s) dans Gestion des plateaux : ${plD.inconnus.join(', ')}. Cherche-les avec plateaux_gestion.` };
         const fraisD = fraisDemandes(input, libres);
+        if (fraisD && !ctx.droits.fraisLivraison) return { erreur: fraisD.offerte ? 'La livraison est calculée toute seule sur un nouveau devis. Prépare le devis sans l’offrir ; une fois qu’il est fait, la personne pourra demander de l’offrir : c’est possible si la marge du devis reste d’au moins 40 %. Dis-le simplement.' : FRAIS_NON };
         libres.push(...plD.lignes);
         if (fraisD) p.frais = LIVR.ligneManuelle(await tarifsLiv(), null, { ...fraisD, ville: f.ville });
         if (libres.length) { p.libres = libres; }
@@ -1397,7 +1408,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, no
     /* point du matin : toutes les données sont déjà jointes, peu à réfléchir → effort bas (1ers mots plus tôt, 2026-12-13 : 7 s mesurées) */
     const rapide = viteR?.rapide === true, eclair = !rapide && viteR?.eclair !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0, premierMot = 0;
     const surTexte = flux ? d => { if (!premierMot) premierMot = Date.now() - tDebut; try { flux.texte(d); } catch { /* */ } } : undefined;
-    const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix, lieux: (await ongletsDe(req.ctx)).includes('lieux') };
+    const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix, fraisLivraison: !!req.ctx.droits?.fraisLivraison, lieux: (await ongletsDe(req.ctx)).includes('lieux') };
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
     let texte = '', faits = 0, lus = 0, relance = false, relanceFait = false;
     const detail = []; /* mesure (2026-12-13) : durée, jetons écrits et lus du cache de chaque appel de l'IA, outils les plus lents */

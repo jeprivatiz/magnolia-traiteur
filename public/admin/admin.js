@@ -1203,6 +1203,9 @@ function nomPropre(v) {
         <td class="nw sm">${dateH(e.createdAt)}<br><small class="muted">par ${esc(e.par || '—')}</small></td>
         <td class="nw"><a class="btn ghost sm" href="${esc(e.lien)}" target="_blank" rel="noopener">👁 Voir</a>${e.statut !== 'annule' && !e.reponse ? `<button class="btn ghost sm" type="button" data-drrenv="${esc(e.id)}">↻ Renvoyer</button><button class="btn ghost sm" type="button" data-dran="${esc(e.id)}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun déroulé envoyé pour l’instant.</p><p class="sm">Ouvrez un devis et cliquez sur « 📋 Envoyer le déroulé ».</p></div>'}`);
   }
+  /* 🎁 ce que comprend la prestation (Hermine et Jean-Luc, 2026-12-30, server/prestation-deroule.js) : repris du bon de commande, corrigé ici */
+  const DR_PRE = [['traiteur', '🍽️ Traiteur', 'Ex. : Grand Cocktail Magnolia · 60 personnes'], ['materiel', '🪑 Matériel', 'Ex. : Nappes blanches · 6'], ['boissons', '🥂 Boissons', 'Ex. : Champagne · 12 bouteilles'], ['personnel', '🤵 Personnel et animations', 'Ex. : 2 serveurs, 1 DJ'], ['libre', '📝 Texte libre', 'Tout ce que le client, le régisseur et le personnel doivent savoir sur la prestation']];
+  const drPreAlertes = L => { const z = $('[data-drprea]'); if (z) z.innerHTML = (L || []).length ? `<div class="aq-info"><b>⚠ À vérifier (vous seul voyez ceci)</b><ul>${L.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''; };
   async function drEnvoyer() {
     const qs = new URLSearchParams(location.hash.split('?')[1] || '');
     let p, erreurNum = '';
@@ -1232,7 +1235,11 @@ function nomPropre(v) {
         <div data-dreq></div>
         ${e.devisId && p.bonTrouve ? `<p class="row"><button type="button" class="btn sm pc-envreg" data-drenvreg="${esc(e.devisId)}">📤 Envoyer le bon de commande au régisseur</button><small class="muted">tout ce qui est prévu sur la prestation, sans prix</small></p>` : ''}
         <div class="dr-eqadd"><input type="search" data-dreqq placeholder="➕ Ajouter une personne : tapez son nom (équipe, prestataires, contacts)" autocomplete="off"><div class="dr-eqsug" data-dreqsug></div></div></section>
-      <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><div class="row"><button class="btn sm or" type="button" data-drap>👁 Voir ce que recevra le client</button><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
+      <section class="box dr-pre"><div class="bh"><h2>🎁 3. Ce que comprend la prestation</h2><button class="btn ghost sm" type="button" data-drpre${e.devisId ? '' : ' hidden'}>↺ Reprendre du ${p.source === 'devis' ? 'devis' : 'bon de commande'}</button></div>
+        <p class="muted sm">Visible par <b>le client, le régisseur et le personnel</b>, sans prix. Corrigez librement : une ligne = un produit, une ligne qui commence par « - » = ce qu’il contient. Une case vide n’apparaît pas.</p>
+        <div data-drprea></div>
+        <div class="g2">${DR_PRE.map(([k, l, ph]) => `<label${k === 'traiteur' || k === 'libre' ? ' class="dr-prel"' : ''}>${l}<textarea name="pre_${k}" rows="${k === 'traiteur' ? 14 : k === 'libre' ? 5 : 8}" placeholder="${ph}">${esc(e.prestation?.[k] || '')}</textarea></label>`).join('')}</div></section>
+      <section class="box"><div class="bh"><h2>4. Relisez le texte envoyé</h2><div class="row"><button class="btn sm or" type="button" data-drap>👁 Voir ce que recevra le client</button><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
         <div class="row dr-outils"><button type="button" class="btn ghost sm" data-drpuces>• Mettre en liste à puces</button><span class="muted sm">Sélectionnez un paragraphe puis cliquez : une puce par phrase.</span></div>
         <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
       <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; seulement pour ce client, le modèle ne change pas, et vous relisez avant d’envoyer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
@@ -1242,7 +1249,7 @@ function nomPropre(v) {
   const drEqLigne = (p = {}) => `<div class="dr-eqr"><label class="chk" title="Lui envoyer le déroulé"><input type="checkbox" data-eq="envoyer"${p.envoyer === false ? '' : ' checked'}></label><input data-eq="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" aria-label="Nom"><input data-eq="role" value="${esc(p.role || '')}" placeholder="Serveur, DJ, cuisinier…" aria-label="Rôle"><input data-eq="email" type="email" value="${esc(p.email || '')}" placeholder="E-mail" aria-label="E-mail"><input data-eq="tel" type="tel" value="${esc(p.tel || '')}" placeholder="Portable" aria-label="Portable"><button type="button" class="pc-itx" data-eqx aria-label="Retirer" title="Retirer de l’envoi">×</button>${p.trouve ? '<small class="dr-eqf">🔎 coordonnées retrouvées dans le fichier</small>' : ''}</div>`;
   const drEqLire = () => $$('.dr-eqr').map(r => ({ envoyer: $('[data-eq="envoyer"]', r).checked, ...Object.fromEntries(['nom', 'role', 'email', 'tel'].map(k => [k, $(`[data-eq="${k}"]`, r).value.trim()])) })).filter(p => p.nom);
   const drEqDessin = L => { const z = $('[data-dreq]'); if (!z) return; z.innerHTML = L.length ? `<div class="dr-eqh"><span>Envoyer</span><span>Nom</span><span>Rôle</span><span>E-mail</span><span>Portable</span><span></span></div>${L.map(drEqLigne).join('')}` : `<p class="muted sm">${DR.prep?.bonTrouve ? 'Personne n’est encore indiqué dans l’équipe du bon de commande.' : 'Pas encore de bon de commande pour ce devis.'} Ajoutez les personnes ci-dessous.</p>`; };
-  const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, ...($('[data-dreq]') ? { equipe: drEqLire() } : {}), modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
+  const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, ...($('[data-dreq]') ? { equipe: drEqLire() } : {}), ...(f.pre_traiteur ? { prestation: Object.fromEntries(DR_PRE.map(([k]) => [k, f['pre_' + k].value])) } : {}), modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
   deroules.after = (id, sub) => {
     $('[data-drq]')?.addEventListener('input', e => { DR.q = e.target.value; const pos = e.target.selectionStart; deroules().then(h => { $('.content').innerHTML = h; deroules.after(); const q = $('[data-drq]'); q.focus(); q.setSelectionRange(pos, pos); }); });
     $('[data-drimpo]')?.addEventListener('click', () => { DR.import = true; render(); });
@@ -1315,6 +1322,15 @@ function nomPropre(v) {
       q.addEventListener('input', () => { clearTimeout(tq); const v = q.value.trim(); if (v.length < 2) { sug.innerHTML = ''; return; } tq = setTimeout(async () => { try { res = (await api(A + '/personnes-recherche?max=8&q=' + encodeURIComponent(v))).personnes || []; sug.innerHTML = res.map((p, i) => `<button type="button" class="dr-eqs" data-eqs="${i}"><b>${esc(p.nom)}</b> <small class="muted">${esc([p.groupe, (p.metiers || []).join(', '), p.tel, p.email].filter(Boolean).join(' · '))}</small></button>`).join('') + `<button type="button" class="dr-eqs" data-eqs="-1">➕ Ajouter « ${esc(v)} » à la main</button>`; } catch (x) { toast(x.message, true); } }, 250); });
       sug.addEventListener('click', ev => { const b = ev.target.closest('[data-eqs]'); if (!b) return; const i = +b.dataset.eqs, p = i < 0 ? { nom: q.value.trim() } : { nom: res[i].nom, role: (res[i].metiers || [])[0] || (res[i].groupe === 'Équipe Magnolia' ? 'Équipe Magnolia' : ''), tel: res[i].tel || '', email: res[i].email || '' };
         const L = [...drEqLire(), p]; drEqDessin(L); q.value = ''; sug.innerHTML = ''; const r = $$('.dr-eqr').pop(); $(p.role ? '[data-eq="role"]' : '[data-eq="role"]', r)?.focus(); fe.dispatchEvent(new Event('input')); });
+    }
+    if (fe?.pre_traiteur) {
+      const P = DR.prep || {}, id = P.envoi?.devisId, bt = $('[data-drpre]');
+      const charger = async () => { const r = await api(A + '/deroules/prestation?' + new URLSearchParams({ devis: id, source: P.source === 'devis' ? 'devis' : 'bon' })); for (const [k] of DR_PRE) if (k !== 'libre') fe['pre_' + k].value = r.prestation?.[k] || ''; drPreAlertes(r.alertes); }; /* le texte libre n'est jamais effacé */
+      drPreAlertes(P.alertesPrestation);
+      if (id && DR.brouillon && !DR.brouillon.prestation) charger().catch(x => toast(x.message, true)); /* brouillon d'avant cette nouveauté */
+      bt.addEventListener('click', async () => {
+        if (!(await confirmer('<h2>Reprendre la prestation ?</h2><p>Traiteur, matériel, boissons, personnel et animations sont remplis de nouveau. Vos corrections dans ces cases sont remplacées ; le texte libre est gardé.</p>', '↺ Reprendre'))) return;
+        bt.disabled = true; try { await charger(); fe.dispatchEvent(new Event('input')); toast('Prestation reprise.'); } catch (x) { toast(x.message, true); } bt.disabled = false; });
     }
     if (fe) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fe.texte.value); };
@@ -9043,7 +9059,7 @@ function nomPropre(v) {
           <label>Code postal de livraison<input name="cp" inputmode="numeric" maxlength="5" value="${esc(f.cp)}"></label><label>Ville<select name="ville">${st.villes.length ? st.villes.map(v => `<option${v.nom === f.ville ? ' selected' : ''}>${esc(v.nom)}</option>`).join('') : `<option>${esc(f.ville || 'D’abord le code postal')}</option>`}</select></label>
           <label class="aq-wide">Adresse de livraison<input name="adresse" value="${esc(f.adresse)}"></label>
           <div class="aq-wide"><p class="pf-l">🧾 Facturation <small class="muted">(vide : adresse de la fiche client)</small></p>${champsFact(f.facturation || {})}</div>
-          <label>Livraison (km aller-retour)<input name="km" type="number" min="0" inputmode="numeric" value="${esc(st.km)}"><small class="muted" id="aqKm">${st.km ? kmTxt(st.km) : 'Calculé avec le code postal'}</small></label>
+          <label>Livraison (km aller-retour)<input name="km" type="number" min="0" inputmode="numeric" value="${esc(st.km)}"${peut('fraisLivraison') ? '' : ' readonly'}><small class="muted" id="aqKm">${st.km ? kmTxt(st.km) : 'Calculé avec le code postal'}</small></label>
           <label>Vaisselle<select name="vaisselle">${opt((T.packs || []).map(p => [p.id, `${p.label} (${euros(p.prixCents)} TTC/pers.)`]), f.vaisselle, 'Pas de pack vaisselle')}</select></label>
           <label>Serveurs<input name="serveurs" type="number" min="0" inputmode="numeric" value="${esc(f.serveurs)}"></label><label>Heures de service<input name="heures" type="number" min="0" inputmode="numeric" value="${esc(f.heures)}"><small class="muted">${euros(T.personnel?.heureCents || 4188)} TTC/h, ${T.personnel?.minHeures || 4} h minimum</small></label>
           <label class="aq-wide">Notes pour le devis<textarea name="notes" rows="3">${esc(f.notes)}</textarea></label>
@@ -9728,6 +9744,7 @@ function nomPropre(v) {
   /* ligne de personnel (serveurs, barman, maître d'hôtel, régisseur…) : prix et remise réservés à l'administrateur, hors remise globale */
   const estPersonnel = l => !!(l && l.type !== 'titre' && (l.personnel === true || (l.produit && (cache.produits || []).some(p => p.slug === l.produit && (p.rubrique === 'personnel' || (p.autresRubriques || []).includes('personnel'))))));
   const horsRemise = l => estLivraison(l) || estPersonnel(l);
+  const estFraisL = l => !!(l && l.type !== 'titre' && (estLivraison(l) || window.MGLivr?.estFrais(l)));
   function tot(d) {
     const L = (d.lignes || []).filter(l => l.type !== 'titre');
     const brut = L.reduce((s, l) => s + Math.round((l.puCents || 0) * (+l.qte || 0)), 0);
@@ -10069,7 +10086,7 @@ function nomPropre(v) {
       ${discHtml}<section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-livaller>🚚 Frais de livraison</button><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-addobs title="La case Observation est toujours en bas du devis : ce bouton vous y emmène (ou en ajoute une autre si elle est déjà remplie)">💬 + Observation</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button><button type="button" class="btn sm tl-btn" data-dvtl title="Produits de Teamleader qui ne sont pas au catalogue du site">📁 Produits Teamleader</button></div></div>${rpHtml()}
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC<small class="ht-v">et HT</small></th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n mg" title="Marge de la ligne — interne, jamais montrée au client">Marge 🔒</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC<small class="ht-v">et HT</small></th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         ${lock ? '' : `<div class="dv-frais" id="dvFrais"><h3>🚚 Frais de livraison <small data-livetat></small></h3>
-          <div class="dv-frais-l"><label>Montant total TTC<span class="remg"><input data-livmt inputmode="decimal" autocomplete="off" placeholder="ex. 85"><i>€</i></span></label><button type="button" class="btn sm" data-livok>✓ Mettre ce montant</button><button type="button" class="btn ghost sm" data-dvkm>📍 Calculer selon la distance</button><button type="button" class="btn ghost sm" data-livoffrir>🎁 Offrir la livraison</button><button type="button" class="btn ghost sm" data-livzero>Mettre à 0 €</button></div>
+          <div class="dv-frais-l">${peut('fraisLivraison') ? '<label>Montant total TTC<span class="remg"><input data-livmt inputmode="decimal" autocomplete="off" placeholder="ex. 85"><i>€</i></span></label><button type="button" class="btn sm" data-livok>✓ Mettre ce montant</button>' : ''}<button type="button" class="btn${peut('fraisLivraison') ? ' ghost' : ''} sm" data-dvkm>📍 Calculer selon la distance</button><button type="button" class="btn ghost sm" data-livoffrir>🎁 Offrir la livraison</button>${peut('fraisLivraison') ? '<button type="button" class="btn ghost sm" data-livzero>Mettre à 0 €</button></div>' : '</div><p class="sm dv-frais-r" data-livraison></p>'}
           <p class="muted sm dv-frais-m" data-dvkmmsg aria-live="polite"></p></div>
         <div class="dv-ht" id="dvHt"></div>`}
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
@@ -10177,6 +10194,32 @@ function nomPropre(v) {
       if (!estObs(lignes[lignes.length - 1])) lignes.push({ type: 'titre', note: true, designation: '' });
     };
     /* draw(false) : seulement les totaux et la marge — pendant la frappe, on ne redessine pas les cases (sinon « 3 » devient « 3,00 » et le curseur saute) */
+    /* Livraison offerte par un commercial (Jean-Luc, 2026-12-30) : seulement si la marge du devis, livraison offerte, reste d'au moins MARGE_MINI ;
+       même règle que verrouFrais (server/devis.js), qui refait le contrôle à l'enregistrement */
+    const enregistrees = () => (cache.devis?.id === d.id ? cache.devis.lignes : d.lignes) || [];
+    const fraisFiges = () => enregistrees().some(l => estFraisL(l) && (l.manuel || (l.unite !== 'km' && !(/sur consultation/.test(l.designation || '') && !(+l.puCents > 0)))));
+    const offreLivraison = () => {
+      const LV = window.MGLivr, i = lignes.findIndex(estFraisL), l = lignes[i];
+      if (!LV || !l) return { non: 'Pour l’offrir, ajoutez d’abord la livraison avec « Calculer selon la distance ».' };
+      const L = lignes.slice(); if (!LV.estOfferte(l)) L[i] = LV.offrirLigne(l);
+      const g = tot({ lignes: L, remiseCents: remiseCts() }).mg, pc = String(g.pct ?? '').replace('.', ',');
+      const non = g.manquants.length ? `marge inconnue, prix d’achat manquant sur ${g.manquants.slice(0, 3).join(', ')}` : g.pct == null ? 'le devis n’a pas encore de prestation' : g.pct < MARGE_MINI ? `la marge du devis serait de ${pc} %, il faut au moins ${MARGE_MINI} %` : '';
+      if (l.offerteCom) return { i, L, retirer: true, info: non ? `⚠ La livraison ne peut plus être offerte : ${non}. Touchez « Ne plus offrir » avant d’enregistrer.` : `Livraison offerte : la marge du devis reste à ${pc} %.` };
+      if (LV.estOfferte(l)) return { non: 'La livraison est déjà offerte.' };
+      return non ? { non: `Livraison non offerte : ${non}.` } : { i, L, info: `Vous pouvez offrir la livraison : la marge du devis resterait à ${pc} %.` };
+    };
+    const majOffre = () => {
+      const o = offreLivraison(), z = $('[data-livraison]'), bt = $('[data-livoffrir]');
+      if (z) z.textContent = `🔒 Le montant est calculé selon la distance, il ne se tape pas. ${o.non || o.info}`;
+      if (bt) { bt.disabled = !!o.non; bt.textContent = o.retirer ? '↩ Ne plus offrir' : '🎁 Offrir la livraison'; bt.title = o.non || ''; }
+      lignes.forEach((l, i) => { const b = estFraisL(l) && body.querySelector(`[data-i="${i}"] [data-offrir]`); if (b) { b.disabled = !!o.non; b.title = o.non || o.info; } });
+    };
+    const offrirCom = () => {
+      const o = offreLivraison(); if (o.non) { toast(o.non, true); return; }
+      lignes = o.L; if (o.retirer) lignes[o.i] = window.MGLivr.retablirLigne(lignes[o.i]);
+      draw(); $('#dirty').textContent = 'Modifications non enregistrées'; $$('[data-dvkmmsg]').forEach(z => { z.innerHTML = ''; });
+      toast(o.retirer ? 'La livraison n’est plus offerte. Pensez à enregistrer.' : '🎁 Livraison offerte au client. Pensez à enregistrer.');
+    };
     const draw = (cases = true) => {
       if (cases) setTimeout(() => majHt?.(), 0); /* cadre 🧮 prix tapés HT (défini plus bas) */
       /* pastille T / L / T + L suivie en direct pendant qu'on change les lignes (Jean-Luc, 2026-12-15) */
@@ -10192,7 +10235,12 @@ function nomPropre(v) {
            <td class="c-qte" data-l="Qté"><input data-f="qte" class="num" value="${esc(l.qte)}" inputmode="decimal"></td><td class="c-un" data-l="Unité"><select data-f="unite">${[...new Set([l.unite, ...UNITES])].map(u => `<option${u === l.unite ? ' selected' : ''}>${esc(u || '')}</option>`).join('')}</select></td>
            <td class="c-pu" data-l="PU TTC"><input data-f="puCents" class="num" value="${fromCents(l.puBaseCents ?? l.puCents)}" inputmode="decimal"><small class="ht-v">${puHtCase(l)}</small></td><td class="rem" data-l="Remise"><span class="remi"><input data-f="remisePct" class="num pct" value="${l.remisePct ? String(l.remisePct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal" aria-label="Remise en %"> %</span>${l.remisePct ? `<small>= ${l.remisePct >= 100 ? 'Offert' : euros(l.puCents)}</small>` : ''}<button type="button" class="lnk off-b" data-offrir title="Offrir cette ligne au client : 0 €, « Offert » sur son devis, le prix d’achat reste dans la marge">${l.remisePct >= 100 ? '↩ Ne plus offrir' : '🎁 Offrir'}</button></td><td class="mg" data-l="Marge 🔒">${margeCase(l)}</td><td class="c-ach" data-l="Achat HT 🔒"><input data-f="coutCents" class="num${l.coutCents == null && +l.qte ? ' manq' : ''}" value="${fromCents(achatHt(l.coutCents, l.tva ?? 10))}" inputmode="decimal" placeholder="manquant" title="Prix d’achat HT à l’unité"></td>
            <td class="c-tva" data-l="TVA"><select data-f="tva">${[5.5, 10, 20].map(t => `<option value="${t}"${+l.tva === t ? ' selected' : ''}>${String(t).replace('.', ',')} %</option>`).join('')}</select></td><td class="n tot" data-l="Total TTC">${totCase(l)}</td><td class="c-del"><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`).join('');
-      if (cases && !peut('admin')) lignes.forEach((l, i) => { /* 🔒 personnel : prix réservé à l'administrateur ; livraison : montant libre, coût et TVA calculés */
+      if (cases && !peut('fraisLivraison')) lignes.forEach((l, i) => { /* 🔒 livraison : montant réservé à Jean-Luc et Stéphanie (2026-12-30) */
+        const tr = estFraisL(l) && body.querySelector(`[data-i="${i}"]`); if (!tr) return;
+        tr.classList.add('liv-lock'); tr.title = '🔒 Livraison : seuls Jean-Luc et Stéphanie peuvent changer le montant.';
+        tr.querySelectorAll('[data-f="designation"], [data-f="qte"], [data-f="unite"], [data-f="puCents"], [data-f="remisePct"], [data-f="coutCents"], [data-f="tva"]').forEach(x => { x.disabled = true; });
+      });
+      if (cases && !peut('admin')) lignes.forEach((l, i) => { /* 🔒 personnel : prix réservé à l'administrateur ; livraison : coût et TVA calculés */
         if (l.type === 'titre') return;
         const tr = body.querySelector(`[data-i="${i}"]`); if (!tr) return;
         if (estPersonnel(l) && !estLivraison(l)) { /* 🔒 personnel : prix, remise, achat et TVA bloqués ; le nombre de personnes × heures reste libre */
@@ -10219,7 +10267,8 @@ function nomPropre(v) {
         });
       }
       { const z = $('[data-livetat]'), l = window.MGLivr && lignes.find(window.MGLivr.estFrais); /* 🚚 où en sont les frais de livraison */
-        if (z) { const c = l ? Math.round((l.puCents || 0) * (+l.qte || 0)) : 0; z.textContent = !l ? '· aucun sur ce devis' : l.offert || l.remisePct >= 100 ? '· offerts' : /sur consultation/.test(l.designation || '') && !c ? '· montant à taper (hors Île-de-France)' : `· ${euros(c)} TTC${l.manuel ? ', montant tapé à la main' : ''}`; } }
+        if (z) { const c = l ? Math.round((l.puCents || 0) * (+l.qte || 0)) : 0; z.textContent = !l ? '· aucun sur ce devis' : l.offert || l.remisePct >= 100 ? '· offerts' : /sur consultation/.test(l.designation || '') && !c ? (peut('fraisLivraison') ? '· montant à taper (hors Île-de-France)' : '· hors Île-de-France : montant à demander à Jean-Luc ou Stéphanie') : `· ${euros(c)} TTC${l.manuel ? ', montant tapé à la main' : ''}`; } }
+      if (!peut('fraisLivraison')) majOffre();
       const t = tot({ lignes, remiseCents: remiseCts() });
       $('#marge').innerHTML = margeHtml(t);
       $('#totaux').innerHTML = `${t.remise ? `<div><dt>Sous-total</dt><dd>${euros(t.brut)}</dd></div><div><dt>Remise${form.remiseMode.value === 'pct' ? ' ' + String(nombre(form.remise.value)).replace('.', ',') + ' %' : ''}</dt><dd>− ${euros(t.remise)}</dd></div>` : ''}<div class="big"><dt>Total HT</dt><dd>${euros(t.ht)}</dd></div>${Object.entries(t.tva).map(([k, v]) => `<div class="sm"><dt>TVA ${String(k).replace('.', ',')} %</dt><dd>${euros(v)}</dd></div>`).join('')}<div class="big"><dt>Total TTC</dt><dd>${euros(t.ttc)}</dd></div>${(() => { const a = regleAcompte(t.ttc, { acomptePct: form.acomptePct.value, evenement: { date: form.ev_date.value }, signature: d.signature }, cache.R?.tarifs); return `<div class="sm"><dt>${a.total ? `À payer à la signature (totalité${a.raison === 'proche' ? ', événement dans moins de ' + a.delai + ' jours' : ''})` : `Acompte ${a.pct} %`}</dt><dd>${euros(a.cents)}</dd></div>`; })()}`;
@@ -10229,7 +10278,7 @@ function nomPropre(v) {
        de chaque ligne aux lignes cochées (prix × 1,10 ou × 1,20, remise de ligne gardée). Alerte jaune quand une ligne du catalogue est
        au prix HT de sa fiche (prix tapé × TVA ≈ prix TTC du catalogue). */
     let htOuvert = false; const htCoches = new Set();
-    const htModifiable = l => l && l.type !== 'titre' && (l.puBaseCents ?? l.puCents) > 0 && (peut('admin') || !estPersonnel(l) || estLivraison(l));
+    const htModifiable = l => l && l.type !== 'titre' && (l.puBaseCents ?? l.puCents) > 0 && (estLivraison(l) || window.MGLivr?.estFrais(l) ? peut('fraisLivraison') : peut('admin') || !estPersonnel(l));
     const htAvecTva = (c, l) => Math.round(c * (1 + (l.tva ?? 10) / 100));
     const htSuspect = l => { if (!htModifiable(l) || !l.produit) return false; const p = (cache.produits || []).find(x => x.slug === l.produit); const pu = l.puBaseCents ?? l.puCents;
       return !!(p && p.prixCents > 0 && pu < p.prixCents && Math.abs(htAvecTva(pu, l) - p.prixCents) <= Math.max(2, p.prixCents * 0.01)); };
@@ -10262,11 +10311,11 @@ function nomPropre(v) {
     draw();
     form.ev_invites?.addEventListener('change', () => draw());
     const dirty = () => { $('#dirty').textContent = 'Modifications non enregistrées'; clearTimeout(dirty._t); dirty._t = setTimeout(() => { majComp?.(); majPhotos?.(); }, 600); };
-    const nbLiv = L => (L || []).filter(l => l.type !== 'titre' && estLivraison(l)).length;
+    const nbLiv = L => (L || []).filter(estFraisL).length;
     /* ligne de livraison changée à la main dans le tableau : montant gardé, plus jamais recalculé tout seul */
     const fraisALaMain = l => {
       const km = window.MGLivr.kmLigne(l); if (km && l.unite === 'km' && !l.km) l.km = km;
-      l.livraison = true; l.manuel = true; l.tva = 20;
+      l.livraison = true; l.manuel = true; l.tva = 20; delete l.offerteCom; delete l.avantOffre;
       if (+l.puCents > 0) { l.designation = String(l.designation || '').replace(/ \((sur consultation|offerte)\)$/, ''); l.detail = String(l.detail || '').replace(/ ?·? ?tarif à préciser par l’équipe/, '').replace(/ · (remise selon|offerte).*$/, ''); }
     };
     body.addEventListener('input', e => {
@@ -10302,6 +10351,7 @@ function nomPropre(v) {
     /* 🎁 Offrir une ligne (Jean-Luc 2026-12-17, petit pack d'un devis de mairie) = remise de 100 % : 0 € et « Offert » pour le client,
        prix barré gardé, prix d'achat compté dans la marge ; le serveur ne la bloque plus comme « vendue sous son coût » */
     body.addEventListener('click', e => { const b = e.target.closest('[data-offrir]'); if (!b) return; const l = lignes[+b.closest('[data-i]').dataset.i]; if (!l) return;
+      if (!peut('fraisLivraison') && estFraisL(l)) { offrirCom(); return; }
       if (l.remisePct >= 100) { if (l.puBaseCents != null) l.puCents = l.puBaseCents; delete l.puBaseCents; delete l.remisePct; delete l.offert; }
       else { if (l.puBaseCents == null) l.puBaseCents = l.puCents || 0; l.remisePct = 100; l.puCents = 0; l.offert = true; }
       if (window.MGLivr?.estFrais(l)) fraisALaMain(l);
@@ -10309,7 +10359,7 @@ function nomPropre(v) {
     body.addEventListener('click', e => { const b = e.target.closest('[data-sansadapt]'); if (!b) return; const l = lignes[+b.closest('[data-i]').dataset.i]; if (!l) return; const L = (l.adaptations || []).filter(a => a && (a.retraits || []).length); L.splice(+b.dataset.sansadapt, 1); if (L.length) l.adaptations = L; else delete l.adaptations; draw(); dirty(); });
     body.addEventListener('click', e => { if (e.target.closest('[data-del]')) { const i = +e.target.closest('[data-i]').dataset.i;
       /* livraison déjà enregistrée : 0 € ou offerte, pas supprimée (même règle que le serveur) */
-      if (!peut('admin') && lignes[i].type !== 'titre' && estLivraison(lignes[i]) && nbLiv(lignes) <= nbLiv(cache.devis?.id === d.id ? cache.devis.lignes : d.lignes)) { toast('La livraison ne se supprime pas : mettez-la à 0 € ou offrez-la.', true); return; }
+      if (!(peut('admin') && peut('fraisLivraison')) && estFraisL(lignes[i]) && nbLiv(lignes) <= nbLiv(cache.devis?.id === d.id ? cache.devis.lignes : d.lignes)) { toast(peut('fraisLivraison') ? 'La livraison ne se supprime pas : mettez-la à 0 € ou offrez-la.' : 'La livraison ne se supprime pas : demandez à Jean-Luc ou à Stéphanie.', true); return; }
       lignes.splice(i, 1); draw(); dirty(); } });
     /* déplacer une ligne en la glissant */
     let from = null;
@@ -10353,7 +10403,8 @@ function nomPropre(v) {
     avenantBranche(d, id);
     $('[data-dvadr]')?.addEventListener('click', () => { if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications en cours.', true); return; } modifierDevisSigne(d, cache.clients.find(c => c.id === d.clientId)); });
     if (!form.classList.contains('lock') && d.statut === 'brouillon' && d.clientId && !form.elements.ev_adresse.value && !form.elements.ev_cp.value) livClient(false);
-    /* 🚚 Frais de livraison (Jean-Luc, 2026-12-30) : toute l'équipe les ajoute, tape son montant, les met à 0 € ou les offre.
+    /* 🚚 Frais de livraison (Jean-Luc, 2026-12-30) : montant tapé, 0 € : droit « Modifier les frais de livraison » (Jean-Luc et Stéphanie) ;
+       les autres ajoutent le montant calculé et l'offrent si la marge le permet (offrirCom).
        « Calculer » propose le montant des paliers (distance aller-retour depuis Magnolia) ; un montant tapé à la main n'est jamais remplacé tout seul. */
     const LV = window.MGLivr, Tl = () => cache.R?.tarifs || {};
     const cpLiv = () => form.elements.ev_cp.value.replace(/\D/g, ''), villeLiv = () => form.elements.ev_ville.value.trim();
@@ -10377,18 +10428,20 @@ function nomPropre(v) {
       const i = lignes.findIndex(LV.estFrais);
       if (i >= 0) lignes[i] = ligne; else placer(ligne);
       draw(); dirty();
-      livMsg(`≈ ${v.km} km aller-retour × ${euros(pu)} = <b>${euros(v.km * pu)} TTC</b>${i >= 0 ? ' (ligne mise à jour)' : ' (ligne ajoutée)'}. Vous pouvez taper un autre montant.`);
+      livMsg(`≈ ${v.km} km aller-retour × ${euros(pu)} = <b>${euros(v.km * pu)} TTC</b>${i >= 0 ? ' (ligne mise à jour)' : ' (ligne ajoutée)'}.${peut('fraisLivraison') ? ' Vous pouvez taper un autre montant.' : ' Pensez à enregistrer.'}`);
     };
     $$('[data-dvkm]').forEach(bt => bt.addEventListener('click', async () => {
-      if (cpLiv().length !== 5) { livMsg('Indiquez d’abord le code postal de livraison (cadre Événement), ou tapez directement le montant.'); return; }
+      if (cpLiv().length !== 5) { livMsg('Indiquez d’abord le code postal de livraison (cadre Événement)' + (peut('fraisLivraison') ? ', ou tapez directement le montant.' : '.')); return; }
       const ex = lignes.find(LV.estFrais);
+      if (!peut('fraisLivraison') && ex?.offerteCom) { livMsg('La livraison est offerte : touchez d’abord « Ne plus offrir ».'); return; }
+      if (!peut('fraisLivraison') && fraisFiges()) { livMsg('🔒 Le montant de ce devis a été fixé : seuls Jean-Luc et Stéphanie peuvent le changer.'); return; }
       if (LV.horsZone(cpLiv())) {
         if (!ex) { placer({ designation: 'Livraison hors Île-de-France (sur consultation)', detail: `${villeLiv()} · tarif à préciser par l’équipe`, qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 }); draw(); dirty(); }
-        livMsg(`Hors Île-de-France : pas de tarif automatique. ${ex?.manuel ? 'Votre montant est gardé.' : 'Tapez le montant des frais de livraison.'}`); $('[data-livmt]')?.focus(); return;
+        livMsg(`Hors Île-de-France : pas de tarif automatique. ${ex?.manuel ? 'Le montant du devis est gardé.' : peut('fraisLivraison') ? 'Tapez le montant des frais de livraison.' : 'Demandez le montant à Jean-Luc ou à Stéphanie.'}`); $('[data-livmt]')?.focus(); return;
       }
       livMsg('Calcul de la distance…');
       const v = await distance();
-      if (!v) { livMsg('Commune introuvable pour ce code postal : tapez le montant vous-même.'); return; }
+      if (!v) { livMsg('Commune introuvable pour ce code postal : ' + (peut('fraisLivraison') ? 'tapez le montant vous-même.' : 'vérifiez-le.')); return; }
       if (!villeLiv()) { form.elements.ev_ville.value = v.nom; kmCalc = { ...v, ville: v.nom }; }
       const horsLiv = lignes.filter(l => l.type !== 'titre' && !LV.estFrais(l)).reduce((t, l) => t + Math.round((l.puCents || 0) * (+l.qte || 0)), 0);
       if (ex?.manuel) { /* montant tapé à la main : gardé tant qu'on ne demande pas le montant calculé */
@@ -10406,9 +10459,10 @@ function nomPropre(v) {
     };
     $('[data-livok]')?.addEventListener('click', poserMontant);
     livCase?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); poserMontant(); } });
+    if (!peut('fraisLivraison')) $('[data-livoffrir]')?.addEventListener('click', offrirCom);
     $('[data-livzero]')?.addEventListener('click', () => mettreFrais({ cents: 0 }));
-    $('[data-livoffrir]')?.addEventListener('click', () => mettreFrais({ offerte: true }));
-    $('[data-livaller]')?.addEventListener('click', () => { $('#dvFrais').scrollIntoView({ behavior: 'smooth', block: 'center' }); livCase.focus({ preventScroll: true }); });
+    if (peut('fraisLivraison')) $('[data-livoffrir]')?.addEventListener('click', () => mettreFrais({ offerte: true }));
+    $('[data-livaller]')?.addEventListener('click', () => { $('#dvFrais').scrollIntoView({ behavior: 'smooth', block: 'center' }); livCase?.focus({ preventScroll: true }); });
     /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) ; suit le nombre de personnes tant que sa quantité n'est pas changée à la main */
     const avecPizzaiolo = () => { if (window.MGPizz) lignes = window.MGPizz.devis(lignes, trouverP(window.MGPizz.PERS), MS); };
     /* 📁 produit du dossier Teamleader : prix et achat déjà en TTC, TVA, description modifiable, rangé dans sa section */
@@ -15107,11 +15161,11 @@ function nomPropre(v) {
   /* ---------- équipe et activité ---------- */
   /* droits détaillés : une case par droit, « Administrateur » coche tout (server/droits.js) */
   const mdpProvisoire = () => { const L = 'abcdefghjkmnpqrstuvwxyz', C = '23456789'; const r = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }; let t = 'Magnolia-'; for (let i = 0; i < 4; i++) t += L[r(L.length)]; for (let i = 0; i < 4; i++) t += C[r(C.length)]; return t; };
-  const resumeDroits = (d, DR) => d.admin ? 'Peut tout faire' : DR.filter(x => x.k !== 'admin' && d[x.k]).map(x => x.nom).join(' · ') || 'Aucun droit : voit seulement ses dossiers';
+  const resumeDroits = (d, DR) => d.admin ? 'Peut tout faire' + (d.fraisLivraison ? '' : ' sauf modifier les frais de livraison') : DR.filter(x => x.k !== 'admin' && d[x.k]).map(x => x.nom).join(' · ') || 'Aucun droit : voit seulement ses dossiers';
   function casesDroits(d, DR, { lecture = false, attr = '' } = {}) {
     return `<div class="eq-droits"${attr}>${DR.map(x => {
-      const on = !!d[x.k], grise = lecture || (d.admin && x.k !== 'admin') || !!x.adminSeul; /* Équipe & activité, Mon entreprise : Administrateur seulement */
-      return `<label class="eq-droit${x.k === 'admin' ? ' eq-admin' : ''}${on ? ' on' : ''}"><input type="checkbox" data-droit="${x.k}"${on ? ' checked' : ''}${grise ? ' disabled' : ''}><span><b>${esc(x.nom)}</b><small>${esc(x.k === 'toutes' && !on ? 'Non coché : la personne ne voit que SES demandes, devis et factures, plus les nouvelles demandes du site que personne n’a encore prises.' : x.aide)}</small></span></label>`;
+      const on = !!d[x.k], grise = lecture || (d.admin && x.k !== 'admin' && !x.horsAdmin) || !!x.adminSeul; /* Équipe & activité, Mon entreprise : Administrateur seulement */
+      return `<label class="eq-droit${x.k === 'admin' ? ' eq-admin' : ''}${on ? ' on' : ''}"><input type="checkbox" data-droit="${x.k}"${x.horsAdmin ? ' data-horsadmin' : ''}${on ? ' checked' : ''}${grise ? ' disabled' : ''}><span><b>${esc(x.nom)}</b><small>${esc(x.k === 'toutes' && !on ? 'Non coché : la personne ne voit que SES demandes, devis et factures, plus les nouvelles demandes du site que personne n’a encore prises.' : x.aide)}</small></span></label>`;
     }).join('')}</div>`;
   }
   const lireDroits = box => Object.fromEntries($$('[data-droit]', box).map(i => [i.dataset.droit, i.checked]));
@@ -15119,7 +15173,7 @@ function nomPropre(v) {
   function lierCases(box) {
     box.addEventListener('change', e => {
       const i = e.target.closest('[data-droit]'); if (!i) return;
-      if (i.dataset.droit === 'admin') $$('[data-droit]', box).forEach(x => { if (x === i) return; if (i.checked) { x.dataset.memo = x.checked ? '1' : '0'; x.checked = true; } else x.checked = x.dataset.memo === '1'; x.disabled = i.checked; });
+      if (i.dataset.droit === 'admin') $$('[data-droit]', box).forEach(x => { if (x === i || 'horsadmin' in x.dataset) return; if (i.checked) { x.dataset.memo = x.checked ? '1' : '0'; x.checked = true; } else x.checked = x.dataset.memo === '1'; x.disabled = i.checked; });
       $$('.eq-droit', box).forEach(l => l.classList.toggle('on', $('input', l).checked));
       box.dispatchEvent(new CustomEvent('droits'));
     });

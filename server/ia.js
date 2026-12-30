@@ -283,7 +283,7 @@ Catalogue :
 ${compact.texte}`;
 }
 
-function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, tarifs = {}) {
+function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, tarifs = {}, { fraisLibres = true } = {}) {
   const ok = new Map(visibles.map(p => [p.slug, p]));
   const src = (lignes || []).map(l => ({ ...l }));
   const ops = (Array.isArray(rep?.operations) ? rep.operations : []).slice(0, 60);
@@ -291,21 +291,22 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
   const suppr = new Set(), inserts = new Map(), changes = [];
   const pos = v => { const n = Math.round(+v); return v == null || v === '' || Number.isNaN(n) ? 'fin' : n < 0 ? -1 : Math.min(n, src.length - 1); };
   const inserer = (apres, l) => { const k = pos(apres); if (!inserts.has(k)) inserts.set(k, []); inserts.get(k).push(l); };
-  let inv = evenement?.invites ?? null, remise = remiseCents || 0, frais = null;
+  let inv = evenement?.invites ?? null, remise = remiseCents || 0, frais = null, fraisRefuses = false; /* fraisLibres = droit « Modifier les frais de livraison » (Jean-Luc, 2026-12-30) */
   for (const o of ops) {
     const op = str(o?.op, 20);
-    if (op === 'supprimer') { const i = idx(o.ligne); if (i != null && LIVR.estFrais(src[i])) { frais = frais || { cents: 0, offerte: false }; continue; } /* la livraison se met à 0 €, elle ne se retire pas */ if (i != null && !suppr.has(i)) { suppr.add(i); changes.push({ type: 'retire', texte: src[i].designation + (src[i].type === 'titre' ? ' (titre)' : ` · ${src[i].qte} ${src[i].unite || ''}`.trimEnd()) }); } }
+    if (op === 'supprimer') { const i = idx(o.ligne); if (i != null && LIVR.estFrais(src[i])) { if (fraisLibres) frais = frais || { cents: 0, offerte: false }; else fraisRefuses = true; continue; } /* la livraison se met à 0 €, elle ne se retire pas */ if (i != null && !suppr.has(i)) { suppr.add(i); changes.push({ type: 'retire', texte: src[i].designation + (src[i].type === 'titre' ? ' (titre)' : ` · ${src[i].qte} ${src[i].unite || ''}`.trimEnd()) }); } }
     else if (op === 'quantite') {
       const i = idx(o.ligne); if (i == null || src[i].type === 'titre') continue;
+      if (!fraisLibres && LIVR.estFrais(src[i])) { fraisRefuses = true; continue; }
       const p = src[i].produit ? c.bySlug?.get(src[i].produit) : null, min = Math.max(1, +(p?.min || 1));
       const q = Math.max(p ? min : 0.01, Math.min(100000, +String(o.qte).replace(',', '.') || 0));
       if (q && q !== +src[i].qte) { changes.push({ type: 'modifie', texte: `${src[i].designation} : quantité ${src[i].qte} → ${q}${p && q === min && +o.qte < min ? ' (minimum)' : ''}` }); src[i].qte = q; }
     } else if (op === 'prix') {
       const i = idx(o.ligne), pu = Math.round(+String(o.puTTC).replace(',', '.') * 100); if (i == null || src[i].type === 'titre' || !(pu >= 0)) continue;
-      if (LIVR.estFrais(src[i])) { frais = { cents: pu, offerte: false }; continue; }
+      if (LIVR.estFrais(src[i])) { if (fraisLibres) frais = { cents: pu, offerte: false }; else fraisRefuses = true; continue; }
       if (pu !== src[i].puCents) { changes.push({ type: 'modifie', texte: `${src[i].designation} : prix ${euro(src[i].puCents || 0)} → ${euro(pu)}` }); src[i].puCents = pu; }
     } else if (op === 'texte') {
-      const i = idx(o.ligne); if (i == null) continue;
+      const i = idx(o.ligne); if (i == null || (!fraisLibres && LIVR.estFrais(src[i]))) continue;
       const d = str(o.designation, 200), det = o.detail != null ? str(o.detail, 400) : null;
       if (d && d !== src[i].designation) { changes.push({ type: 'modifie', texte: `« ${src[i].designation} » → « ${d} »` }); src[i].designation = d; }
       if (det != null && det !== (src[i].detail || '')) { src[i].detail = det; if (!d) changes.push({ type: 'modifie', texte: `${src[i].designation} : détail modifié` }); }
@@ -326,6 +327,7 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       changes.push({ type: 'ajoute', texte: `Personnel de service · ${nb} pers. × ${h} h` });
     } else if (op === 'libre') {
       const d = str(o.designation, 200), pu = Math.round(+String(o.puTTC).replace(',', '.') * 100); if (!d || !(pu >= 0)) continue;
+      if (!fraisLibres && /^\W*(frais de )?livraison\b/i.test(d)) { fraisRefuses = true; continue; }
       const q = Math.max(0.01, Math.min(100000, +o.qte || 1));
       inserer(o.apres, { designation: d, detail: str(o.detail, 400), qte: q, unite: str(o.unite, 30) || 'forfait', puCents: pu, coutCents: null, tva: [5.5, 10, 20].includes(+o.tva) ? +o.tva : 20 });
       changes.push({ type: 'ajoute', texte: `${d} · ${q} × ${euro(pu)} (ligne libre)` });
@@ -335,6 +337,7 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       const n = Math.max(1, Math.min(10000, Math.round(+o.nombre || 0))); if (n && n !== +inv) { changes.push({ type: 'modifie', texte: `Invités : ${inv || '—'} → ${n}` }); inv = n; }
     } else if (op === 'livraison') {
       const e = o.euros == null || o.euros === '' ? NaN : Math.round(+String(o.euros).replace(',', '.') * 100), offerte = o.offerte === true; if (!offerte && !(e >= 0)) continue;
+      if (!fraisLibres && !offerte) { fraisRefuses = true; continue; }
       frais = { cents: e >= 0 ? e : 0, offerte };
     } else if (op === 'remise') {
       const r = Math.max(0, Math.round(+String(o.euros).replace(',', '.') * 100) || 0); if (r !== remise) { changes.push({ type: 'modifie', texte: `Remise : ${euro(remise)} → ${euro(r)}` }); remise = r; }
@@ -345,13 +348,24 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
   out.push(...(inserts.get('fin') || []));
   /* frais de livraison donnés par l'équipe (Jean-Luc, 2026-12-30) : une seule ligne, montant tapé à la main */
   let lignesF = out.slice(0, 300);
+  let refusLivraison = '';
+  if (frais && !fraisLibres) { /* commercial : offrir seulement, et si la marge du devis reste suffisante */
+    const D = require('./devis'), i = lignesF.findIndex(LIVR.estFrais), L = lignesF.slice();
+    if (i < 0) refusLivraison = 'Pour offrir la livraison, ajoutez-la d’abord avec « Calculer selon la distance ».';
+    else if (!LIVR.estOfferte(L[i])) {
+      L[i] = LIVR.offrirLigne(L[i]); const p = D.peutOffrirLivraison({ lignes: L, remiseCents: remise });
+      if (p.ok) { changes.push({ type: 'modifie', texte: `Frais de livraison : ${euro(Math.round((lignesF[i].puCents || 0) * (+lignesF[i].qte || 0)))} → offerte` }); lignesF = L; } else refusLivraison = `Livraison offerte impossible : ${p.raison}.`;
+    }
+    frais = null;
+  }
+  if (fraisRefuses) refusLivraison = [require('./devis').FRAIS_RESERVES, refusLivraison].filter(Boolean).join(' ');
   if (frais) {
     const S = require('../public/js/devis-sections'), ex = lignesF.find(LIVR.estFrais), tot = l => Math.round((l?.puCents || 0) * (+l?.qte || 0));
     lignesF = LIVR.poserFrais(tarifs, lignesF, { ...frais, ville: evenement?.ville }, (L, l) => S.inserer(L, l, 'livraison'));
     const n = lignesF.find(LIVR.estFrais), txt = l => l.offert ? 'offerte' : euro(tot(l));
     changes.push(ex ? { type: 'modifie', texte: `Frais de livraison : ${txt(ex)} → ${txt(n)}` } : { type: 'ajoute', texte: `Frais de livraison : ${txt(n)}` });
   }
-  return { lignes: lignesF, invites: inv, remiseCents: remise, changements: changes, explication: str(rep?.explication, 400) };
+  return { lignes: lignesF, invites: inv, remiseCents: remise, changements: changes, explication: refusLivraison ? (changes.length ? str(rep?.explication, 400) + ' ⚠ ' : '') + refusLivraison : str(rep?.explication, 400), ...(refusLivraison ? { refusLivraison } : {}) };
 }
 
 /* ---------- envois groupés : e-mail et SMS d'information rédigés par l'IA ---------- */
