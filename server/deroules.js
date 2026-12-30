@@ -13,6 +13,7 @@
  */
 const { rid, esc, euros, norm, nomPropre } = require('./util');
 const { coordMagnolia } = require('./compte-client');
+const PRESTA = require('./prestation-deroule'); /* « Ce que comprend la prestation » : traiteur, matériel, boissons… (2026-12-30) */
 
 const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
 const CHAMPS = [
@@ -290,7 +291,7 @@ function emailHtml({ e = {}, R = {}, lien = '', rappel = false, siteUrl = '' }) 
 <tr><td style="padding:20px 30px 6px;font-size:15px;line-height:1.6">
 <p style="margin:0 0 12px">Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>
 ${rappel ? `<p style="margin:0 0 12px">Votre événement approche${e.date ? ` (<b>${esc(dateLongue(e.date))}</b>)` : ''} et nous n’avons pas encore votre accord sur le déroulé de la soirée${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}.</p><p style="margin:0 0 12px">Merci de le lire et de l’accepter en ligne : cela ne prend que deux minutes.</p>`
-    : `<p style="margin:0 0 12px">Voici le déroulé de votre événement${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}${e.date ? ` le <b>${esc(dateLongue(e.date))}</b>` : ''} : l’heure d’arrivée, les règles du lieu, le bruit, le nettoyage${e.cautionCents ? ' et la caution' : ''}.</p><p style="margin:0 0 12px">Merci de le lire attentivement et de nous confirmer en ligne que vous l’acceptez.</p>`}
+    : `<p style="margin:0 0 12px">Voici le déroulé de votre événement${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}${e.date ? ` le <b>${esc(dateLongue(e.date))}</b>` : ''} : ${PRESTA.vide(e.prestation) ? '' : 'tout ce que comprend votre prestation, '}l’heure d’arrivée, les règles du lieu, le bruit, le nettoyage${e.cautionCents ? ' et la caution' : ''}.</p><p style="margin:0 0 12px">Merci de le lire attentivement et de nous confirmer en ligne que vous l’acceptez.</p>`}
 <!--signature--></td></tr>
 <tr><td style="padding:18px 30px 26px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">📋 Lire et accepter le déroulé</a></td></tr>
 </table></td></tr></table></body></html>`;
@@ -329,7 +330,7 @@ function emailEquipeHtml({ e = {}, p = {}, R = {}, siteUrl = '', lien = '' }) {
 <tr><td style="padding:20px 30px 6px;font-size:15px;line-height:1.6">
 <p style="margin:0 0 12px">Bonjour ${esc(p.nom.split(' ')[0])},</p>
 <p style="margin:0 0 12px">Vous êtes prévu(e)${p.role ? ` comme <b>${esc(p.role.toLowerCase())}</b>` : ''} sur la prestation${e.nomClient ? ` de <b>${esc(e.nomClient)}</b>` : ''}${e.date ? ` le <b>${esc(dateLongue(e.date))}</b>` : ''}${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}.</p>
-<p style="margin:0 0 12px">Voici le déroulé envoyé au client (heure d’arrivée, règles du lieu, ce qui est interdit, fin de soirée…) : merci de le lire avant la prestation. Le lien montre aussi l’équipe prévue.</p>
+<p style="margin:0 0 12px">Voici le déroulé envoyé au client (${PRESTA.vide(e.prestation) ? '' : 'ce que comprend la prestation, '}heure d’arrivée, règles du lieu, ce qui est interdit, fin de soirée…) : merci de le lire avant la prestation. Le lien montre aussi l’équipe prévue.</p>
 <p style="margin:0 0 12px;color:#8a6a2f;font-size:13px">Document interne : ne le transférez pas au client.</p>
 <!--signature--></td></tr>
 <tr><td style="padding:10px 30px 26px" align="center"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:13px 24px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:15px">📋 Lire le déroulé de la prestation</a></td></tr>
@@ -453,12 +454,14 @@ input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid 
 .pr{display:flex;justify-content:flex-end;margin-top:12px}.pr button{font:inherit;border:1.5px solid #1d3b2f;background:#fff;color:#1d3b2f;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
 @media (max-width:640px){.hd h1{font-size:22px}.c{padding:16px 14px}}
 ${ACCES_CSS}
+${PRESTA.CSS}
 @media print{body{background:#fff}.pr,#fm{display:none}.c{break-inside:avoid;border-color:#ccc}.hd{background:#fff;color:#1d3b2f;border:2px solid #1d3b2f}}
 </style></head><body><main>
 <header class="hd"><img src="${esc(M.logo)}" alt=""><div><h1>Déroulé de votre événement</h1><p>${esc([e.lieu, e.nomClient].filter(Boolean).join(' · ') || M.nomM)}</p></div></header>
 <div class="pr"><button type="button" onclick="window.print()">🖨 Imprimer / PDF</button></div>
 ${annule ? '<section class="c"><h2>Déroulé annulé</h2><p>Ce déroulé a été remplacé ou annulé : appelez-nous si vous avez un doute.</p></section>' : ''}
 ${infos.length ? `<section class="c"><h2>📋 Votre événement</h2><div class="inf">${infos.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></section>` : ''}
+${PRESTA.html(e.prestation, { interne })}
 ${accesHtml({ ...e, token: e.token || token }, siteUrl)}
 <section class="c tx">${texteHtml(e.texte)}</section>
 ${signe}
@@ -502,7 +505,7 @@ function rappelDu(e, aujourdhui, maintenant = Date.now()) {
 }
 
 /* ---------- routes ---------- */
-function routes(app, A, { visibles = async () => null, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes = async () => [], log = console }) {
+function routes(app, A, { visibles = async () => null, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes = async () => [], prestationDe = async () => null, log = console }) {
   const listeM = async () => (await store.list('deroules')).map(x => x.data).filter(Boolean).sort((a, b) => (b.standard - a.standard) || String(a.titre).localeCompare(String(b.titre), 'fr'));
   const listeE = async () => (await store.list('deroulesEnvois')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const parToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await listeE()).find(e => e.token === t) || null : null;
@@ -667,8 +670,17 @@ function routes(app, A, { visibles = async () => null, sameSite, json, wrap, aud
       const t = (await chercherPersonnes(p.nom).catch(() => [])).find(x => cleP(x.nom) === cleP(p.nom));
       if (t) { if (!p.tel && t.tel) { p.tel = t.tel; p.trouve = true; } if (!p.email && t.email) { p.email = String(t.email).toLowerCase(); p.trouve = true; } }
     }
+    /* 🎁 ce que comprend la prestation, repris du bon de commande (sinon du devis) */
+    const pre = d ? await prestationDe(d.id, source) : null;
+    if (pre) envoi.prestation = pre.prestation;
     const deja = d ? (await listeE()).filter(e => e.devisId === d.id).map(pub) : [];
-    res.set('Cache-Control', 'no-store').json({ envoi, source, bonTrouve: !!bon, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
+    res.set('Cache-Control', 'no-store').json({ envoi, source, bonTrouve: !!bon, alertesPrestation: pre?.alertes || [], modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
+  }));
+  /* « ↺ Reprendre du bon de commande » : relu à l'instant, rien n'est enregistré */
+  A.get('/deroules/prestation', wrap(async (req, res) => {
+    const d = req.query.devis ? await store.get('devis/' + String(req.query.devis)) : null, vis = await visibles(req);
+    if (!d || (vis && !vis.devis.has(String(req.query.devis)))) return res.status(404).json({ error: 'Devis introuvable.' });
+    res.set('Cache-Control', 'no-store').json(await prestationDe(String(req.query.devis), req.query.source === 'devis' ? 'devis' : 'bon') || { prestation: null, alertes: [] });
   }));
   /* texte rempli à partir d'un modèle et des cases (aperçu, sans rien enregistrer) */
   A.post('/deroules/remplir', sameSite, json, wrap(async (req, res) => {
@@ -683,7 +695,7 @@ function routes(app, A, { visibles = async () => null, sameSite, json, wrap, aud
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), ...('rue' in b || 'cp' in b || 'ville' in b ? { rue: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80), adresse: adresseDe({ adresse: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80) }) } : { adresse: ligne(b.adresse, 300) }), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
-      regisseur: ligne(b.regisseur, 200), telRegisseur: ligne(b.telRegisseur, 120), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000), equipe: nettoyerEquipe(b.equipe),
+      regisseur: ligne(b.regisseur, 200), telRegisseur: ligne(b.telRegisseur, 120), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000), equipe: nettoyerEquipe(b.equipe), ...(b.prestation ? { prestation: PRESTA.nettoyer(b.prestation) } : {}),
     };
   }
   async function envoyer(e, ctx, { rappel = false } = {}) {
