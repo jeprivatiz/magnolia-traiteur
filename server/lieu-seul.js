@@ -27,7 +27,8 @@ function genreLigne(l, noms) {
   if (REGISSEUR_LIEU.test(t)) return 'inclus';
   if (/\bregisseurs?\b/.test(t)) return 'autre';
   const nom = noms.some(n => ` ${t} `.includes(` ${n} `));
-  if (TRAVAIL.test(t)) return 'autre';
+  /* « Tarif sans traiteur - Le Loft… » est bien la location du lieu */
+  if (TRAVAIL.test(t.replace(/\b(sans|hors) traiteur\b/g, ' '))) return 'autre';
   if (INCLUS.test(t)) return nom && !/^(frais|heures?|croisiere|escale|\d)/.test(t) ? 'lieu' : 'inclus';
   if (nom || NOM_LIEU.test(t)) return 'lieu';
   return Number(l.puCents) < 0 ? 'inclus' : 'autre';

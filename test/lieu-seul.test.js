@@ -17,6 +17,8 @@ test('lieu seul : seulement le lieu et ce qui va avec', () => {
   assert.ok(seul(L({ type: 'titre', designation: 'Lieu de réception' }, lieu)));
   assert.ok(seul(L('LA PENICHE CROISIERE DE BERCY (TARIFS HIVER)', 'OFFERT - CROISIERE PENICHE DE BERCY', 'FRAIS DE NETTOYAGE (150)')));
   assert.ok(seul(L('LE LOFT MONTMARTRE SALLE PRINCIPALE ET JARDIN', 'REGISSEUR LIEU (FORFAIT)', '**OFFERT** Frais de nettoyage', 'HEURE SUPPLEMENTAIRE')));
+  assert.ok(seul(L('Tarif sans traiteur - Le Loft Montmartre', 'FRAIS DE NETTOYAGE (150)')));
+  assert.equal(seul(L('Tarif avec traiteur - Le Loft Montmartre')), false);
   assert.ok(seul(L(lieu, { designation: 'Geste commercial', qte: 1, puCents: -5000 })));
   /* quelque chose à faire, ou un doute : le bon et l'agenda restent */
   for (const x of ['REGISSEUR MAGNOLIA (FORFAIT)', 'REGISSEUR (FORFAIT)', 'Vigile (20H A 4H)', 'FRAIS DE LIVRAISON ET RECUPERATION SUR PARIS', 'Cocktail 22 pièces', '5 Personnes de service (heure)', 'HEURE SUPP. DJ DE 10 A 150 PAX', 'Quelque chose à voir',
