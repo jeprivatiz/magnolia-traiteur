@@ -216,6 +216,14 @@ test('Barbara : modifier un devis déjà fait, effacer un devis raté (oui oblig
     }
     r = await parle('Livraison offerte', outil('proposer_modif_devis', { devis: '101', livraisonOfferte: true }));
     assert.ok(r.propositions[0].lignes.some(l => l.livraison && l.offert));
+    /* commercial : Barbara ne change pas le montant ; elle offre seulement si la marge reste d'au moins 40 % (Jean-Luc 2026-12-30) */
+    { const chef = cookie, st = app.locals.store, va = await st.get('devis/v_a');
+      await call('/api/admin/actions/equipe', { method: 'POST', body: { nom: 'romain goujon', email: 'romain@magnolia.test', password: 'provisoire-123', droits: { toutes: true } } });
+      cookie = ''; await call('/api/auth/login', { method: 'POST', body: { email: 'romain@magnolia.test', password: 'provisoire-123' } });
+      const poser = cout => st.set('devis/v_a', { ...va, lignes: [{ designation: 'Buffet', qte: 10, unite: 'pièce', puCents: 5000, coutCents: cout, tva: 10 }, { designation: 'Livraison et reprise', qte: 20, unite: 'km', puCents: 80, coutCents: 100, tva: 20, livraison: true }] });
+      for (const [cout, input, re] of [[2000, { fraisLivraison: 20 }, /Seuls Jean-Luc et Stéphanie/], [2000, { fraisLivraison: 0 }, /Seuls Jean-Luc/], [4000, { livraisonOfferte: true }, /au moins 40 %/]]) { await poser(cout); r = await parle('livraison', outil('proposer_modif_devis', { devis: '101', ...input })); assert.match(retour.erreur, re); assert.ok(!(r.propositions || []).length); }
+      await poser(2000); r = await parle('Offre la livraison', outil('proposer_modif_devis', { devis: '101', livraisonOfferte: true })); assert.ok(r.propositions[0].lignes.some(l => l.offerteCom && l.puCents === 0), JSON.stringify(retour));
+      await st.set('devis/v_a', va); cookie = chef; }
     ajout = '';
     r = await parle('Modifie le devis 102', outil('proposer_modif_devis', { devis: '102', consigne: 'mets 20 accras' }));
     assert.ok(retour.verrouille && !(r.propositions || []).length);
