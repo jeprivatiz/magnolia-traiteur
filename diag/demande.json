@@ -1,9 +1,0 @@
-{
- "nonce": "mya0fvy808d129f8",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA2rghUWDvW7qrX41p51rg\nTAuguJ+gR/5m2hfzdNGJcjRVgjNgMgHJEIT/7DHU+c9mvWKSinqiockGgKE3JwBY\nsk62SpzozE++7YRLbUrjiihHHfi3k5+ieGkBOdHqCaT4rTglxHGnwfLfTgmahhY/\nl7G96fY6X2jp8wHO5qu0kYVzhkNPOlHBc4j8jv9Kb8+gzjRV2FrcgHsHHd3usosr\nms6RhgNWi94GW5Wdu00qkHMqewU+P11SHI9BAPq6j0QWAeomlvMuykFXsHGMHlqO\nDk0uvzsoFKYOHD3pN3SqXuQV7RSUdt0J7HJNwJISu+9c4+5hOZi3xlq7hfeAfKSP\nHqONbRmhTmy3n8+I2zwqwpK/xMsDRuS3uao4E/SkTV79Gfbks3n12oWmFDpWyul7\nfq//H0A9lrsrgZU06u9nUgI+7yMvRf0H59mpahCzqr+X7GAOMOoQgVF/vM73jVEI\ncU7hy0Uk2MfqeDvdiTSe9AOnvsqkeoWpkd+/u2P4ElSoI8Dls57SKLvDchBNRAUg\nu/aj0zP18H6RUw2rcT7x6kL6oEaV4R+BrgXkhKWRaKsfgixWVm33t0c5JhGf+dQW\nVcz03jD0Ft3FYJy3C+8D3UAJqv1ULBF+95cW5CrUznsmMwCHgtpEa2qTnBYZyIgv\nc0w9Mv345454IUT2HH6JFCECAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "liste:clients?n=20&q=varzeas&champs=nom,email,tel",
-  "cherche:clients:VARZEAS",
-  "cherche:devis:VARZEAS"
- ]
-}
