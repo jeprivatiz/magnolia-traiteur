@@ -3472,7 +3472,7 @@ ${texteAppel}`;
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
   require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
   /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
-  const DEROULES = require('./deroules').routes(app, A, { visibles, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), log });
+  const DEROULES = require('./deroules').routes(app, A, { visibles, sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, chercherPersonnes: q => chercherPersonnes(q, 8), prestationDe: (id, source) => prestationDeroule(id, source), log });
   app.locals.deroulesTour = DEROULES.tour;
   /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
   /* Recherche par règles façon Teamleader (Jean-Luc, 2026-12-14) : segments enregistrés + affaires de l'ancien CRM (server/segments.js, public/admin/regles.js) */
@@ -8080,6 +8080,14 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   async function definirLignes(lignes, devis, c0 = null) {
     const [c, tl, bons] = await Promise.all([c0 || cat.get(), store.list('produitsTl'), store.list('prepas')]), DEF = require('./definitions');
     return DEF.ajouter(lignes || [], { bySlug: c.bySlug, lieux: c.lieux || [], devis, choisies: DEF.formulesChoisies(bons.map(x => x.data)), tl: [...tl.map(x => x.data).filter(Boolean), ...DEF.dejaTapees(bons.map(x => x.data))] });
+  }
+  /* « Ce que comprend la prestation » du déroulé client (2026-12-30) : lignes du bon enregistré, sinon du devis */
+  async function prestationDeroule(devisId, source = 'bon') {
+    const x = await contextePrepa(devisId); if (!x) return null;
+    const avant = source === 'devis' ? null : await store.get('prepas/' + devisId), c = await cat.get();
+    const b = avant ? { ...avant, lignes: PREP.completerLignes(avant.lignes || [], x.bySlug) } : PREP.bonDepuis(x);
+    const lignes = await definirLignes(b.lignes, x.devis, c), metro = await metroBon(lignes, x.bySlug);
+    return require('./prestation-deroule').construire({ lignes, personnel: b.personnelDevis || [], devis: x.devis, bySlug: x.bySlug, lieux: c.lieux || [], plateaux: metro?.parLigne || new Map(), fournisseurs: (await metroListe()).flatMap(p => [p.fournisseur, ...(p.offres || []).map(o => o?.fournisseur)]), allergies: b.allergies });
   }
   /* noms proposés dans les listes déroulantes : comptes de l'équipe + prestataires (fiches « Prestataire » des contacts) */
   async function personnesPrepa() {
