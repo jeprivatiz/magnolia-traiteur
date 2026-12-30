@@ -165,7 +165,7 @@ function catalogueCompact(c) {
   const rub = new Map((c.rubriques || []).map(r => [r.slug, r]));
   const visibles = (c.produits || []).filter(p => p.statut !== 'masque' && rub.get(p.rubrique)?.statut !== 'masque');
   const lignes = visibles.map(p => {
-    const choix = (p.groupes || []).filter(g => !g.compris).flatMap(g => g.mode === 'gateaux' ? [`dessert ${(g.options || []).map(o => o.label).join(' / ')} (petits fours OU grands gâteaux au même prix, assez de parts pour tous les invités ; écrire le choix du client dans le détail, ex. « Fraisier 32 parts × 1 »)`] : (g.options || []).map(o => o.label && (o.supCents && g.mode === 'quantites' ? `${o.label} (supplément + ${euro(o.supCents)} TTC la part)` : o.label))).filter(Boolean);
+    const choix = (p.groupes || []).filter(g => !g.compris).flatMap(g => g.mode === 'gateaux' ? [`dessert ${(g.options || []).map(o => o.label).join(' / ')} (petits fours OU grands gâteaux ; pour un petit groupe un supplément est calculé tout seul, ne pas l’ajouter ni annoncer « même prix » ; assez de parts pour tous les invités ; écrire le choix du client dans le détail, ex. « Fraisier 32 parts × 1 »)`] : (g.options || []).map(o => o.label && (o.supCents && g.mode === 'quantites' ? `${o.label} (supplément + ${euro(o.supCents)} TTC la part)` : o.label))).filter(Boolean);
     return [p.slug, p.titre, rub.get(p.rubrique)?.nom || p.rubrique,
       p.prixCents == null ? 'prix à confirmer' : euro(p.prixCents) + ' TTC / ' + (p.unite || 'unité'),
       'min ' + (p.min || 1),
@@ -311,7 +311,13 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       const p = ok.get(str(o.slug, 160)); if (!p) continue;
       const min = Math.max(1, +p.min || 1), q = Math.max(min, Math.min(100000, Math.round(+o.qte || min)));
       const l = { designation: avecPortion(p.titre), detail: str(o.detail, 400), qte: q, unite: p.unite || 'unité', puCents: p.prixCents ?? 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 10, produit: p.slug };
-      inserer(o.apres, l); changes.push({ type: 'ajoute', texte: `${p.titre} · ${q} ${p.unite || ''} × ${p.prixCents == null ? 'prix à confirmer' : euro(p.prixCents)}`.replace(/\s+·/, ' ·') });
+      inserer(o.apres, l);
+      /* grands gâteaux du Grand Cocktail : le supplément éventuel suit la ligne */
+      if ((p.groupes || []).some(g => g.mode === 'gateaux')) {
+        const D = require('./devis'), x = D.supplementsParPart({ qte: q, choix: D.choixDepuisNote(l.detail, p, q) }, p).find(y => y.id === 'gateaux');
+        if (x) { inserer(o.apres, { designation: x.ligne, detail: avecPortion(p.titre), qte: 1, unite: x.unite, puCents: x.puCents, coutCents: x.coutCents, tva: l.tva, supplement: x.id }); changes.push({ type: 'ajoute', texte: `${x.ligne} · ${euro(x.puCents)}` }); }
+      }
+      changes.push({ type: 'ajoute', texte: `${p.titre} · ${q} ${p.unite || ''} × ${p.prixCents == null ? 'prix à confirmer' : euro(p.prixCents)}`.replace(/\s+·/, ' ·') });
     } else if (op === 'personnel') {
       const nb = Math.max(1, Math.min(50, Math.round(+o.serveurs || 1))), h = Math.max(tarifs.personnel?.minHeures || 4, Math.min(24, Math.round(+o.heures || 0)));
       inserer(o.apres, { designation: tarifs.personnel?.label || 'Personnel de service', detail: `${nb} pers. × ${h} h`, qte: nb * h, unite: 'heure', personnel: true, puCents: tarifs.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 });

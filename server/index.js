@@ -2864,7 +2864,7 @@ async function createApp(opts = {}) {
     if (/^\/(?:factures(?:\/|$)|actions\/(?:factures$|facture\/|facture-|envoyer-facture|relancer-facture|archiver-facture|avoir-facture|reglement-devis))/.test(p) && !dr.factures) return refus(res, 'factures');
     if (/^\/(?:diffusion\/|ia\/diffusion-)/.test(p) && !dr.diffusion) return refus(res, 'diffusion');
     if (/^\/ia\/(?:seo|texte-produit)$/.test(p) && !dr.produits) return refus(res, 'produits');
-    if (/^\/actions\/(?:journal(?:\/.*)?|envois|remuneration(?:\/.*)?)$/.test(p) && !dr.equipe) return refus(res, 'equipe');
+    if (/^\/actions\/(?:journal(?:\/.*)?|presence-courbe|envois|remuneration(?:\/.*)?)$/.test(p) && !dr.equipe) return refus(res, 'equipe');
     if (req.method !== 'GET' && p !== '/actions/presence') presence(req.ctx, Date.now(), req.ctx.stockSeul ? 'stocks' : String(req.get('x-mg-zone') || '')); /* une action compte aussi comme un signe de vie, dans la rubrique affichée */
     if (req.method !== 'GET') {
       const coll = p.split('/')[1];
@@ -7632,6 +7632,16 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     res.json({ detail: d, personnel: JDET.PERSONNEL.test(r.path || ''), resume: r.resume || '', fiche: await JDET.ficheDe(store, r.path) });
   }));
+  /* courbe des heures de travail d'une personne (Jean-Luc, 2026-12-30, server/presence-courbe.js) */
+  A.get('/actions/presence-courbe', wrap(async (req, res) => {
+    const jourOk = j => /^\d{4}-\d{2}-\d{2}$/.test(j || '');
+    let du = jourOk(req.query.du) ? req.query.du : '', au = jourOk(req.query.au) ? req.query.au : '';
+    if (du && au && du > au) [du, au] = [au, du];
+    const qui = String(req.query.qui || '');
+    if (!qui) return res.status(400).json({ error: 'Choisissez une personne.' });
+    const docs = (await store.list('_presence')).map(d => d.data).filter(d => d?.uid === qui);
+    res.set('Cache-Control', 'no-store').json({ qui, du, au, ...require('./presence-courbe').courbe(docs, { du, au, aujourdhui: jourParis(Date.now()), minutesDe: minutesPresence }) });
+  }));
   /* 💶 Estimation des primes T / L / T + L d'un commercial (Jean-Luc, 2026-12-15, Mon espace perso, Administrateur seulement) :
      devis SIGNÉS (statut accepté) dont la DATE DE SIGNATURE (et non celle de l'événement) est entre du et au, heure de Paris.
      Barème par défaut : T = 5 €, L = 5 €, T + L = 10 €, modifiable (store _remuneration/primesTL, en centimes). */
@@ -9245,6 +9255,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const nouv = PM.netteListe(apres), ch = PM.changementsPrix(avant, nouv, { at, par: qui });
     await store.set('metro/plateaux', { ...(await store.get('metro/plateaux') || {}), plateaux: nouv, majLe: at, majPar: qui });
     if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+    cat.invalidate?.(); /* allergènes des formules et supplément des grands gâteaux */
     audit(req.ctx, 'plateaux modifiés', 'metro/plateaux', lignes.map(l => parId.get(l?.id)?.nom).filter(Boolean).join(', ').slice(0, 300));
     if (ch.length) require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat plateaux]', e)); /* devis sans prix d'achat : repris du plateau */
     res.json({ ok: true, n });
@@ -9903,7 +9914,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { const CA8 = require('./cocktail-aperitif-8'); if ((await CA8.creerCocktailAperitif8(store)) | (await CA8.sucreSale8(store)) | (await CA8.titre8(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] cocktail aperitif 8', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
   /* Grand Cocktail Magnolia : petits fours sucrés ou grands gâteaux au dessert (Jean-Luc, 2026-12-29) */
-  try { if (await require('./grand-cocktail-gateaux').gateauxGrandCocktail(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] gâteaux du grand cocktail', e); }
+  try { const GG = require('./grand-cocktail-gateaux'); if ((await GG.gateauxGrandCocktail(store)) | (await GG.supplementGrandCocktail(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] gâteaux du grand cocktail', e); }
   /* Spécialités du monde : formules dès 5 personnes au lieu de 10 (Jean-Luc, 2026-12-27). Après la création de toutes les formules. */
   try { if (await require('./monde-min5').mondeMin5(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] spécialités du monde dès 5', e); }
   /* Lien du devis dans les SMS client de Gestion des alertes (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » ajouté UNE fois
