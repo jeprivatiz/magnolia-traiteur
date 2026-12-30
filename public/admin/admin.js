@@ -10811,9 +10811,19 @@ function nomPropre(v) {
       <div class="plt-tab"><div class="plt-l tete"><div>Jour</div><div>Prestation</div><div>Qui, et combien de temps</div></div>${L.map(pltLigne).join('') || '<p class="muted plt-vide">Rien à afficher sur cette période.</p>'}</div><datalist id="plt-noms">${d.connus.map(p => `<option value="${esc(p.nom)}">`).join('')}</datalist>`;
   }
   const pltCharger = async P => { PLT.d = await api(`${A}/planning/heures?du=${P.du}&au=${P.au}`); };
+  /* Barème affiché en tête du Tableau des noms (Jean-Luc, 2026-12-30) : toujours celui réglé dans « Heures par personne » */
+  function pltBaremeTete(b) {
+    if (!b) return '';
+    const D = b.paliers, der = D[D.length - 1].km, c = (t, m) => `<li><span>${t}</span><b>${esc(pltDuree(m * 2 + b.surPlace))}</b><small>${esc(pltDuree(m))} aller + ${esc(pltDuree(m))} retour</small></li>`;
+    return `<div class="plt-bt"><h3>🚚 Calcul du barème horaire selon la distance</h3>
+      <p class="muted sm">Livraisons et récupérations : aller + retour depuis le laboratoire${b.surPlace ? ` + ${esc(pltDuree(b.surPlace))} sur place` : ''}. Le créneau du client ne compte pas.</p>
+      <ul>${D.map((p, i) => c(i ? `${D[i - 1].km} à ${p.km} km` : `Jusqu’à ${p.km} km`, p.min)).join('')}${c('Distance inconnue', b.inconnu)}</ul>
+      <p class="muted sm">Au-delà de ${der} km : 1 h de route par 60 km. Prestation : du début à la fin.${peut('equipe') ? ' <a href="#/planning/heures">Modifier le barème</a>' : ''}</p></div>`;
+  }
   async function plTableau() {
     const P = pltPer('tableau'); const [, , coul] = await Promise.all([pltCharger(P), plAlerteCharger(), api(A + '/planning/couleurs').catch(() => ({}))]); plCouleurs(coul);
     return page('📋 Planning des prestations', '', `${pltOnglets('tableau')}<section class="box plt" data-plt><h2>📝 Tableau des noms</h2>
+      ${pltBaremeTete(PLT.d.bareme)}
       <p class="muted">Tapez le nom puis Entrée : il va tout seul dans le planning et vous passez à la ligne rouge suivante. Les noms mis sur un bon de commande, un déroulé ou dans le planning arrivent ici tout seuls. Le temps se corrige directement.</p>
       ${pltBarre('tableau', P)}<div data-pltc>${pltCorps()}</div></section>`);
   }
