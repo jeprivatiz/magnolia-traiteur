@@ -14553,13 +14553,14 @@ function nomPropre(v) {
   const jrnF = { qui: '', du: '', au: '' };
   const jourIci = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const decale = n => { const d = new Date(); d.setDate(d.getDate() + n); return jourIci(d); };
+  const lundiIl = () => (new Date().getDay() + 6) % 7; /* nombre de jours depuis lundi */
   const PERIODES = {
-    jour: () => [jourIci(), jourIci()], hier: () => [decale(-1), decale(-1)], sept: () => [decale(-6), jourIci()],
+    jour: () => [jourIci(), jourIci()], hier: () => [decale(-1), decale(-1)], sem: () => [decale(-lundiIl()), jourIci()], semP: () => [decale(-lundiIl() - 7), decale(-lundiIl() - 1)], semPP: () => [decale(-lundiIl() - 14), decale(-lundiIl() - 8)], sept: () => [decale(-6), jourIci()],
     mois: () => [jourIci().slice(0, 8) + '01', jourIci()],
     moisP: () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); const deb = jourIci(d); const f = new Date(); f.setDate(0); return [deb, jourIci(f)]; },
     tout: () => ['', ''],
   };
-  const PER_NOMS = { jour: 'Aujourd’hui', hier: 'Hier', sept: '7 derniers jours', mois: 'Ce mois-ci', moisP: 'Le mois dernier', tout: 'Tout' };
+  const PER_NOMS = { jour: 'Aujourd’hui', hier: 'Hier', sem: 'Cette semaine', semP: 'La semaine dernière', semPP: 'La semaine d’avant', sept: '7 derniers jours', mois: 'Ce mois-ci', moisP: 'Le mois dernier', tout: 'Tout' };
   const duree = mn => !mn ? '—' : mn < 60 ? mn + ' min' : Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0');
   const journalFiltres = j => {
     const actif = Object.keys(PERIODES).find(k => { const [a, b] = PERIODES[k](); return a === jrnF.du && b === jrnF.au; });
@@ -14577,17 +14578,121 @@ function nomPropre(v) {
     const periode = !j.du && !j.au ? 'depuis le début' : j.du === j.au ? 'le ' + dateFr(j.du, { weekday: 'long', day: 'numeric', month: 'long' }) : (j.du ? 'du ' + dateFr(j.du) : 'jusqu’') + (j.au ? (j.du ? ' au ' : 'au ') + dateFr(j.au) : ' à aujourd’hui');
     let jour = '';
     const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.op)} <small>${esc(l.resume || l.path)}</small></li>`; }).join('');
-    return `<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
-      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b>${zonesHtml(p.zones)}</td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
+    return `${jrnF.qui ? '<div class="jrn-temps jcb" id="jcb"><p class="muted sm">Chargement de la courbe…</p></div>' : ''}<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
+      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b></td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr><tr class="jrn-sous${p.cle === jrnF.qui ? ' on' : ''}" data-jqui="${esc(p.cle)}"><td colspan="4"><button type="button" class="btn ghost sm">${p.cle === jrnF.qui ? '← Revoir toute l’équipe' : '📈 Voir sa courbe'}</button>${zonesHtml(p.zones)}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
       <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Sous chaque nom : le temps passé dans chaque rubrique (Devis, Gestion des stocks…), compté depuis le 6 décembre 2026. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
       <h3 class="jrn-nb">${j.nb} action${j.nb > 1 ? 's' : ''}${j.nb > j.lignes.length ? ` <small class="muted">(les ${j.lignes.length} plus récentes affichées)</small>` : ''}</h3>
       <ul class="journal">${lignes || '<li class="muted">Aucune action sur cette période.</li>'}</ul>`;
   };
+  /* ---------- 📈 Courbe des heures de travail d'une personne (Jean-Luc, 2026-12-30) ----------
+     Courbe des heures par jour (ou minute par heure pour un seul jour), puis la frise de chaque journée :
+     heure de début, heure de fin, plages de travail et trous. Données : /actions/presence-courbe. */
+  let jcbRetour = null, jcbNum = 0, jcbObs = null;
+  const jcbH = m => Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
+  const jcbVoir = () => $('#jcb')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jcbWe = j => [0, 6].includes(new Date(j + 'T12:00').getDay());
+  const jcbTard = d => d.debut != null && d.debut >= 720 && !jcbWe(d.jour);
+  const jcbTrous = d => d.trous.map(([a, b]) => `${jcbH(a)} → ${jcbH(b)} (${duree(b - a)})`).join(', ');
+  /* tracé arrondi qui ne passe jamais sous zéro ni au-dessus des points (cubique monotone) */
+  const jcbTrace = P => {
+    const n = P.length; if (n < 2) return '';
+    const s = [], t = [];
+    for (let i = 0; i < n - 1; i++) s.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+    for (let i = 0; i < n; i++) t.push(i === 0 ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] <= 0 ? 0 : 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]));
+    return P.slice(1).reduce((o, p, i) => { const a = P[i], h = (p[0] - a[0]) / 3; return o + `C${(a[0] + h).toFixed(1)},${(a[1] + t[i] * h).toFixed(1)} ${(p[0] - h).toFixed(1)},${(p[1] - t[i + 1] * h).toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`; }, `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`);
+  };
+  /* pts : { v, x (libellé), bulle (html), absent, we } */
+  const jcbDessin = (zone, pts, { max, pas, unite }) => {
+    const W = zone.clientWidth; if (!W || !pts.length) return;
+    const H = W < 520 ? 210 : 250, g = 40, d = 14, h = 24, b = 28, pw = (W - g - d) / pts.length;
+    const X = i => g + pw * (i + .5), Y = v => h + (H - h - b) * (1 - v / max);
+    const P = pts.map((p, i) => [X(i), Y(p.v)]), tr = jcbTrace(P), sautes = Math.ceil(pts.length * (W < 520 ? 48 : 58) / (W - g - d));
+    const iMax = pts.reduce((m, p, i) => p.v > pts[m].v ? i : m, 0);
+    let grille = ''; for (let v = 0; v <= max; v += pas) grille += `<line x1="${g}" x2="${W - d}" y1="${Y(v)}" y2="${Y(v)}" class="jcb-g"/><text x="${g - 7}" y="${Y(v) + 4}" text-anchor="end">${v}${unite}</text>`;
+    zone.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe du temps de travail, détail dans la liste en dessous">
+      ${pts.map((p, i) => p.absent || p.we ? `<rect x="${g + pw * i}" y="${h}" width="${pw}" height="${H - h - b}" class="${p.absent ? 'jcb-abs' : 'jcb-we'}"/>` : '').join('')}${grille}
+      ${tr ? `<path d="${tr}L${P[P.length - 1][0]},${Y(0)}L${P[0][0]},${Y(0)}Z" class="jcb-aire"/><path d="${tr}" class="jcb-l"/>` : ''}
+      ${pts.map((p, i) => (pw >= 14 || pts.length === 1) && (p.v || p.absent) ? `<circle cx="${P[i][0]}" cy="${P[i][1]}" r="4.5" class="jcb-p${p.absent ? ' abs' : ''}"/>` : '').join('')}
+      ${pts[iMax].v ? `<text x="${Math.min(W - d - 26, Math.max(g + 26, P[iMax][0]))}" y="${P[iMax][1] - 10}" text-anchor="middle" class="jcb-max">${esc(pts[iMax].val)}</text>` : ''}
+      ${pts.map((p, i) => i % sautes === 0 ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(p.x)}</text>` : '').join('')}
+      <line class="jcb-cur" y1="${h}" y2="${H - b}" hidden/><circle class="jcb-p jcb-pt" r="6" hidden/></svg><div class="jcb-bulle" hidden></div>`;
+    const svg = $('svg', zone), cur = $('.jcb-cur', zone), pt = $('.jcb-pt', zone), bu = $('.jcb-bulle', zone);
+    const montre = e => {
+      const i = Math.max(0, Math.min(pts.length - 1, Math.floor((e.clientX - svg.getBoundingClientRect().left - g) / pw)));
+      cur.setAttribute('x1', P[i][0]); cur.setAttribute('x2', P[i][0]); pt.setAttribute('cx', P[i][0]); pt.setAttribute('cy', P[i][1]);
+      cur.removeAttribute('hidden'); pt.removeAttribute('hidden');
+      bu.innerHTML = pts[i].bulle; bu.hidden = false;
+      bu.style.left = Math.max(0, Math.min(W - bu.offsetWidth, P[i][0] < W / 2 ? P[i][0] + 12 : P[i][0] - bu.offsetWidth - 12)) + 'px';
+    };
+    const cache0 = () => { cur.setAttribute('hidden', ''); pt.setAttribute('hidden', ''); bu.hidden = true; };
+    svg.addEventListener('pointermove', montre); svg.addEventListener('pointerdown', montre);
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') cache0(); });
+  };
+  const jcbHtml = r => {
+    const J = r.jours, T = J.filter(d => d.minutes), un = J.length === 1 && r.du && r.du === r.au;
+    const nom = $('#jrnF [data-jq]')?.selectedOptions[0]?.textContent || '';
+    const tete = `<div class="jcb-tete"><h3>📈 Heures de travail de ${esc(nom)}</h3>${jcbRetour ? '<button type="button" class="btn ghost sm" data-jcbretour>← Revenir à la période</button>' : ''}</div>`;
+    if (!r.depuis) return tete + '<p class="muted">Aucune heure n’a encore été comptée pour cette personne.</p>';
+    if (!J.length) return tete + `<p class="muted">Rien à montrer sur ces dates : ses heures sont comptées depuis le ${esc(dateFr(r.depuis))}.</p>`;
+    const moy = k => Math.round(T.reduce((s, d) => s + d[k], 0) / T.length), absents = J.filter(d => !d.minutes && !jcbWe(d.jour) && d.jour !== jourIci()).length;
+    const finDe = d => d.enCours ? 'en ce moment' : jcbH(d.fin);
+    const c = (n, v, cl = '') => `<div${cl ? ` class="${cl}"` : ''}><small>${n}</small><b>${v}</b></div>`;
+    const cartes = !T.length ? '' : un
+      ? c('Commencé à', jcbH(J[0].debut), jcbTard(J[0]) ? 'al' : '') + c(J[0].enCours ? 'Encore actif' : 'Terminé à', finDe(J[0])) + c('Temps de travail', duree(J[0].minutes)) + c('Trous de 30 min ou plus', J[0].trous.length ? `${J[0].trous.length} · ${duree(J[0].trous.reduce((s, [a, b]) => s + b - a, 0))}` : 'Aucun')
+      : c('Commence en moyenne à', jcbH(moy('debut'))) + c('Finit en moyenne à', jcbH(moy('fin'))) + c('Temps total', duree(T.reduce((s, d) => s + d.minutes, 0))) + c('Moyenne par jour travaillé', duree(moy('minutes'))) + c('Jours travaillés', `${T.length} sur ${J.length}`) + c('Jours de semaine sans activité', absents, absents ? 'al' : '');
+    /* frise : même échelle d'heures pour tous les jours */
+    const lo = Math.min(8, ...T.map(d => Math.floor(d.debut / 60))), hi = Math.max(20, ...T.map(d => Math.ceil(d.fin / 60))), pc = m => ((m / 60 - lo) / (hi - lo) * 100).toFixed(2) + '%';
+    const heures = []; for (let x = Math.ceil(lo / 3) * 3; x <= hi; x += 3) heures.push(x);
+    const traits = heures.map(x => `<i style="left:${pc(x * 60)}"></i>`).join('');
+    const ligne = d => {
+      const j = esc(dateFr(d.jour, { weekday: 'short', day: 'numeric', month: 'short' }));
+      const rail = `<span class="jcb-rail">${traits}${d.trous.map(([a, b]) => `<s style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="Trou : ${jcbH(a)} → ${jcbH(b)}">${(b - a) / 60 / (hi - lo) > .13 ? duree(b - a) : ''}</s>`).join('')}${d.plages.map(([a, b]) => `<u style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="${jcbH(a)} → ${jcbH(b)}"></u>`).join('')}</span>`;
+      if (!d.minutes) return `<div class="jcb-j rien${jcbWe(d.jour) || d.jour === jourIci() ? ' we' : ''}"><b>${j}</b>${rail}<span class="jcb-hh">${jcbWe(d.jour) ? 'Week-end' : d.jour === jourIci() ? 'Rien pour l’instant' : 'Aucune activité'}</span></div>`;
+      const corps = `<b>${j}</b>${rail}<span class="jcb-hh"><span${jcbTard(d) ? ' class="al"' : ''}>${jcbTard(d) ? '⚠ ' : ''}${jcbH(d.debut)}</span> → ${finDe(d)}<strong>${duree(d.minutes)}</strong></span>`;
+      return un ? `<div class="jcb-j">${corps}</div>` : `<button type="button" class="jcb-j" data-jcbj="${d.jour}" title="Voir cette journée">${corps}</button>`;
+    };
+    const R = [...J].reverse(), frise = R.slice(0, 31).map(ligne).join(''), reste = R.slice(31);
+    return `${tete}${cartes ? `<div class="jcb-cartes">${cartes}</div>` : ''}
+      <h4>${un ? 'Minutes travaillées, heure par heure' : 'Heures travaillées chaque jour'}</h4><div class="jcb-svg" data-jcbsvg></div>
+      ${un ? '' : '<p class="jcb-leg"><span><i class="abs"></i>Jour de semaine sans activité</span><span><i class="we"></i>Week-end</span></p>'}
+      <h4>${un ? 'La journée' : 'Début, fin et trous de chaque journée'}</h4>
+      <div class="jcb-frise"><div class="jcb-axe" aria-hidden="true"><span>${heures.map(x => `<i style="left:${pc(x * 60)}">${x} h</i>`).join('')}</span></div>${frise}${reste.length ? `<details><summary>Afficher les ${reste.length} jours plus anciens</summary>${reste.map(ligne).join('')}</details>` : ''}</div>
+      <p class="jcb-leg"><span><i class="tra"></i>Au travail sur le site</span><span><i class="trou"></i>Trou de 30 min ou plus</span>${T.some(jcbTard) ? '<span><b class="al">⚠</b> A commencé après midi, un jour de semaine</span>' : ''}</p>
+      ${un && J[0].trous.length ? `<p class="sm"><b>Trous :</b> ${jcbTrous(J[0])}</p>` : ''}
+      <p class="muted sm">${un ? '' : 'Touchez une journée pour la voir heure par heure. '}Un trou veut dire « pas d’activité sur le site » : un rendez-vous, un appel ou une prestation ne se voient pas ici.${r.du && r.du < r.depuis || !r.du ? ` Ses heures sont comptées depuis le ${esc(dateFr(r.depuis))}.` : ''}</p>`;
+  };
+  const jcbPoints = r => {
+    const J = r.jours;
+    if (J.length === 1 && r.du && r.du === r.au) {
+      const d = J[0], lo = Math.min(8, Math.floor((d.debut ?? 480) / 60)), hi = Math.max(20, Math.ceil((d.fin ?? 1200) / 60));
+      return [Array.from({ length: hi - lo }, (_, i) => { const a = (lo + i) * 60, v = Math.min(60, d.plages.reduce((s, [x, y]) => s + Math.max(0, Math.min(y, a + 60) - Math.max(x, a)), 0)); return { v, val: v + ' min', x: lo + i + ' h', bulle: `<b>${v} min</b><span>de ${lo + i} h à ${lo + i + 1} h</span>` }; }), { max: 60, pas: 15, unite: '' }];
+    }
+    const maxH = Math.max(4, Math.ceil(Math.max(...J.map(d => d.minutes)) / 60)), pas = maxH > 8 ? 4 : maxH > 4 ? 2 : 1;
+    return [J.map(d => { const we = jcbWe(d.jour), absent = !d.minutes && !we && d.jour !== jourIci();
+      return { v: d.minutes / 60, val: duree(d.minutes), we, absent, x: J.length <= 7 ? dateFr(d.jour, { weekday: 'short', day: 'numeric' }) : dateFr(d.jour, { day: 'numeric', month: 'numeric' }),
+        bulle: `<span>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><b>${d.minutes ? duree(d.minutes) : 'Aucune activité'}</b>${d.minutes ? `<span>${jcbH(d.debut)} → ${d.enCours ? 'en ce moment' : jcbH(d.fin)}</span>${d.trous.length ? `<span>${d.trous.length} trou${d.trous.length > 1 ? 's' : ''} : ${duree(d.trous.reduce((s, [a, b]) => s + b - a, 0))}</span>` : ''}` : ''}` }; }),
+    { max: Math.ceil(maxH / pas) * pas, pas, unite: ' h' }];
+  };
+  async function jcbCharger() {
+    jcbObs?.disconnect(); jcbObs = null;
+    if (!$('#jcb') || !jrnF.qui) return;
+    const n = ++jcbNum;
+    try {
+      const r = await api(A + '/actions/presence-courbe?' + new URLSearchParams(jrnF)), box = $('#jcb');
+      if (n !== jcbNum || !box) return;
+      box.innerHTML = jcbHtml(r);
+      const z = $('[data-jcbsvg]', box); if (!z) return;
+      const [pts, o] = jcbPoints(r); let l = 0;
+      jcbObs = new ResizeObserver(() => { if (z.clientWidth !== l) { l = z.clientWidth; jcbDessin(z, pts, o); } }); /* dessine aussi quand l'onglet Journal s'affiche */
+      jcbObs.observe(z);
+    } catch (err) { const box = $('#jcb'); if (n === jcbNum && box) box.innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+  }
   const rechargerJournal = async () => {
     try {
       const j = await api(A + '/actions/journal?' + new URLSearchParams(jrnF));
       const f = $('#jrnF'); if (f) f.outerHTML = journalFiltres(j);
       $('#jrnRes').innerHTML = journalRes(j);
+      jcbCharger();
     } catch (err) { toast(err.message, true); }
   };
   document.addEventListener('change', e => {
@@ -14596,11 +14701,13 @@ function nomPropre(v) {
     else if (e.target.matches('[data-jdu]')) { jrnF.du = e.target.value; if (jrnF.du && (!jrnF.au || jrnF.au < jrnF.du)) jrnF.au = jrnF.du; }
     else if (e.target.matches('[data-jau]')) { jrnF.au = e.target.value; if (jrnF.au && jrnF.du > jrnF.au) jrnF.du = jrnF.au; }
     else return;
-    rechargerJournal();
+    jcbRetour = null; rechargerJournal();
   });
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-jper]'); if (b) { [jrnF.du, jrnF.au] = PERIODES[b.dataset.jper](); rechargerJournal(); return; }
-    const t = e.target.closest?.('[data-jqui]'); if (t) { jrnF.qui = jrnF.qui === t.dataset.jqui ? '' : t.dataset.jqui; rechargerJournal(); }
+    const b = e.target.closest?.('[data-jper]'); if (b) { [jrnF.du, jrnF.au] = PERIODES[b.dataset.jper](); jcbRetour = null; rechargerJournal(); return; }
+    const z = e.target.closest?.('[data-jcbj]'); if (z) { jcbRetour = [jrnF.du, jrnF.au]; jrnF.du = jrnF.au = z.dataset.jcbj; rechargerJournal().then(jcbVoir); return; }
+    if (e.target.closest?.('[data-jcbretour]') && jcbRetour) { [jrnF.du, jrnF.au] = jcbRetour; jcbRetour = null; rechargerJournal().then(jcbVoir); return; }
+    const t = e.target.closest?.('[data-jqui]'); if (t) { jrnF.qui = jrnF.qui === t.dataset.jqui ? '' : t.dataset.jqui; rechargerJournal().then(jcbVoir); }
   });
   /* Rémunération par action (Jean-Luc, 2026-11-27) : barème € par action + gains de chacun sur la période */
   const remF = { du: '', au: '', qui: '' };
@@ -15375,6 +15482,7 @@ function nomPropre(v) {
   };
   const lireAl = () => { $$('#alp .alp').forEach(row => { const x = alertePers[+row.dataset.i]; row.querySelectorAll('[data-k]').forEach(inp => { x[inp.dataset.k] = inp.value.trim(); }); }); return alertePers; };
   equipe.after = id => {
+    jcbCharger();
     if ($('[data-spres]')) supprimesCharger();
     if ($('[data-jpres]')) prixProduitsCharger();
     montrerEq(eqCourant(id, peut('equipe')));
