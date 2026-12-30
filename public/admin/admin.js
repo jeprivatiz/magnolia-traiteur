@@ -14576,13 +14576,40 @@ function nomPropre(v) {
     const depuis = j.depuis ? dateFr(j.depuis, { day: 'numeric', month: 'long', year: 'numeric' }) : 'aujourd’hui';
     const periode = !j.du && !j.au ? 'depuis le début' : j.du === j.au ? 'le ' + dateFr(j.du, { weekday: 'long', day: 'numeric', month: 'long' }) : (j.du ? 'du ' + dateFr(j.du) : 'jusqu’') + (j.au ? (j.du ? ' au ' : 'au ') + dateFr(j.au) : ' à aujourd’hui');
     let jour = '';
-    const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.op)} <small>${esc(l.resume || l.path)}</small></li>`; }).join('');
+    const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li class="jrn-l"><button type="button" class="jrn-b" data-jdet="${l.n}" aria-expanded="false"><span><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.dit || l.op)} <small>${esc([l.resume, l.extrait].filter(Boolean).join(' · ') || (l.dit || /^_/.test(l.path) ? '' : l.path))}</small></span><i aria-hidden="true">▾</i></button><div class="jrn-d" hidden></div></li>`; }).join('');
     return `<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
       ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b>${zonesHtml(p.zones)}</td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
       <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Sous chaque nom : le temps passé dans chaque rubrique (Devis, Gestion des stocks…), compté depuis le 6 décembre 2026. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
       <h3 class="jrn-nb">${j.nb} action${j.nb > 1 ? 's' : ''}${j.nb > j.lignes.length ? ` <small class="muted">(les ${j.lignes.length} plus récentes affichées)</small>` : ''}</h3>
-      <ul class="journal">${lignes || '<li class="muted">Aucune action sur cette période.</li>'}</ul>`;
+      ${j.lignes.length ? '<p class="muted sm">Touchez une ligne pour voir ce qui a été demandé ou changé.</p>' : ''}<ul class="journal">${lignes || '<li class="muted">Aucune action sur cette période.</li>'}</ul>`;
   };
+  /* clic sur une ligne : la demande exacte, les changements, la fiche (Jean-Luc, 2026-12-30) */
+  const journalDetail = r => {
+    const cite = t => `<blockquote>${esc(t)}</blockquote>`, prive = '<p class="muted">🔒 Note pour son carnet personnel : privée, elle n’est pas montrée.</p>';
+    if (r.reserve) return '<p class="muted">🔒 Les questions posées à Barbara sont visibles seulement par le propriétaire du compte.</p>';
+    if ('conversation' in r) {
+      const c = r.conversation; if (!c) return '<p class="muted">La question n’a pas été retrouvée (elle est notée ici depuis le 30 décembre 2026).</p>';
+      return `<h4>Ce qui a été demandé à Barbara dans cette conversation</h4><p class="muted">À cette date, chaque question n’était pas encore notée séparément : voici toutes celles de la conversation (${esc(dateH(c.debut))}).</p>${c.questions.map(q => q.prive ? prive : cite(q.texte)).join('')}`;
+    }
+    const d = r.detail || {};
+    if (d.barbara) return d.prive ? prive : `<h4>${d.auto ? 'Point du matin' : 'Question posée à Barbara'}</h4>${cite(d.question || '(vide)')}${d.documents ? `<p class="muted">📎 ${d.documents} document${d.documents > 1 ? 's joints' : ' joint'}</p>` : ''}`;
+    let h = '';
+    if (r.fiche) h += `<p><a class="btn ghost sm" href="${esc(r.fiche.lien)}">${esc(r.fiche.genre)} : ${esc(r.fiche.nom)} →</a></p>`;
+    if (d.changes?.length) h += `<h4>Ce qui a changé</h4><dl>${d.changes.map(([k, a, b]) => `<dt>${esc(k)}</dt><dd>${a ? `<del>${esc(a)}</del> ` : ''}${b ? `<ins>${esc(b)}</ins>` : a && k !== 'Ligne retirée' ? '<em>vidé</em>' : ''}</dd>`).join('')}</dl>`;
+    else if (d.changes) h += '<p class="muted">Enregistré sans changement sur les informations principales.</p>';
+    if (d.infos?.length) h += `<h4>Ce qui a été demandé ou rempli</h4><dl>${d.infos.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+    if (r.personnel) h += '<p class="muted">🔒 Espace personnel : le contenu n’est pas montré.</p>';
+    if (!d.changes && !d.infos?.length && r.resume) h += `<p>${esc(r.resume)}</p>`;
+    return h || '<p class="muted">Pas plus de détails pour cette action (ils sont notés depuis le 30 décembre 2026).</p>';
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-jdet]'); if (!b) return;
+    const z = b.nextElementSibling, ouvre = z.hidden;
+    z.hidden = !ouvre; b.setAttribute('aria-expanded', String(ouvre));
+    if (!ouvre || z.dataset.lu) return;
+    z.innerHTML = '<p class="muted">Un instant…</p>';
+    try { z.innerHTML = journalDetail(await api(A + '/actions/journal/' + b.dataset.jdet + '/detail')); z.dataset.lu = '1'; } catch (err) { z.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  });
   const rechargerJournal = async () => {
     try {
       const j = await api(A + '/actions/journal?' + new URLSearchParams(jrnF));
