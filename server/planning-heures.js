@@ -131,7 +131,7 @@ function calculer({ lignes, du, au, connus = [], bareme = BAREME, kmParCp, equip
     const gens = [...P.values()];
     if (presta && !barres && x.type !== 'devisSigne' && !x.dossier && !gens.length) continue;
     const d = type === 'prestation' && gens.every(p => p.genre === 'prestation') ? { km: null, base: '' } : kmDe(x, kmParCp);
-    const base = { id: x.id, date: x.date, heure: x.heure || '', heureFin: x.heureFin || '', type, client: clientDe(x), titre: MC.titreDe(x), lieu: x.lieu || '', lien: x.lien || '', devisId: x.devisId || '', km: d.km, kmBase: d.base, sansObjet: !!eq.sansObjet, x };
+    const base = { id: x.id, date: x.date, heure: x.heure || '', heureFin: x.heureFin || '', type, client: clientDe(x), titre: MC.titreDe(x), lieu: x.lieu || '', lien: x.lien || '', devisId: x.devisId || '', km: d.km, kmBase: d.base, sansObjet: !!eq.sansObjet, ...(x.lieuSeul ? { lieuSeul: true } : {}), x };
     const pl = MC.plage(x, 'prestation');
     base.personnes = gens.map(p => {
       const o = { cle: p.cle, nom: p.nom, tel: p.tel || '', genre: p.genre, source: p.source, mission: idMission(x.id, p.cle + '|' + p.genre) }, c = corrections.get(o.mission);
@@ -181,7 +181,7 @@ function calculer({ lignes, du, au, connus = [], bareme = BAREME, kmParCp, equip
     /* « LIV DURAND 91 » et « **LIV //DURAND// » : un seul trajet, un seul nom à mettre */
     const paire = !presta && serie.find(m => m !== l && m.type === l.type && memeClient(m.x, l.x) && ((l.barres && !m.barres) || (!n && m.personnes.some(p => p.genre === l.type))));
     l.meme = !!paire && !l.personnes.some(p => !p.double);
-    l.manque = l.sansObjet || l.meme ? '' : !n ? (presta ? 'Le personnel n’est pas noté' : 'Le livreur n’est pas noté') : presta && l.attendus > n ? `Il manque ${l.attendus - n} nom${l.attendus - n > 1 ? 's' : ''} (${l.attendus} personnes prévues)` : '';
+    l.manque = l.sansObjet || l.meme || l.lieuSeul ? '' : !n ? (presta ? 'Le personnel n’est pas noté' : 'Le livreur n’est pas noté') : presta && l.attendus > n ? `Il manque ${l.attendus - n} nom${l.attendus - n > 1 ? 's' : ''} (${l.attendus} personnes prévues)` : '';
     if (l.manque && l.doutes.length) l.manque += ` · à confirmer : ${l.doutes.map(d => resoudre(d, connus).nom).join(', ')}`;
   }
   /* même personne, deux missions en même temps : le temps commun ne compte qu'une fois ; les durées corrigées à la main sont gardées entières */
