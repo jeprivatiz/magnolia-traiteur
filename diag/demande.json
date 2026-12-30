@@ -1,0 +1,9 @@
+{
+ "nonce": "my9wttgjabf32075",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA3IX5cYUxeiCToPf7kr9M\nEmlTY12HCa2WtWveiBqL+mUPD1MeM53kEYZNCdI6Qx9Kw5v/ypdRvBgJCnzs/aDX\nzMrF+j/T09cpspq56Eo74wV6aGCDrpcosxO3E5xqCvIVcI9usVr+jJFuzuSeeF3d\nFmsDD7eCVhzZ8n5JDYi457fG34cG7nGJWfrVPiLhIPlRfr+ovzGERZcsBPzyUaw9\nZA4ktTQsv4XyIjCTLwwgaAVwRMIQk/xHJKs3qXeUtJVRfjCpY9G0qT6/v3rOeQfw\n5v5aU1gjPExc2FYEhUIgPNgQw7BcMgEhC4oo24tAVJMKDZ/x1EEFJskdOPQ4xSGt\nShoTZkx47JcypTZy82z6dx2aRUbto1eoZGTgId4GqqGLlhB34O8YD4PSbU0veOXz\nejQwLWuPEqkqA+HAGvL4A2dmfYEhB2Rt7PmeiOK4a2r41E/yBzdZ/oc99w/o6OK8\nspWjbfzF45wndNQX/ehxgBnzH/zPo+AlleebMMtdnEtpDdqzDx4wNN1x4GCUwBxU\nvh3vuRhHbXu5t0GMP6D8LQ8/IaMupqO6lbqLrah+qTtDdmVKpRD208d3obr+QoGl\nWT/0ZBiDVWRdwgrIJjyt8eL6pIWR3uuFHTfC6V/6ak/GNIpUiRYlq0EALL4WMi0S\nJurijqGYvHu3HxLTe06TYlMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:prepas?n=500&champs=devisId,devisNumero,client.nom,evenement.date,evenement.lieu,evenement.adresse,evenement.cp,evenement.ville,updatedAt",
+  "liste:devis?n=500&champs=id,numero,statut,demandeId,evenement.date,evenement.lieu,evenement.adresse,evenement.cp,evenement.ville",
+  "liste:demandes?n=500&champs=id,ref,contact.nom,statut,evenement.date,evenement.adresse,evenement.cp,evenement.ville"
+ ]
+}
