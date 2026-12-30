@@ -63,3 +63,21 @@ test('un carré à cocher devant chaque tête de rubrique', () => {
   assert.equal(n(D.rangs('Verres en verre, assiettes.')), 0);
   assert.equal((D.texteCases('VERRINES\n- Caramel', '<i></i>').match(/<i>/g) || []).length, 1);
 });
+test('nombre de plateaux : sur le bon en haut, et pour un cocktail Teamleader relié à sa formule', () => {
+  const PM = require('../server/plateaux-metro'), pub = x => ({ statut: 'publie', unite: 'personne', rubrique: 'cocktails-buffets', ...x });
+  const m = new Map([pub({ slug: 'street', titre: 'Cocktail Street Food', extrait: '17 pièces' }), pub({ slug: 'grand', titre: 'Grand Cocktail Magnolia', extrait: '22 pièces' })].map(p => [p.slug, p]));
+  const aj = (l, o = {}) => D.ajouter([{ type: 'produit', liste: '', ...l }], { bySlug: m, ...o })[0];
+  const a = aj({ designation: 'Cocktail street food 17 pièces' }); assert.equal(a.formule, 'street'); assert.equal(a.formuleAVerifier, true);
+  assert.equal(aj({ designation: 'Cocktail Saint Sylvestre 22 pcs' }).formuleAChoisir, true);
+  for (const d of ['Bar à cocktails', 'Barman pour bar à cocktail', 'Buffet chinois', 'Livraison']) { const x = aj({ designation: d }); assert.ok(!x.formule && !x.formuleAChoisir, d); }
+  assert.equal(aj({ produit: 'grand', designation: 'Grand Cocktail Magnolia' }).formule, undefined);
+  /* choix gardé avec le bon, repris sur les autres bons du même produit */
+  const n = PREP.nettoyer({ lignes: [{ type: 'produit', designation: 'Cocktail Saint Sylvestre 22 pcs', formule: 'grand', formuleMain: true }, { type: 'produit', designation: 'Cocktail X', formule: 'street' }] }, {}, m);
+  assert.equal(n.lignes[0].formule, 'grand'); assert.equal(n.lignes[1].formule, undefined);
+  assert.equal(aj({ designation: 'COCKTAIL SAINT SYLVESTRE 22 PCS' }, { choisies: D.formulesChoisies([n]) }).formule, 'grand');
+  const g = { grand: { piecesParPers: 22, plateaux: [{ nom: 'Mini wraps', pieces: 48, parPers: 3 }, { nom: 'Mini clubs', pieces: 42, parPers: 2 }] } };
+  const metro = PM.pourBon([{ ...n.lignes[0], qteDevis: 15 }], g); assert.equal(PM.nbPlateaux(metro), '2 plateaux pour 15 personnes');
+  const b = PREP.bonDepuis({ devis: { id: 'd', lignes: [{ designation: 'Cocktail Saint Sylvestre 22 pcs', qte: 15 }] }, bySlug: m }); b.lignes = b.lignes.map(l => l.type === 'titre' ? l : { ...l, formule: 'grand', formuleMain: true }); b.metro = PM.pourBon(b.lignes, g);
+  const h = PREP.documentHtml(b, { bySlug: m }); assert.ok(h.indexOf('2 plateaux pour 15 personnes') > 0 && h.indexOf('2 plateaux pour 15 personnes') < h.indexOf('À PRÉPARER <span>')); assert.match(h, /<b>2 plateaux<\/b>/);
+  assert.match(PM.docHtml(PM.pourBon([{ designation: 'Cocktail Y', formuleAChoisir: true }], {})), /choisir la formule/);
+});
