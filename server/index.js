@@ -46,7 +46,7 @@ const PIZZ = require('../public/js/pizzaiolo.js'); /* pizzaïolo toujours compt�
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
 const STRICT = require('./demande-stricte');
 const FCHOIX = require('./formule-choix');
-const { lignesVendues, estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
+const { lignesVendues, estLivraison, verrouLivraison, verrouFrais, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
@@ -413,6 +413,16 @@ async function createApp(opts = {}) {
       }
       await store.set('_migr/devisTousStephanieHermine', { at: new Date().toISOString(), etat });
       log.log?.('[migr] tous les devis, signés compris : Stéphanie et Hermine');
+    }
+  }
+  /* une seule fois (Jean-Luc, 2026-12-30 : « que les commerciaux, à part Stéphanie et moi-même, ne puissent pas modifier les frais de livraison ») */
+  if (!(await store.get('_migr/fraisLivraisonReserves'))) {
+    const L = (await store.list('_users')).filter(x => x.data && !x.data.disabled), S = L.filter(x => /^st[ée]phanie\b/i.test(String(x.data.name || '').trim()));
+    if (S.length === 1) {
+      const P = [S[0], ...L.filter(x => /^(liam|jean-luc) bernard$/i.test(String(x.data.name || '').trim()))]; /* « Liam Bernard » = le compte de Jean-Luc */
+      for (const x of P) { const dr = DR.droitsDe(x.data); await store.set('_users/' + x.id, { ...x.data, droits: { ...dr, fraisLivraison: true } }); }
+      await store.set('_migr/fraisLivraisonReserves', { at: new Date().toISOString(), comptes: P.map(x => x.data.name) });
+      log.log?.('[migr] frais de livraison réservés à : ' + P.map(x => x.data.name).join(', '));
     }
   }
   if (!(await store.get('_migr/nomManager'))) {
@@ -1671,6 +1681,8 @@ async function createApp(opts = {}) {
   app.use(DOM.entete);
   const setCookie = (res, name, val, maxAgeSec) => res.append('Set-Cookie', `${name}=${encodeURIComponent(val)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax${prod ? '; Secure' : ''}`);
 
+  /* le propriétaire a toujours tous les droits, même ceux qu'« Administrateur » ne donne pas */
+  const droitsCompte = u => (u && CONSO.estProprio({ email: u.email }, env) ? { ...DR.droitsDe(u), ...Object.fromEntries(DR.HORS_ADMIN.map(k => [k, true])) } : DR.droitsDe(u));
   app.use(async (req, res, next) => {
     try {
       req.ctx = { role: 'visitor' };
@@ -1679,7 +1691,7 @@ async function createApp(opts = {}) {
         const s = await store.get('_sessions/' + sha(tok));
         if (s && s.expires > Date.now()) {
           const u = await store.get('_users/' + s.userId);
-          if (u && !u.disabled) req.ctx = { uid: s.userId, role: u.role, email: u.email, name: u.name, session: sha(tok), droits: DR.droitsDe(u), partage: DR.partageDe(u) };
+          if (u && !u.disabled) req.ctx = { uid: s.userId, role: u.role, email: u.email, name: u.name, session: sha(tok), droits: droitsCompte(u), partage: DR.partageDe(u) };
         }
       }
       /* lien « application » de la gestion des stocks (server/stock-lien.js) : seulement le stock, au nom de la personne */
@@ -4118,10 +4130,15 @@ ${texteAppel}`;
       if (before && before.statut === 'accepte' && !req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Ce devis est signé : il faut le droit « Modifier un devis signé » pour le changer.' });
       const cDev = await cat.get();
       if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, { ...cDev, plateaux: await plateauxAchat() }); /* prix d'achat manquants repris des fiches et des plateaux (2026-12-18) */
-      if (Array.isArray(data.lignes) && !req.ctx.droits.admin) { /* personnel : prix réservé à l'administrateur ; livraison : montant libre, mais jamais supprimée */
-        const v = verrouLivraison(before, data.lignes, cDev.reglages?.tarifs || {});
+      if (Array.isArray(data.lignes)) { /* personnel : prix réservé à l'administrateur ; livraison : montant réservé au droit « Modifier les frais de livraison » (2026-12-30) */
+        const TD = cDev.reglages?.tarifs || {}, D = req.ctx.droits;
+        if (!D.admin) data.lignes = verrouPersonnel(before, data.lignes, cDev, TD);
+        const v = !D.fraisLivraison ? await verrouFrais(before, data, TD, async (km, kmAvant) => {
+          const e = data.evenement || {}, memeLieu = before && String(e.cp || '') === String(before.evenement?.cp || '') && String(e.ville || '') === String(before.evenement?.ville || '');
+          return (memeLieu && kmAvant && km === kmAvant) ? km : LIVR.horsZone(e.cp) ? 0 : kmServeur(e.cp, e.ville, cDev.reglages);
+        }) : !D.admin ? verrouLivraison(before, data.lignes, TD) : data;
         if (v.erreur) return res.status(403).json({ error: v.erreur });
-        data.lignes = verrouPersonnel(before, v.lignes, cDev, cDev.reglages?.tarifs || {});
+        data.lignes = v.lignes;
       }
       if (Array.isArray(data.lignes) && devisModifiable(data)) data.lignes = SECTIONS.personnelEnRubrique(data.lignes, slug => cDev.bySlug.get(slug)); /* rubrique « Personnel » (Jean-Luc 2026-12-25) */
       if (Array.isArray(data.lignes)) data.tl = SECTIONS.typeDevis(data, slug => cDev.bySlug.get(slug), cDev.lieux); /* T / L / T + L, recalculé à chaque enregistrement */
@@ -4538,7 +4555,7 @@ ${texteAppel}`;
     const etat = { lignes: (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 300), evenement: req.body?.evenement || {}, remiseCents: Math.max(0, Math.round(+req.body?.remiseCents || 0)) };
     try {
       const rep = IA.json(await ia.demander(IA.promptModif({ ...etat, consigne, compact, tarifs: T }), { effort: 'medium', maxTokens: 4000 }));
-      const m = IA.appliquerModif(rep, etat, c, compact.visibles, T), avecPz = PIZZ.devis(m.lignes, c.bySlug.get(PIZZ.PERS), SECTIONS);
+      const m = IA.appliquerModif(rep, etat, c, compact.visibles, T, { fraisLibres: !!req.ctx.droits.fraisLivraison }), avecPz = PIZZ.devis(m.lignes, c.bySlug.get(PIZZ.PERS), SECTIONS);
       if (avecPz !== m.lignes && (m.changements || []).length) { const l = avecPz.find(x => x.produit === PIZZ.PERS); m.lignes = avecPz; m.changements.push({ type: 'ajoute', texte: `Pizzaïolo · ${l.detail} (toujours compté avec les pizzas)` }); }
       res.json(m);
     } catch (e) { iaErreur(res, e); }
@@ -4573,6 +4590,8 @@ ${texteAppel}`;
     const coupe = t.slice(0, 350), fin = Math.max(coupe.lastIndexOf('. '), coupe.lastIndexOf(' ; '));
     return fin > 120 ? coupe.slice(0, fin + 1).trim() : coupe.replace(/\s+\S*$/, '') + '…';
   };
+  /* sans le droit « Modifier les frais de livraison », la distance se calcule, elle ne se tape pas (Jean-Luc, 2026-12-30) */
+  const kmPermis = async (req, f, R) => { const km = +req.body?.km || 0; return !km || req.ctx.droits?.fraisLivraison || LIVR.horsZone(f.cp) ? km : (await kmServeur(f.cp, f.ville, R)) || km; };
   async function demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: kmIn, texte, ctx, c, T, intro, source, sauver = true }) {
     /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
     let lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
@@ -4608,7 +4627,7 @@ ${texteAppel}`;
     if (!articles.length) return res.status(400).json({ error: 'Cochez au moins une prestation.' });
     const now = new Date().toISOString(), canalIa = SRC.propre(req.body?.canal);
     const clientId = await clientDepuisFiche(f, nom, canalIa);
-    const demande = await demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: req.body?.km, texte: req.body?.texte, ctx: req.ctx, c, T });
+    const demande = await demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: await kmPermis(req, f, c.reglages), texte: req.body?.texte, ctx: req.ctx, c, T });
     const devisId = await devisDepuisDemande(demande, req.ctx, { iaDraft: true, ...(req.body?.base ? { inspireDe: s(req.body.base, 40) } : {}) });
     res.json({ ok: true, demandeId: demande.id, devisId, ref: demande.ref });
   }));
@@ -4633,7 +4652,7 @@ ${texteAppel}`;
     const cl = clientId ? await store.get('clients/' + clientId) : null;
     /* demande « Téléphone » prise en charge : le dossier apparaît dans Suivi client (seulement si le devis n'en a pas déjà une) */
     const nouvelle = !d.demandeId && !!clientId;
-    const demande = await demandeCommandeIa({ f, nom: nom || cl?.nom || '', clientId, canalIa, articles, km: req.body?.km, texte, ctx: req.ctx, c, T, intro: 'Devis rempli à partir du compte rendu de l’appel : ', source: 'Téléphone (compte rendu)', sauver: nouvelle });
+    const demande = await demandeCommandeIa({ f, nom: nom || cl?.nom || '', clientId, canalIa, articles, km: await kmPermis(req, f, c.reglages), texte, ctx: req.ctx, c, T, intro: 'Devis rempli à partir du compte rendu de l’appel : ', source: 'Téléphone (compte rendu)', sauver: nouvelle });
     /* lignes : celles écrites à la main restent ; celles du compte rendu précédent sont remplacées */
     const gardees = (d.lignes || []).filter(l => !l.cr);
     const aLivraison = gardees.some(l => l.type !== 'titre' && estLivraison(l));
@@ -6806,7 +6825,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const iL = (lignes || []).findIndex(l => l && (l.livraison || l.unite === 'km'));
       let liv = '';
       /* montant tapé à la main par l'équipe : jamais recalculé tout seul (Jean-Luc, 2026-12-30) */
-      if (commune && iL >= 0 && lignes[iL].manuel && !nous(v)) liv = 'montant tapé à la main gardé, à vérifier';
+      if (commune && iL >= 0 && (lignes[iL].manuel || lignes[iL].offerteCom) && !nous(v)) liv = lignes[iL].offerteCom ? 'livraison offerte gardée, à vérifier' : 'montant tapé à la main gardé, à vérifier';
       else if (commune && km && iL >= 0 && !nous(v)) {
         const cp = ev.cp || '', hz = LIVR.horsZone(cp);
         lignes = lignes.slice();
@@ -7433,11 +7452,13 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   A.get('/actions/equipe', wrap(async (req, res) => {
     const acc = req.ctx.droits?.equipe ? await derniersAcces().catch(() => new Map()) : new Map();
-    res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: DR.droitsDe(d.data), partage: DR.partageDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt, dernierAcces: acc.get(String(d.data.email || '').toLowerCase()) || null })));
+    res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: droitsCompte(d.data), partage: DR.partageDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt, dernierAcces: acc.get(String(d.data.email || '').toLowerCase()) || null })));
   }));
   A.get('/actions/droits', (req, res) => res.json({ droits: DR.DROITS, modeles: DR.MODELES }));
   /* on ne donne jamais un droit qu'on n'a pas soi-même (sinon : se créer un compte Administrateur) */
-  const droitsInterdits = (req, d) => DR.CLES.filter(k => d[k] && !req.ctx.droits[k]);
+  const droitsInterdits = (req, d) => DR.CLES.filter(k => d[k] && !req.ctx.droits[k] && !DR.HORS_ADMIN.includes(k));
+  /* « Modifier les frais de livraison » : seul le propriétaire le donne ou le retire ; pour les autres, la case reste comme avant */
+  const reserveProprio = (req, d, avant = {}) => { if (d && !CONSO.estProprio(req.ctx, env)) for (const k of DR.HORS_ADMIN) d[k] = !!avant[k]; return d; };
   const adminsActifs = async sauf => (await store.list('_users')).filter(x => x.id !== sauf && !x.data.disabled && DR.droitsDe(x.data).admin).length;
   async function mailAcces({ email, nom, password }, par) {
     const R = (await cat.get()).reglages || {};
@@ -7450,7 +7471,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   A.post('/actions/equipe', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {};
     const droits = b.droits ? DR.nettoyer({ stock: true, ...b.droits }) : DR.nettoyer(b.role === 'manager' ? { admin: true } : DR.COLLAB_AVANT); /* stock pour tout le monde par défaut (Jean-Luc 2026-12-11) */
-    const trop = droitsInterdits(req, droits); if (trop.length) return refus(res, trop[0]);
+    reserveProprio(req, droits); const trop = droitsInterdits(req, droits); if (trop.length) return refus(res, trop[0]);
     const prenom = String(b.prenom ?? '').trim(), nomF = String(b.nomFamille ?? '').trim();
     const nomComplet = b.prenom !== undefined ? nomPropre(prenom, nomF) : nomPropre(String(b.nom || '').trim());
     if (b.prenom !== undefined && (!prenom || !nomF)) return res.status(400).json({ error: 'Écrivez le prénom et le nom.' });
@@ -7492,6 +7513,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const avant = DR.droitsDe(u);
     if (avant.admin && !req.ctx.droits.admin) return res.status(403).json({ error: 'Seul un Administrateur peut modifier le compte d’un Administrateur.' });
     let droits = b.droits ? DR.nettoyer(b.droits) : ['manager', 'collab'].includes(b.role) ? DR.nettoyer(b.role === 'manager' ? { admin: true } : DR.COLLAB_AVANT) : null;
+    reserveProprio(req, droits, avant);
     if (droits && JSON.stringify(droits) === JSON.stringify(avant)) droits = null;
     if (moi && (b.desactive || droits)) return res.status(400).json({ error: 'Vous ne pouvez pas changer vos propres droits ni désactiver votre compte : demandez-le à un autre administrateur.' });
     if (droits) { const trop = droitsInterdits(req, droits); if (trop.length) return refus(res, trop[0]); }

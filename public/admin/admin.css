@@ -7985,3 +7985,6 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
 .dv-frais-l .remg i{font-style:normal}
 .dv-frais-m{margin:8px 0 0}
 .dv-frais-m:empty{display:none}
+.dv-frais-r{margin:8px 0 0;color:#3f5a48}
+#lines tr.liv-lock input:disabled{background:#ece4d3;color:#4a4a42;-webkit-text-fill-color:#4a4a42;cursor:not-allowed}
+.dv-frais .btn:disabled,tr.liv-lock .off-b:disabled{opacity:.5;cursor:not-allowed}
