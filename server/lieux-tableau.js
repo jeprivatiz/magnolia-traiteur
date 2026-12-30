@@ -8,7 +8,7 @@
  */
 const { ecrireXlsx } = require('./tableur');
 
-const TXT = { nom: 120, prixTexte: 80, type: 60, departement: 3, ville: 80, cp: 10, adresse: 200, autresNoms: 1000, description: 8000, sourcePhotos: 1000, acces: 500 };
+const TXT = { nom: 120, prixTexte: 80, type: 60, departement: 3, ville: 80, cp: 10, adresse: 200, autresNoms: 1000, description: 8000, sourcePhotos: 1000, acces: 500, proprietaire: 120, telProprietaire: 40, emailProprietaire: 160 };
 const ENTIERS = ['capacite', 'capaciteAssis', 'capaciteDebout', 'surface'];
 const LISTES = ['equipements', 'evenements'];
 

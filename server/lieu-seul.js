@@ -42,4 +42,4 @@ function lieuSeul(devis, { noms = [], bon = null } = {}) {
 }
 /* lieu d'un devis = un de nos lieux (péniche, loft…) : son adresse n'est pas celle du client */
 const chezNous = (lieu, noms) => { const t = net(lieu); return !!t && noms.some(n => ` ${t} `.includes(` ${n} `)); };
-module.exports = { chezNous, lieuSeul, nomsLieux, aDuMonde };
+module.exports = { chezNous, genreLigne, lieuSeul, nomsLieux, aDuMonde };
