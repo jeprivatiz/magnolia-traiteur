@@ -1,0 +1,9 @@
+{
+ "nonce": "my9onk01eead10c2",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtYd/VuhrsMFTndiNzxrh\nz1mUnluIpg0oEUehLb507N717hMQjNRQwpwWpRVL61iMpJW2KRfIdw7qN3xRu2jm\nRYFJGj46MDyGEnZ9j1HDX9oxGeuVdgMetQMhmBICn8zT6UoiKZVIlj/5p9S1c1Ji\nTr7J17FB4nMUIr8dkHY3xv1EAtJj0QRW6sJJQmUzkZd+0O/ymjNkPsrFLybUVmuZ\nZ9YGOkWT1YKWrB3tOXqtoCpHkAb1z++CiSi69SRoCcnCiznH2K4iewPFqW2yFGGU\nsVSJebOmZa4JfvG59VrDtHFN2RIqztIlYOgax/vKWFvZRepbFDeFklQ9FACweysV\nMUuimeThneborwy57CD8kW0LR8HzlWKduwSksVQ8uPzeUmj31ZHQw4l8yfCf1RL6\nENpXE3U0wAEWNbjjNEIRhptye/Szk4FGMd4RyumSH5rS3T4sF2hqB1bn6Ty00bKL\nzpaujCbKgSdYqZsxsM2qNC8jtXoF6UNdR9lqTftZTwsDAT6pKoXTf0JkOQQQrebI\n8QWRAqyIe28uyCi3zxi6qSkX5167P4MYGvuV4JGZ04wY46wr+ZdfIo7OFLBAjMaJ\nNI5FD26l0dKZ2Zw+iKJgxVwm9hjFcNpvwzkwUb2X02pkT1d1mIMbiIYQNWem2Hja\ntqyrwoYGPyyWD6qsGHuSOekCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:planningLivreurs?n=200&champs=nom,at",
+  "liste:rdv?n=600&champs=date,heure,heureFin,calendrier,participants,motif,typeImport",
+  "liste:prepas?n=100&champs=evenement.date,horaires,livreurs,personnel,regisseurs,recuperateurs,recuperation"
+ ]
+}
