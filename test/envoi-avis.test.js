@@ -58,7 +58,8 @@ test('un problème dans un avis très bien noté est repéré, même sans IA', (
 test('parcours complet : envoi, avis positif publié, avis négatif à rappeler, archive', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const mails = [], sms = [];
-  const brevo = { live: false, async sendEmail(m) { mails.push(m); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
+  let evts = null;
+  const brevo = { live: false, async evenements() { return evts; }, async sendEmail(m) { mails.push(m); return { test: true }; }, async sendSms(m) { sms.push(m); return { test: true }; } };
   let ia = '{"rappeler": false, "raison": ""}';
   const { createApp } = require('../server/index');
   const app = await createApp({ brevo, iaAsk: async () => ia, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', SITE_URL: 'https://site.test', BREVO_API_KEY: '', DB_HOST: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
@@ -124,6 +125,33 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.equal((await call('/api' + u1, { method: 'POST', body: { note: 1, texte: 'Je change' } })).j.deja, true);
     assert.match((await call(u1)).j, /Merci pour votre réponse/);
 
+    /* réponse reçue : un SMS, et un numéro dans le menu jusqu'à ce que la page soit vue */
+    for (let i = 0; i < 40 && !sms.length; i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(sms.length, 1); assert.match(sms[0].content, /^Vous avez reçu un avis client : Claire DUPONT, 5\/5, positif et publié/);
+    const compte = async () => (await call('/api/admin/actions/envoi-avis/compte')).j.n;
+    assert.equal(await compte(), 1);
+    assert.equal((await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === id('c1')).nouveau, true);
+    await call('/api/admin/actions/envoi-avis/lu', { method: 'POST', body: { ids: [id('c1'), 'inconnu'] } });
+    assert.equal(await compte(), 0);
+    /* relance à la main : pas le jour même de l'envoi, une fois par jour, même lien et même bon, jamais après une réponse */
+    const relancer = c => call('/api/admin/actions/envoi-avis/relancer/' + id(c), { method: 'POST', body: {} });
+    assert.equal((await relancer('c2')).status, 409, 'e-mail parti aujourd’hui');
+    const dc2 = await store.get('demandesAvis/' + id('c2'));
+    await store.set('demandesAvis/' + id('c2'), { ...dc2, envoyeLe: new Date(now - 2 * J).toISOString() });
+    mails.length = 0;
+    const deux = await Promise.all([relancer('c2'), relancer('c2')]);
+    assert.deepEqual(deux.map(r => r.status).sort(), [200, 409], 'double clic : une seule relance');
+    assert.equal(mails.length, 1); assert.match(mails[0].subject, /^Claire, votre avis compte pour nous/); assert.ok(mails[0].html.includes(dc2.token) && mails[0].html.includes(dc2.bon.code));
+    assert.equal((await relancer('c2')).status, 409); assert.equal((await relancer('c1')).status, 409, 'a déjà répondu'); assert.equal((await relancer('zz')).status, 404);
+    const lr = (await call('/api/admin/actions/envoi-avis')).j.lignes.find(x => x.id === id('c2'));
+    assert.equal(lr.relances.length, 1); assert.ok(!('messageId' in lr));
+    /* suivi Brevo : rattaché par numéro de message, ou par adresse pour les envois d'avant */
+    const tE = new Date(now + 6e4).toISOString();
+    evts = [{ email: 'C2@client.test', date: tE, event: 'delivered', messageId: 'm' }, { email: 'c2@client.test', date: tE, event: 'opened', messageId: 'm' }, { email: 'autre@client.test', date: tE, event: 'clicks', messageId: 'n' }];
+    const sv = (await call('/api/admin/actions/envoi-avis/suivi')).j.suivi[id('c2')];
+    assert.equal(sv.recuLe, tE); assert.equal(sv.ouvertLe, tE); assert.equal(sv.cliqueLe, ''); assert.equal(sv.refuse, '');
+    await call('/api/admin/site', { method: 'PUT', body: { alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '06 58 22 69 69, 06 00 00 00 02' } } }); sms.length = 0;
+
     /* 5 étoiles mais un problème raconté : pas publié, à rappeler, équipe prévenue */
     mails.length = 0; ia = '{"rappeler": true, "raison": "il manquait deux desserts"}';
     const u2 = lien((await (async () => { const d = await store.get('demandesAvis/' + id('c2')); return { html: `https://site.test/votre-avis/${d.token}?note=5` }; })()));
@@ -134,6 +162,9 @@ test('parcours complet : envoi, avis positif publié, avis négatif à rappeler,
     assert.doesNotMatch((await call('/temoignages')).j, /il manquait deux desserts/);
     for (let i = 0; i < 40 && !mails.length; i++) await new Promise(r => setTimeout(r, 25));
     assert.ok(mails.some(m => m.to === 'infos@magnoliatraiteur.fr' && /à rappeler/.test(m.subject) && /06 11 22 33 44/.test(m.html)));
+    for (let i = 0; i < 40 && sms.length < 2; i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(sms.length, 2, 'un seul SMS par numéro'); assert.match(sms[0].content, /^Vous avez reçu un avis client : .*5\/5, client à rappeler au 06 11 22 33 44/); assert.match(sms[1].content, /client à rappeler/); assert.equal(sms[1].to, '06 00 00 00 02');
+    assert.equal(await compte(), 1);
     /* client rappelé : l'avis négatif est publié à son tour ; sauf s'il contient des coordonnées */
     const rappele = fait => call(`/api/admin/actions/envoi-avis/rappele/${id('c2')}`, { method: 'POST', body: { fait } });
     assert.equal((await rappele(true)).j.publie, true);

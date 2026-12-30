@@ -1800,11 +1800,12 @@ async function createApp(opts = {}) {
     return SITE + '/espace-client?t=' + tok;
   }
 
-  async function alerterEquipe(sujet, html, sms) {
+  async function alerterEquipe(sujet, html, sms, saufTels = []) {
     const R = (await cat.get()).reglages;
     const mails = String(R.alertes?.emails || env.ALERT_EMAILS || '').split(/[,;\s]+/).filter(isEmail);
     for (const m of mails) await brevo.sendEmail({ signature: false, to: m, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
-    for (const t of String(R.alertes?.sms || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean)) await brevo.sendSms({ to: t, content: sms || sujet, lien: false });
+    const sauf = new Set(saufTels.map(cleTelSms));
+    for (const t of String(R.alertes?.sms || '').split(/[,;]+/).map(s => s.trim()).filter(t => t && !sauf.has(cleTelSms(t)))) await brevo.sendSms({ to: t, content: sms || sujet, lien: false });
   }
 
   /* SMS « Une commande a été validée » (Jean-Luc, 2026-12-23) : dès qu'un client accepte (devis signé en ligne, payé par carte sans
@@ -2453,6 +2454,14 @@ async function createApp(opts = {}) {
       } else await alerterEquipe(sujet, html, sms);
     } catch (e) { log.error?.(e); }
   }
+  /* SMS « Vous avez reçu un avis client » (Jean-Luc, 2026-12-30), positif ou négatif. Numéros : Équipe & activité › Alertes (réglage avisSms ; vide = aucun SMS) */
+  const telsAvis = R => [...new Map(String(R.avisSms ?? COMMANDE_SMS).split(/[,;]+/).map(x => x.trim()).filter(Boolean).map(t => [cleTelSms(t), t])).values()];
+  async function smsAvisRecu(x) {
+    const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, positif = x.statut === 'positif';
+    const nom = (x.tl ? x.nom : nomPropre(cl?.nom || x.nom)) || 'un client';
+    const content = `Vous avez reçu un avis client : ${nom}, ${x.note}/5, ${positif ? (x.sansPublier ? 'positif' : 'positif et publié') : 'client à rappeler' + (cl?.tel ? ' au ' + cl.tel : '')}. ${SITE}/admin#/avis`;
+    for (const t of telsAvis((await cat.get()).reglages)) await brevo.sendSms({ to: t, lien: false, equipe: true, content }).catch(e => log.error?.('[sms avis reçu]', e));
+  }
   /* avis négatif ou problème après une prestation : équipe prévenue, et le commercial du devis s'il n'est pas déjà dans les alertes */
   async function alerterAvis(x) {
     const cl = x.clientId ? await store.get('clients/' + x.clientId) : null, d = await store.get('devis/' + x.devisIds[0]);
@@ -2460,9 +2469,10 @@ async function createApp(opts = {}) {
     const sujet = `📞 Client à rappeler : ${nom}, avis ${x.note}/5`;
     const html = `<p><b style="color:#c0392b">${esc(nom)}${cl?.societe ? ' (' + esc(cl.societe) + ')' : ''} est à rappeler</b> après sa prestation du ${esc(dateFr(x.date))}${x.evenement ? ' (' + esc(x.evenement) + ')' : ''}.</p><p>${esc(x.raison)}</p><blockquote style="border-left:3px solid #c9a45c;margin:12px 0;padding:8px 14px;background:#f7f3ea">${'★'.repeat(x.note)}${'☆'.repeat(5 - x.note)}<br>${esc(x.texte).replace(/\n/g, '<br>')}</blockquote><p>${tel ? `Téléphone : <a href="tel:${esc(tel.replace(/\s/g, ''))}"><b>${esc(tel)}</b></a><br>` : ''}<a href="${lien}">Ouvrir « Envoi des avis clients »</a></p>`;
     const sms = `Magnolia : client à rappeler, ${nom}, avis ${x.note}/5 (prestation du ${dateFr(x.date)}).${tel ? ' Tél. ' + tel : ''}`;
-    await alerterEquipe(sujet, html, sms);
-    const com = d ? await commercialDuDevis(d) : null, R = (await cat.get()).reglages;
-    if (com?.email && !String(R.alertes?.emails || env.ALERT_EMAILS || '').toLowerCase().includes(com.email.toLowerCase())) await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
+    const R = (await cat.get()).reglages, deja = telsAvis(R); /* ces numéros viennent de recevoir le SMS « Vous avez reçu un avis client » */
+    await alerterEquipe(sujet, html, sms, deja);
+    const com = d ? await commercialDuDevis(d) : null;
+    if (com?.email && !String(R.alertes?.emails || env.ALERT_EMAILS || '').toLowerCase().includes(com.email.toLowerCase())) await prevenirCommercial({ ...com, tel: deja.some(t => cleTelSms(t) === cleTelSms(com.tel)) ? '' : com.tel }, { sujet, html, sms, replyTo: cl?.email });
   }
   /* commentaire laissé par le client sur son devis : gardé sur le devis et envoyé au commercial du devis (e-mail + SMS) */
   app.post('/api/devis/:token/commentaire', sameSite, json, wrap(async (req, res) => {
@@ -3336,7 +3346,7 @@ ${texteAppel}`;
   }));
   A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
-  const GARDE_SITE = { barbara: 'entreprise', vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', commandeSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
+  const GARDE_SITE = { barbara: 'entreprise', vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', commandeSms: 'equipe', avisSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   A.put('/site', sameSite, json, wrap(async (req, res) => {
     const before = (await store.get('site/reglages')) || {};
@@ -3407,7 +3417,7 @@ ${texteAppel}`;
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   /* Envoi des avis clients (Jean-Luc, 2026-12-23) : e-mail automatique après chaque prestation, avis positif publié, sinon client à rappeler (server/envoi-avis.js) */
-  const AVIS = require('./envoi-avis').creerEnvoiAvis({ store: OPV.sansRepris(store), cat, brevo, ia, views, SITE, feries: DIF.feries, log, audit, lienDesinscription: id => lienDesinscription(id), alerter: x => alerterAvis(x), creerBon: (b, par) => BONS.creer(b, par) });
+  const AVIS = require('./envoi-avis').creerEnvoiAvis({ store: OPV.sansRepris(store), cat, brevo, ia, views, SITE, feries: DIF.feries, log, audit, lienDesinscription: id => lienDesinscription(id), alerter: x => alerterAvis(x), recu: x => smsAvisRecu(x), creerBon: (b, par) => BONS.creer(b, par) });
   app.locals.envoiAvis = AVIS;
   AVIS.routes(app, A, { sameSite, json, wrap, peut, visibles });
   /* Relance « Un an après » (Jean-Luc, 2026-12-14) : e-mail aux personnes qui nous ont demandé un anniversaire le même mois d'une année passée, champagne offert dès 300 € (server/relance-un-an.js) ; envoi à la main seulement */
@@ -7334,7 +7344,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({
       ia: !!ia.actif,
       envoiAvis: (await AVIS.reglages()).actif, relancesDevisAuto: (await rdaConf()).actif, derniereOffre: RDA.confOffre(await rdaConf()), quatreFois: P4.conf(await rdaConf()),
-      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2), delaiTraiteur: DELAI.delaiJours(T), minTraiteurCents: DELAI.minCents(T), minTraiteurProCents: DELAI.minCents(T, true),
+      devisAuto: R.devisAuto !== false, devisAutoSms: String(R.devisAutoSms ?? DEVIS_AUTO_SMS), commandeSms: String(R.commandeSms ?? COMMANDE_SMS), avisSms: String(R.avisSms ?? COMMANDE_SMS), delaiJours: +(T.devisAutoDelaiJours ?? 2), delaiTraiteur: DELAI.delaiJours(T), minTraiteurCents: DELAI.minCents(T), minTraiteurProCents: DELAI.minCents(T, true),
       boite: { auto: bx.auto !== false, essai: bx.essai !== false, boites: (bx.boites || []).map(b => b.adresse).filter(Boolean), petitBudget: PB.conf(bx.petitBudget) },
       alertes: { enregistre: !!gaBrut, actif: ga.actif, regles: ga.regles.map(regleGa), defaut: regleGa(ga.defaut) },
       quiPrevenir: { regles: ROUT.nettes(R.alertes?.regles).map(r => ({ nom: r.nom, actif: r.actif })) },
