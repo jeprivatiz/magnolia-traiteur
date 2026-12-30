@@ -6,6 +6,7 @@
 const DROITS = [
   { k: 'admin', nom: 'Administrateur', aide: 'Peut tout faire, y compris gérer l’équipe et les droits de chacun.' },
   { k: 'toutes', nom: 'Voir toutes les opportunités', aide: 'Sinon, la personne ne voit que ses propres demandes, devis et factures, plus les nouvelles demandes du site que personne n’a encore prises.' },
+  { k: 'validees', nom: 'Voir les Opps validées de tout le monde', aide: 'Pour la personne qui prépare les commandes. Marche avec « Voir toutes les opportunités ». Sinon, l’écran Opps validées ne montre que ses propres clients. À ne pas cocher pour un commercial.' },
   { k: 'produits', nom: 'Gérer les produits', aide: 'Catalogue et rubriques : créer, modifier, masquer, supprimer des fiches et leurs photos. (Lieux : le propriétaire choisit les personnes sur l’onglet Lieux.)' },
   { k: 'prix', nom: 'Modifier les prix', aide: 'Prix de vente et coûts de revient du catalogue, tarifs de livraison, de personnel et de vaisselle.' },
   { k: 'fichiers', nom: 'Imports et exports de fichiers', aide: 'Télécharger les fichiers Excel, importer des clients, mettre le catalogue à jour par fichier.' },

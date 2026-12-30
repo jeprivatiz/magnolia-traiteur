@@ -106,7 +106,7 @@ function creerEntreprises({ store, log = console, totaux, onNouvelle = () => {} 
     if (ids.size) for (const { id: did, data: d } of await store.list('demandes')) if (ids.has(d.clientId) && d.contact && d.contact.societe !== nom) await store.set('demandes/' + did, { ...d, contact: { ...d.contact, societe: nom } });
   }
 
-  function routes(A, { sameSite, json, wrap, audit, peutEffacer = (q, r, n) => n() }) {
+  function routes(A, { visibles = async () => null, sameSite, json, wrap, audit, peutEffacer = (q, r, n) => n() }) {
     A.get('/entreprises', wrap(async (req, res) => {
       const { items } = await annuaire();
       const q = sansAcc(req.query.q || '').trim().slice(0, 80), mots = q.split(/\s+/).filter(Boolean);
@@ -122,7 +122,8 @@ function creerEntreprises({ store, log = console, totaux, onNouvelle = () => {} 
       const { contacts } = await annuaire();
       const l = (contacts.get(req.params.id) || []).sort((a, b) => String(b.derniereActivite || '').localeCompare(String(a.derniereActivite || '')));
       const ids = new Set(l.map(c => c.id));
-      const devis = (await store.list('devis')).map(x => ({ id: x.id, ...x.data })).filter(d => ids.has(d.clientId))
+      const vis = await visibles(req); /* « seulement ses opportunités » : pas les devis des autres commerciaux (Jean-Luc, 2026-12-30) */
+      const devis = (await store.list('devis')).map(x => ({ id: x.id, ...x.data })).filter(d => ids.has(d.clientId) && (!vis || vis.devis.has(d.id)))
         .map(d => ({ id: d.id, numero: d.numero, statut: d.statut, clientId: d.clientId, clientNom: l.find(c => c.id === d.clientId)?.nom || '', ttcCents: totaux(d).ttcCents, createdAt: d.createdAt, evenement: d.evenement || null }))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       const signe = devis.filter(d => d.statut === 'accepte');

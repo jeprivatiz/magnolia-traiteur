@@ -29,6 +29,8 @@ test('dossiers partagés entre Romain et Taylor seulement', async () => {
     for (const [qui, email] of [[romain, 'r'], [taylor, 't'], [steph, 's']]) await qui('/api/auth/login', { method: 'POST', body: { email: email + '@magnolia.test', password: 'provisoire-123' } });
     assert.deepEqual(await noms(romain), ['Anne UN', 'Denis LIBRE'], 'avant : seulement les siens');
 
+    /* reprise du 2026-12-30 (Romain ne voit que les siens) déjà passée : elle a son test, voir-opportunites.test.js */
+    await s.app.locals.store.set('_migr/voirOpps1', { at: 'x' });
     /* redémarrage : la reprise unique met le partage en place, dans les deux sens */
     await new Promise(r => { s.srv.close(r); s.srv.closeAllConnections(); });
     await s.app.locals.store.flush();

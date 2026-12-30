@@ -186,7 +186,7 @@ function dejaAuPlanning(client, date, rdvs) {
   return rdvs.some(r => r?.date === date && r.calendrier && mots.some(m => motsNom(`${r.motif || ''} ${r.titre || ''}`).includes(m)));
 }
 
-function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitDoc = async () => true, multer, manquesDe = async () => () => [] }) {
+function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitTout = req => !!req.ctx.droits?.admin, voitDoc = async () => true, multer, manquesDe = async () => () => [] }) {
   const datas = async c => (await store.list(c)).filter(x => x.data).map(x => ({ ...x.data, id: x.data.id || x.id }));
   const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const qui = req => req.ctx?.name || req.ctx?.email || 'équipe';
@@ -198,7 +198,7 @@ function routes(A, { store, wrap, sameSite, json, audit, peut, aMoi, voitDoc = a
   A.get('/actions/opps-validees', wrap(async (req, res) => {
     const tout = await listeComplete(), l = tout.filter(await aMoi(req));
     const lots = req.ctx.droits?.admin ? (await datas('_repriseTl')).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: auj(), liste: l, lots, tous: !!req.ctx.droits?.admin,
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: auj(), liste: l, lots, tous: voitTout(req),
       /* identifiants seuls : « Opps en cours » retire toutes les opportunités validées, aussi celles que la personne ne voit pas ici */
       validees: tout.filter(x => !x.attente).map(x => x.id) });
   }));
