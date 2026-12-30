@@ -258,7 +258,7 @@ function ventiler(g, n) {
 /* bon de préparation : pour chaque formule de la commande (même formule sur deux lignes = additionnée), puis le total par plateau Metro
    (deux formules qui prennent le même plateau = un seul total, arrondi une seule fois) */
 const cleFormule = l => l?.produit || l?.formule || ''; /* formule = cocktail venu de Teamleader, relié à une formule du catalogue */
-function pourBon(lignes = [], grilles = {}) {
+function pourBon(lignes = [], grilles = {}, liste = []) {
   const F = new Map();
   for (const l of lignes || []) {
     const cle = l?.type === 'titre' ? '' : cleFormule(l); if (!cle) continue;
@@ -277,7 +277,7 @@ function pourBon(lignes = [], grilles = {}) {
     const t = T.get(k); if (x.besoin == null) t.manque = true; else t.besoin += x.besoin;
   }
   const total = [...T.values()].map(t => ({ ...t, plateaux: !t.manque && t.pieces ? Math.ceil(t.besoin / t.pieces - 1e-9) : null }));
-  const parLigne = plateauxParLigne(lignes, grilles);
+  const parLigne = plateauxParLigne(lignes, grilles, liste);
   return { formules, total, parLigne, aVerifier: formules.some(f => f.aVerifier), ...(aChoisir.length ? { aChoisir } : {}) };
 }
 
@@ -285,16 +285,29 @@ function pourBon(lignes = [], grilles = {}) {
    carré pour le cocher, et la possibilité de rajouter une observation », comme sur Erplain). Même règle qu'avant : un plateau pris par deux
    formules est arrondi une seule fois, donc la 2e ligne ne compte que ce qui manque (0 = compris dans les plateaux déjà comptés).
    `plateauxBon` de la ligne = { <id du plateau> : { n: quantité tapée à la main, obs: observation } }, propre à ce bon. Copie : pmParLigne (admin.js). */
-function plateauxParLigne(lignes = [], grilles = {}) {
+/* liste des plateaux avec le nombre de pièces de l'offre retenue */
+const avecPieces = (liste = []) => liste.map(x => ({ ...x, pieces: nombre(piecesOffre(x, offreRetenue(x))) }));
+/* `off` : plateau retiré de ce bon ; `rep` : plateau qui le remplace ('aucun' = pas remplacé), voir remplacants.js. Le remplaçant suit la ligne du
+   plateau retiré, avec l'identifiant r_<id> (annotation à lui), et assez de plateaux pour retrouver les pièces retirées. */
+function plateauxParLigne(lignes = [], grilles = {}, liste = []) {
+  const parId = new Map(avecPieces(liste).map(x => [x.id, x]));
   const tot = new Map(), cum = new Map(), out = new Map(), qte = l => +String(l?.qteDevis ?? '').replace(',', '.') || 0;
   const utiles = (lignes || []).filter(l => l && l.type !== 'titre' && grilles[cleFormule(l)] && qte(l) > 0);
   for (const l of utiles) tot.set(cleFormule(l), (tot.get(cleFormule(l)) || 0) + qte(l));
   for (const l of utiles) {
     const c = cleFormule(l), k = 1 - reduction(tot.get(c)), perso = l.plateauxBon || {};
-    out.set(l, parPersonne(grilles[c]).map(x => {
+    out.set(l, parPersonne(grilles[c]).flatMap(x => {
       const besoin = x.parPersEff != null ? Math.ceil(Math.ceil(qte(l) * x.parPersEff - 1e-9) * k - 1e-9) : null, cle = `${(x.fournisseur || '').toLowerCase()}|${x.nom.toLowerCase()}|${x.pieces || ''}`, deja = cum.get(cle) || 0;
-      const auto = besoin != null && x.pieces ? Math.ceil((deja + besoin) / x.pieces - 1e-9) - Math.ceil(deja / x.pieces - 1e-9) : null; if (besoin != null) cum.set(cle, deja + besoin);
-      const p = perso[x.id] || {}, main = p.n !== '' && p.n != null && Number.isFinite(+p.n);
+      const auto = besoin != null && x.pieces ? Math.ceil((deja + besoin) / x.pieces - 1e-9) - Math.ceil(deja / x.pieces - 1e-9) : null;
+      const p = perso[x.id] || {};
+      if (p.off) {
+        const but = auto && x.pieces ? auto * x.pieces : besoin || 0, r = p.rep && p.rep !== 'aucun' ? parId.get(p.rep) : null, pr = perso['r_' + x.id] || {};
+        const L = [{ id: x.id, nom: x.nom, pieces: x.pieces, auto, n: 0, off: true, but, rep: r ? p.rep : p.rep === 'aucun' ? 'aucun' : '', obs: '' }];
+        if (r) L.push({ id: 'r_' + x.id, repId: r.id, nom: r.nom, fournisseur: offreRetenue(r)?.fournisseur || r.fournisseur || '', pieces: r.pieces, auto: null, n: r.pieces ? Math.max(1, Math.ceil(but / r.pieces - 1e-9)) : null, remplace: x.nom, allergenes: r.allergenes || [], alInconnus: !(r.allergenes || []).length && !r.sansAllergene, obs: pr.obs || '' });
+        return L;
+      }
+      if (besoin != null) cum.set(cle, deja + besoin);
+      const main = p.n !== '' && p.n != null && Number.isFinite(+p.n);
       return { id: x.id, nom: x.nom, pieces: x.pieces, auto, n: main ? +p.n : auto, main, obs: p.obs || '', compris: !main && auto === 0 && besoin > 0 };
     }));
   }
@@ -306,7 +319,8 @@ function nettePlateauxBon(v) {
   for (const [id, x] of Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 80)) {
     if (!/^[\w-]{2,40}$/.test(id)) continue;
     const n = x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(999, Math.round(+String(x.n).replace(',', '.')) || 0)), obs = String(x?.obs ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    if (n !== '' || obs) o[id] = { ...(n !== '' ? { n } : {}), ...(obs ? { obs } : {}) };
+    const off = x?.off === true, rep = off && /^[\w-]{2,40}$/.test(x?.rep || '') ? x.rep : '';
+    if (n !== '' || obs || off) o[id] = { ...(n !== '' ? { n } : {}), ...(obs ? { obs } : {}), ...(off ? { off } : {}), ...(rep ? { rep } : {}) };
   }
   return Object.keys(o).length ? { plateauxBon: o } : {};
 }
@@ -390,4 +404,4 @@ function majPlateau(x, champs = {}) {
   if (champs.aVerifier != null) y.aVerifier = !!champs.aVerifier;
   return y;
 }
-module.exports = { cleFormule, plateauxParLigne, nettePlateauxBon, TVA_PLATEAUX, prixClient, prixPieceFormules, estimations, majPlateau, allergenesRecette, remplirAllergenesTous, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon };
+module.exports = { avecPieces, cleFormule, plateauxParLigne, nettePlateauxBon, TVA_PLATEAUX, prixClient, prixPieceFormules, estimations, majPlateau, allergenesRecette, remplirAllergenesTous, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon };
