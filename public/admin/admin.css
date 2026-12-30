@@ -7954,3 +7954,10 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
   .th-l > span[data-l]::before { content: attr(data-l); display: block; font-size: .72rem; font-weight: 400; color: var(--gris); }
 }
 @media (prefers-color-scheme: dark) { .th-r { color: #ff9a8f; } .th-p .tc-fb { color: #d9bf8c; border-color: #6f6243; } .th-p .tc-fb.on { background: #d9bf8c; color: #16201b; } }
+
+/* Devis : montant HT sous chaque prix TTC (Romain, 2026-12-30) */
+.lines .ht-v { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--gris); text-align: right; white-space: nowrap; }
+.lines td.tot { white-space: nowrap; }
+.lines td.tot b { font-weight: 600; }
+@media (max-width: 700px) { #lines tr:not(.t) { align-items: start; } }
+@media (min-width: 701px) { .lines td.c-tva select { min-width: 82px; } } /* le taux se lit en entier */
