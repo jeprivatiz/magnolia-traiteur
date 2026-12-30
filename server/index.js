@@ -399,6 +399,22 @@ async function createApp(opts = {}) {
       log.log?.('[migr] opportunités : Hermine voit tout, Romain seulement les siennes');
     }
   }
+  /* une seule fois (Jean-Luc, 2026-12-30 : « Il faut que Stéphanie et Hermine puissent modifier les devis. Tous les devis de tout le monde ») :
+     « Voir toutes les opportunités » + « Modifier un devis signé » pour ces deux comptes ; se change ensuite dans Comptes & droits */
+  if (!(await store.get('_migr/devisTousStephanieHermine'))) {
+    const L = (await store.list('_users')).filter(x => x.data && !x.data.disabled), trouve = re => L.filter(x => re.test(String(x.data.name || '').trim()));
+    const P = [trouve(/^st[ée]phanie\b/i), trouve(/^hermine\b/i)];
+    if (P.every(l => l.length === 1)) {
+      const etat = [];
+      for (const [x] of P) {
+        const dr = DR.droitsDe(x.data), ajoutes = ['toutes', 'devisSignes'].filter(k => !dr[k]);
+        if (ajoutes.length) await store.set('_users/' + x.id, { ...x.data, droits: { ...dr, toutes: true, devisSignes: true } });
+        etat.push({ nom: x.data.name, avant: DR.CLES.filter(k => dr[k]), ajoutes });
+      }
+      await store.set('_migr/devisTousStephanieHermine', { at: new Date().toISOString(), etat });
+      log.log?.('[migr] tous les devis, signés compris : Stéphanie et Hermine');
+    }
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
