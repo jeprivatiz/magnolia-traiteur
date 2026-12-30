@@ -3515,6 +3515,8 @@ ${texteAppel}`;
   const sirenAuto = !!opts.fetchSiren || (!opts.noTimers && env.JP_NO_TIMERS !== '1');
   const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
   ENT.routes(A, { visibles, sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
+  /* 📁 tous les devis et bons de commande du même client au même endroit (Stéphanie et Jean-Luc, 2026-12-30, server/devis-client.js) */
+  require('./devis-client').routes(A, { store, wrap, visibles, clientsMap: async () => (await annuaireServeur()).canaux, totaux, lieuSeulDe: () => lieuSeulDe() });
   /* appels téléphoniques reçus par jour, tapés à la main (Jean-Luc, 2026-12-20) : case « 📞 Téléphone » des Nouvelles opportunités */
   require('./appels-telephone').routes(A, { store, sameSite, json, wrap, audit, voit: SRC_ACCES.voit });
   require('./appels-telephone').anciensNovembre(store).then(r => { if (r) console.log('[demarrage] anciens clients de novembre (Teamleader) : ' + (r.pose ? '13 posés le 30/11' : 'novembre déjà rempli, rien changé')); }).catch(e => console.error('[demarrage] anciens clients novembre', e));

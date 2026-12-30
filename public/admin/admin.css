@@ -7985,3 +7985,31 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
 .dv-frais-r{margin:8px 0 0;color:#3f5a48}
 #lines tr.liv-lock input:disabled{background:#ece4d3;color:#4a4a42;-webkit-text-fill-color:#4a4a42;cursor:not-allowed}
 .dv-frais .btn:disabled,tr.liv-lock .off-b:disabled{opacity:.5;cursor:not-allowed}
+
+/* 📁 devis et bons de commande du même client (2026-12-30) */
+.mc { background: var(--carte); border: 1px solid var(--ligne); border-left: 5px solid var(--or); border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; }
+.mc-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
+.mc-tete h2 { margin: 0; font-size: 1.15rem; }
+.mc-tete .x { margin-left: auto; font-size: 1.7rem; }
+.mc-n { color: var(--gris); font-size: .92rem; }
+.mc-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.mc .dv-autres, .mc-modal .dv-autres { margin-top: 10px; }
+.mc .dv-autres .mc-l { margin-top: 10px; }
+.mc-c { display: flex; flex-direction: column; background: var(--doux); border: 1px solid var(--ligne); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.mc-c.on { border: 2px solid var(--or); padding: 9px 11px; }
+.mc-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.mc-ici { font-size: .78rem; font-weight: 600; color: var(--or); }
+.mc-c p { margin: 3px 0 0; font-size: .9rem; overflow-wrap: anywhere; }
+.mc-c .mc-t { font-size: 1rem; }
+.mc-c .mc-d { color: var(--gris); font-size: .82rem; }
+.mc-bs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 9px; }
+.mc-b { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--vert); background: var(--carte); color: var(--vert); font-size: .85rem; font-weight: 500; text-decoration: none; }
+a.mc-b:hover { background: var(--vert); color: var(--carte); }
+.mc-b.afaire { border-style: dashed; }
+.mc-b.ici { border-color: transparent; background: transparent; color: var(--gris); }
+.mc-nom { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--or); text-underline-offset: 3px; }
+.mc-nb { display: inline-flex; align-items: center; width: fit-content; margin: 4px 6px 0 0; padding: 2px 9px; border: 1px solid var(--or); border-radius: 999px; background: transparent; color: var(--or); font: 600 .78rem var(--sans); cursor: pointer; white-space: nowrap; }
+.mc-nb:hover { background: var(--or); color: #fff; }
+.mc-corps { overflow: auto; }
+@media (max-width: 640px) { .mc { padding: 12px; } .mc-l { grid-template-columns: 1fr; } .mc-b { min-height: 42px; } .mc-nb { min-height: 34px; margin-top: 0; } }
+.mc-modal .mc-tete { position: relative; padding-right: 46px; } .mc-modal .mc-tete .x { position: absolute; right: 0; top: -6px; }
