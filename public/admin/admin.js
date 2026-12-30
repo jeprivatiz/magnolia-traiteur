@@ -120,10 +120,14 @@ function nomPropre(v) {
     return majPrenom(w.slice(0, i).join(' ')) + ' ' + w.slice(i).join(' ').toLocaleUpperCase('fr-FR');
   }
   document.addEventListener('focusout', e => { const i = e.target; if (!i.matches || !String(i.value || "").trim()) return; if (i.matches("input[data-nomclient]")) i.value = nomPropre(i.value); else if (i.matches("input[data-prenom]")) i.value = majPrenom(i.value.trim()); else if (i.matches("input[data-nomfam]")) i.value = i.value.trim().toLocaleUpperCase("fr-FR"); });
-  /* « (Presta N) » à droite de la date de l'événement (Jean-Luc, 2026-12-01) : N = nombre de dossiers enregistrés pour ce jour-là,
-     celui-ci compris (demandes et opportunités, hors messages et hors refusés) */
-  const prestasDuJour = (date, liste) => date ? (liste || []).filter(x => x && x.type !== 'contact' && x.statut !== 'refuse' && x.evenement?.date === date).length : 0;
-  const prestaHtml = (date, liste) => { const n = prestasDuJour(date, liste); return n ? ` <span class="presta-j" title="${n} prestation${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} ce jour-là (hors refusées)">(Presta ${n})</span>` : ''; };
+  /* « 4 demandes ce jour-là, dont 1 signée » à droite de la date de l'événement (Jean-Luc, 2026-12-01 ; « Presta 4 » jusqu'au 2026-12-30) :
+     dossiers enregistrés pour ce jour-là, celui-ci compris (demandes et opportunités, hors messages et hors refusés) ;
+     signée = devis accepté, ou opportunité en Accord / Réservé / Terminé (sauf annulée, ou clôturée sans accord) */
+  const prestaSignee = d => !d.annulee && (['accord', 'reserve'].includes(d.statut) || (d.statut === 'termine' && !d.cloture) || (cache.devisL || []).some(v => v.demandeId === d.id && v.statut === 'accepte'));
+  const prestaHtml = (date, liste) => {
+    const L = date ? (liste || []).filter(x => x && x.type !== 'contact' && x.statut !== 'refuse' && x.evenement?.date === date) : [], n = L.length, s = L.filter(prestaSignee).length;
+    return n ? ` <span class="presta-j" title="Dossiers enregistrés pour ce jour-là, celui-ci compris (hors refusés)">${n} demande${n > 1 ? 's' : ''} ce jour-là, ${n === 1 ? (s ? 'signée' : 'pas encore signée') : s ? `dont ${s} signée${s > 1 ? 's' : ''}` : 'aucune signée'}</span>` : '';
+  };
   const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', discussion: 'En discussion', accord: 'Accord', reserve: 'Réservé', refuse: 'Refusé', termine: 'Terminé' };
   const DSTAT = { brouillon: 'Brouillon', envoye: 'Envoyé', accepte: 'Signé', refuse: 'Refusé' };
   const UNITES = ['personne', 'pièce', 'portion', 'plateau', 'coffret', 'corbeille', 'gâteau', 'forfait', 'prestation', 'heure', 'location', 'bouteille', 'cocktail', 'lot de 6', 'conditionnement', 'litre', 'table', 'chaise', 'km', 'unité'];
