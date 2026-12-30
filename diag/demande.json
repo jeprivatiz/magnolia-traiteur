@@ -1,0 +1,10 @@
+{
+ "nonce": "my9wn573761c4f08",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAkAN/GGM1WZ9lYUUZNJ+A\nTvM8CWCi+Si9QSifjOGOia+2pkJM5xHw1X5Qz6RIQqlhY+ei0teOzaC5E8VB/DbL\nsFALKgQ2rxahhchIwqen7MvYrw/4K9BrXB/NloKLlGCPUSiA9Ro+Ph+tPJDsh1nh\n8iIyHCzldMd3EtEQl/jOSjSD4ODWK8lioEyhFylH8tfk0h2QOI3K6W9WG48oJ9wf\n7MeJC6CHRVny4n2ecYVk3Bo1hyGu1MKjfWm89Rv6D4PuNT+U9pCarW0E+vDPskMx\nvdp3eUJpm40dZ70Q4VcRVSRhe0NcHrsUSPAbKAEDD1y7bw9NfQhfeKbUBWHBMXsJ\nvT+erKVuLfswXyRfA5pTy5emrWEtfvSfoUHR4FwyDYd9iJpR54+cgJrg743vnlRH\nT52tafIttRJdpjIrD/pl8Gxx04UshEcilunAJcBt8R2uw3ZDi8pGmi4dK5IlJp6x\nkxHl3Yzh7bs8DduGcsXDskJ8R/AXRLhUA+BjgZoNd22Nz6f0da5Qv0PFVoWlwrqg\nSduSJefFmTiX/xoCOPk1N4IhJRPfIARbhs2qx+8Xi2ZWxTPlcCHXOwAZErpUfY5s\nKLcKBYiOROsAPCIryIAX2sqMjLOAdOCfGna9rod7oto/UvwlDo04lhi+TsBy/ASJ\n3lxMbFYsUYPGIpkx44Kg6iECAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "cherche:demandes:Durand",
+  "cherche:devis:Durand",
+  "cherche:clients:Durand",
+  "cherche:tickets:Durand"
+ ]
+}
