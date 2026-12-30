@@ -77,7 +77,7 @@ function resume(d, champs) {
  *   "liste:<collection>[?n=50&champs=a,b.c&tri=updatedAt]" → résumés, les plus récents d'abord
  *   "cherche:<collection>:<texte>"          → documents entiers dont le contenu contient le texte (max 20)
  *   "brevo"                                 → compte Brevo du site : titulaire (e-mail masqué), forfait, crédits ; jamais la clé
- *   "evenements:<étiquette>"               → suivi Brevo des e-mails de cette étiquette (adresse masquée, reçu / ouvert / cliqué)
+ *   "evenements:<demande d'avis>"            → suivi Brevo des e-mails envoyés à ce client (envoyé, reçu, ouvert, cliqué)
  *   "mailing"                               → chiffres du fichier clients (commandes par mois, montants, genres) ; aucun nom
  *   "photos:<licences>:<recherche>"        → essai de la banque de photos de Barbara (ex. photos:cc0,pdm:macaroni ham), rien n'est copié
  *   "outbox[:n]"                            → derniers e-mails / SMS partis (destinataire masqué, objet, résultat)
@@ -131,8 +131,8 @@ async function executer(store, requetes, { version = '', brevo, photos, mailing 
       } else if (q === 'mailing') {
         if (!mailing) throw new Error('indisponible');
         r = await mailing(); /* des nombres seulement, aucune fiche */
-      } else if (/^evenements:[a-z0-9-]+$/.test(q)) {
-        const v = await brevo?.evenements?.(q.slice(11)); if (!v) throw new Error('suivi Brevo illisible');
+      } else if (/^evenements:[\w-]+$/.test(q)) {
+        const d = await store.get('demandesAvis/' + q.slice(11)), v = d && await brevo?.evenements?.(d.email); if (!v) throw new Error('suivi Brevo illisible');
         r = nettoyer(v.slice(0, 200));
       } else if (q === 'brevo') {
         if (!brevo?.compte) throw new Error('compte Brevo illisible');

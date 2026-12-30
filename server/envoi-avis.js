@@ -34,6 +34,7 @@ const TL = require('./avis-teamleader');
 const COLL = 'demandesAvis', COLL_TL = 'avisTl', REGL = 'demandesAvisReglages/reglages', LUS = '_avisLus', TAG = 'demande-avis', TOK = '_avistoken/';
 const HEURE_DEBUT = 10, RETARD_MAX_J = 14, AVENIR_J = 15, ESSAIS_MAX = 3, PAR_TOUR = 25, REPONSE_J = 90;
 const BON = { pct: 10, dureeMois: 3 }; /* bon de remerciement : −10 % sur toute la carte (hors lieux et livraison), valable 3 mois, pas plus (Jean-Luc, 2026-12-23), une fois */
+const OBJET_RE = /omment s.est passée|otre avis compte pour nous/;
 const dernierEnvoi = d => d.relances?.at(-1)?.at || d.envoyeLe;
 const mailNet = e => String(e || '').trim().toLowerCase();
 const estJour = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -277,13 +278,15 @@ function creerEnvoiAvis({ store, cat, brevo, ia, views, SITE, feries, lienDesins
   }
   /* ce que Brevo sait de chaque e-mail : reçu, ouvert, lien cliqué, refusé */
   async function suivi(vis = null) {
-    const evts = await brevo.evenements?.(TAG);
-    if (!evts) return null;
+    const L = (await lister(COLL)).filter(d => d.envoyeLe && !d.efface && Date.now() - Date.parse(dernierEnvoi(d)) < REPONSE_J * 864e5 && (!vis || (d.devisIds || []).some(i => vis.devis.has(i)))).sort((a, b) => dernierEnvoi(b).localeCompare(dernierEnvoi(a))).slice(0, 100);
+    const evts = new Map(), mails = [...new Set(L.map(d => mailNet(d.email)))];
+    for (let i = 0; i < mails.length; i += 8) await Promise.all(mails.slice(i, i + 8).map(async m => evts.set(m, await brevo.evenements?.(m))));
+    if (mails.length && ![...evts.values()].some(Boolean)) return null;
     const out = {};
-    for (const d of await lister(COLL)) {
-      if (!d.envoyeLe || d.efface || (vis && !(d.devisIds || []).some(i => vis.devis.has(i)))) continue;
+    for (const d of L) {
       const ids = new Set([d.messageId, ...(d.relances || []).map(r => r.messageId)].filter(Boolean)), debut = Date.parse(d.envoyeLe) - 6e4;
-      const E = evts.filter(e => (ids.has(e.messageId) || (!d.messageId && mailNet(e.email) === mailNet(d.email))) && Date.parse(e.date) >= debut).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+      /* envois d'avant le 30/12 : numéro de message pas gardé, on reconnaît l'objet */
+      const E = (evts.get(mailNet(d.email)) || []).filter(e => (ids.has(e.messageId) || (!d.messageId && OBJET_RE.test(e.subject || ''))) && Date.parse(e.date) >= debut).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
       const un = (...n) => E.find(e => n.includes(e.event))?.date || '';
       const ko = E.filter(e => ['hardBounces', 'softBounces', 'bounces', 'blocked', 'invalid', 'spam', 'error'].includes(e.event)).pop();
       const recuLe = un('delivered');
