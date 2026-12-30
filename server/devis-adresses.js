@@ -23,6 +23,11 @@ function facturation(d, cl) {
 }
 const memes = (a, b) => enLigne(a).toLowerCase() === enLigne(b).toLowerCase();
 
+/* Une seule adresse de livraison par opportunité (Jean-Luc, 2026-12-30) : comparée sans tenir compte des espaces, retours à la ligne et majuscules */
+const LIV = ['adresse', 'cp', 'ville'];
+const cleLiv = e => LIV.map(k => String(e?.[k] ?? '').replace(/\s+/g, ' ').trim().toLowerCase()).join('|');
+const memeLiv = (a, b) => cleLiv(a) === cleLiv(b);
+const partieLiv = e => Object.fromEntries(LIV.map(k => [k, e?.[k] ?? '']));
 const CHAMPS = ['type', 'date', 'invites', 'lieu', 'adresse', 'cp', 'ville', 'horaire'];
 const NOMS = { type: 'Type d’événement', date: 'Date', invites: 'Nombre de personnes', lieu: 'Lieu', horaire: 'Horaire de livraison' };
 const jour = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? new Date(v + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -37,4 +42,4 @@ function changements(avant, apres, cl) {
   if (fact) dire('Adresse de facturation', enLigne(fa), enLigne(fb));
   return { champs, fact, phrases };
 }
-module.exports = { nette, lignes, enLigne, livraison, facturation, memes, changements, CHAMPS };
+module.exports = { LIV, memeLiv, partieLiv, nette, lignes, enLigne, livraison, facturation, memes, changements, CHAMPS };
