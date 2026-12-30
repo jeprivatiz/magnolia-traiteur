@@ -1,0 +1,11 @@
+{
+ "nonce": "my9s49ll64cfcc70",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA4/9SKjIOAeyoABero6fe\nHC5L92/XwP48jjmTpimHrlgi1COWbE1BfADCQVc2jJCa6wQH9OdCWQngeZEGiRVA\nCPcHT4TKRsK2sqiACkEzZp+nQfYOGDaeZUiQ8x1gC8Bz9fc0QausGSWl1v4kpXl9\nBuRf0/d+3ptVwlV/9co/rYQ+O4aPAxfir53FFU2OcLu4gzb8mtEFWerAhdfKKLaI\nbN3gSISgqmpkPUT/pe8CJ5n3VJVgz+OvYNoxicwqsIHTq4QkmnJzOKw2/QkIzWJ5\nuL78RMs1yH2MUFJvki7LKeAgx94cMXfJZht8lLrenwHQ2GQtqqIwjCLe5joktNDZ\n4oPW9PulLcH5YqC1pSw8Flj8NL7UMYZCa3moOuT1I2JI6yqogGy18780Li6ASnuM\njpwJklc6rDCWkONS8rwCzgzMYlxYoC1fOh0K8tPYckK7Lk2pKbJ7XIbQTuFtG6+L\nk8QXOglLCxTiIpilqf+FBABb5nVA5cOtt+JnihYdEMRUBYAqCpEJJjc5kfaj1BBN\nxRBhAxfrKRTw57GsbLUXzDBb/v8zRIMSMooKdVlyGKeZhtZEnssJypM3WNPce2Me\nABrKBETGkoOd3MeNQQnhRUe1SoYhs+ewX/FXWjJu5RHUq0JDMbVUOtQNWEpd9uVP\nRXfx2izV92xEV/tPtWzvuIUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:devis?n=500&statut=accepte&champs=id,numero,statut,demandeId,clientNom,evenement.date,evenement.lieu,separe,teamleader.numero,lignes",
+  "liste:demandes?n=800&champs=id,statut,archive.at,evenement.date,canal",
+  "liste:prepas?n=300&champs=id,regisseurs,personnel,livreurs,createdAt",
+  "liste:prepasEtat?n=300",
+  "liste:factures?n=300&champs=devisId,type"
+ ]
+}
