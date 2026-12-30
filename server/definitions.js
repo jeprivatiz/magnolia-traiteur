@@ -119,6 +119,10 @@ function formuleLigne(l, bySlug, ixF, choisies) {
 const formulesChoisies = bons => new Map((bons || []).filter(Boolean).sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')))
   .flatMap(b => (b.lignes || []).filter(l => l?.formuleMain && !l.produit && norm(l.designation)).map(l => [norm(l.designation), l.formule || ''])));
 
+/* sur le bon : « juste les produits, les plateaux » (Jean-Luc, 2026-12-30, comme sur Erplain). Seuls restent imprimés le contenu d'un pack
+   (la personne ne peut pas le deviner) et une définition tapée à la main ; les autres se lisent dans l'application. */
+const estPack = (l, p) => /\bpacks?\b/.test(norm(l.designation)) || Object.values(SLUG_PACKS).includes(p?.slug);
+
 /* ajoute `definition` (et `defManque`) aux lignes du bon, sans rien enregistrer */
 function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux = [], choisies = new Map() } = {}) {
   const bySlugF = new Map([...bySlug].filter(([, p]) => estFormule(p))), ixF = { ...index(bySlugF), bySlug: bySlugF };
@@ -137,6 +141,7 @@ function ajouter(lignes = [], { bySlug = new Map(), devis = null, tl = [], lieux
     if (!def && l.liste !== 'kit' && !(l.produit && p)) { const c = proche(l.designation, ix); if (c) { def = c.p ? deFiche(c.p, l.items, null, ix.generiques) : deTexte(c.tl.descriptif); if (def) source = String(c.nom).replace(/\*\*/g, ''); } }
     const r = { ...reste, definition: def, ...formuleLigne(l, bySlug, ixF, choisies) };
     delete r.defSource; if (source) r.defSource = source;
+    delete r.defImp; if ((r.definition && l.defMain) || estPack(l, p)) r.defImp = true;
     if (!def) delete r.defMain;
     r.detailBon = detailNet(r, p);
     if (!def && !(l.items || []).some(x => x?.nom) && r.detailBon.length < 25 && !LISTE_PROPRE.has(l.liste) && !/^lieu-/.test(l.produit || '') && !nomsLieux.has(norm(l.designation)) && !EVIDENT.test(norm(l.designation))) r.defManque = true;
@@ -184,7 +189,7 @@ function rangs(def, source = '', produit = '') {
     for (const l of x.L) { if (l.s) { h += `<p class="dfs">D’après la fiche « ${esc(l.s)} » : à vérifier.</p>`; continue; } const li = l.i !== undefined; if (li !== ul) { h += li ? '<ul>' : '</ul>'; ul = li; } h += li ? `<li>${fort(l.i)}</li>` : l.h ? `<p class="dfc">${carre(l.p)}<span>${fort(l.p)}</span></p>` : `<p>${fort(l.p)}</p>`; }
     return `<div class="dfb${x.L.filter(l => l.i !== undefined).length > 5 ? ' df2' : ''}">${x.t ? `<p class="dft${x.c ? ' dfc' : ''}">${x.c ? carre(x.t) : ''}<span>${fort(x.t)}</span></p>` : ''}${h}${ul ? '</ul>' : ''}</div>`;
   });
-  return (nb > 14 ? H : [H.join('')]).map((h, i, t) => `<tr class="dfr${i < t.length - 1 ? ' dfn' : ''}"><td colspan="5"><div class="df">${h}</div></td></tr>`).join('');
+  return (nb > 14 ? H : [H.join('')]).map((h, i, t) => `<tr class="dfr${i < t.length - 1 ? ' dfn' : ''}"><td colspan="3"><div class="df">${h}</div></td></tr>`).join('');
 }
 /* même contenu pour l'e-mail */
 const texteHtml = def => esc(def).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/\n/g, '<br>');

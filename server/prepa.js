@@ -304,7 +304,7 @@ function nettoyer(b = {}, avant = {}, bySlug = new Map()) {
   const c = b.client || {}, e = b.evenement || {}, h = b.horaires || {};
   const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 400).map(l => l?.type === 'titre'
     ? { id: s(l.id, 20) || 'l' + rid6(), type: 'titre', designation: s(l.designation, 300) }
-    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, ...DEF.garder(l), note: txt(l?.note, /MENU ADAPTÉ/.test(l?.note || '') ? NOTE_MAX : 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
+    : { id: s(l?.id, 20) || 'l' + rid6(), type: 'produit', produit: s(l?.produit, 160), designation: s(l?.designation, 300), detail: txt(l?.detail, 600), qteDevis: l?.qteDevis === '' || l?.qteDevis == null ? '' : Math.max(0, Math.min(1e6, +String(l.qteDevis).replace(',', '.') || 0)), unite: s(l?.unite, 40), qtePrepa: s(l?.qtePrepa, 160), qteAuto: !!l?.qteAuto, recup: !!l?.recup, ...DEF.garder(l), ...PM.nettePlateauxBon(l?.plateauxBon), note: txt(l?.note, /MENU ADAPTÉ/.test(l?.note || '') ? NOTE_MAX : 400), allergenes: (Array.isArray(l?.allergenes) ? l.allergenes : bySlug.get(l?.produit)?.allergenes || []).slice(0, 14).map(x => s(x, 30)), liste: LISTES[l?.liste] ? l.liste : '', ...(l?.liste === 'kit' ? { kitId: s(l?.kitId, 60) } : {}), items: (Array.isArray(l?.items) ? l.items : []).slice(0, 80).map(x => ({ groupe: s(x?.groupe, 60), nom: s(x?.nom, 120), ...(l?.liste === 'nappes' ? { couleur: s(x?.couleur, 40), type: s(x?.type, 40) } : {}), n: x?.n === '' || x?.n == null ? '' : Math.max(0, Math.min(1e6, Math.round((+String(x.n).replace(',', '.') || 0) * 100) / 100)) })).filter(x => x.nom) })
     .filter(l => l.designation || l.type === 'produit' && (l.qtePrepa || l.note));
   return {
     id: avant.id || s(b.devisId, 60), devisId: avant.devisId || s(b.devisId, 60), devisNumero: s(b.devisNumero ?? avant.devisNumero, 40), factureNumero: s(b.factureNumero ?? avant.factureNumero, 40),
@@ -376,21 +376,19 @@ function cautionDoc(c) {
   return `<div class="cau"><div class="cau-i">🔐</div><div class="cau-t"><p class="cau-h">CAUTION À RÉCUPÉRER : <b>OUI</b>${c.montantCents ? ` <span class="cau-m">${esc(eurosC(c.montantCents))}</span>` : ''}</p>${c.note ? `<p class="cau-n">${nl(c.note)}</p>` : ''}<p class="cau-s">Le livreur récupère la caution auprès du client à la livraison et la rapporte au laboratoire.</p>${CAU_REMPLIR}</div><div class="cau-ok"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée"></span><small>Caution récupérée</small></div></div>`;
 }
 
+/* observations écrites sur le devis (« Les verrines ne sont pas à inclure… ») : la cuisine doit les voir ; pas les phrases automatiques */
+const consignesDevis = d => (d?.lignes || []).filter(l => l?.type === 'titre' && l.note && !l.livraisonAVenir && l.designation && !/frais de livraison|ce devis|votre devis|photos? /i.test(l.designation)).map(l => DEF.sansPrix(s(l.designation, 600))).filter(Boolean);
+
 /* le bon en A4 (aperçu, impression, PDF, lien envoyé à la cuisine) — sans aucun prix */
 /* liv = bon de livraison (Jean-Luc, 2026-11-28) : les produits livrés au client (sans les packs internes), à faire signer à la livraison */
 function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '', recup = false, liv = false, bySlug = new Map() } = {}) {
   if (recup) liv = false;
   if (!recup) b = { ...b, lignes: grouperLignes(b.lignes || [], bySlug) };
-  /* allergènes (Jean-Luc, 2026-12-08) : le récapitulatif du haut suffit ; sous un produit, seulement un allergène qui n'y figure pas */
-  const pcsDe = new Map(((b.metro || {}).formules || []).map(f => [f.produit, PM.piecesQte(f)]).filter(x => x[1]));
-  /* « Quantité à préparer » jamais vide (Jean-Luc, 2026-12-09) : tapée à la main > pièces d'un cocktail (total, salées, sucrées) > choix du client > quantité du devis */
-  const qPrep = l => { const tape = l.qtePrepa && !l.qteAuto, pc = pcsDe.get(PM.cleFormule(l));
-    if (tape) return esc(l.qtePrepa).split(' · ').join('<br>');
-    if (pc) return `${nbPl ? `<b>${nbPl}</b><br>` : ''}<b>${esc(pc.lignes[0])}</b><br>${pc.lignes.slice(1).map(esc).join('<br>')}`;
-    if (l.qtePrepa) return esc(l.qtePrepa).split(' · ').join('<br>');
-    return esc(qteTexte(l)); };
-  const M1 = b.metro && (b.metro.formules || []).length === 1 ? b.metro.total.reduce((t, x) => t + (x.plateaux || 0), 0) : 0, nbPl = M1 ? `${M1} plateau${M1 > 1 ? 'x' : ''}` : '';
-  const noteP = l => [nl(l.note), pcsDe.get(PM.cleFormule(l))?.remise ? `<span class="rem">${esc(pcsDe.get(PM.cleFormule(l)).remise)}</span>` : ''].filter(Boolean).join('<br>');
+  /* plateaux de chaque produit (calculés avant le rangement par thème), consignes écrites sur le devis */
+  const PL = b.metro?.parLigne || new Map(), plDe = l => PL.get(l) || [];
+  const nbPl = [...PL.values()].flat().reduce((t, x) => t + (x.n || 0), 0);
+  /* quantité jamais vide (Jean-Luc, 2026-12-09) : tapée à la main > choix du client > quantité du devis */
+  const qPrep = l => l.qtePrepa ? esc(l.qtePrepa).split(' · ').join('<br>') : esc(qteTexte(l)) || '—';
   const alHaut = new Set(b.allergenesProduits || []), alEnPlus = l => (l.allergenes || []).filter(a => !alHaut.has(a));
   const E = R.entreprise || {};
   const nomM = E.raisonSociale || 'Magnolia Traiteur';
@@ -400,11 +398,16 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   const lignesDoc = recup ? b.lignes.filter(l => l.type !== 'titre' && l.recup) : liv ? b.lignes.filter(l => l.liste !== 'kit') : b.lignes;
   const prod = lignesDoc.filter(l => l.type !== 'titre');
   const detail = l => l.detailBon ?? l.detail; /* sans le texte déjà dans la définition, sans prix */
-  const defRangs = l => l.definition ? DEF.rangs(l.definition, l.defSource, l.designation) : l.defManque && !liv && !recup ? '<tr class="dfr"><td colspan="5"><div class="dfm">⚠ Définition à compléter : ce que contient ce produit n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>' : '';
+  const defRangs = l => !l.defImp || recup ? '' : l.definition ? DEF.rangs(l.definition, liv ? '' : l.defSource, l.designation) : liv ? '' : '<tr class="dfr"><td colspan="3"><div class="dfm">⚠ Contenu du pack à compléter : il n’est écrit ni sur le devis ni sur sa fiche.</div></td></tr>';
+  /* une ligne par plateau : carré, nom, quantité à droite, observation dessous (Jean-Luc, 2026-12-30, présentation d'Erplain) */
+  const carre = (k, t) => `<span class="cb cbd" data-k="${esc(k)}" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(t)}"></span>`;
+  const plRangs = l => recup ? '' : plDe(l).filter(x => !liv || x.n !== 0).map(x => `<tr class="plr${x.n === 0 ? ' pl0' : ''}"><td class="no"></td><td class="nm"><div class="nmt">${carre('plateau ' + l.id + ' ' + x.id, x.nom)}<span>${esc(x.nom)}${x.pieces ? ` <i>× ${String(x.pieces).replace('.', ',')}</i>` : ''}${x.compris ? ' <i>(compris dans les plateaux déjà comptés plus haut)</i>' : ''}</span></div>${x.obs && !liv ? `<p class="obs">➜ ${esc(x.obs)}</p>` : ''}</td><td class="q">${x.n ?? '<span class="pt" style="width:12mm"></span>'}</td></tr>`).join('');
+  const alerteL = l => recup || liv ? '' : l.formuleAChoisir ? '<small class="al">⚠ Plateaux non calculés : choisir la formule de ce cocktail sur le bon de commande.</small>' : l.formuleAVerifier && plDe(l).length ? '<small class="al">⚠ Formule trouvée d’après le nom : à vérifier.</small>' : '';
+  const animL = l => { const f = (b.metro?.formules || []).find(x => x.produit === PM.cleFormule(l)), A = f ? [...(f.animationsSalees || []), ...(f.animations || [])] : []; return A.length && !recup ? `<small>Animations de la formule : ${A.map(esc).join(' · ')}</small>` : ''; };
+  const ligneDoc = l => { const pls = recup ? [] : plDe(l);
+    return `<tr class="pr${pls.length || l.defImp ? ' av' : ''}"><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}${animL(l)}${alerteL(l)}${!recup && alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}${l.note && !liv ? `<p class="obs">➜ ${nl(l.note)}</p>` : ''}</td><td class="q">${pls.length ? esc(qteTexte(l)) : liv ? esc(qteTexte(l)) || '—' : qPrep(l)}</td></tr>${plRangs(l)}${defRangs(l)}`; };
   let n = 0;
-  const rows = recup ? lignesDoc.map(l => `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>${defRangs(l)}`).join('') : lignesDoc.map(l => l.type === 'titre'
-    ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`
-    : `<tr${l.definition || l.defManque ? ' class="av"' : ''}><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${detail(l) ? `<small>${nl(detail(l))}</small>` : ''}${itemsDoc(l)}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : qPrep(l)}</td><td class="nt">${liv ? '' : noteP(l)}</td></tr>${defRangs(l)}`).join('');
+  const rows = lignesDoc.map(l => l.type === 'titre' ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="3">${esc(l.designation)}</td></tr>` : ligneDoc(l)).join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k] && (!recup || ['fin', 'reprise'].includes(k)));
   const roles = recup ? [ROLE_RECUP] : liv ? ROLES.filter(([k]) => k === 'livreurs') : ROLES;
   const RI = recupInfos(b);
@@ -490,7 +493,9 @@ th.nt, td.nt { width: 52mm; } td.nt { position: relative; font-size: 8.6pt; }
 .rq { margin-top: 3.4mm; border: .3mm solid #d9cfbb; border-radius: 2mm; padding: 2.2mm 3mm; break-inside: avoid; }
 .rq h3 { margin: 0 0 1mm; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .08em; color: #b08a4f; }
 .rq p { margin: 0; }
-${PM.CSS_DOC}
+tr.pr td { background: #fbf8f1; } td.q, th.q { text-align: right; }
+.plr td { padding-top: 1.3mm; padding-bottom: 1.3mm; } .plr .nm { padding-left: 9mm; font-size: 10pt; } .plr .nm i { font-style: normal; color: #7a7d75; font-size: 8.6pt; } .plr .q { font-size: 11pt; }
+.pl0 .nm, .pl0 .q { color: #9a9c95; } .obs { margin: .8mm 0 0 7mm; font-size: 9.4pt; font-weight: 600; color: #9a3b1b; }
 ${DEF.CSS}
 .cau { display: flex; align-items: center; gap: 3mm; border: .9mm solid #b4412f; background: #fff4e8; border-radius: 2.4mm; padding: 2.6mm 3.4mm; margin-bottom: 3mm; break-inside: avoid; }
 .cau-i { font-size: 18pt; line-height: 1; }
@@ -531,9 +536,9 @@ ${!recup ? cautionDoc(b.cautionRecup) : ''}
 ${!recup && (b.allergies || b.allergenesProduits.length) ? `<div class="alerte">${b.allergies ? `<p><b>⚠ Allergies / régimes signalés :</b> ${nl(b.allergies)}</p>` : ''}${b.allergenesProduits.length ? `<p><b>Allergènes présents dans la commande :</b> ${esc(b.allergenesProduits.join(', '))}</p>` : ''}</div>` : ''}
 ${recup ? `<div class="hor" style="grid-template-columns:1fr 1fr 2fr"><div><small>Jour de la récupération</small><b>${esc(RI.quand)}</b></div><div><small>Heure</small><b>${RI.heure ? esc(RI.heure) : '<span class="pt"></span>'}</b></div><div class="lr"><small>Lieu de la récupération</small><b>${esc(RI.lieu)}</b></div></div>` : hor.length ? `<div class="hor">${hor.map(([k, lab]) => `<div><small>${esc(lab)}</small><b>${esc(HV[k])}</b></div>`).join('')}</div>` : ''}
 <div class="equipe${recup || liv ? ' eq2' : ''}">${roles.map(([k, lab]) => equipe(k, lab)).join('')}</div>
-${/* plateaux en haut du bon, avant les produits (Jean-Luc, 2026-12-30) : après les définitions, ils finissaient en dernière page */ !recup && !liv ? PM.docHtml(b.metro) : ''}
-<h2>${recup ? 'À RÉCUPÉRER' : liv ? 'LIVRÉ' : 'À PRÉPARER'} <span>${prod.length} produit${prod.length > 1 ? 's' : ''}${b.evenement.invites ? ' · ' + esc(b.evenement.invites) + ' invités' : ''}</span></h2>
-<table><thead><tr><th class="no">N°</th><th>☐ Produit et choix</th><th class="q">Quantité du devis</th><th class="q">${recup || liv ? 'Quantité livrée' : 'Quantité à préparer'}</th><th class="nt">${recup || liv ? 'Remarque' : 'Remarque pour la préparation'}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${recup ? 'Rien à récupérer : cochez « À récupérer » sur les lignes du bon de préparation.' : 'Aucun produit.'}</td></tr>`}</tbody></table>
+${!recup && !liv && (b.consignes || []).length ? `<div class="alerte"><p><b>Observation du devis :</b> ${b.consignes.map(esc).join('<br>')}</p></div>` : ''}
+<h2>${recup ? 'À RÉCUPÉRER' : liv ? 'LIVRÉ' : 'À PRÉPARER'} <span>${prod.length} produit${prod.length > 1 ? 's' : ''}${nbPl && !recup ? ` · ${nbPl} plateau${nbPl > 1 ? 'x' : ''}` : ''}${b.evenement.invites ? ' · ' + esc(b.evenement.invites) + ' invités' : ''}</span></h2>
+<table><thead><tr><th class="no">N°</th><th>☐ Produit</th><th class="q">Quantité</th></tr></thead><tbody>${rows || `<tr><td colspan="3">${recup ? 'Rien à récupérer : cochez « À récupérer » sur les lignes du bon de préparation.' : 'Aucun produit.'}</td></tr>`}</tbody></table>
 ${!recup && !liv ? totauxDoc(prod) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
 <div class="sig">${recup ? '<div><b>Récupéré par</b>Nom, date et heure</div><div><b>Contrôlé au retour au laboratoire par</b>Nom, date et heure</div>' : liv ? '<div><b>Livré par</b>Nom, date et heure</div><div><b>Reçu par le client</b>Nom, date, heure et signature</div>' : '<div><b>Préparé par</b>Nom, date et heure</div><div><b>Vérifié au départ par</b>Nom, date et heure</div>'}</div>
 <footer><span>${liv ? `${esc(nomM)} · bon de livraison · sans prix` : `Document interne · ${esc(nomM)} · ne pas remettre au client`}</span><span>${esc(b.client.nom)}${b.evenement.date ? ' · ' + esc(dateCourte(b.evenement.date)) : ''}</span></footer>
@@ -608,7 +613,7 @@ function emailHtml(b, { message = '', lien = '', R = {} } = {}) {
   const nomM = R.entreprise?.raisonSociale || 'Magnolia Traiteur';
   const td = 'padding:6px 8px;border:1px solid #ddd3bf;vertical-align:top;font-size:14px';
   const rows = b.lignes.map(l => l.type === 'titre' ? `<tr><td colspan="3" style="${td};background:#f6f1e5;font-weight:600;text-transform:uppercase;font-size:12px;color:#5b4a2e">${esc(l.designation)}</td></tr>`
-    : `<tr><td style="${td}"><b>${esc(l.designation)}</b>${(l.detailBon ?? l.detail) ? `<br><span style="color:#666;font-size:12px">${nl(l.detailBon ?? l.detail)}</span>` : ''}${l.definition ? `<br><span style="color:#33413a;font-size:12px">${DEF.texteHtml(l.definition)}</span>` : ''}${itemsTexte(l).length ? `<br><span style="font-size:13px">${itemsTexte(l).map(esc).join('<br>')}</span>` : ''}${l.note ? `<br><span style="color:#8a5a1f;font-size:12px">${nl(l.note)}</span>` : ''}</td><td style="${td};white-space:nowrap">${esc(qteTexte(l)) || '—'}</td><td style="${td};white-space:nowrap">${esc(l.qtePrepa) || ''}</td></tr>`).join('');
+    : `<tr><td style="${td}"><b>${esc(l.designation)}</b>${(l.detailBon ?? l.detail) ? `<br><span style="color:#666;font-size:12px">${nl(l.detailBon ?? l.detail)}</span>` : ''}${(b.metro?.parLigne?.get(l) || []).filter(x => x.n !== 0 || x.obs).map(x => `<br>☐ <b>${x.n ?? '…'}</b> × ${esc(x.nom)}${x.obs ? ` <span style="color:#9a3b1b">(${esc(x.obs)})</span>` : ''}`).join('')}${l.defImp ? `<br><span style="color:#33413a;font-size:12px">${DEF.texteHtml(l.definition)}</span>` : ''}${itemsTexte(l).length ? `<br><span style="font-size:13px">${itemsTexte(l).map(esc).join('<br>')}</span>` : ''}${l.note ? `<br><span style="color:#8a5a1f;font-size:12px">${nl(l.note)}</span>` : ''}</td><td style="${td};white-space:nowrap">${esc(qteTexte(l)) || '—'}</td><td style="${td};white-space:nowrap">${esc(l.qtePrepa) || ''}</td></tr>`).join('');
   const eq = ROLES.map(([k, lab]) => b[k].length ? `<b>${esc(lab)} :</b> ${esc(b[k].map(p => p.nom + (p.tel ? ' (' + p.tel + ')' : '')).join(', '))}<br>` : '').join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k]).map(([k, lab]) => `${esc(lab)} : <b>${esc(HV[k])}</b>`).join(' · ');
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:680px">
@@ -676,4 +681,4 @@ module.exports = { manquesBon,
   THEMES, themeDe, grouperLignes,
   cautionNette, cautionDoc,
   catalogueAjout,
-  totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };
+  consignesDevis, totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };
