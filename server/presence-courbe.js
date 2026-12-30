@@ -10,11 +10,15 @@ const jourSuivant = j => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.
 
 function journee(jour, doc, minutes, maintenant) {
   const brutes = (doc?.plages || []).filter(p => Array.isArray(p) && p[1] >= p[0]).sort((a, b) => a[0] - b[0]);
-  if (!brutes.length) return { jour, minutes: 0, debut: null, fin: null, plages: [], trous: [], enCours: false };
+  if (!brutes.length) return { jour, minutes: 0, debut: null, fin: null, plages: [], trous: [], zones: {}, segs: [], enCours: false };
   const plages = brutes.map(([a, b]) => { const d = minuteParis(a); return [d, Math.min(1440, Math.max(d, minuteParis(b)) + 1)]; });
   const trous = [];
   for (let i = 1; i < plages.length; i++) if (plages[i][0] - plages[i - 1][1] >= TROU) trous.push([plages[i - 1][1], plages[i][0]]);
-  return { jour, minutes, debut: plages[0][0], fin: plages[plages.length - 1][1], plages, trous, enCours: maintenant - brutes[brutes.length - 1][1] <= EN_COURS };
+  /* rubriques : minutes par rubrique (depuis le 6 décembre 2026), et leur place dans la journée (depuis le 30 décembre 2026) */
+  const zones = Object.fromEntries(Object.entries(doc.zones || {}).map(([z, ms]) => [z, Math.round(ms / 6e3) / 10]).filter(([, m]) => m > 0));
+  const fins = new Set(brutes.map(p => p[1]));
+  const segs = (doc.segs || []).map(([a, b, z]) => { const d = minuteParis(a); return [d, Math.min(1440, Math.max(d, minuteParis(b)) + (fins.has(b) ? 1 : 0)), z]; }).filter(([a, b]) => b > a);
+  return { jour, minutes, debut: plages[0][0], fin: plages[plages.length - 1][1], plages, trous, zones, segs, enCours: maintenant - brutes[brutes.length - 1][1] <= EN_COURS };
 }
 
 /* docs : journées de présence de la personne ; minutesDe : même calcul que le tableau « Temps passé ».

@@ -14570,7 +14570,28 @@ function nomPropre(v) {
   };
   /* temps par rubrique : noms du menu (Jean-Luc, 2026-12-06) */
   const zoneNom = z => z === 'accueil' ? 'Tableau de bord' : z === 'site' ? 'Site internet' : z === 'autre' ? 'Autre' : z === 'crm' ? 'CRM' : (MENU.find(m => m[0] === z) || [, z])[1];
-  const zonesHtml = zs => { const l = Object.entries(zs || {}); return l.length ? `<div class="jrn-zones">${l.slice(0, 8).map(([z, m]) => `<span>${esc(zoneNom(z))} <b>${duree(m)}</b></span>`).join('')}</div>` : ''; };
+  /* grands types de travail, une couleur chacun (Jean-Luc, 2026-12-30) ; couleurs --t0…--t7 dans admin.css */
+  const TYPES_TRAVAIL = [
+    ['Ventes et devis', ['crm', 'demandes', 'suivi', 'validees', 'devis', 'appel', 'statistiques', 'estimation-romain']],
+    ['Messages et clients', ['boite', 'gmail', 'clients', 'recherche', 'appels-ecoutes', 'envois']],
+    ['Commandes et cuisine', ['prepa', 'deroules', 'gplateaux', 'plateaux', 'planning', 'stocks']],
+    ['Produits et site internet', ['catalogue', 'produits-teamleader', 'achats', 'lieux', 'tarifs', 'site', 'pages', 'avis', 'blog', 'medias', 'photos']],
+    ['Publicité et offres', ['promos', 'bons', 'remarketing', 'anniversaires', 'bilan-ads']],
+    ['Factures et dépenses', ['factures', 'depenses', 'depenses-ia']],
+    ['Organisation et équipe', ['accueil', 'agenda', 'taches', 'alertes', 'regles-envoi', 'entreprise', 'equipe', 'outils']],
+    ['Autre ou non précisé', []],
+  ];
+  const typeDe = z => { const i = TYPES_TRAVAIL.findIndex(t => t[1].includes(z)); return i < 0 ? 7 : i; };
+  /* minutes par type, ramenées au temps compté ; ce qui n'a pas de rubrique va dans « non précisé » */
+  const parType = (zones, minutes) => {
+    const T = Array(8).fill(0); let s = 0;
+    for (const [z, m] of Object.entries(zones || {})) { T[typeDe(z)] += m; s += m; }
+    if (s > minutes) return T.map(v => v * minutes / s);
+    T[7] += minutes - s; return T;
+  };
+  const typesBarre = T => { const s = T.reduce((a, b) => a + b, 0); return s ? `<div class="tt-barre" aria-hidden="true">${T.map((v, i) => v / s >= .005 ? `<i style="flex:${(v / s).toFixed(4)};background:var(--t${i})" title="${TYPES_TRAVAIL[i][0]}"></i>` : '').join('')}</div>` : ''; };
+  const typesLegende = I => `<p class="jcb-leg tt-leg">${I.map(i => `<span><i style="background:var(--t${i})"></i>${TYPES_TRAVAIL[i][0]}</span>`).join('')}</p>`;
+  const zonesHtml = zs => { const l = Object.entries(zs || {}); return l.length ? `<div class="jrn-zones">${l.slice(0, 8).map(([z, m]) => `<span><i class="tt-pt" style="background:var(--t${typeDe(z)})"></i>${esc(zoneNom(z))} <b>${duree(m)}</b></span>`).join('')}</div>` : ''; };
   const journalRes = j => {
     const lst = j.personnes.filter(p => (p.minutes || p.actions) && (!jrnF.qui || p.cle === jrnF.qui));
     const tot = lst.reduce((s, p) => s + p.minutes, 0);
@@ -14579,7 +14600,8 @@ function nomPropre(v) {
     let jour = '';
     const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.op)} <small>${esc(l.resume || l.path)}</small></li>`; }).join('');
     return `${jrnF.qui ? '<div class="jrn-temps jcb" id="jcb"><p class="muted sm">Chargement de la courbe…</p></div>' : ''}<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
-      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b></td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr><tr class="jrn-sous${p.cle === jrnF.qui ? ' on' : ''}" data-jqui="${esc(p.cle)}"><td colspan="4"><button type="button" class="btn ghost sm">${p.cle === jrnF.qui ? '← Revoir toute l’équipe' : '📈 Voir sa courbe'}</button>${zonesHtml(p.zones)}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
+      ${lst.some(p => p.minutes) ? typesLegende(TYPES_TRAVAIL.map((_, i) => i).filter(i => lst.some(p => p.minutes && parType(p.zones, p.minutes)[i] >= 1))) : ''}
+      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b></td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr><tr class="jrn-sous${p.cle === jrnF.qui ? ' on' : ''}" data-jqui="${esc(p.cle)}"><td colspan="4"><button type="button" class="btn ghost sm">${p.cle === jrnF.qui ? '← Revoir toute l’équipe' : '📈 Voir sa courbe'}</button>${p.minutes ? typesBarre(parType(p.zones, p.minutes)) : ''}${zonesHtml(p.zones)}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
       <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Sous chaque nom : le temps passé dans chaque rubrique (Devis, Gestion des stocks…), compté depuis le 6 décembre 2026. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
       <h3 class="jrn-nb">${j.nb} action${j.nb > 1 ? 's' : ''}${j.nb > j.lignes.length ? ` <small class="muted">(les ${j.lignes.length} plus récentes affichées)</small>` : ''}</h3>
       <ul class="journal">${lignes || '<li class="muted">Aucune action sur cette période.</li>'}</ul>`;
@@ -14611,7 +14633,8 @@ function nomPropre(v) {
     let grille = ''; for (let v = 0; v <= max; v += pas) grille += `<line x1="${g}" x2="${W - d}" y1="${Y(v)}" y2="${Y(v)}" class="jcb-g"/><text x="${g - 7}" y="${Y(v) + 4}" text-anchor="end">${v}${unite}</text>`;
     zone.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe du temps de travail, détail dans la liste en dessous">
       ${pts.map((p, i) => p.absent || p.we ? `<rect x="${g + pw * i}" y="${h}" width="${pw}" height="${H - h - b}" class="${p.absent ? 'jcb-abs' : 'jcb-we'}"/>` : '').join('')}${grille}
-      ${tr ? `<path d="${tr}L${P[P.length - 1][0]},${Y(0)}L${P[0][0]},${Y(0)}Z" class="jcb-aire"/><path d="${tr}" class="jcb-l"/>` : ''}
+      ${tr && pts.some(p => p.types) ? [7, 6, 5, 4, 3, 2, 1, 0].filter(k => pts.some(p => p.types?.[k])).map(k => `<path d="${jcbTrace(pts.map((p, i) => [X(i), Y((p.types || []).slice(0, k + 1).reduce((a, b) => a + b, 0))]))}L${P[P.length - 1][0]},${Y(0)}L${P[0][0]},${Y(0)}Z" fill="var(--t${k})" class="jcb-type"/>`).join('') : tr ? `<path d="${tr}L${P[P.length - 1][0]},${Y(0)}L${P[0][0]},${Y(0)}Z" class="jcb-aire"/>` : ''}
+      ${tr ? `<path d="${tr}" class="jcb-l"/>` : ''}
       ${pts.map((p, i) => (pw >= 14 || pts.length === 1) && (p.v || p.absent) ? `<circle cx="${P[i][0]}" cy="${P[i][1]}" r="4.5" class="jcb-p${p.absent ? ' abs' : ''}"/>` : '').join('')}
       ${pts[iMax].v ? `<text x="${Math.min(W - d - 26, Math.max(g + 26, P[iMax][0]))}" y="${P[iMax][1] - 10}" text-anchor="middle" class="jcb-max">${esc(pts[iMax].val)}</text>` : ''}
       ${pts.map((p, i) => i % sautes === 0 ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(p.x)}</text>` : '').join('')}
@@ -14646,31 +14669,39 @@ function nomPropre(v) {
     const traits = heures.map(x => `<i style="left:${pc(x * 60)}"></i>`).join('');
     const ligne = d => {
       const j = esc(dateFr(d.jour, { weekday: 'short', day: 'numeric', month: 'short' }));
-      const rail = `<span class="jcb-rail">${traits}${d.trous.map(([a, b]) => `<s style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="Trou : ${jcbH(a)} → ${jcbH(b)}">${(b - a) / 60 / (hi - lo) > .13 ? duree(b - a) : ''}</s>`).join('')}${d.plages.map(([a, b]) => `<u style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="${jcbH(a)} → ${jcbH(b)}"></u>`).join('')}</span>`;
+      const rail = `<span class="jcb-rail">${traits}${d.trous.map(([a, b]) => `<s style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="Trou : ${jcbH(a)} → ${jcbH(b)}">${(b - a) / 60 / (hi - lo) > .13 ? duree(b - a) : ''}</s>`).join('')}${d.plages.map(([a, b]) => `<u style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})" title="${jcbH(a)} → ${jcbH(b)}"${d.segs.length ? ' class="np"' : ''}></u>`).join('')}${d.segs.map(([a, b, z]) => `<em style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)});background:var(--t${typeDe(z)})" title="${jcbH(a)} → ${jcbH(b)} : ${esc(zoneNom(z))}"></em>`).join('')}</span>`;
       if (!d.minutes) return `<div class="jcb-j rien${jcbWe(d.jour) || d.jour === jourIci() ? ' we' : ''}"><b>${j}</b>${rail}<span class="jcb-hh">${jcbWe(d.jour) ? 'Week-end' : d.jour === jourIci() ? 'Rien pour l’instant' : 'Aucune activité'}</span></div>`;
       const corps = `<b>${j}</b>${rail}<span class="jcb-hh"><span${jcbTard(d) ? ' class="al"' : ''}>${jcbTard(d) ? '⚠ ' : ''}${jcbH(d.debut)}</span> → ${finDe(d)}<strong>${duree(d.minutes)}</strong></span>`;
       return un ? `<div class="jcb-j">${corps}</div>` : `<button type="button" class="jcb-j" data-jcbj="${d.jour}" title="Voir cette journée">${corps}</button>`;
     };
+    const TT = T.reduce((s, d) => parType(d.zones, d.minutes).map((v, i) => v + s[i]), Array(8).fill(0)), tot = TT.reduce((a, b) => a + b, 0);
+    const types = !tot ? '' : `<h4>Sur quoi cette personne a travaillé</h4>${typesBarre(TT)}<div class="tt-liste">${TT.map((v, i) => [v, i]).filter(([v]) => v >= .5).sort((a, b) => (a[1] === 7) - (b[1] === 7) || b[0] - a[0]).map(([v, i]) => `<div><i style="background:var(--t${i})"></i><span>${TYPES_TRAVAIL[i][0]}</span><b>${duree(Math.round(v))}</b><small>${Math.round(v / tot * 100) || '< 1'} %</small></div>`).join('')}</div>`;
     const R = [...J].reverse(), frise = R.slice(0, 31).map(ligne).join(''), reste = R.slice(31);
     return `${tete}${cartes ? `<div class="jcb-cartes">${cartes}</div>` : ''}
+      ${types}
       <h4>${un ? 'Minutes travaillées, heure par heure' : 'Heures travaillées chaque jour'}</h4><div class="jcb-svg" data-jcbsvg></div>
       ${un ? '' : '<p class="jcb-leg"><span><i class="abs"></i>Jour de semaine sans activité</span><span><i class="we"></i>Week-end</span></p>'}
       <h4>${un ? 'La journée' : 'Début, fin et trous de chaque journée'}</h4>
       <div class="jcb-frise"><div class="jcb-axe" aria-hidden="true"><span>${heures.map(x => `<i style="left:${pc(x * 60)}">${x} h</i>`).join('')}</span></div>${frise}${reste.length ? `<details><summary>Afficher les ${reste.length} jours plus anciens</summary>${reste.map(ligne).join('')}</details>` : ''}</div>
-      <p class="jcb-leg"><span><i class="tra"></i>Au travail sur le site</span><span><i class="trou"></i>Trou de 30 min ou plus</span>${T.some(jcbTard) ? '<span><b class="al">⚠</b> A commencé après midi, un jour de semaine</span>' : ''}</p>
+      <p class="jcb-leg">${T.some(d => !d.segs.length) ? `<span><i class="tra"></i>${T.some(d => d.segs.length) ? 'Au travail, sans détail (avant le 30 décembre)' : 'Au travail sur le site'}</span>` : ''}<span><i class="trou"></i>Trou de 30 min ou plus</span>${T.some(jcbTard) ? '<span><b class="al">⚠</b> A commencé après midi, un jour de semaine</span>' : ''}</p>
       ${un && J[0].trous.length ? `<p class="sm"><b>Trous :</b> ${jcbTrous(J[0])}</p>` : ''}
-      <p class="muted sm">${un ? '' : 'Touchez une journée pour la voir heure par heure. '}Un trou veut dire « pas d’activité sur le site » : un rendez-vous, un appel ou une prestation ne se voient pas ici.${r.du && r.du < r.depuis || !r.du ? ` Ses heures sont comptées depuis le ${esc(dateFr(r.depuis))}.` : ''}</p>`;
+      <p class="muted sm">${un ? '' : 'Touchez une journée pour la voir heure par heure. '}${T.some(d => !d.segs.length) ? 'La couleur heure par heure est enregistrée depuis le 30 décembre 2026 ; pour les jours d’avant, seule la répartition de la journée est connue. ' : ''}Un trou veut dire « pas d’activité sur le site » : un rendez-vous, un appel ou une prestation ne se voient pas ici.${r.du && r.du < r.depuis || !r.du ? ` Ses heures sont comptées depuis le ${esc(dateFr(r.depuis))}.` : ''}</p>`;
   };
+  const jcbBulleTypes = T => (T || []).map((v, i) => [v, i]).filter(([v]) => v >= 1).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([v, i]) => `<span class="tt-b"><i style="background:var(--t${i})"></i>${TYPES_TRAVAIL[i][0]} <strong>${duree(Math.round(v))}</strong></span>`).join('');
   const jcbPoints = r => {
     const J = r.jours;
     if (J.length === 1 && r.du && r.du === r.au) {
       const d = J[0], lo = Math.min(8, Math.floor((d.debut ?? 480) / 60)), hi = Math.max(20, Math.ceil((d.fin ?? 1200) / 60));
-      return [Array.from({ length: hi - lo }, (_, i) => { const a = (lo + i) * 60, v = Math.min(60, d.plages.reduce((s, [x, y]) => s + Math.max(0, Math.min(y, a + 60) - Math.max(x, a)), 0)); return { v, val: v + ' min', x: lo + i + ' h', bulle: `<b>${v} min</b><span>de ${lo + i} h à ${lo + i + 1} h</span>` }; }), { max: 60, pas: 15, unite: '' }];
+      return [Array.from({ length: hi - lo }, (_, i) => { const a = (lo + i) * 60, v = Math.min(60, d.plages.reduce((s, [x, y]) => s + Math.max(0, Math.min(y, a + 60) - Math.max(x, a)), 0)); 
+        const types = !d.segs.length ? null : d.segs.reduce((T, [x, y, z]) => { T[typeDe(z)] += Math.max(0, Math.min(y, a + 60) - Math.max(x, a)); return T; }, Array(8).fill(0));
+        if (types) types[7] += Math.max(0, v - types.reduce((s, n) => s + n, 0));
+        return { v, types, val: v + ' min', x: lo + i + ' h', bulle: `<b>${v} min</b><span>de ${lo + i} h à ${lo + i + 1} h</span>${jcbBulleTypes(types)}` }; }), { max: 60, pas: 15, unite: '' }];
     }
     const maxH = Math.max(4, Math.ceil(Math.max(...J.map(d => d.minutes)) / 60)), pas = maxH > 8 ? 4 : maxH > 4 ? 2 : 1;
     return [J.map(d => { const we = jcbWe(d.jour), absent = !d.minutes && !we && d.jour !== jourIci();
-      return { v: d.minutes / 60, val: duree(d.minutes), we, absent, x: J.length <= 7 ? dateFr(d.jour, { weekday: 'short', day: 'numeric' }) : dateFr(d.jour, { day: 'numeric', month: 'numeric' }),
-        bulle: `<span>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><b>${d.minutes ? duree(d.minutes) : 'Aucune activité'}</b>${d.minutes ? `<span>${jcbH(d.debut)} → ${d.enCours ? 'en ce moment' : jcbH(d.fin)}</span>${d.trous.length ? `<span>${d.trous.length} trou${d.trous.length > 1 ? 's' : ''} : ${duree(d.trous.reduce((s, [a, b]) => s + b - a, 0))}</span>` : ''}` : ''}` }; }),
+      const types = parType(d.zones, d.minutes);
+      return { v: d.minutes / 60, types: types.map(v => v / 60), val: duree(d.minutes), we, absent, x: J.length <= 7 ? dateFr(d.jour, { weekday: 'short', day: 'numeric' }) : dateFr(d.jour, { day: 'numeric', month: 'numeric' }),
+        bulle: `<span>${esc(dateFr(d.jour, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><b>${d.minutes ? duree(d.minutes) : 'Aucune activité'}</b>${d.minutes ? `<span>${jcbH(d.debut)} → ${d.enCours ? 'en ce moment' : jcbH(d.fin)}</span>${d.trous.length ? `<span>${d.trous.length} trou${d.trous.length > 1 ? 's' : ''} : ${duree(d.trous.reduce((s, [a, b]) => s + b - a, 0))}</span>` : ''}${jcbBulleTypes(types)}` : ''}` }; }),
     { max: Math.ceil(maxH / pas) * pas, pas, unite: ' h' }];
   };
   async function jcbCharger() {

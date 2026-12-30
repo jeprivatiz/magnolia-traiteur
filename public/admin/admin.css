@@ -7727,3 +7727,21 @@ button.jcb-j:hover { background: var(--doux); }
   .jcb-hh { text-align: right; }
   .jcb-hh strong { float: none; margin-left: 12px; }
 }
+
+/* type de travail : une couleur par grande activité (2026-12-30), palette vérifiée pour les daltoniens */
+.jrn-temps { --t0: #257de0; --t1: #f47230; --t2: #00b894; --t3: #f2a600; --t4: #ee7fac; --t5: #008a17; --t6: #6a4ce2; --t7: #a9aca6; }
+@media (prefers-color-scheme: dark) { .jrn-temps { --t0: #338ced; --t1: #e76624; --t2: #00a888; --t3: #d28e05; --t4: #e24d8b; --t5: #0aac23; --t6: #9887ef; --t7: #6f766f; } }
+.tt-barre { display: flex; gap: 2px; height: 14px; margin: 8px 0; }
+.tt-barre i { border-radius: 3px; min-width: 2px; }
+.jcb .tt-barre { height: 26px; }
+.tt-pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.tt-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 2px 28px; }
+.tt-liste div { display: grid; grid-template-columns: 14px 1fr auto 46px; gap: 9px; align-items: center; font-size: .9rem; padding: 3px 0; }
+.tt-liste i, .tt-b i { width: 12px; height: 12px; border-radius: 3px; }
+.tt-liste b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tt-liste small { color: var(--gris); text-align: right; }
+.jcb-type { stroke: var(--carte); stroke-width: 1.5; }
+.jcb-bulle .tt-b { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.jcb-bulle .tt-b strong { margin-left: auto; padding-left: 10px; font-weight: 600; }
+.jcb-rail u.np { background: var(--t7); }
+.jcb-rail em { position: absolute; top: 0; bottom: 0; }
