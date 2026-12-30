@@ -1895,6 +1895,7 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .lp-ig-g a { aspect-ratio: 1; overflow: hidden; border-radius: 10px; display: block; }
 .lp-ig-g img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
 .lp-ig-g a:hover img { transform: scale(1.06); }
+.spe-bloc h2 .h2-suite { display: block; font-size: .6em; line-height: 1.25; margin-top: 4px; }
 .lp-unite-h.shop-bar { position: static; border: 0; background: none; padding: 0; margin-bottom: 4px; }
 .lp-unite-h h2 { margin: 0 0 6px; }
 .lp-fin .g-badge { margin-top: 22px; }

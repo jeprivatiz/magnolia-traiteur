@@ -1175,7 +1175,7 @@ const LANDINGS = {
     surtitre: 'Traiteur français · par Magnolia Traiteur',
     signature: 'L’art de recevoir à la française',
     blocTitre: 'Nos cocktails et buffets',
-    uniteBloc: 'Nos produits à l’unité', // sous les formules : mini bagels, mini cassolettes… (Jean-Luc, 2026-12-30)
+    uniteBloc: 'Nos produits à l’unité', uniteBlocSuite: 'en complément d’un buffet ou d’un cocktail', // sous les formules : mini bagels, mini cassolettes… (Jean-Luc, 2026-12-30)
     composer: 'francais', // encadré « Nous composons votre cocktail ou buffet français » (2026-11-29)
     anime: true, // toutes les photos de la page bougent doucement : vignettes en fondu + zoom lent, photos Instagram (Jean-Luc, 2026-11-29)
     /* fond « réception petits fours » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, comme /grand-large et /entreprises
@@ -1542,7 +1542,7 @@ function pageLanding(c, r, x) {
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p>${P4.site('landing')}</div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
-    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} ${k === 'produits-a-l-unite' ? 'produit' : 'prestation'}${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
+    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}${k === 'produits-a-l-unite' && L.uniteBlocSuite ? ` <small class="h2-suite">${esc(L.uniteBlocSuite)}</small>` : ''}</h2><p class="count">${P.length} ${k === 'produits-a-l-unite' ? 'produit' : 'prestation'}${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
