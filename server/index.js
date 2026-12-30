@@ -7180,7 +7180,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   const perHeures = q => { const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d + 'T12:00:00Z')), auj = aujourdhui(); let du = ok(q.du) ? q.du : plusJ(auj, -7), au = ok(q.au) ? q.au : plusJ(auj, 14); if (au < du) [du, au] = [au, du]; return [du, au > plusJ(du, 800) ? plusJ(du, 800) : au]; };
   A.get('/planning/heures', wrap(async (req, res) => {
     const r = await heuresPlanning(req, ...perHeures(req.query));
-    if (!req.ctx.droits?.equipe) { delete r.personnes; delete r.bareme; } /* le total de chacun : administrateurs seulement, comme « Heures de travail » */
+    if (!req.ctx.droits?.equipe) delete r.personnes; /* le total de chacun : administrateurs seulement, comme « Heures de travail » */
     res.set('Cache-Control', 'no-store').json(r);
   }));
   /* alerte du Planning : ce qui n'a pas de nom, des 7 derniers jours aux 14 prochains */
