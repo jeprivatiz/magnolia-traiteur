@@ -1208,6 +1208,7 @@ body.noscroll .partage { display: none; }
 [data-gat] .opts-r { margin-bottom: 10px; }
 [data-gat] .opts-q { grid-template-columns: 1fr; } /* noms de gâteaux jamais coupés */
 [data-gat] .optq.off { opacity: 1; }
+.gat-sup { display: block; margin-top: 4px; }
 /* Saveurs du monde : copies des pavés pour le défilement en boucle (téléphone uniquement) */
 .sm-paves > .sm-copie { display: none; }
 @media (max-width: 860px) {

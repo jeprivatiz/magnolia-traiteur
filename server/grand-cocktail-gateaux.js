@@ -1,7 +1,7 @@
 'use strict';
 /* Grand Cocktail Magnolia, 22 pièces (Jean-Luc, 2026-12-29) : « le client doit pouvoir, dans la partie dessert, choisir entre les petits
    fours sucrés et des grands gâteaux proportionnellement au nombre d'invités ». Les gâteaux sont ceux du catalogue (32, 16 et 10 parts) ;
-   même prix par personne. Règle de calcul : public/js/gateaux.js. Le groupe se modifie dans le back-office (Choix proposés au client) :
+   même prix par personne, plus un forfait quand les gâteaux coûtent plus que les petits fours remplacés (2026-12-30, `chiffrer`). Règle de calcul : public/js/gateaux.js. Le groupe se modifie dans le back-office (Choix proposés au client) :
    une option dont le nom dit « N parts » est un gâteau. Une seule fois (_migr/grandCocktailGateaux1). */
 const GAT = require('../public/js/gateaux');
 
@@ -65,4 +65,43 @@ function selonDessert(p, ligne, items = []) {
   return p;
 }
 
-module.exports = { SLUG, GATEAUX, PETITS_FOURS, groupe, gateauxGrandCocktail, selonDessert };
+/* Valeur des gâteaux et des petits fours, pour le supplément (Jean-Luc, 2026-12-30 : « fais le calcul exact pour que on ne perde pas d'argent »).
+   Achat d'un gâteau = prix d'achat TTC de sa fiche. Achat des petits fours = les plateaux sucrés cochés pour la formule dans Gestion des
+   plateaux (prix HT du plateau retenu ÷ ses pièces × pièces par personne), + TVA. Valeur de vente = achat ÷ 0,65 : le supplément garde 35 %
+   de marge (seuil vert de Jean-Luc), donc jamais sous l'achat. Suit tout seul les changements de prix. Sans prix connu : relevé du 2026-12-30. */
+const MARGE = 0.35, PF_SECOURS = 396;
+const ACHATS_SECOURS = { 'fraisier-32-parts': 10690, 'gateau-chocolat-32-parts': 9790, 'framboisine-32-parts': 9790, 'craqueline-16-parts': 4790, 'croquant-caramel-16-parts': 4490, 'tarte-duo-chocolat-10-parts': 2990 };
+function achatPetitsFours(formule, plateaux) {
+  const PM = require('./plateaux-metro'), parId = new Map((plateaux || []).map(x => [x.id, x]));
+  const L = PM.parPersonne({ ...formule, plateaux: (formule?.plateaux || []).map(c => ({ ...parId.get(c.id), parPers: c.parPers })).filter(x => x.nom && !x.archive) }).filter(x => x.type === 'sucre' && x.parPersEff > 0);
+  let ht = 0;
+  for (const x of L) { const o = PM.offreRetenue(x), pieces = +o?.pieces || x.pieces; if (!(o?.prixCents > 0 && pieces > 0)) return null; ht += o.prixCents / pieces * x.parPersEff; }
+  return ht > 0 ? Math.floor(ht * (1 + PM.TVA_PLATEAUX / 100)) : null;
+}
+/* fiche du catalogue → mêmes groupes, avec `coutCents` (jamais envoyé au client) et `valCents` sur chaque option ; rien n'est enregistré */
+function chiffrer(p, ficheDe, formule, plateaux) {
+  if (!(p?.groupes || []).some(g => g.mode === 'gateaux')) return p;
+  const pf = achatPetitsFours(formule, plateaux) ?? PF_SECOURS;
+  return { ...p, groupes: p.groupes.map(g => g.mode !== 'gateaux' ? g : { ...g, options: (g.options || []).map(o => {
+    const gateau = GAT.parts(o) > 0, cout = gateau ? ficheDe(o.id)?.coutCents ?? ACHATS_SECOURS[o.id] ?? null : pf;
+    return { ...o, coutCents: cout, valCents: cout == null ? null : +(cout / (1 - MARGE)).toFixed(4) };
+  }) }) };
+}
+
+/* une seule fois (2026-12-30) : phrase sur le supplément et allergènes de la composition écrite sur la fiche (saumon, truite, thon, sardines ;
+   crevettes ; Saint-Jacques ; soja, teriyaki ; sésame ; moutarde ; céleri des canapés Saveurs d'évasion), en plus de ceux déjà cochés */
+const ALLERGENES = ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Soja', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites', 'Mollusques'];
+const TEXTE_SUP = 'Pour un petit groupe, un supplément peut s’ajouter selon les gâteaux choisis : il s’affiche avant l’envoi de votre demande.';
+async function supplementGrandCocktail(store) {
+  if (await store.get('_migr/grandCocktailGateaux2')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const sp = [].concat(p.sousPhoto || []), tous = [...new Set([...ALLERGENES, ...(p.allergenes || [])])];
+    await store.set('produits/' + SLUG, { ...p, allergenes: tous, sansAllergene: false, allergenesAuto: false,
+      sousPhoto: sp.some(estOu) && !sp.includes(TEXTE_SUP) ? [...sp, '', TEXTE_SUP] : sp, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/grandCocktailGateaux2', { at: new Date().toISOString(), fait: !!p });
+  return true;
+}
+
+module.exports = { chiffrer, achatPetitsFours, supplementGrandCocktail, ALLERGENES, TEXTE_SUP, SLUG, GATEAUX, PETITS_FOURS, groupe, gateauxGrandCocktail, selonDessert };

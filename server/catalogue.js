@@ -71,6 +71,14 @@ function createCatalogue(store) {
     const avecAP = p => AP.has(p.slug) ? { ...p, allergenesPlateaux: AP.get(p.slug) } : p;
     const byId = new Map();
     const produits = prod.map(d => { const p = avecAP(sansStock(rupt(duMois(horsRub(finie(d.data)))))); byId.set(d.id, p); return p; }).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* grands gâteaux à la place des petits fours : valeurs calculées à chaque lecture (server/grand-cocktail-gateaux.js), jamais enregistrées */
+    if (produits.some(p => (p.groupes || []).some(g => g.mode === 'gateaux'))) {
+      const GG = require('./grand-cocktail-gateaux'), pl = (await store.get('metro/plateaux').catch(() => null))?.plateaux || [];
+      for (let i = 0; i < produits.length; i++) if ((produits[i].groupes || []).some(g => g.mode === 'gateaux')) {
+        const p = produits[i], q = produits[i] = GG.chiffrer(p, s => produits.find(x => x.slug === s), await store.get('metroFormules/' + p.slug).catch(() => null), pl);
+        for (const [id, x] of byId) if (x === p) byId.set(id, q);
+      }
+    }
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {
