@@ -4098,7 +4098,7 @@ ${texteAppel}`;
       if (before && before.statut === 'accepte' && !req.ctx.droits.devisSignes) return res.status(403).json({ error: 'Ce devis est signé : il faut le droit « Modifier un devis signé » pour le changer.' });
       const cDev = await cat.get();
       if (Array.isArray(data.lignes)) data.lignes = marquerPersonnel(data.lignes, { ...cDev, plateaux: await plateauxAchat() }); /* prix d'achat manquants repris des fiches et des plateaux (2026-12-18) */
-      if (Array.isArray(data.lignes) && !req.ctx.droits.admin) { /* livraison et personnel : seul un administrateur change leur prix ou les offre */
+      if (Array.isArray(data.lignes) && !req.ctx.droits.admin) { /* personnel : prix réservé à l'administrateur ; livraison : montant libre, mais jamais supprimée */
         const v = verrouLivraison(before, data.lignes, cDev.reglages?.tarifs || {});
         if (v.erreur) return res.status(403).json({ error: v.erreur });
         data.lignes = verrouPersonnel(before, v.lignes, cDev, cDev.reglages?.tarifs || {});
@@ -6764,7 +6764,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       let lignes = v.lignes;
       const iL = (lignes || []).findIndex(l => l && (l.livraison || l.unite === 'km'));
       let liv = '';
-      if (commune && km && iL >= 0) {
+      /* montant tapé à la main par l'équipe : jamais recalculé tout seul (Jean-Luc, 2026-12-30) */
+      if (commune && iL >= 0 && lignes[iL].manuel) liv = 'montant tapé à la main gardé, à vérifier';
+      else if (commune && km && iL >= 0) {
         const cp = ev.cp || '', hz = LIVR.horsZone(cp);
         lignes = lignes.slice();
         if (hz) { lignes[iL] = { designation: 'Livraison hors Île-de-France (sur consultation)', detail: `${ev.ville || ''} · tarif à préciser par l’équipe`, qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 }; liv = 'hors Île-de-France, tarif à proposer'; }

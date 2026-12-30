@@ -208,6 +208,14 @@ test('Barbara : modifier un devis déjà fait, effacer un devis raté (oui oblig
     r = await parle('Ajoute un gâteau de la pâtisserie, sans prix', outil('proposer_modif_devis', { devis: '101', lignesLibres: [{ designation: 'Gâteau de la pâtisserie' }] }));
     assert.ok(r.propositions[0].lignes.some(l => l.designation === 'Gâteau de la pâtisserie' && l.prixAConfirmer && l.puCents === 0));
     assert.ok(r.propositions[0].changements.some(c => /prix à confirmer/.test(c.texte)));
+    /* frais de livraison : pas au catalogue, mais posés sur le devis (Jean-Luc 2026-12-30) */
+    for (const input of [{ fraisLivraison: 85 }, { lignesLibres: [{ designation: 'Frais de livraison', prixTTC: 85 }] }]) {
+      r = await parle('Ajoute 85 € de livraison', outil('proposer_modif_devis', { devis: '101', ...input }));
+      const lv = r.propositions[0].lignes.filter(l => l.livraison); assert.equal(lv.length, 1); assert.equal(lv[0].puCents, 8500); assert.equal(lv[0].tva, 20);
+      assert.ok(r.propositions[0].changements.some(c => /Frais de livraison : 85/.test(c.texte)));
+    }
+    r = await parle('Livraison offerte', outil('proposer_modif_devis', { devis: '101', livraisonOfferte: true }));
+    assert.ok(r.propositions[0].lignes.some(l => l.livraison && l.offert));
     ajout = '';
     r = await parle('Modifie le devis 102', outil('proposer_modif_devis', { devis: '102', consigne: 'mets 20 accras' }));
     assert.ok(retour.verrouille && !(r.propositions || []).length);

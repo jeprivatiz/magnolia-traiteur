@@ -85,14 +85,31 @@ test('remise globale : jamais sur la livraison', () => {
   assert.equal(tout.ttcCents, 2500); /* une remise de 100 % laisse la livraison */
 });
 
-test('ligne de livraison verrouillée pour un commercial', () => {
-  const { verrouLivraison } = require('../server/devis');
+test('ligne de livraison : montant libre pour un commercial, jamais supprimée, coût imposé', () => {
+  const { verrouLivraison, totaux } = require('../server/devis'), L = require('../public/js/livraison-paliers');
   const liv = { designation: 'Livraison et reprise', qte: 40, unite: 'km', puCents: 80, puBaseCents: 100, remisePct: 20, coutCents: 100, tva: 20, livraison: true };
   const avant = { lignes: [{ designation: 'Buffet', qte: 1, puCents: 50000 }, liv] };
-  assert.ok(verrouLivraison(avant, [avant.lignes[0], liv]).lignes);
-  assert.match(verrouLivraison(avant, [avant.lignes[0]]).erreur, /administrateur/);
-  assert.match(verrouLivraison(avant, [avant.lignes[0], { ...liv, puCents: 0, remisePct: 100 }]).erreur, /administrateur/);
-  /* ligne ajoutée : prix des paliers imposé */
-  const n = verrouLivraison({ lignes: [] }, [{ designation: 'Buffet', qte: 1, puCents: 150000 }, { designation: 'Livraison', qte: 30, unite: 'km', puCents: 0 }]).lignes.at(-1);
-  assert.equal(n.puCents, 30); assert.equal(n.remisePct, 70); assert.equal(n.coutCents, 100);
+  assert.deepEqual(verrouLivraison(avant, avant.lignes).lignes, avant.lignes);
+  assert.match(verrouLivraison(avant, [avant.lignes[0]]).erreur, /0 €/);
+  const n = verrouLivraison(avant, [avant.lignes[0], { ...liv, puCents: 50, coutCents: 0 }]).lignes[1];
+  assert.equal(n.puCents, 50); assert.equal(n.coutCents, 100);
+  /* offerte : 0 € pour le client, coût gardé dans la marge */
+  const o = L.ligneManuelle({}, liv, { offerte: true });
+  assert.equal(o.puCents, 0); assert.equal(o.puBaseCents, 4000); assert.equal(o.coutCents, 4000); assert.equal(o.remisePct, 100);
+  /* la ligne « sur consultation » (0 €) est remplacée, pas doublée ; la livraison d'un produit lourd n'est pas touchée */
+  const hz = { designation: 'Livraison hors Île-de-France (sur consultation)', qte: 1, unite: 'forfait', puCents: 0, tva: 20 }, lourd = { designation: 'Livraison de l’étuve', livraisonProduit: 'etuve', qte: 1, puCents: 9000 };
+  const p = L.poserFrais({}, [avant.lignes[0], lourd, hz], { cents: 30000, ville: 'Orléans', km: 240 });
+  assert.equal(p.length, 3); assert.equal(p[2].puCents, 30000); assert.equal(p[2].coutCents, 24000); assert.equal(p[1], lourd);
+  assert.equal(totaux({ remiseCents: 10000, lignes: p }).ttcCents, 50000 + 9000 + 30000 - 10000);
+});
+
+test('IA : frais de livraison ajoutés, changés, offerts ou mis à 0 €', () => {
+  const { appliquerModif } = require('../server/ia');
+  const etat = lignes => ({ lignes, evenement: { ville: 'Massy' }, remiseCents: 0 }), c = { bySlug: new Map() }, B = { designation: 'Buffet', qte: 1, puCents: 50000 };
+  const fait = (lignes, op) => appliquerModif({ operations: [op] }, etat(lignes), c, []);
+  let r = fait([B], { op: 'livraison', euros: 85 });
+  const l = r.lignes.find(x => x.livraison); assert.equal(l.puCents, 8500); assert.equal(l.manuel, true); assert.match(r.changements[0].texte, /85,00 €/);
+  r = fait([B, l], { op: 'livraison', offerte: true }); assert.equal(r.lignes[1].offert, true);
+  r = fait([B, l], { op: 'supprimer', ligne: 1 }); assert.equal(r.lignes.length, 2); assert.equal(r.lignes[1].puCents, 0);
+  r = fait([B], { op: 'livraison' }); assert.equal(r.lignes.length, 1);
 });
