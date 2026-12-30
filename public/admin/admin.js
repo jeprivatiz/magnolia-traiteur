@@ -14622,6 +14622,48 @@ function nomPropre(v) {
   const typesBarre = T => { const s = T.reduce((a, b) => a + b, 0); return s ? `<div class="tt-barre" aria-hidden="true">${T.map((v, i) => v / s >= .005 ? `<i style="flex:${(v / s).toFixed(4)};background:var(--t${i})" title="${TYPES_TRAVAIL[i][0]}"></i>` : '').join('')}</div>` : ''; };
   const typesLegende = I => `<p class="jcb-leg tt-leg">${I.map(i => `<span><i style="background:var(--t${i})"></i>${TYPES_TRAVAIL[i][0]}</span>`).join('')}</p>`;
   const zonesHtml = zs => { const l = Object.entries(zs || {}); return l.length ? `<div class="jrn-zones">${l.slice(0, 8).map(([z, m]) => `<span><i class="tt-pt" style="background:var(--t${typeDe(z)})"></i>${esc(zoneNom(z))} <b>${duree(m)}</b></span>`).join('')}</div>` : ''; };
+  /* ---------- 🥧 Camembert « qui a travaillé » (Jean-Luc, 2026-12-30) : seulement l'équipe ci-dessous, par jour, semaine ou mois.
+     Une couleur fixe par personne (ordre de la liste), reconnue par son prénom. */
+  const EQUIPE_CAM = ['Romain', 'Stéphanie', 'Hermine', 'Liam', 'Taylor', 'Paul', 'Ayoub'];
+  let camMode = '';
+  const camPlus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const camBornes = (mode, j) => {
+    const t = jourIci(); let a = j, b = j;
+    if (mode === 'semaine') { a = camPlus(j, -((new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7)); b = camPlus(a, 6); }
+    if (mode === 'mois') { a = j.slice(0, 8) + '01'; b = camPlus(camPlus(a, 31).slice(0, 8) + '01', -1); }
+    return [a, b > t ? t : b];
+  };
+  const camModeDe = () => { const ok = m => { if (!jrnF.du || !jrnF.au) return false; const [a, b] = camBornes(m, jrnF.du); return a === jrnF.du && b === jrnF.au; }; return camMode && ok(camMode) ? camMode : ['jour', 'semaine', 'mois'].find(ok) || ''; };
+  const camPart = (a0, a1, R) => {
+    if (a1 - a0 > .99999) return `<circle r="${R}"/>`;
+    const P = f => `${(R * Math.sin(f * 2 * Math.PI)).toFixed(2)},${(-R * Math.cos(f * 2 * Math.PI)).toFixed(2)}`;
+    return `<path d="M0,0L${P(a0)}A${R},${R} 0 ${a1 - a0 > .5 ? 1 : 0} 1 ${P(a1)}Z"/>`;
+  };
+  const camembert = j => {
+    const membres = EQUIPE_CAM.map((prenom, i) => {
+      const L = j.personnes.filter(p => rechNorm(p.who).split(/\s+/)[0] === rechNorm(prenom)).sort((a, b) => b.minutes - a.minutes);
+      return { prenom, i, minutes: L.reduce((s, p) => s + p.minutes, 0), cle: L[0]?.cle };
+    });
+    const tot = membres.reduce((s, m) => s + m.minutes, 0), mode = camModeDe();
+    const autres = j.personnes.filter(p => p.minutes && !EQUIPE_CAM.some(n => rechNorm(n) === rechNorm(p.who).split(/\s+/)[0]));
+    const titre = mode === 'jour' ? dateFr(jrnF.du, { weekday: 'long', day: 'numeric', month: 'long' }) : mode === 'mois' ? dateFr(jrnF.du, { month: 'long', year: 'numeric' }) : jrnF.du || jrnF.au ? `${jrnF.du ? dateFr(jrnF.du, { day: 'numeric', month: 'short' }) : '…'} → ${jrnF.au ? dateFr(jrnF.au, { day: 'numeric', month: 'short' }) : 'aujourd’hui'}` : 'Depuis le début';
+    const pc = m => { const x = m / tot * 100; return x > 0 && x < 1 ? '< 1' : Math.round(x); };
+    let a = 0;
+    const parts = membres.filter(m => m.minutes).map(m => {
+      const a0 = a, a1 = a = a + m.minutes / tot, mi = (a0 + a1) / 2 * 2 * Math.PI, d = a1 - a0 > .99999 ? 0 : 88;
+      const txt = a1 - a0 >= .13 ? `<text x="${(d * Math.sin(mi)).toFixed(1)}" y="${(-d * Math.cos(mi)).toFixed(1)}" class="${[1, 2, 3, 4].includes(m.i) ? 'fonce' : ''}"><tspan>${m.prenom}</tspan><tspan x="${(d * Math.sin(mi)).toFixed(1)}" dy="16">${duree(m.minutes)}</tspan></text>` : '';
+      return `<g data-jqui="${esc(m.cle)}" fill="var(--t${m.i})"><title>${m.prenom} : ${duree(m.minutes)} (${pc(m.minutes)} %)</title>${camPart(a0, a1, 138)}${txt}</g>`;
+    }).join('');
+    const vus = membres.filter(m => m.minutes).sort((x, y) => y.minutes - x.minutes), absents = membres.filter(m => !m.minutes);
+    return `<div class="jrn-temps cam"><h3>⏱ Qui a travaillé ?</h3>
+      <div class="cam-nav"><div class="cam-modes">${[['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].map(([k, t]) => `<button type="button" class="chip-mod${k === mode ? ' on' : ''}" data-cam="${k}" aria-pressed="${k === mode}">${t}</button>`).join('')}</div>
+        <div class="cam-date">${mode ? '<button type="button" class="btn ghost sm" data-campas="-1" aria-label="Période précédente">◀</button>' : ''}<b>${esc(titre)}</b>${mode ? `<button type="button" class="btn ghost sm" data-campas="1" aria-label="Période suivante"${jrnF.au >= jourIci() ? ' disabled' : ''}>▶</button>` : ''}</div></div>
+      ${tot ? `<div class="cam-c"><svg viewBox="-142 -142 284 284" role="img" aria-label="Part de chacun dans le temps de travail, détail dans la liste">${parts}</svg>
+        <div class="cam-l">${vus.map(m => `<button type="button" data-jqui="${esc(m.cle)}" title="Voir sa courbe"><i style="background:var(--t${m.i})"></i><span>${m.prenom}</span><b>${duree(m.minutes)}</b><small>${pc(m.minutes)} %</small></button>`).join('')}
+          <p><span>Total de l’équipe</span><b>${duree(tot)}</b></p></div></div>` : '<p class="muted">Aucun temps mesuré pour l’équipe sur cette période.</p>'}
+      ${tot && absents.length ? `<p class="sm cam-0"><b>Aucun temps mesuré :</b> ${absents.map(m => m.prenom).join(', ')}</p>` : ''}
+      <p class="muted sm">${tot ? 'Touchez une part ou un nom pour voir sa courbe. ' : ''}Seul le temps passé sur le site et le back-office est mesuré : les livraisons, la cuisine, les appels et les prestations ne se voient pas ici.${autres.length ? ` Pas dans le camembert : ${autres.map(p => `${esc(p.who || 'Sans nom')} (${duree(p.minutes)})`).join(', ')}.` : ''}</p></div>`;
+  };
   const journalRes = j => {
     const lst = j.personnes.filter(p => (p.minutes || p.actions) && (!jrnF.qui || p.cle === jrnF.qui));
     const tot = lst.reduce((s, p) => s + p.minutes, 0);
@@ -14629,7 +14671,7 @@ function nomPropre(v) {
     const periode = !j.du && !j.au ? 'depuis le début' : j.du === j.au ? 'le ' + dateFr(j.du, { weekday: 'long', day: 'numeric', month: 'long' }) : (j.du ? 'du ' + dateFr(j.du) : 'jusqu’') + (j.au ? (j.du ? ' au ' : 'au ') + dateFr(j.au) : ' à aujourd’hui');
     let jour = '';
     const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li class="jrn-l"><button type="button" class="jrn-b" data-jdet="${l.n}" aria-expanded="false"><span><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.dit || l.op)} <small>${esc([l.resume, l.extrait].filter(Boolean).join(' · ') || (l.dit || /^_/.test(l.path) ? '' : l.path))}</small></span><i aria-hidden="true">▾</i></button><div class="jrn-d" hidden></div></li>`; }).join('');
-    return `${jrnF.qui ? '<div class="jrn-temps jcb" id="jcb"><p class="muted sm">Chargement de la courbe…</p></div>' : ''}<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
+    return `${jrnF.qui ? '<div class="jrn-temps jcb" id="jcb"><p class="muted sm">Chargement de la courbe…</p></div>' : camembert(j)}<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
       ${lst.some(p => p.minutes) ? typesLegende(TYPES_TRAVAIL.map((_, i) => i).filter(i => lst.some(p => p.minutes && parType(p.zones, p.minutes)[i] >= 1))) : ''}
       ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b></td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr><tr class="jrn-sous${p.cle === jrnF.qui ? ' on' : ''}" data-jqui="${esc(p.cle)}"><td colspan="4"><button type="button" class="btn ghost sm">${p.cle === jrnF.qui ? '← Revoir toute l’équipe' : '📈 Voir sa courbe'}</button>${p.minutes ? typesBarre(parType(p.zones, p.minutes)) : ''}${zonesHtml(p.zones)}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
       <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Sous chaque nom : le temps passé dans chaque rubrique (Devis, Gestion des stocks…), compté depuis le 6 décembre 2026. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
@@ -14808,6 +14850,8 @@ function nomPropre(v) {
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-jper]'); if (b) { [jrnF.du, jrnF.au] = PERIODES[b.dataset.jper](); jcbRetour = null; rechargerJournal(); return; }
     const ab = e.target.closest?.('[data-jcbabs]'); if (ab) { const L = $('.jcb-absl'), v = L.hidden; L.hidden = !v; ab.setAttribute('aria-expanded', String(v)); $('span', ab).textContent = v ? 'Masquer ▴' : 'Voir les jours ▾'; if (v) L.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    const cm = e.target.closest?.('[data-cam]'); if (cm) { camMode = cm.dataset.cam; [jrnF.du, jrnF.au] = camBornes(camMode, jrnF.au || jourIci()); jcbRetour = null; rechargerJournal(); return; }
+    const cp = e.target.closest?.('[data-campas]'); if (cp) { const m = camModeDe(); if (!m) return; camMode = m; [jrnF.du, jrnF.au] = camBornes(m, +cp.dataset.campas < 0 ? camPlus(jrnF.du, -1) : camPlus(jrnF.au, 1)); jcbRetour = null; rechargerJournal(); return; }
     const z = e.target.closest?.('[data-jcbj]'); if (z) { jcbRetour = [jrnF.du, jrnF.au]; jrnF.du = jrnF.au = z.dataset.jcbj; rechargerJournal().then(jcbVoir); return; }
     if (e.target.closest?.('[data-jcbretour]') && jcbRetour) { [jrnF.du, jrnF.au] = jcbRetour; jcbRetour = null; rechargerJournal().then(jcbVoir); return; }
     const t = e.target.closest?.('[data-jqui]'); if (t) { jrnF.qui = jrnF.qui === t.dataset.jqui ? '' : t.dataset.jqui; rechargerJournal().then(jcbVoir); }
