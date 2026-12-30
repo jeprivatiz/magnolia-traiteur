@@ -1114,7 +1114,7 @@
       .then(function (r) {
         /* lignes hors catalogue (ajouts de dernière minute, avec ou sans prix) : ajoutées à la fin du devis */
         var adaptes = (p.articles || []).filter(function (a) { return a.adaptations && a.adaptations.length; });
-        if (!(p.libres && p.libres.length) && !adaptes.length) return r;
+        if (!(p.libres && p.libres.length) && !adaptes.length && !p.frais) return r;
         return api(API + '/devis/' + encodeURIComponent(devisId)).then(function (d) {
           /* menus adaptés à une allergie ou un régime (2026-12-23) : retraits et remplaçants sur la ligne du menu, supplément juste en dessous */
           adaptes.forEach(function (a) {
@@ -1124,6 +1124,11 @@
             Array.prototype.splice.apply(d.lignes, [i + 1, 0].concat(a.supplements || []));
           });
           d.lignes = (d.lignes || []).concat(p.libres || []); delete d._maj;
+          /* frais de livraison dits par le commercial : à la place de ceux calculés (Jean-Luc 2026-12-30) */
+          if (p.frais) {
+            var LV = window.MGLivr, exL = d.lignes.find(LV.estFrais), sup = p.frais.offert;
+            d.lignes = LV.poserFrais({ livraisonCoutKmCents: exL && exL.unite === 'km' ? exL.coutCents : null }, d.lignes, { cents: sup ? p.frais.puBaseCents || 0 : p.frais.puCents, offerte: !!sup, ville: p.frais.detail }, function (L, l) { return window.MGSections ? window.MGSections.inserer(L, l, 'livraison') : L.concat([l]); });
+          }
           return api(API + '/devis/' + encodeURIComponent(devisId), { method: 'PUT', body: d });
         }).then(function () { r.nbLignes = (r.nbLignes || 0) + (p.libres || []).length; return r; });
       })

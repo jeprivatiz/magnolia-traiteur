@@ -7954,3 +7954,14 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
   .th-l > span[data-l]::before { content: attr(data-l); display: block; font-size: .72rem; font-weight: 400; color: var(--gris); }
 }
 @media (prefers-color-scheme: dark) { .th-r { color: #ff9a8f; } .th-p .tc-fb { color: #d9bf8c; border-color: #6f6243; } .th-p .tc-fb.on { background: #d9bf8c; color: #16201b; } }
+/* 🚚 frais de livraison d'un devis : montant libre, calculé, offert ou 0 € (Jean-Luc, 2026-12-30) */
+.dv-frais{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:#f1f6ef;border:1px solid #bfd3bd}
+.dv-frais h3{margin:0 0 8px;font-size:1rem}
+.dv-frais h3 small{font-weight:500;color:#3f5a48}
+.dv-frais-l{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.dv-frais-l label{margin:0}
+.dv-frais-l .remg{display:flex;align-items:center;gap:6px}
+.dv-frais-l .remg input{width:110px}
+.dv-frais-l .remg i{font-style:normal}
+.dv-frais-m{margin:8px 0 0}
+.dv-frais-m:empty{display:none}
