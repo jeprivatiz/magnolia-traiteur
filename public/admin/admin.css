@@ -7972,8 +7972,3 @@ button.th-l:hover, .th-l.on { border-color: #c9a56b; background: var(--doux); }
 .dv-frais-l .remg i{font-style:normal}
 .dv-frais-m{margin:8px 0 0}
 .dv-frais-m:empty{display:none}
-
-/* Devis : montant HT sous chaque prix TTC (Romain, 2026-12-30) */
-.lines .ht-v { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--gris); text-align: right; white-space: nowrap; }
-.lines td.tot { white-space: nowrap; }
-.lines td.tot b { font-weight: 600; }
