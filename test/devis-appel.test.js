@@ -71,7 +71,7 @@ test('compte rendu de l’appel : client, origine, événement, salle, lignes ; 
     assert.equal(dv.lignes.filter(x => x.produit === produit.slug).length, 1, 'pas de doublon');
     assert.equal(dv.lignes.find(x => x.produit === produit.slug).qte, Math.max(30, produit.min || 1));
     assert.ok(dv.lignes.some(x => x.designation === 'Ligne libre à la main'));
-    assert.ok(!dv.lignes.some(x => x.personnel), 'personnel retiré du nouveau compte rendu');
+    assert.ok(!dv.lignes.some(x => x.personnel && !x.fraisLieu), 'personnel retiré du nouveau compte rendu');
     assert.equal(dv.lignes.filter(x => x.livraison).length, 1);
     assert.equal((await call('/api/admin/demandes')).j.filter(x => x.clientId === dv.clientId).length, 1, 'une seule demande');
   } finally { srv.close(); }

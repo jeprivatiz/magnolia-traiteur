@@ -42,6 +42,7 @@ const PROMOS = require('./promos');
 const BONSM = require('./bons-achat');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
+const FLIEU = require('../public/js/frais-lieu.js'); /* nettoyage + régisseur des lieux (Jean-Luc, 2026-12-31) */
 const PIZZ = require('../public/js/pizzaiolo.js'); /* pizzaïolo toujours compté avec les pizzas (Jean-Luc, 2026-12-27) */
 const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
 const STRICT = require('./demande-stricte');
@@ -132,6 +133,11 @@ async function createApp(opts = {}) {
     const setBrut = store.set.bind(store);
     store.set = async (p, data) => {
       if (typeof p === 'string' && p.startsWith('produits/') && produitsSupprimes.has(p.slice(9))) return;
+      /* règle Jean-Luc (2026-12-31) : nettoyage et régisseur ajoutés pour chaque lieu qui ne les comprend pas, sur tout devis en préparation */
+      if (typeof p === 'string' && p.startsWith('devis/') && data?.statut === 'brouillon' && Array.isArray(data.lignes) && FLIEU.aVoir(data.lignes)) {
+        const r = FLIEU.poser(data.lignes, { lieux: (await store.list('lieux')).map(x => ({ ...x.data, slug: x.data?.slug || x.id })), faits: data.fraisLieux, tarifs: (await store.get('site/reglages'))?.tarifs });
+        if (r.lignes !== data.lignes || r.faits !== data.fraisLieux) data = { ...data, lignes: r.lignes, fraisLieux: r.faits };
+      }
       /* règle Jean-Luc (2026-12-09) : le lieu de réception toujours en haut du devis (IA, automatique ou à la main) ; jamais sur un devis signé */
       if (typeof p === 'string' && p.startsWith('devis/') && data && Array.isArray(data.lignes) && devisModifiable(data)) { const l2 = SECTIONS.lieuEnTete(data.lignes); if (l2 !== data.lignes) data = { ...data, lignes: l2 }; }
       /* règle Jean-Luc (2026-12-25) : le personnel toujours dans sa rubrique « Personnel », sur tout devis en préparation (IA, automatique, à la main) */
@@ -4702,7 +4708,7 @@ ${texteAppel}`;
     const id = 'v_' + rid(8), token = rid(18);
     const numero = await prochainNumero(store, 'devis');
     const copie = { id, numero, token, clientId: src.clientId || null, clientNom: src.clientNom || '', demandeId: src.demandeId || null, statut: 'brouillon',
-      evenement: { ...(src.evenement || {}) }, ...(src.facturation ? { facturation: { ...src.facturation } } : {}), lignes: (src.lignes || []).map(l => ({ ...l })), remiseCents: src.remiseCents || 0, remisePct: src.remisePct ?? null, acomptePct: src.acomptePct ?? null,
+      evenement: { ...(src.evenement || {}) }, ...(src.facturation ? { facturation: { ...src.facturation } } : {}), lignes: (src.lignes || []).map(l => ({ ...l })), ...(src.fraisLieux ? { fraisLieux: { ...src.fraisLieux } } : {}), remiseCents: src.remiseCents || 0, remisePct: src.remisePct ?? null, acomptePct: src.acomptePct ?? null,
       commercial: src.commercial, titre: src.titre || '', intro: src.intro || '', conditions: src.conditions || '', lienPaiement: src.lienPaiement || '', copieDe: src.numero,
       validiteJusquau: new Date(Date.now() + (T.validiteDevisJours || 15) * 86400e3).toISOString().slice(0, 10), createdAt: new Date().toISOString(), creePar: req.ctx.name };
     await store.set('devis/' + id, copie);
@@ -5137,7 +5143,7 @@ ${texteAppel}`;
       liste.push(await store.get('devis/' + id));
     }
     if (!liste.length) return { principal, liste };
-    const lieuP = (lieux || []).filter(Boolean).pop(), seul = !(principal.lignes || []).some(l => l.type !== 'titre' && !/^lieu-/.test(l.produit || ''));
+    const lieuP = (lieux || []).filter(Boolean).pop(), seul = !(principal.lignes || []).some(l => l.type !== 'titre' && !l.fraisLieu && !/^lieu-/.test(l.produit || ''));
     await store.set('devis/' + principal.id, { ...principal, complements: liste.map(d => d.id), titre: principal.titre || (seul ? DSEP.titres(lieuP).lieu : `Votre demande à « ${lieuP.nom} »`) });
     return { principal: await store.get('devis/' + principal.id), liste };
   }
@@ -10212,7 +10218,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
   try { const CF = require('./champagne-formats'); if (await CF.initChampagneFormats(store)) cat.invalidate?.(); if (await CF.retirerTexteSousPrix(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] champagne en magnum', e); } /* bouteille, magnum et jéroboam sur la même fiche (Jean-Luc, 2026-12-27) */
   try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
-  try { if (await require('./thermos-cafe-the').creerThermos(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] thermos café et thé', e); }
+  try { if (await require('./thermos-cafe-the').creerThermos(store)) cat.invalidate?.(); if (await require('./thermos-cafe-the').achatThermos(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] thermos café et thé', e); }
   try { if (await require('./mini-bagels-saumon').creerMiniBagelsSaumon(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini bagels saumon', e); }
   /* Plats et sauces afro-antillais, puis ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
   try { const PAA = require('./plats-afro-antillais'); if (await PAA.creerPlatsAfroAntillais(store)) cat.invalidate?.(); await PAA.ajouterAuDevis(store); await PAA.quantitesDuDevis(store); await PAA.rubriquesDuDevis(store); await PAA.quantitesFinales(store); } catch (e) { console.error('[demarrage] plats afro-antillais', e); }

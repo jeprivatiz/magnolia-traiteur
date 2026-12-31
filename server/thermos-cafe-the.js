@@ -1,19 +1,20 @@
 'use strict';
 /* Thermos pour café et thé, 4 litres, à la location (Jean-Luc, 2026-12-31) : 49 € TTC la location.
    Rubrique Mobilier et matériel à la location, section Matériel de cuisine & de service, minimum 1.
-   Café et thé non compris (location du matériel seul). Prix d'achat inconnu : à remplir au back-office.
+   Café et thé non compris (location du matériel seul). Prix d'achat 10 € TTC (Jean-Luc, 2026-12-31 ; coutCents, 🔒 jamais montré au client).
    Photo Pexels 18842943, source dans data/credits-photos.md.
    Créée une fois (_migr/thermosCafeThe1) ; une fiche déjà là n'est jamais réécrite. */
 
 const SLUG = 'thermos-cafe-the-4-litres';
 const NOM = 'Thermos pour café et thé 4 litres';
 const PRIX = 4900;
+const ACHAT = 1000;
 
 const EXTRAIT = 'Thermos professionnel en inox de 4 litres, pour servir le café ou le thé bien chaud pendant votre réception. 49 € TTC la location.';
 
 const fiche = (now, ref) => ({
   id: SLUG, slug: SLUG, rubrique: 'mobilier-a-la-location', autresRubriques: [], rangement: 'materiel',
-  titre: NOM, statut: 'visible', prixCents: PRIX, tva: 20,
+  titre: NOM, statut: 'visible', prixCents: PRIX, coutCents: ACHAT, tva: 20,
   prixTexte: null, unite: 'location', min: 1, minimumTexte: null, aCompleter: false,
   extrait: EXTRAIT, description: [EXTRAIT],
   sousPhoto: [
@@ -43,4 +44,14 @@ async function creerThermos(store) {
   return cree;
 }
 
-module.exports = { SLUG, NOM, PRIX, fiche, creerThermos };
+/* La fiche était déjà en ligne sans prix d'achat : posé une fois, sans écraser un prix d'achat tapé au back-office. */
+async function achatThermos(store) {
+  if (await store.get('_migr/thermosAchat1')) return false;
+  const p = await store.get('produits/' + SLUG);
+  const fait = !!p && !p.coutCents;
+  if (fait) await store.set('produits/' + SLUG, { ...p, coutCents: ACHAT, updatedAt: new Date().toISOString() });
+  await store.set('_migr/thermosAchat1', { at: new Date().toISOString(), fait });
+  return fait;
+}
+
+module.exports = { SLUG, NOM, PRIX, ACHAT, fiche, creerThermos, achatThermos };
