@@ -8213,10 +8213,10 @@ function nomPropre(v) {
   const pjTaille = o => o >= 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko';
   const pjIco = p => { const e = (p.nom.split('.').pop() || '').toLowerCase(); return p.type === 'application/pdf' ? 'PDF' : /^image\//.test(p.type) ? '🖼' : /^(doc|docx|odt|rtf|pages|txt)$/.test(e) ? '📝' : /^(xls|xlsx|ods|csv|numbers)$/.test(e) ? '📊' : /^(mp4|mov|m4v)$/.test(e) ? '🎬' : /^(mp3|m4a|wav)$/.test(e) ? '🎵' : /^(eml|msg)$/.test(e) ? '✉' : '📄'; };
   function pjListe(id, L) {
-    return L.length ? `<ul class="pj-l">${L.map(p => { const u = `${A}/actions/pieces/${encodeURIComponent(id)}/${encodeURIComponent(p.id)}`, photo = /^image\/(jpeg|png|webp)$/.test(p.type), voir = photo || p.type === 'application/pdf';
+    return L.length ? `<ul class="pj-l">${L.map(p => { const u = `${A}/actions/pieces/${encodeURIComponent(id)}/${encodeURIComponent(p.id)}`, photo = /^image\/(jpeg|png|webp)$/.test(p.type);
       return `<li><a class="pj-v" href="${u}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${photo ? `<img src="${u}" alt="" loading="lazy">` : `<span class="${p.type === 'application/pdf' ? 'pdf' : ''}">${pjIco(p)}</span>`}</a>
         <div class="pj-t"><a href="${u}" target="_blank" rel="noopener">${esc(p.nom)}</a><small>${pjTaille(p.octets)} · ajouté le ${dateH(p.at)}${p.par ? ' par ' + esc(p.par) : ''}</small></div>
-        <div class="pj-a">${voir ? `<a class="btn ghost sm" href="${u}?dl=1">⬇ Télécharger</a>` : ''}<button type="button" class="btn ghost sm danger" data-pjdel="${esc(p.id)}" aria-label="Supprimer ${esc(p.nom)}">🗑 Supprimer</button></div></li>`; }).join('')}</ul>` : '<p class="muted">Aucune pièce jointe pour l’instant.</p>';
+        <div class="pj-a"><a class="btn ghost sm" href="${u}?dl=1">⬇ Télécharger</a><button type="button" class="btn ghost sm danger" data-pjdel="${esc(p.id)}" aria-label="Supprimer ${esc(p.nom)}">🗑 Supprimer</button></div></li>`; }).join('')}</ul>` : '<p class="muted">Aucune pièce jointe pour l’instant.</p>';
   }
   async function pjCadre(id) {
     const z = $('[data-pjz]'); if (!z) return;
