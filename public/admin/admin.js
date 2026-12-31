@@ -15850,6 +15850,41 @@ function nomPropre(v) {
     m.addEventListener('click', e => { if (e.target.closest('[data-x]')) ferme(); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); });
     m.ferme = ferme; return m;
   }
+  /* heure tapée librement : 9, 930, 9h30, 09:30 → 09:30 ('' si ce n'est pas une heure) */
+  const tpHv = el => { const m = /^(\d{1,2})\s*[h:.]?\s*(\d{2})?$/i.exec(el.value.trim()); return m && +m[1] < 24 && +(m[2] || 0) < 60 ? m[1].padStart(2, '0') + ':' + (m[2] || '00') : ''; };
+  /* liste déroulante des heures, début et fin (Jean-Luc, 2026-12-31) : un clic dans la case l'ouvre, de quart d'heure en quart d'heure ;
+     on peut toujours taper une autre heure. Au doigt, la roulette du téléphone fait déjà ce travail : on la garde. */
+  function tpHeures(zone) {
+    if (!matchMedia('(pointer: fine)').matches) return;
+    const hm = n => { n = (n + 1440) % 1440; return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
+    for (const i of $$('input[type=time]', zone)) {
+      const paire = i.closest('.tp-trois'), estFin = i.matches('[data-tpfi], [data-b]'), id = 'tph' + Math.random().toString(36).slice(2, 8); let l = null, act = -1, bon = '';
+      i.type = 'text'; i.dataset.tph = i.dataset.nomic = '1'; i.autocomplete = 'off'; i.maxLength = 7; i.placeholder = '--:--'; i.setAttribute('role', 'combobox'); i.setAttribute('aria-expanded', 'false'); i.setAttribute('aria-controls', id);
+      const ferme = () => { l?.remove(); l = null; act = -1; i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); };
+      const place = () => { if (!l) return; const a = i.getBoundingClientRect(), bas = innerHeight - a.bottom - 12, dessous = bas >= 200 || bas >= a.top; l.style.left = a.left + 'px'; l.style.width = a.width + 'px'; l.style.maxHeight = Math.min(260, (dessous ? bas : a.top - 12)) + 'px'; l.style.top = dessous ? a.bottom + 4 + 'px' : ''; l.style.bottom = dessous ? '' : innerHeight - a.top + 4 + 'px'; };
+      const marque = (k, haut) => { const B = $$('button', l); act = k; B.forEach((b, n) => b.classList.toggle('act', n === k)); if (!B[k]) return; i.setAttribute('aria-activedescendant', B[k].id); l.scrollTop = haut ? B[k].offsetTop - 6 : Math.min(B[k].offsetTop - 6, Math.max(l.scrollTop, B[k].offsetTop + B[k].offsetHeight + 6 - l.clientHeight)); };
+      /* la ligne la plus proche de l'heure écrite (ou, pour une reprise, de la fin précédente) */
+      const vise = () => { const v = tpHv(i) || (estFin ? '' : [...$$('[data-tph]', i.form)].slice(0, [...$$('[data-tph]', i.form)].indexOf(i)).map(tpHv).filter(Boolean).pop()); if (!v) { l.scrollTop = 0; act = -1; return; } const B = $$('button[data-q]', l), t = hsMin(v), k = B.reduce((m, b, n) => Math.abs(hsMin(b.dataset.h) - t) < Math.abs(hsMin(B[m].dataset.h) - t) ? n : m, 0); marque($$('button', l).indexOf(B[k]), true); };
+      const ouvre = () => {
+        if (l) return; i.select(); bon = tpHv(i); const d = estFin && tpHv($('[data-tph]', paire)), maint = tpHeure(Date.now()), auj = i.form.date.value === jourIci(), dep = d ? hsMin(d) : 0, O = [];
+        if (auj && (!d || hsMin(maint) > dep)) O.push([maint, `Maintenant${d ? ' · ' + tpH(hsMin(maint) - dep) : ''}`]);
+        for (let n = d ? Math.floor(dep / 15) * 15 + 15 : 0, f = n + 1440; n < f; n += 15) if (!d || n - dep < 1440) O.push([hm(n), d ? tpH(n - dep) + (n >= 1440 ? ' · lendemain' : '') : '', 1]);
+        l = document.createElement('div'); l.className = 'tp-list tp-hl'; l.id = id; l.setAttribute('role', 'listbox'); l.setAttribute('aria-label', estFin ? 'Heure de fin' : 'Heure de début');
+        l.innerHTML = O.map(([h, t, q], n) => `<button type="button" role="option" tabindex="-1" id="${id}-${n}" data-h="${h}"${q ? ' data-q' : ''}>${h}${t ? `<small>${t}</small>` : ''}</button>`).join('');
+        l.addEventListener('mousedown', e => e.preventDefault()); l.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) prend(b.dataset.h); });
+        i.closest('.modal').append(l); i.setAttribute('aria-expanded', 'true'); place(); vise();
+      };
+      const prend = h => { i.value = h; ferme(); i.dispatchEvent(new Event('input', { bubbles: true })); };
+      i.addEventListener('focus', ouvre); i.addEventListener('click', ouvre); i.addEventListener('input', () => { if (l) vise(); });
+      i.addEventListener('blur', () => { ferme(); const v = tpHv(i) || (i.value ? bon : ''); if (i.value !== v) prend(v); }); /* saisie illisible : l'heure d'avant revient */
+      i.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!l) return ouvre(); const n = $$('button', l).length; marque((act + (e.key === 'ArrowDown' ? 1 : -1) + n) % n); i.dataset.fleche = '1'; }
+        else if (e.key === 'Enter') { e.preventDefault(); prend(i.dataset.fleche && l ? $$('button', l)[act].dataset.h : tpHv(i) || bon); delete i.dataset.fleche; }
+        else if (e.key === 'Escape' && l) { e.stopPropagation(); ferme(); } else delete i.dataset.fleche;
+      });
+      i.closest('.tp-corps')?.addEventListener('scroll', () => { if (!l) return; const c = i.closest('.tp-corps').getBoundingClientRect(), a = i.getBoundingClientRect(); if (a.bottom < c.top || a.top > c.bottom) ferme(); else place(); }, { passive: true });
+    }
+  }
   /* même contrôle que le serveur ; '' = tout va bien, plus de 10 h = on demande */
   const tpVerif = (date, plages) => plages.some(p => !p.debut || !p.fin) ? { err: 'Choisissez l’heure de début et l’heure de fin.' } : hsVerif(date, plages);
   const tpLong = v => v.min <= 600 || confirm(`Cette fiche dure ${tpH(v.min)}. Est-ce bien le temps travaillé ?`);
@@ -15859,7 +15894,8 @@ function nomPropre(v) {
 
   function tpFiche(x = {}, o = {}) {
     const moi = TP.d.moi, uid = x.uid || (o.chrono ? moi : TP.qui || moi), date = x.date || (TP.vue === 'jour' ? TP.date : '') || jourIci(), R = TP.d.reglages, modif = !!x.id;
-    const maint = tpHeure(Date.now()), debut = x.debut || tpSuite(uid, date), fin = 'fin' in x ? x.fin : date === jourIci() && maint > debut ? maint : '';
+    /* début = l'heure qu'il est, à chaque fois (Jean-Luc, 2026-12-31) ; la fin reste à remplir */
+    const debut = x.debut || tpHeure(Date.now()), fin = x.fin || '';
     const P = x.plages?.length ? x.plages : [{ debut, fin }], autreFrais = (x.frais || [])[0] || {};
     const m = tpModal(`<form class="modal-in tp-f" novalidate role="dialog" aria-modal="true" aria-label="Suivi du temps"><div class="bh"><h2>${o.titre || (modif ? 'Modifier le suivi du temps' : 'Ajouter suivi du temps')}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
       <div class="tp-corps">${o.oubli ? `<p class="tp-av">⏱ <b>Chronomètre oublié ?</b> Il a tourné ${tpH(tpEcoule() / 60)}. Indiquez l’heure où vous avez vraiment fini.</p>` : ''}<p class="tp-av" data-tppour hidden></p>
@@ -15873,13 +15909,13 @@ function nomPropre(v) {
       <details class="tp-frais"${x.km || x.frais?.length ? ' open' : ''}><summary>Kilomètres et frais supplémentaires</summary><div class="tp-trois"><label>Kilomètres${R.kmCents ? ` <small class="muted">(${euros(R.kmCents)}/km)</small>` : ''}<input name="km" inputmode="decimal" value="${x.km ? String(x.km).replace('.', ',') : ''}" placeholder="0"></label><label>Autre frais<input name="fnom" maxlength="80" value="${esc(autreFrais.nom || '')}" placeholder="ex. parking, péage"></label><label>Montant TTC<input name="fmt" inputmode="decimal" value="${fromCents(autreFrais.cents)}" placeholder="0,00"></label></div></details></div>
       <div class="tp-pied">${o.chrono ? '<button type="button" class="lnk tp-annule" data-tpannule>Effacer ce chronomètre</button>' : ''}<button type="button" class="btn ghost" data-x>${o.chrono ? 'Plus tard' : 'Annuler'}</button>${modif || o.chrono ? '' : '<button class="btn ghost" value="suite">Enregistrer et noter la suite</button>'}<button class="btn" value="fin">${modif ? 'Enregistrer' : 'Ajouter suivi du temps'}</button></div></form>`);
     const f = $('form', m), ty = tpChoix($('[data-tpty]', m), { taches: x.taches || [], details: x.details, pour: () => modif ? x.uid : f.uid?.value || moi }); let cl = tpClient($('[data-tpcl]', m), x.precision || '', x.clientId || '', x.demandeId || ''); if (o.autre) ty.pose([], {}, o.autre);
-    const plages = () => [{ debut: $('[data-tpd]', f).value, fin: $('[data-tpfi]', f).value }, ...$$('[data-tpp]', f).map(w => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }))];
-    const maj = () => { const v = tpVerif(f.date.value, plages()), el = $('[data-tpdu]', f); el.className = v.err ? 'err' : ''; el.textContent = v.err || `Durée totale : ${tpH(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
-    const ajPlage = (a, b) => { const w = document.createElement('div'); w.className = 'tp-trois'; w.dataset.tpp = '1'; w.innerHTML = `<label>Reprise à<input type="time" data-a value="${a || ''}"></label><label>Jusqu’à<input type="time" data-b value="${b || ''}"></label><button type="button" class="btn ghost sm" data-r>✕ Retirer</button>`; $('[data-tppl]', f).append(w); $('[data-r]', w).addEventListener('click', () => { w.remove(); maj(); }); };
+    const plages = () => [{ debut: tpHv($('[data-tpd]', f)), fin: tpHv($('[data-tpfi]', f)) }, ...$$('[data-tpp]', f).map(w => ({ debut: tpHv($('[data-a]', w)), fin: tpHv($('[data-b]', w)) }))];
+    const maj = () => { const v = tpVerif(f.date.value, plages()), el = $('[data-tpdu]', f), sansFin = !tpHv($('[data-tpfi]', f)) && !!tpHv($('[data-tpd]', f)); el.className = v.err && !sansFin ? 'err' : ''; el.textContent = sansFin ? 'Indiquez l’heure de fin.' : v.err || `Durée totale : ${tpH(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
+    const ajPlage = (a, b) => { const w = document.createElement('div'); w.className = 'tp-trois'; w.dataset.tpp = '1'; w.innerHTML = `<label>Reprise à<input type="time" data-a value="${a || ''}"></label><label>Jusqu’à<input type="time" data-b value="${b || ''}"></label><button type="button" class="btn ghost sm" data-r>✕ Retirer</button>`; $('[data-tppl]', f).append(w); tpHeures(w); $('[data-r]', w).addEventListener('click', () => { w.remove(); maj(); }); };
     const posePlages = L => { $('[data-tpd]', f).value = L[0]?.debut || ''; $('[data-tpfi]', f).value = L[0]?.fin || ''; $('[data-tppl]', f).innerHTML = ''; L.slice(1).forEach(p => ajPlage(p.debut, p.fin)); maj(); };
     const pour = () => { const u = modif ? x.uid : f.uid?.value || moi, el = $('[data-tppour]', f); el.hidden = u === moi; el.innerHTML = `🔔 Vous ${modif ? 'modifiez le' : 'ajoutez du'} suivi du temps pour : <b>${esc(TP.d.personnes.find(p => p.uid === u)?.nom || x.nom || '')}</b>`; return u; };
-    P.slice(1).forEach(p => ajPlage(p.debut, p.fin)); maj(); pour();
-    f.addEventListener('input', e => { if (e.target.matches('[type=time],[type=date]')) maj(); }); f.uid?.addEventListener('change', pour);
+    tpHeures(f); P.slice(1).forEach(p => ajPlage(p.debut, p.fin)); maj(); pour();
+    f.addEventListener('input', e => { if (e.target.matches('[type=time],[type=date],[data-tph]')) maj(); }); f.uid?.addEventListener('change', pour);
     $('[data-tpaj]', f).addEventListener('click', () => { ajPlage('', ''); $$('[data-tpp] [data-a]', f).pop().focus(); maj(); });
     $('[data-tpannule]', f)?.addEventListener('click', async () => { if (!confirm('Effacer ce chronomètre ? Le temps écoulé ne sera pas noté.')) return; try { await api(A + '/temps/chrono', { method: 'POST', body: { annuler: true } }); tpChrono(null); m.ferme(); tpRafraichit(); } catch (e) { toast(e.message, true); } });
     /* dictée : l'IA remplit, la personne vérifie */
@@ -15903,7 +15939,7 @@ function nomPropre(v) {
     });
     f.addEventListener('submit', async e => {
       e.preventDefault(); const suite = e.submitter?.value === 'suite', v = maj(), t = ty.manque();
-      if (t) { toast(t, true); return; } if (v.err) { toast(v.err, true); return; } if (!tpLong(v)) return;
+      if (t) { toast(t, true); return; } if (v.err) { toast(v.err, true); if (!tpHv($('[data-tpfi]', f))) $('[data-tpfi]', f).focus(); return; } if (!tpLong(v)) return;
       const cents = toCents(f.fmt.value), L = ty.lire(), c = cl(), B = $$('button', f).filter(b => !b.disabled);
       if (f.fnom.value.trim() && !cents) { toast('Écrivez le montant du frais.', true); f.fmt.focus(); return; }
       B.forEach(b => { b.disabled = true; });
@@ -15912,7 +15948,7 @@ function nomPropre(v) {
         const r = await api(A + '/temps' + (modif ? '/' + x.id : ''), { method: modif ? 'PATCH' : 'POST', body });
         if (o.chrono) tpChrono(null); m.ferme();
         toast(`${modif ? 'Corrigé' : 'Enregistré'} : ${tpJour(r.date)}, ${hsHor(r)} · ${tpH(r.minutes)}.`);
-        await tpRafraichit(); if (suite) tpFiche({ uid: r.uid, date: r.date, debut: r.fin, ...(r.date === jourIci() ? {} : { fin: '' }) });
+        await tpRafraichit(); if (suite) tpFiche({ uid: r.uid, date: r.date, debut: r.fin });
       } catch (err) { toast(err.message, true); B.forEach(b => { b.disabled = false; }); }
     });
     if (o.oubli) $('[data-tpfi]', f).focus(); else if (!(x.taches || []).length && matchMedia('(min-width: 700px)').matches) $('.tp-q', f).focus({ preventScroll: true });
@@ -15929,8 +15965,8 @@ function nomPropre(v) {
     const ligne = () => {
       const w = document.createElement('fieldset'), prec = L.length ? L[L.length - 1].h().fin : tpSuite(f.uid?.value || uid, f.date.value); w.className = 'tp-ln';
       w.innerHTML = `<div class="tp-trois"><label>Début<input type="time" data-a value="${prec || ''}"></label><label>Fin<input type="time" data-b></label><button type="button" class="btn ghost sm" data-r aria-label="Retirer la ligne">✕ Retirer</button></div><div class="tp-lab"><span>Type de travail</span><div data-ty></div></div><div class="tp-lab"><span>Client ou opportunité <small class="muted">(facultatif)</small></span><div class="tp-cl" data-cl></div></div><p class="err sm" data-e></p>`;
-      $('[data-tpls]', f).append(w);
-      const l = { w, h: () => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }), ty: tpChoix($('[data-ty]', w), { pour: () => f.uid?.value || TP.d.moi }), cl: tpClient($('[data-cl]', w)), err: t => { $('[data-e]', w).textContent = t || ''; } };
+      $('[data-tpls]', f).append(w); tpHeures(w);
+      const l = { w, h: () => ({ debut: tpHv($('[data-a]', w)), fin: tpHv($('[data-b]', w)) }), ty: tpChoix($('[data-ty]', w), { pour: () => f.uid?.value || TP.d.moi }), cl: tpClient($('[data-cl]', w)), err: t => { $('[data-e]', w).textContent = t || ''; } };
       L.push(l); $('[data-r]', w).addEventListener('click', () => { if (L.length < 2) return; L.splice(L.indexOf(l), 1); w.remove(); total(); }); total(); return l;
     };
     ligne(); f.addEventListener('input', total);
