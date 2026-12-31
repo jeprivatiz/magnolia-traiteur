@@ -63,9 +63,9 @@ test('péniche en bas des Champs : devis de Nicolas partout', async () => {
     const d1 = await S.get('demandes/' + d0.id), dv = await S.get('devis/' + d1.devisAuto.devisId);
     assert.equal(d1.priseEnCharge.par, 'Romain GOUJON'); assert.equal(d1.commercial, 'Romain GOUJON'); assert.equal((await S.get('devis/v_vide')).statut, 'brouillon');
     assert.ok(!d1.lieuIntrouvable); assert.equal(d1.ref, d0.ref); assert.equal(d1.lieuRemplace.parSlug, 'la-peniche-de-nicolas');
-    assert.deepEqual(dv.lignes.filter(l => l.type !== 'titre').map(l => [l.produit, l.puCents]), [['lieu-la-peniche-de-nicolas', 149000]]);
+    assert.deepEqual(dv.lignes.filter(l => l.type !== 'titre').map(l => [l.produit || l.fraisType, l.puCents]), [['lieu-la-peniche-de-nicolas', 149000], ['nettoyage', 12000], ['regisseur', 22000]]);
     let M = await mails(); assert.equal(M.length, 1);
-    assert.match(M[0].payload.htmlContent, DEPLACEE); assert.match(M[0].payload.htmlContent, /1.490,00.€ TTC/);
+    assert.match(M[0].payload.htmlContent, DEPLACEE); assert.match(M[0].payload.htmlContent, /1.830,00.€ TTC/);
     if (process.env.MG_CAPTURE) fs.writeFileSync(process.env.MG_CAPTURE, M[0].payload.htmlContent);
     const t1 = await S.get('tickets/' + t0.id); assert.equal(t1.statut, 'cloture'); assert.equal(t1.suspens, false);
 

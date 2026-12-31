@@ -21,6 +21,7 @@ const RUB_SANS_CUISINE = new Set(['musique-animations', 'lieux']);
 const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const TITRES_THEME = new Set(THEMES.map(([, t]) => normT(t)));
 function themeDe(l, bySlug = new Map()) {
+  if (l.fraisLieu || /^frais de nettoyage\b/i.test(l.designation || '')) return 'sanscuisine'; /* nettoyage du lieu */
   if (l.liste === 'softs') return 'boissons';
   if (/gla[cç]ons?\b/i.test(l.designation || '')) return 'boissons';
   if (['materiel', 'nappes', 'kit'].includes(l.liste)) return 'options';
@@ -235,6 +236,10 @@ function lignesDepuisDevis(devis, bySlug = new Map()) {
   /* un intertitre sans produit en dessous ne sert à rien */
   return grouperLignes(out.filter((x, i) => x.type !== 'titre' || (out[i + 1] && out[i + 1].type !== 'titre')), bySlug);
 }
+/* régisseur au forfait d'un lieu (public/js/frais-lieu.js) : « Régisseur · Le Loft de Tito × 1 forfait » */
+const REG_FORFAIT = /^r[ée]gisseur · .*forfait/i;
+const avecRegisseur = b => (b?.personnelDevis || []).some(x => REG_FORFAIT.test(x));
+const PRESENCE_REG = 'Arrive 1 heure avant le client et repart après le dernier invité';
 const personnelDuDevis = (devis, bySlug = new Map()) => (devis?.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l) && estPersonnelL(l, bySlug)).map(l => `${String(l.designation || '').replace(/\*\*/g, '')}${l.qte ? ' × ' + String(l.qte).replace('.', ',') + (l.unite ? ' ' + nomUnite(l.qte, l.unite) : '') : ''}`.trim());
 
 /* ⚠ bon incomplet / ✓ bon terminé (Jean-Luc, 2026-12-14) : ce qui manque encore sur un bon de commande enregistré.
@@ -244,7 +249,7 @@ function manquesBon(b, { plateaux = false, bySlug = new Map() } = {}) {
   if (!b) return ['Bon de commande pas encore rempli'];
   const m = [];
   if (!plateaux && !(b.regisseurs || []).some(p => p?.nom)) m.push('Aucun régisseur');
-  if ((b.personnelDevis || []).length && !(b.personnel || []).some(p => p?.nom)) m.push('Personnel prévu au devis, mais personne d’inscrit (' + b.personnelDevis.slice(0, 3).join(' · ') + ')');
+  if ((b.personnelDevis || []).some(x => !REG_FORFAIT.test(x)) && !(b.personnel || []).some(p => p?.nom)) m.push('Personnel prévu au devis, mais personne d’inscrit (' + b.personnelDevis.filter(x => !REG_FORFAIT.test(x)).slice(0, 3).join(' · ') + ')');
   if (!String(b.horaires?.livraison || '').trim()) m.push('Horaire de livraison');
   const L = (b.lignes || []).filter(l => l && l.type === 'produit');
   if (!L.length) m.push('Aucun produit à préparer');
@@ -396,7 +401,7 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   const E = R.entreprise || {};
   const nomM = E.raisonSociale || 'Magnolia Traiteur';
   const v = x => x ? esc(x) : '<span class="pt"></span>';
-  const equipe = (k, lab) => `<div class="eq"><h4>${esc(lab)}</h4>${(b[k] || []).length ? `<ul>${b[k].map(p => `<li><b>${esc(p.nom)}</b>${p.tel ? ` <span>${esc(p.tel)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="vide">—</p>'}${k === 'personnel' && b.personnelDevis.length ? `<p class="pd">Prévu au devis : ${esc(b.personnelDevis.join(' · '))}</p>` : ''}</div>`;
+  const equipe = (k, lab) => `<div class="eq"><h4>${esc(lab)}</h4>${(b[k] || []).length ? `<ul>${b[k].map(p => `<li><b>${esc(p.nom)}</b>${p.tel ? ` <span>${esc(p.tel)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="vide">—</p>'}${k === 'personnel' && b.personnelDevis.length ? `<p class="pd">Prévu au devis : ${esc(b.personnelDevis.join(' · '))}</p>` : ''}${k === 'regisseurs' && avecRegisseur(b) ? `<p class="pd">${esc(PRESENCE_REG)}</p>` : ''}</div>`;
   /* bon de récupération (Jean-Luc, 2026-11-27) : seulement les lignes cochées « À récupérer », pour que le livreur n'oublie rien à la reprise */
   const lignesDoc = recup ? b.lignes.filter(l => l.type !== 'titre' && l.recup) : liv ? b.lignes.filter(l => l.liste !== 'kit') : b.lignes;
   const prod = lignesDoc.filter(l => l.type !== 'titre');
@@ -651,7 +656,7 @@ function infosRole(b, role) {
   const hor = HORAIRES.filter(([k]) => h[k]).map(([k, lab]) => `${lab} : ${h[k]}`).join(' ; ');
   if (hor) L.push('Horaires : ' + hor);
   if (role === 'livreurs') { if (b.acces) L.push('Accès : ' + b.acces.replace(/\n/g, ' ')); if (b.contactSurPlace) L.push('Contact sur place : ' + b.contactSurPlace); else if (b.client.tel) L.push('Téléphone du client : ' + b.client.tel); }
-  if (role === 'regisseurs') { if (b.client.tel) L.push('Téléphone du client : ' + b.client.tel); if (b.contactSurPlace) L.push('Contact sur place : ' + b.contactSurPlace); if (b.allergies) L.push('Allergies signalées : ' + b.allergies.replace(/\n/g, ' ')); }
+  if (role === 'regisseurs') { if (avecRegisseur(b)) L.push('Présence : arrivée 1 heure avant le client, départ après le dernier invité'); if (b.client.tel) L.push('Téléphone du client : ' + b.client.tel); if (b.contactSurPlace) L.push('Contact sur place : ' + b.contactSurPlace); if (b.allergies) L.push('Allergies signalées : ' + b.allergies.replace(/\n/g, ' ')); }
   if (role === 'personnel' && reg) L.push('Régisseur : ' + reg);
   if (role === 'recuperateurs') { const r = recupInfos(b); L.splice(1, L.length - 1, `Récupération : ${r.quand}${r.heure ? ' à ' + r.heure : ''}`, 'Lieu : ' + r.lieu); if (b.acces) L.push('Accès : ' + b.acces.replace(/\n/g, ' ')); if (b.contactSurPlace) L.push('Contact sur place : ' + b.contactSurPlace); else if (b.client.tel) L.push('Téléphone du client : ' + b.client.tel); const a = aRecuperer(b); if (a.length) L.push('À récupérer : ' + a.join(' ; ')); return L; }
   if (role !== 'personnel' && b.remarques) L.push('Remarque pour la préparation : ' + b.remarques.replace(/\n/g, ' '));
@@ -667,7 +672,7 @@ function modeleMessage(b, role, canal) {
   }
   if (canal === 'sms') {
     const heure = role === 'livreurs' ? (h.depart ? 'départ labo ' + h.depart : '') + (h.livraison ? (h.depart ? ', ' : '') + 'livraison ' + h.livraison : '') : [h.debut && 'début ' + h.debut, h.fin && 'fin ' + h.fin].filter(Boolean).join(', ') || (h.livraison ? 'arrivée ' + h.livraison : '');
-    return { sujet: '', texte: `Magnolia : ${role === 'livreurs' ? 'livraison' : 'événement'} ${b.client.nom || ''} le ${quand}${heure ? ' (' + heure + ')' : ''}. Adresse : ${lieuTexte(b) || 'à confirmer'}.${role === 'livreurs' && b.contactSurPlace ? ' Contact : ' + b.contactSurPlace + '.' : ''} Merci de confirmer.`.replace(/\s+/g, ' ') };
+    return { sujet: '', texte: `Magnolia : ${role === 'livreurs' ? 'livraison' : 'événement'} ${b.client.nom || ''} le ${quand}${heure ? ' (' + heure + ')' : ''}. Adresse : ${lieuTexte(b) || 'à confirmer'}.${role === 'livreurs' && b.contactSurPlace ? ' Contact : ' + b.contactSurPlace + '.' : ''} ${role === 'regisseurs' && avecRegisseur(b) ? 'Présence : 1 h avant le client, jusqu’au départ du dernier invité. ' : ''}Merci de confirmer.`.replace(/\s+/g, ' ') };
   }
   return { sujet: `Magnolia · ${role === 'livreurs' ? 'Livraison' : 'Événement'} ${b.client.nom || ''} · ${quand}`, texte: `Bonjour,\n\nVoici les informations pour ${role === 'livreurs' ? 'la livraison' : 'l’événement'} du ${quand} :\n\n${infosRole(b, role).map(x => '• ' + x).join('\n')}\n\nMerci de me confirmer votre présence.\n\nMagnolia Traiteur` };
 }
@@ -681,7 +686,7 @@ ${consigne ? 'Consigne de la personne qui envoie (prioritaire) : ' + consigne + 
 Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
-module.exports = { manquesBon, qteTexte, nomItem,
+module.exports = { REG_FORFAIT, manquesBon, qteTexte, nomItem,
   THEMES, themeDe, grouperLignes,
   cautionNette, cautionDoc,
   catalogueAjout,

@@ -50,7 +50,7 @@ function pageHtml(o, { token, note, nbAvis }) {
 /* lignes du devis traiteur : −pct % sur la nourriture, les boissons et le matériel ; jamais sur la livraison, le personnel,
    un lieu ni un cadeau. PROMOTIONS NON CUMULABLES (Jean-Luc 2026-12-17) : si des lignes portent déjà une offre promo, on garde
    SEULEMENT la plus avantageuse des deux (l'offre promo telle quelle, ou −pct % partout à la place). */
-const eligible = l => l && l.type !== 'titre' && !l.livraison && !l.personnel && !l.cadeau && !/^lieu-/.test(l.produit || '') && +(l.puBaseCents ?? l.puCents) > 0;
+const eligible = l => l && l.type !== 'titre' && !l.livraison && !l.personnel && !l.fraisLieu && !l.cadeau && !/^lieu-/.test(l.produit || '') && +(l.puBaseCents ?? l.puCents) > 0;
 function appliquer(lignes, pct) {
   const L = lignes || [], q = l => Number(l.qte) || 0;
   const remisee = l => eligible(l) && +l.remisePct > 0 && l.puBaseCents != null;

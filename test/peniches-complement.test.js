@@ -57,7 +57,7 @@ test('boîte mail et site : devis en complément dans le même e-mail', async ()
     assert.deepEqual(x.dv.map(slugs), [['peniche-abysse'], [NIC], [SEV]], 'le devis demandé reste le devis principal');
     assert.ok(x.dv.every(d => d.statut === 'envoye')); assert.deepEqual(x.dv.map(d => !!d.complementaire), [false, true, true]);
     assert.deepEqual(x.dv.slice(1).map(d => d.lignes.find(l => l.produit).puCents), [149000, 152900]);
-    assert.equal(x.r.ttcCents, 238800, 'montant = la péniche demandée');
+    assert.equal(x.r.ttcCents, 272800, 'montant = la péniche demandée');
     assert.equal(x.mails.length, 1, 'un seul e-mail'); assert.equal(x.sms.length, 1, 'un seul SMS');
     const h = x.mails[0].payload.htmlContent;
     assert.match(h, /En complément, .*deux petites péniches.*Loft flottant de Nicolas.*Petite Péniche de Sèvres/s);
@@ -67,7 +67,7 @@ test('boîte mail et site : devis en complément dans le même e-mail', async ()
     if (process.env.MG_CAPTURE) { fs.writeFileSync(process.env.MG_CAPTURE + '-mail.html', h); fs.writeFileSync(process.env.MG_CAPTURE + '-devis.html', (await call('/devis/' + x.dv[1].token)).j); }
     assert.deepEqual((await call('/api/admin/demandes')).j.find?.(d => d.id === x.t.demandeId)?.lieuxChoisis ?? [abysse], [abysse], 'lieu choisi = la péniche demandée');
     /* tableau de bord : le montant en attente ne compte pas les compléments */
-    assert.equal((await call('/api/admin/stats')).j.devisEnAttenteCents, 238800);
+    assert.equal((await call('/api/admin/stats')).j.devisEnAttenteCents, 272800);
     /* enregistrer le devis au back-office garde le lien ; refuser un complément ne ferme pas l'opportunité ; signer l'autre la passe en accord */
     assert.equal((await call('/api/admin/devis/' + x.dv[1].id, { method: 'PUT', body: { ...x.dv[1], complementaire: undefined } })).status, 200);
     assert.equal((await S.get('devis/' + x.dv[1].id)).complementaire, true);

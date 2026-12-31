@@ -89,7 +89,8 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     assert.equal(r.separes, true);
     assert.match(promptVu, /« Le Loft de Tito » est DÉJÀ sur le devis/);
     const d1 = (await call('/api/admin/devis/' + r.devisId)).j, d2 = (await call('/api/admin/devis/' + r.devis2Id)).j;
-    assert.deepEqual(d1.lignes.filter(l => l.type !== 'titre').map(l => l.produit), ['lieu-' + tito.slug], 'devis 1 = le lieu seul');
+    assert.deepEqual(d1.lignes.filter(l => l.type !== 'titre').map(l => l.produit || l.fraisType), ['lieu-' + tito.slug, 'nettoyage', 'regisseur'], 'devis 1 = le lieu, son nettoyage et son régisseur');
+    assert.ok(!d2.lignes.some(l => l.fraisLieu), 'pas dans le devis traiteur');
     assert.ok(d2.lignes.some(l => l.produit === buf.slug), 'devis 2 = le traiteur');
     assert.ok(!d2.lignes.some(l => /^lieu-/.test(l.produit || '')), 'pas de lieu dans le devis traiteur');
     assert.ok(!d2.lignes.some(l => l.livraison), 'pas de livraison dans nos lieux');
@@ -146,7 +147,7 @@ test('Boîte mail : 1001 Salles lieu + traiteur → 2 devis séparés envoyés d
     const t3 = await recevoir('c3', cle);
     assert.ok(!t3.ia.devis.separes && !t3.ia.devis.devis2Id, JSON.stringify(t3.ia.devis));
     const d4 = (await call('/api/admin/devis/' + t3.ia.devis.devisId)).j;
-    assert.deepEqual(d4.lignes.filter(l => l.type !== 'titre' && !l.note).map(l => l.produit), ['lieu-' + tito.slug], 'le lieu seul');
+    assert.deepEqual(d4.lignes.filter(l => l.type !== 'titre' && !l.note && !l.fraisLieu).map(l => l.produit), ['lieu-' + tito.slug], 'le lieu seul');
     assert.equal(d4.tl, 'L'); assert.equal(d4.offreTraiteur?.pct, 10);
     const dm = (await call('/api/admin/demandes/' + d4.demandeId)).j;
     assert.equal(dm.tl, 'L');
