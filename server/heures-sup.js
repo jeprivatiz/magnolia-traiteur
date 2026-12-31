@@ -9,8 +9,8 @@
  */
 const JOUR = 24 * 60;
 /* types de travail : une seule liste, commune avec « Suivi du temps » du back-office (server/temps-types.js, Jean-Luc 2026-12-31) ;
-   « Autre » ajoute un type à la liste pour la prochaine fois. Détail obligatoire (Jean-Luc, 2026-12-30) : types qu'il ne peut pas
-   vérifier lui-même dans le back-office + TOUS ceux « Ajoutés par l'équipe » */
+   « Autre » ajoute un type à la liste pour la prochaine fois. Case « Détail » pour certains types, toujours
+   FACULTATIVE (Jean-Luc, 2026-12-31 : « la personne pourra la faire, mais il ne faut pas que ça soit obligatoire ») */
 const TYPES = require('./temps-types');
 const BILAN = require('./temps-bilan');
 const { cleT, nomTache } = TYPES;
@@ -142,9 +142,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const precision = String(b.precision ?? (taches.length ? '' : b.quoi) ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     const observation = String(b.observation ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     if (!taches.length && precision.length < 3) return { erreur: 'Cochez au moins une tâche (ou « Autre » et écrivez-la).' };
-    const details = lireDetails(b.details, taches), exige = TYPES.details(F);
-    const sansDetail = taches.filter(t => exige[t] && (details[t] || '').length < 3);
-    if (sansDetail.length) return { erreur: `Écrivez en quelques mots le détail de : ${sansDetail.join(', ')}. (Si la case n’apparaît pas, fermez puis rouvrez la page.)` };
+    const details = lireDetails(b.details, taches);
     const quoi = quoiDe(taches, precision, details);
     const doublon = (await tout()).filter(x => x.uid === cible.uid && x.id !== sauf).find(x => chevauche(x, v));
     if (doublon) return { erreur: `Ces horaires chevauchent une fiche déjà faite (${doublon.date.split('-').reverse().join('/')}, ${horairesTxt(doublon)}).` };
@@ -494,7 +492,7 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;mar
 .tache{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border:2px solid #cfd8d2;border-radius:12px;background:#fbfdfb;font-weight:400}
 .tache input{width:22px;height:22px;flex:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--vert);margin:0;padding:0}.tache.on{border-color:var(--vert2);background:#eaf3ec}
 #autreBloc input{margin-top:6px}
-.det{margin:-2px 0 12px;padding:2px 0 0 12px;border-left:3px solid var(--or)}.det label{margin:4px 0 6px;font-size:15px}.detI.manque,.gdet.manque{border-color:var(--rouge)}.gdet{margin-top:4px;font-weight:400}
+.det{margin:-2px 0 12px;padding:2px 0 0 12px;border-left:3px solid var(--or)}.det label{margin:4px 0 6px;font-size:15px}.gdet{margin-top:4px;font-weight:400}
 .autre-jour{display:block;margin-top:10px;background:var(--vert);color:#fff;font-size:16px;padding:12px}.voir-recap{background:var(--or)}
 .recap{width:100%;border-collapse:collapse;font-size:15px}.recap th{text-align:left;font-weight:500;padding:8px 0;border-top:1px solid #e7ebe8}.recap td{padding:8px 0 8px 8px;border-top:1px solid #e7ebe8;text-align:right;color:var(--gris)}.recap tr:first-child th,.recap tr:first-child td{border-top:0}.recap b{color:var(--vert);font-size:17px}.dur{color:var(--vert)}
 .dire{background:#f1ecdf;border-radius:14px;padding:12px;margin-bottom:6px;text-align:center}.dire-btn{background:var(--or);color:#fff;font-size:19px;padding:16px}.dire-btn.on{background:var(--rouge)}.dire-aide{font-size:13px;color:var(--gris);margin:8px 0 0}
@@ -616,13 +614,12 @@ function majFam(){Array.prototype.forEach.call(document.querySelectorAll('#tache
 $('#taches').addEventListener('click',function(e){var b=e.target.closest('.gtb');if(!b)return;var o=b.parentNode.classList.toggle('plie');b.setAttribute('aria-expanded',!o)});
 function majDets(){majHabs();majFam();Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){var i=detDe(c.value);if(i)i.closest('.det').hidden=!c.checked})}
 function details(){var o={};cochees().forEach(function(t){var i=detDe(t);if(i&&i.value.trim())o[t]=i.value.trim()});return o}
-function sansDetail(){return cochees().filter(function(t){var i=detDe(t);return i&&i.value.trim().length<3})}
 var ANC={};
 /* habituels de la personne : un appui coche la case du même nom, plus bas */
 function habs(L){$('#hab').hidden=!L.length;$('#habL').innerHTML=L.map(function(t){return '<button type="button" class="puce" data-hab="'+esc(t)+'">'+esc(t)+'</button>'}).join('')}
 function majHabs(){var C=cochees();Array.prototype.forEach.call(document.querySelectorAll('[data-hab]'),function(b){var o=C.indexOf(b.dataset.hab)>=0;b.classList.toggle('on',o);b.setAttribute('aria-pressed',o)})}
 $('#habL').addEventListener('click',function(e){var b=e.target.closest('[data-hab]');if(!b)return;Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){if(c.value===b.dataset.hab)c.click()})});
-function cases(T){$('#taches').innerHTML=T.map(function(g){return '<div class="fam plie"><button type="button" class="gt gtb" aria-expanded="false">'+esc(g.groupe)+' <small></small></button>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'+(PREC[t]?'<div class="det" hidden><label>Détail de « '+esc(t)+' » <small>(en quelques mots)</small><input class="detI" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" placeholder="'+esc(PREC[t])+'"></label></div>':'')}).join('')+'</div>'}).join('')}
+function cases(T){$('#taches').innerHTML=T.map(function(g){return '<div class="fam plie"><button type="button" class="gt gtb" aria-expanded="false">'+esc(g.groupe)+' <small></small></button>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'+(PREC[t]?'<div class="det" hidden><label>Détail de « '+esc(t)+' » <small>(facultatif)</small><input class="detI" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" placeholder="'+esc(PREC[t])+'"></label></div>':'')}).join('')+'</div>'}).join('')}
 /* recherche dans les types : nom, famille et ancien nom Teamleader ; une case cochée reste toujours visible */
 $('#tq').addEventListener('input',function(){var q=cleT(this.value).split(' ').filter(Boolean),n=0;
  Array.prototype.forEach.call(document.querySelectorAll('#taches .fam'),function(f){var fam=f.querySelector('.gt').textContent,vu=0;
@@ -652,8 +649,7 @@ function chrRemplir(){var m=$('#chrMsg');
  Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){if(CHR.type&&c.value===CHR.type){c.checked=true;c.closest('.tache').classList.add('on')}});majDets();
  if(CHR.precision&&!$('#quoi').value)$('#quoi').value=CHR.precision;verif();$(oubli?'#fin':'.taches').scrollIntoView({behavior:'smooth',block:'center'})}
 $('#chrX').addEventListener('click',function(){if(confirm('Effacer ce chronomètre ? Le temps écoulé ne sera pas noté.')){CHRF=false;$('#chrMsg').className='';$('#chrMsg').textContent='';chrApi({annuler:true})}});
-document.addEventListener('input',function(e){if(e.target.classList.contains('detI')||e.target.classList.contains('gdet'))e.target.classList.remove('manque')});
-document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c){c.closest('.tache').classList.toggle('on',c.checked);majDets();if(c.checked&&detDe(c.value))detDe(c.value).focus()}if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
+document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c){c.closest('.tache').classList.toggle('on',c.checked);majDets()}if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
 function cochees(){return Array.prototype.map.call(document.querySelectorAll('#taches .tache input:checked'),function(c){return c.value})}
 /* observation : une case touchée ajoute sa phrase (ou l'enlève si elle y est déjà) */
 function basculeObs(el,t){var v=el.value.trim();if(!t)return;if(v.indexOf(t)>=0)el.value=v.replace(t,'').replace(/^[\\s.,]+|[\\s,]+$/g,'').replace(/\\.\\s*\\./g,'.');else el.value=(v?v.replace(/[.\\s]*$/,'. '):'')+t+'.'}
@@ -668,7 +664,6 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';autreConnue()
  var autre=$('#autreChk').checked?$('#autre').value.trim():'';
  if($('#autreChk').checked&&autre.length<2){m.className='err';m.textContent='Écrivez la tâche « Autre ».';$('#autre').focus();return}
  if(!cochees().length&&!autre&&$('#quoi').value.trim().length<3){m.className='err';m.textContent='Cochez au moins une tâche.';return}
- var sd=sansDetail();if(sd.length){m.className='err';m.textContent='Écrivez en quelques mots le détail de : '+sd.join(', ')+'.';sd.forEach(function(t){detDe(t).classList.add('manque')});detDe(sd[0]).focus();return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
  fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({chrono:CHRF,date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),details:details(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
   if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{if(CHRF){CHRF=false;CHR=null;$('#chrMsg').className='';$('#chrMsg').textContent='';chrAff()}$('#tq').value='';$('#tq').dispatchEvent(new Event('input'));setTimeout(bil,1500);m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
@@ -697,7 +692,7 @@ function remplir(){var t=$('#phrase').value.trim(),d=$('#dmsg');if(t.length<4){d
  d.className='';d.textContent='✨ Je remplis les cases…';
  lire(t).then(function(j){
   if(j.error){d.className='err';d.textContent=j.error;return}
-  var err=appliquer(j),sd=sansDetail();d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.')+(sd.length?' Écrivez aussi le détail de : '+sd.join(', ')+'.':'')+(j.plusieursJours?' Une fiche = un seul jour : celle-ci est pour le '+dateLong(j.date)+'. Faites ensuite une fiche pour chaque autre jour.':'');
+  var err=appliquer(j);d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.')+(j.plusieursJours?' Une fiche = un seul jour : celle-ci est pour le '+dateLong(j.date)+'. Faites ensuite une fiche pour chaque autre jour.':'');
  }).catch(function(){d.className='err';d.textContent='Pas de connexion : réessayez.'})}
 $('#remplir').addEventListener('click',remplir);
 $('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;if(D.clavier){$('#dire').hidden=true;$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».'}D.ouvrirClavier($('#phrase'))});
@@ -772,9 +767,6 @@ function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.tri
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
  if(G.i===0&&plusieursJours(v)){$('#grep').value='';majX();gmsg(UN_JOUR+' (j’avais compris : « '+v+' »)',true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
-/* il manque le détail d'une tâche : on le demande, à écrire (ou à dire en mains libres) */
-function gdetDe(t){return Array.prototype.filter.call(document.querySelectorAll('.gdet'),function(i){return i.dataset.det===t})[0]}
-function demanderDetail(sd){var t='Donnez en quelques mots le détail de : '+sd[0]+'.';$('#gmsg2').className='err';$('#gmsg2').textContent=t;sd.forEach(function(x){gdetDe(x).classList.add('manque')});parler(t);if(!G.mains)gdetDe(sd[0]).focus()}
 function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
  var texte='Jour : '+G.rep[0]+'\\nHoraires : '+G.rep[1]+'\\nTravail effectué : '+G.rep[2]+'\\nObservation : '+(obs||'aucune');
@@ -791,12 +783,11 @@ function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)s
   var L=[['Jour',dateLong(j.date)],['Horaires',hok&&!c.err?hor({plages:P})+' · '+duree(c.mins)+(P.length>1?' au total':'')+(c.lend?' (jusqu’au lendemain)':''):'à choisir'],['Travail',T.join(', ')||(libre?$('#quoi').value.trim():'à cocher')]];
   if($('#quoi').value.trim()&&!libre)L.push(['Client ou événement',$('#quoi').value.trim()]);
   L.push(['Observation',$('#obs').value.trim()||'aucune']);
-  /* le détail des tâches à préciser se complète ici même */
-  var aDet=cochees().filter(detDe),sd=sansDetail();
-  $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'+(x[0]!=='Travail'?'':aDet.map(function(t){return '<dt>Détail : '+esc(t)+'</dt><dd><input class="gdet" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" aria-label="Détail : '+esc(t)+'" placeholder="'+esc(PREC[t])+'" value="'+esc(detDe(t).value)+'"></dd>'}).join(''))}).join('');
+  /* le détail (facultatif) se complète ici même */
+  var aDet=cochees().filter(detDe);
+  $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'+(x[0]!=='Travail'?'':aDet.map(function(t){return '<dt>Détail : '+esc(t)+'</dt><dd><input class="gdet" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" aria-label="Détail : '+esc(t)+'" placeholder="'+esc(PREC[t])+' (facultatif)" value="'+esc(detDe(t).value)+'"></dd>'}).join(''))}).join('');
   Array.prototype.forEach.call(document.querySelectorAll('.gdet'),function(i){i.addEventListener('input',function(){detDe(i.dataset.det).value=i.value})});
   $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
-  if(!manque&&sd.length){demanderDetail(sd);return}
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', '+P.map(function(p){return 'de '+hDit(p.debut)+' à '+hDit(p.fin)}).join(', puis ')+', soit '+(P.length>1?'au total ':'')+duree(c.mins).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':libre?'Travail : '+$('#quoi').value.trim()+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
 /* iPhone (Jean-Luc, 2026-12-07 : « elle me demande quel jour, je réponds, il ne se passe rien ») : la dictée du clavier demande de toucher 🎤 à chaque fois.
@@ -814,7 +805,7 @@ function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
  if(c.cmd==='arret'){mainsStop();parler('D’accord, j’arrête d’écouter.');return}
  if(!$('#grecap').hidden){if(c.cmd==='valider'||/^(oui|ok|d.accord)/i.test(r)){if(!$('#gok').disabled)$('#gok').click();return}if(c.cmd==='annuler'){$('#grecom').click();return}
-  var sd=sansDetail();if(sd.length&&!$('#gok').disabled&&t.trim().length>2){var gi=gdetDe(sd[0]);gi.value=t.trim();gi.classList.remove('manque');detDe(sd[0]).value=t.trim();sd=sansDetail();if(sd.length)demanderDetail(sd);else{$('#gmsg2').className='g-ok';$('#gmsg2').textContent='✅ Détail noté.';parler('C’est noté. Si tout est juste, dites valider.')}}return}
+  return}
  if(c.cmd&&c.cmd!=='suivant'&&r.split(' ').filter(Boolean).length>1){c={cmd:'',reste:t}}
  if(c.cmd==='precedent'){$('#gprec').click();return}
  if(c.cmd==='annuler'){$('#grep').value='';majX();gmsg('J’ai effacé : redites votre réponse.');return}
@@ -839,7 +830,7 @@ $('#grep').addEventListener('input',function(){majX();clearTimeout(G.suite);if(!
 /* touche « Suivant » / Entrée du clavier = question suivante */
 $('#grep').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();suivant()}});
 Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);majX();b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
-$('#gok').addEventListener('click',function(){var sd=sansDetail();if(sd.length){demanderDetail(sd);return}parGuide=true;fermer();envoyer()});
+$('#gok').addEventListener('click',function(){parGuide=true;fermer();envoyer()});
 $('#gcorr').addEventListener('click',function(){fermer();$('#date').scrollIntoView({behavior:'smooth',block:'center'});$('#dmsg').className='ok';$('#dmsg').textContent='✅ Fiche remplie : corrigez ce qu’il faut, puis touchez « Valider mes heures ».'});
 $('#grecom').addEventListener('click',function(){G.i=0;G.rep=['','','',''];poser()});
 if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',function(){G.voixFr=null;voix()});

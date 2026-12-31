@@ -4,7 +4,7 @@
  * UNE seule liste, rangée par famille, pour le back-office ET l'application téléphone « Heures de travail ».
  * Elle réunit les tâches de l'application (2026-11-27) et les ~60 types de Teamleader, sans les doublons ; l'ancien nom Teamleader
  * est gardé dans `alias` (familles : Jean-Luc, même jour, « préparation en stock, ça sera à l'entrepôt ; comptabilité, c'est administratif ») : en tapant « insta » ou « courses auchan », Stéphanie et Hermine retrouvent leur type.
- * `detail` = exemple montré dans la case à remplir, obligatoire (Jean-Luc, 2026-12-30 : ce qu'il ne peut pas vérifier lui-même).
+ * `detail` = exemple montré dans la case à remplir, facultative (Jean-Luc, 2026-12-31).
  * Modifiable à l'écran (Suivi du temps › Réglages), document _temps/types ; sans ce document, la liste ci-dessous.
  */
 const T = (nom, detail = '', alias = []) => ({ nom, ...(detail ? { detail } : {}), ...(alias.length ? { alias } : {}) });
