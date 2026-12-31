@@ -9,7 +9,7 @@
      scripts/brochure-pdf.js (GitHub › Actions › « Fabriquer la brochure PDF »).
    Photos et titres viennent du catalogue : une fiche masquée disparaît toute seule de la brochure. */
 const QR = require('./vendor/qrcode');
-const { esc } = require('./util');
+const { esc, titreHtml, coupeTitre } = require('./util');
 const cartes = require('./cartes');
 const { rangementDe } = require('./seed');
 const { pays: PAYS_CARTE, points: POINTS_CARTE } = require('./cartes.json');
@@ -505,7 +505,7 @@ ${bullesCouverture()}
   const formule = (d, eyebrow) => {
     const p = d.slug ? P(d.slug) : null, s = d.sous ? sous(d.sous) : null;
     if (d.slug && !p) return; if (d.sous && !s) return;
-    const titre = d.titre || (p ? p.titre : s.nom), cle = d.slug || d.sous;
+    const titre = d.titre || (p ? coupeTitre(p.titre)[0] : s.nom) /* nombre de pièces : déjà dans les pastilles de la page */, cle = d.slug || d.sous;
     const ph = d.photo || (p ? photoDe(p) : (s.bandeauPhoto || s.photo));
     let vign = (d.vignettes || []).map(vignette).filter(Boolean).slice(0, 2);
     let ph2 = ph;
@@ -545,7 +545,7 @@ ${bullesCouverture()}
       const bd = suite ? '' : bandeau;
       ajoute(n => `<section class="pg grille g${cols}${bd ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bd ? (g.bandeauMosaique ? `<div class="g-bandeau g-mosaique">${g.bandeauMosaique.map(src => photo(src, g.titre)).join('')}</div>` : `<div class="g-bandeau">${photo(bd, g.titre)}</div>`) : ''}<div class="pg-in">
 <header class="g-h"><div><p class="eyebrow">${esc(g.eyebrow)}</p><h2>${esc(g.titre)}${suite ? ' <small class="g-suite">(suite)</small>' : ''}</h2>${suite ? '' : [].concat(g.intro || []).map(t => `<p class="intro">${esc(t)}</p>`).join('')}</div>${g.cle ? qr(g.cle, g.sansQr ? 'm' : 's', g.sansQr ? 'Toute la carte' : 'Tout voir') : ''}</header>
-<div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? esc(p.titre) : `<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>${!suite && g.bas ? g.bas() : ''}
+<div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? titreHtml(p.titre) : `<a href="${esc(lien(p.slug))}">${titreHtml(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>${!suite && g.bas ? g.bas() : ''}
 </div>${pied(n)}</section>`, suite || g.noSom ? null : g.titre);
     }
   };

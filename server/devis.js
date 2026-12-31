@@ -1,6 +1,6 @@
 'use strict';
 /* Calculs des devis et factures. Tous les prix sont saisis et affichés TTC ; la TVA est déduite ligne par ligne. */
-const { avecPortion, norm, titreTexte } = require('./util');
+const { avecPortion, nomsDe, norm, titreTexte } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const GAT = require('../public/js/gateaux'); /* grands gâteaux à la place des petits fours */
 
@@ -68,7 +68,7 @@ function achatLigneLibre(l, catalogue = {}) {
   const pk = (catalogue.reglages?.tarifs?.packs || []).find(x => cle(x.label) === k);
   if (pk) return achatPack(pk, catalogue);
   let trouve = null;
-  for (const p of catalogue.bySlug?.values() || []) if (p && (cle(p.titre) === k || cle(avecPortion(p.titre)) === k)) { if (trouve && trouve !== p) return null; trouve = p; }
+  for (const p of catalogue.bySlug?.values() || []) if (p && (nomsDe(p).some(t => cle(t) === k) || cle(avecPortion(p.titre)) === k)) { if (trouve && trouve !== p) return null; trouve = p; }
   return trouve?.coutCents ?? null; /* deux fiches du même nom : on ne devine pas */
 }
 /* Prix d'achat des plateaux de « Gestion des plateaux » posés sur un devis (Jean-Luc, 2026-12-18 : « quand Stéphanie demande à
