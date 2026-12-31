@@ -14385,8 +14385,8 @@ function nomPropre(v) {
   const fraisLieuCases = l => {
     const FL = window.MGFraisLieu; if (!FL) return '';
     const auto = { ...l, nettoyageInclus: '', regisseurInclus: '' };
-    const cas = (nom, type, lab) => { const eu = euros(FL.tarif(cache.R?.tarifs, type).puCents); return `<label>${lab}<select name="${nom}"><option value="">D’après la description : ${FL.compris(auto, type) ? 'compris' : `non compris, + ${eu} TTC`}</option><option value="oui"${l[nom] === 'oui' ? ' selected' : ''}>Compris dans le prix du lieu</option><option value="non"${l[nom] === 'non' ? ' selected' : ''}>Non compris : ajouter ${eu} TTC au devis</option></select></label>`; };
-    return `<div class="g2">${cas('nettoyageInclus', 'nettoyage', '🧹 Nettoyage')}${cas('regisseurInclus', 'regisseur', '🎩 Régisseur')}</div><p class="muted sm">Ce qui n’est pas compris s’ajoute tout seul sur chaque nouveau devis avec ce lieu.</p>`;
+    const cas = (nom, type, lab) => { const eu = euros(FL.tarif(cache.R?.tarifs, type).puCents); return `<label>${lab}<select name="${nom}"><option value="">${FL.compris(auto, type) ? 'Compris (lu dans la fiche)' : `+ ${eu} (automatique)`}</option><option value="oui"${l[nom] === 'oui' ? ' selected' : ''}>Compris dans le prix</option><option value="non"${l[nom] === 'non' ? ' selected' : ''}>+ ${eu} toujours ajoutés</option></select></label>`; };
+    return `<div class="g2">${cas('nettoyageInclus', 'nettoyage', '🧹 Nettoyage')}${cas('regisseurInclus', 'regisseur', '🎩 Régisseur')}</div><p class="muted sm">Montants TTC. Ce qui n’est pas compris s’ajoute tout seul sur chaque nouveau devis avec ce lieu.</p>`;
   };
   async function lieu(id) {
     const [l, tousL, R0] = await Promise.all([api(A + '/lieux/' + id), api(A + '/lieux').catch(() => []), cache.R ? null : api(A + '/site').catch(() => null)]); cache.l = l; if (R0) cache.R = R0;
