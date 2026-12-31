@@ -10,7 +10,7 @@
   'use strict';
   const NETTOYAGE = 12000, REGISSEUR = 22000;
   const PRESENCE = 'Présent 1 heure avant votre arrivée et jusqu’au départ du dernier invité';
-  const TEXTE_REGISSEUR = 'Votre interlocuteur unique du début à la fin. Il arrive 1 heure avant vous et repart après le dernier invité. Il répond à toutes vos questions et trouve une solution au moindre imprévu. Ni serveur ni vigile : il veille au bon déroulement de votre événement, pour que vous en profitiez pleinement.';
+  const TEXTE_REGISSEUR = 'Forfait de 7 heures de prestation. Votre interlocuteur unique du début à la fin. Il arrive 1 heure avant vous et repart après le dernier invité. Il répond à toutes vos questions et trouve une solution au moindre imprévu. Ni serveur ni vigile : il veille au bon déroulement de votre événement, pour que vous en profitiez pleinement.';
   const net = t => String(t || '').replace(/\*\*/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const MOT = { nettoyage: /\b(nettoyage|menage)\b/, regisseur: /\bregisseurs?\b/ };
   const CHAMP = { nettoyage: 'nettoyageInclus', regisseur: 'regisseurInclus' };
