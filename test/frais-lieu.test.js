@@ -87,3 +87,11 @@ test('serveur : devis en préparation complété, copie sans doublon, devis envo
     } else assert.fail('connexion impossible');
   } finally { srv.close(); }
 });
+
+test('nettoyage et régisseur du lieu : avis du lieu (pas de question sur le repas), rubrique du bon, pastille L', () => {
+  const lignes = FL.poser([loc(tito)], { lieux }).lignes;
+  assert.equal(require('../server/envoi-avis').genreDe([{ lignes }]).genre, 'lieu');
+  const bon = PREP.bonDepuis({ devis: { id: 'v', lignes, evenement: {} }, bySlug: new Map() });
+  assert.deepEqual(bon.lignes.filter(l => l.type === 'titre').map(l => l.theme), ['sanscuisine']);
+  assert.equal(SEC.typeDevis({ lignes, evenement: { lieu: tito.nom } }, () => null, lieux), 'L');
+});

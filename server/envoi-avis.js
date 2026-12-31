@@ -103,6 +103,7 @@ function genreDe(devis, { bySlug = new Map() } = {}) {
   let lieu = '', repas = 0, personnel = 0, materiel = 0, animation = 0;
   for (const l of lignes) {
     const slug = String(l.produit || l.slug || ''), nom = String(l.designation || '').replace(/\*\*/g, ''), p = bySlug.get(slug);
+    if (l.fraisLieu) continue; /* nettoyage et régisseur du lieu : l'avis reste celui du lieu */
     if (l.livraison || l.unite === 'km' || /^(frais de )?livraison\b/i.test(nom)) continue;
     if (/^lieu-/.test(slug) || LIEU_RE.test(nom)) lieu = lieu || nom.replace(/^location (?:du lieu|de la salle)\s*:?\s*/i, '').replace(/^[«\s]+|[»\s]+$/g, '') || 'notre lieu';
     else if (l.personnel || p?.rubrique === 'personnel' || (!p && PERSONNEL_RE.test(nom))) personnel++;

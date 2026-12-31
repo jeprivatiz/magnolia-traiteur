@@ -21,6 +21,7 @@ const RUB_SANS_CUISINE = new Set(['musique-animations', 'lieux']);
 const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const TITRES_THEME = new Set(THEMES.map(([, t]) => normT(t)));
 function themeDe(l, bySlug = new Map()) {
+  if (l.fraisLieu || /^frais de nettoyage\b/i.test(l.designation || '')) return 'sanscuisine'; /* nettoyage du lieu */
   if (l.liste === 'softs') return 'boissons';
   if (/gla[cç]ons?\b/i.test(l.designation || '')) return 'boissons';
   if (['materiel', 'nappes', 'kit'].includes(l.liste)) return 'options';

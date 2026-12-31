@@ -5141,7 +5141,7 @@ ${texteAppel}`;
       liste.push(await store.get('devis/' + id));
     }
     if (!liste.length) return { principal, liste };
-    const lieuP = (lieux || []).filter(Boolean).pop(), seul = !(principal.lignes || []).some(l => l.type !== 'titre' && !/^lieu-/.test(l.produit || ''));
+    const lieuP = (lieux || []).filter(Boolean).pop(), seul = !(principal.lignes || []).some(l => l.type !== 'titre' && !l.fraisLieu && !/^lieu-/.test(l.produit || ''));
     await store.set('devis/' + principal.id, { ...principal, complements: liste.map(d => d.id), titre: principal.titre || (seul ? DSEP.titres(lieuP).lieu : `Votre demande à « ${lieuP.nom} »`) });
     return { principal: await store.get('devis/' + principal.id), liste };
   }

@@ -397,7 +397,7 @@ const resumeDevis = (d, factures = new Set()) => {
 };
 /* « Lieu » (privatisation seule), « Traiteur », « Lieu + traiteur » : pour lire d'un coup d'œil les 2 devis séparés des portails */
 function genreDevis(d) {
-  const L = (d.lignes || []).filter(l => l.type !== 'titre' && (l.puCents || l.produit));
+  const L = (d.lignes || []).filter(l => l.type !== 'titre' && !l.fraisLieu && (l.puCents || l.produit)); /* nettoyage et régisseur du lieu : toujours « Lieu » */
   const lieu = L.filter(l => /^lieu-/.test(l.produit || '') || /^Privatisation\b/.test(l.designation || '')).length;
   return !L.length ? '' : lieu === L.length ? 'Lieu' : lieu ? 'Lieu + traiteur' : 'Traiteur';
 }
