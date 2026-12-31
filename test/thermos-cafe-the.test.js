@@ -33,8 +33,22 @@ test('Thermos : en ligne dans la location, créé une seule fois', async () => {
     assert.match(h, /Thermos pour café et thé 4 litres/);
     assert.match(h, /aution/);
     assert.match(h, /thermos-inox-4-litres\.webp/);
+    assert.doesNotMatch(h, /coutCents|10,00 €/);
   } finally { srv.close(); }
   const faux = { '_migr/thermosCafeThe1': { at: 'x' } };
   assert.equal(await T.creerThermos({ get: async k => faux[k], set: async (k, v) => { faux[k] = v; } }), false);
   assert.equal(faux['produits/' + T.SLUG], undefined);
+});
+
+test('Thermos : prix d’achat 10 € TTC posé une fois, sans écraser celui du back-office', async () => {
+  const essai = async p => {
+    const d = { ['produits/' + T.SLUG]: p };
+    const st = { get: async k => d[k], set: async (k, v) => { d[k] = v; } };
+    await T.achatThermos(st);
+    assert.equal(await T.achatThermos(st), false);
+    return d['produits/' + T.SLUG];
+  };
+  const q = await essai({ titre: 'x', prixCents: 4500 });
+  assert.deepEqual([q.titre, q.prixCents, q.coutCents], ['x', 4500, 1000]);
+  assert.equal((await essai({ coutCents: 1200 })).coutCents, 1200);
 });

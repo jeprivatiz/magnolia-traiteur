@@ -10213,7 +10213,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
   try { const CF = require('./champagne-formats'); if (await CF.initChampagneFormats(store)) cat.invalidate?.(); if (await CF.retirerTexteSousPrix(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] champagne en magnum', e); } /* bouteille, magnum et jéroboam sur la même fiche (Jean-Luc, 2026-12-27) */
   try { if (await require('./mini-cassolettes').creerMiniCassolettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini cassolettes', e); }
-  try { if (await require('./thermos-cafe-the').creerThermos(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] thermos café et thé', e); }
+  try { if (await require('./thermos-cafe-the').creerThermos(store)) cat.invalidate?.(); if (await require('./thermos-cafe-the').achatThermos(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] thermos café et thé', e); }
   try { if (await require('./mini-bagels-saumon').creerMiniBagelsSaumon(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] mini bagels saumon', e); }
   /* Plats et sauces afro-antillais, puis ajout unique au devis D-2026-0326 (Jean-Luc, 2026-12-25) */
   try { const PAA = require('./plats-afro-antillais'); if (await PAA.creerPlatsAfroAntillais(store)) cat.invalidate?.(); await PAA.ajouterAuDevis(store); await PAA.quantitesDuDevis(store); await PAA.rubriquesDuDevis(store); await PAA.quantitesFinales(store); } catch (e) { console.error('[demarrage] plats afro-antillais', e); }
