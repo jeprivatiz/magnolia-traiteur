@@ -3535,6 +3535,8 @@ const VRAIES_PHOTOS_SITE = [
   { id: 'regisseur-1', produit: 'regisseur', avant: '/site/c/staff81/regisseur.webp.webp', photo: '/site/c/personnel-regisseur-pexels.webp', alt: 'Régisseur en costume qui accueille les invités' },
   /* Jean-Luc (2026-11-24) : la photo « visite d'appartement » ne va pas. Régisseur en smoking, souriant, aux côtés d'invités élégants dans un grand salon. */
   { id: 'regisseur-2', produit: 'regisseur', avant: '/site/c/personnel-regisseur-pexels.webp', photo: '/site/c/personnel-regisseur-soiree.webp', alt: 'Régisseur en smoking aux côtés des invités lors d’une soirée' },
+  /* Jean-Luc (2026-12-31) : le smoking au milieu des tables faisait serveur. Régisseur d'une trentaine d'années, costume-cravate, qui règle la soirée avec le client. */
+  { id: 'regisseur-3', produit: 'regisseur', avant: '/site/c/personnel-regisseur-soiree.webp', photo: '/site/c/personnel-regisseur-client.webp', alt: 'Régisseur en costume qui prépare la soirée avec le client' },
 ];
 const VIGNETTES_UNIVERS = {
   'traiteur-vegetarien-vegan': pexels(41063196),
