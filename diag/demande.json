@@ -1,0 +1,11 @@
+{
+ "nonce": "myb781hn866d1e58",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsFLxl50TRwg5bHLbiMUD\nAMcxuW/Pnz7Qknj64tq4+7iFOv0SDMAQyKd26mnT+zHJpsfuGsqm/zLoVOPK1K6r\nfQ9JnEfQSzsjNqE0M/g5mYCXDp20Vi6EVLTzRYD0td6jnG4kbmFgAgSmMMQbBhrt\nbB+HvBpZGalnmnytJSuIoZifgjfo2kBoYSAyrsbVTpPg7OTeR9JH9YW/rKDSC7l+\nZr/RL28aQbvEp3glKaXLhrqo6b1kg6hLNTqpxcczh0cNBnNj60lkVpxoaj+NeAqJ\nQS2ZVI5TXUXV4xnGpkp+WeO8cHw6eseEBR9tOKoVFwZu8CQ40QJkrBVFXLdOFK7v\n2155vqyD7UYsRwContSOHceJhjE5p3Y3tTazS3RXhRQss+kJ3r0W8a+8molbG951\nEyunBrl/APFocnTkg+m0GdBmGi6aapNX5xPW3rdguSuKY/s1Qj9pmOxZcHrqoJAz\nkOttMqgQPQ+D//PpoQ5ZNQ0k9ANVFbcgvJvK8imZ8YtMBtWkgRrbSLC2W8v9j4He\nhigoXwhb8tePE3HOy0C8z/GceuYXM6ROp9rV4Pe2BnsjMQPiNWqbPdbEf7Kj/OK1\npy2o5MHV8Keq8P59qfFF4RlfIX4tqWiyZ4lnCG+bhz4vl3zvYknYIg3g1EbFMVVW\ncmG0N9rs0/juNw4ESy1Q2AkCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "sante",
+  "cherche:catalogue:halal",
+  "cherche:produits:halal",
+  "liste:rubriques?n=60&champs=slug,titre,sousTitre,ordre",
+  "doc:rubriques/traiteur-vegetarien-vegan"
+ ]
+}
