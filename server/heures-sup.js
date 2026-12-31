@@ -8,32 +8,11 @@
  * Le manager (droit « equipe ») voit tout, filtre et totalise.
  */
 const JOUR = 24 * 60;
-/* tâches proposées en cases à cocher (Jean-Luc, 2026-11-27) : terrain + actions du site (barème « Rémunération par action ») ;
-   « Autre » ajoute une tâche à la liste pour la prochaine fois (document _hsTaches/perso) */
-const TACHES = [
-  { groupe: 'Sur l’événement', taches: ['Préparation en cuisine', 'Chargement du camion', 'Livraison', 'Installation et mise en place', 'Dressage des buffets', 'Service sur l’événement', 'Bar et boissons', 'Animation culinaire', 'Rangement et retour du matériel', 'Plonge et nettoyage'] },
-  { groupe: 'Achats et stock', taches: ['Courses et achats fournisseurs', 'Inventaire (stock, cave, matériel)', 'Entretien du matériel et du camion'] },
-  { groupe: 'Clients et devis', taches: ['Appels et rendez-vous clients', 'Fiches clients et entreprises', 'Création et envoi de devis', 'Relances clients', 'Envois groupés e-mail ou SMS', 'Visite de lieu avec un client'] },
-  { groupe: 'Factures', taches: ['Factures et règlements'] },
-  { groupe: 'Catalogue et site', taches: ['Fiches produits', 'Fiches lieux', 'Reportages du blog', 'Photos et textes du site'] },
-  { groupe: 'Bureau', taches: ['Administratif et comptabilité', 'Réunion d’équipe'] },
-];
-const TOUTES = TACHES.flatMap(g => g.taches);
-const cleT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const nomTache = t => { const x = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60); return x ? x[0].toLocaleUpperCase('fr-FR') + x.slice(1) : ''; };
-/* détail obligatoire, en quelques mots (Jean-Luc, 2026-12-30) : tâches qu'il ne peut pas vérifier lui-même dans le back-office
-   (discussion, récupération…) = celles-ci + TOUTES celles « Ajoutées par l'équipe » ; valeur = exemple montré dans la case */
-const A_PRECISER = {
-  'Courses et achats fournisseurs': 'ex. quoi, chez qui, pour quel événement',
-  'Inventaire (stock, cave, matériel)': 'ex. ce que vous avez compté',
-  'Entretien du matériel et du camion': 'ex. ce que vous avez nettoyé ou réparé',
-  'Appels et rendez-vous clients': 'ex. avec qui, à quel sujet',
-  'Visite de lieu avec un client': 'ex. quel lieu, avec quel client',
-  'Administratif et comptabilité': 'ex. ce que vous avez traité',
-  'Réunion d’équipe': 'ex. avec qui, à quel sujet',
-};
-const exemplePerso = t => /discussion|echange|reunion|appel/.test(cleT(t)) ? 'ex. avec qui, à quel sujet' : /recup/.test(cleT(t)) ? 'ex. quoi, où, pour quel client' : 'ex. ce que vous avez fait, avec qui';
-const aPreciser = perso => ({ ...A_PRECISER, ...Object.fromEntries((perso || []).map(t => [t, exemplePerso(t)])) });
+/* types de travail : une seule liste, commune avec « Suivi du temps » du back-office (server/temps-types.js, Jean-Luc 2026-12-31) ;
+   « Autre » ajoute un type à la liste pour la prochaine fois. Détail obligatoire (Jean-Luc, 2026-12-30) : types qu'il ne peut pas
+   vérifier lui-même dans le back-office + TOUS ceux « Ajoutés par l'équipe » */
+const TYPES = require('./temps-types');
+const { cleT, nomTache } = TYPES;
 const DETAIL_MAX = 300;
 /* { tâche: détail } nettoyé, seulement pour les tâches données */
 const lireDetails = (d, taches) => {
@@ -132,8 +111,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   const gere = req => !!req.ctx.droits?.equipe;
   const tout = async () => (await store.list('heuresSup')).map(d => ({ id: d.id, ...d.data })).filter(x => x.date);
   const lienDe = t => SITE + '/heures/' + t;
-  const tachesPerso = async () => ((await store.get('_hsTaches/perso'))?.taches || []).filter(Boolean);
-  const listeTaches = async () => { const p = await tachesPerso(); return p.length ? [...TACHES, { groupe: 'Ajoutées par l’équipe', taches: p }] : TACHES; };
+  const types = TYPES.creerTypes(store);
+  const groupes = F => F.map(f => ({ groupe: f.nom, taches: f.types.map(t => t.nom) }));
+  const ancienNoms = F => Object.fromEntries(F.flatMap(f => f.types).filter(t => t.alias?.length).map(t => [t.nom, t.alias.join(' · ')]));
   const ctxDe = (uid, u) => ({ uid, name: u.name || u.email, email: u.email, role: u.role });
   /* intervenants extérieurs (Jean-Luc, 2026-12-06) : pas de compte back-office, seulement un nom, un portable et le lien de la mini-application ;
      rangés à part (hsExterieurs/x_…) pour ne jamais apparaître comme commerciaux */
@@ -144,34 +124,39 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   const setPers = (uid, u) => store.set(cheminDe(uid), u);
   const toutesPers = async () => [...(await store.list('_users')), ...(await store.list(EXT))].filter(d => d.data);
 
-  /* enregistre une déclaration (back-office ou mini-application) ; rend { erreur, status } ou la déclaration */
-  async function creer(ctx, cible, b) {
-    const v = verifier(b);
+  /* vérifie une déclaration ; rend { erreur } ou la fiche prête à enregistrer. `sauf` = fiche en cours de modification */
+  async function preparer(cible, b, sauf = '') {
+    const v = verifier(b, parisAuj());
     if (v.erreur) return { erreur: v.erreur };
-    /* tâches cochées (+ « Autre ») ; ancien champ libre « quoi » encore accepté */
-    const perso = await tachesPerso();
-    const connues = new Map([...TOUTES, ...perso].map(t => [cleT(t), t]));
+    /* types cochés (+ « Autre ») ; ancien champ libre « quoi » encore accepté */
+    const F = await types.lire(), connues = TYPES.index(F);
     const taches = [];
     for (const t of Array.isArray(b.taches) ? b.taches.slice(0, 40) : []) { const n = connues.get(cleT(t)); if (n && !taches.includes(n)) taches.push(n); }
     const autre = nomTache(b.autre);
     if (autre) {
       const n = connues.get(cleT(autre)) || autre;
       if (!taches.includes(n)) taches.push(n);
-      if (!connues.has(cleT(autre)) && perso.length < 200) await store.set('_hsTaches/perso', { taches: [...perso, autre] });
     }
     const precision = String(b.precision ?? (taches.length ? '' : b.quoi) ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     const observation = String(b.observation ?? '').replace(/\r/g, '').trim().slice(0, 1000);
     if (!taches.length && precision.length < 3) return { erreur: 'Cochez au moins une tâche (ou « Autre » et écrivez-la).' };
-    const details = lireDetails(b.details, taches), exige = aPreciser(perso);
+    const details = lireDetails(b.details, taches), exige = TYPES.details(F);
     const sansDetail = taches.filter(t => exige[t] && (details[t] || '').length < 3);
     if (sansDetail.length) return { erreur: `Écrivez en quelques mots le détail de : ${sansDetail.join(', ')}. (Si la case n’apparaît pas, fermez puis rouvrez la page.)` };
     const quoi = quoiDe(taches, precision, details);
-    const doublon = (await tout()).filter(x => x.uid === cible.uid).find(x => chevauche(x, v));
+    const doublon = (await tout()).filter(x => x.uid === cible.uid && x.id !== sauf).find(x => chevauche(x, v));
     if (doublon) return { erreur: `Ces horaires chevauchent une fiche déjà faite (${doublon.date.split('-').reverse().join('/')}, ${horairesTxt(doublon)}).` };
-    const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-    const x = { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, ...(Object.keys(details).length ? { details } : {}), precision, quoi, ...(observation ? { observation } : {}), createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
+    if (autre && !connues.has(cleT(autre))) await types.ajouter(autre);
+    return { fiche: { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, ...(Object.keys(details).length ? { details } : {}), precision, quoi, ...(observation ? { observation } : {}) } };
+  }
+  /* enregistre une déclaration ; `extra` = champs du Suivi du temps (client relié, facturable, frais), jamais lus depuis le téléphone */
+  async function creer(ctx, cible, b, extra = {}) {
+    const p = await preparer(cible, b); if (p.erreur) return p;
+    const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), v = p.fiche;
+    const x = { ...v, ...extra, createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
     await store.set('heuresSup/' + id, x);
     audit(ctx, 'heures de travail déclarées', 'heuresSup/' + id, `${cible.nom} : ${v.date} ${horairesTxt(v)} (${duree(v.minutes)})${b.depuis === 'telephone' ? ' · depuis son téléphone' : ''}`);
+    if (b.chrono) await store.delete('tempsChrono/' + cible.uid);
     return { id, ...x };
   }
 
@@ -181,7 +166,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const texte = String(req.body?.texte || '').trim();
     if (texte.length < 4) return res.status(400).json({ error: 'Dites ou écrivez d’abord vos heures.' });
     if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée : remplissez les cases à la main.' });
-    const T = (await listeTaches()).flatMap(g => g.taches), auj = parisAuj(), preciser = Object.keys(aPreciser(await tachesPerso()));
+    const F = await types.lire(), T = F.flatMap(f => f.types.map(t => t.nom)), auj = parisAuj(), preciser = Object.keys(TYPES.details(F));
     try {
       const r = IAjson(await ia.demander(promptDictee(texte, T, auj, preciser), { effort: 'low', maxTokens: 800 }));
       res.json({ ok: true, ...lireReponse(r, T, auj) });
@@ -203,7 +188,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const users = (await toutesPers()).filter(d => admin || d.id === req.ctx.uid);
     const liens = users.map(d => ({ uid: d.id, nom: d.data.name || d.data.email, portable: d.data.portable || '', desactive: !!d.data.disabled, exterieur: estExt(d.id), metier: d.data.metier || '', lien: d.data.hsLien ? lienDe(d.data.hsLien) : '', lienEnvoyeLe: d.data.hsLienEnvoyeLe || '' }))
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
-    res.json({ admin, liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: await listeTaches(), preciser: aPreciser(await tachesPerso()) });
+    const F = await types.lire();
+    res.json({ admin, liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: groupes(F), preciser: TYPES.details(F) });
   }));
 
   A.post('/actions/heures-sup', sameSite, json, wrap(async (req, res) => {
@@ -330,7 +316,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const moisP = d.toISOString().slice(0, 7);
     const rec = L => ({ nb: L.length, minutes: L.reduce((s, x) => s + (x.minutes || 0), 0) });
     const recap = { mois: rec(mien.filter(x => x.date.startsWith(mois))), moisP: rec(mien.filter(x => x.date.startsWith(moisP))), tout: rec(mien) };
-    noStore(res).json({ nom: p.u.name || '', taches: await listeTaches(), preciser: aPreciser(await tachesPerso()), liste: mien.slice(0, 30).map(({ uid, ...x }) => x), recap, moisMinutes: recap.mois.minutes });
+    const F = await types.lire();
+    noStore(res).json({ nom: p.u.name || '', taches: groupes(F), preciser: TYPES.details(F), anciens: ancienNoms(F), habituels: TYPES.habituels(p.u.name, mien, F, new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10)), chrono: await store.get('tempsChrono/' + p.uid) || null, liste: mien.slice(0, 30).map(({ uid, ...x }) => x), recap, moisMinutes: recap.mois.minutes });
   }));
   const essais = new Map(); /* 40 dictées par heure et par lien, au plus */
   app.post('/api/heures/:t/dictee', sameSite, json, wrap(async (req, res) => {
@@ -340,6 +327,16 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     const n = e && e.h === h ? e.n + 1 : 1; essais.set(p.uid, { h, n });
     if (n > 40) return res.status(429).json({ error: 'Trop d’essais : remplissez les cases à la main.' });
     return dictee(req, res);
+  }));
+  /* chronomètre : le même que celui du back-office (tempsChrono/<uid>), à démarrer d'un côté et à arrêter de l'autre */
+  app.post('/api/heures/:t/chrono', sameSite, json, wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien invalide ou coupé : demandez un nouveau lien à votre responsable.' });
+    const cle = 'tempsChrono/' + p.uid;
+    if (req.body?.annuler) { await store.delete(cle); return res.json({ ok: true, chrono: null }); }
+    const c = await store.get(cle) || { debut: new Date().toISOString(), depuis: 'telephone' };
+    await store.set(cle, c);
+    res.json({ ok: true, chrono: c });
   }));
   app.post('/api/heures/:t', sameSite, json, wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
@@ -422,6 +419,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par SMS', 'hsPartages/' + id, `${nom} ${per} → ${tel.tel}`);
     res.json({ ok: true, live: !!brevo.live });
   }));
+  return { creer, preparer, tout, toutesPers, estExt, dictee, types, parisAuj };
 }
 
 /* ---------- récapitulatif imprimable (PDF via « Imprimer ») : page du lien personnel ou lien de consultation envoyé par SMS ---------- */
@@ -456,7 +454,7 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border
 select{background:#fbfdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231f3b2d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert2);box-shadow:0 0 0 3px rgba(45,86,64,.15)}textarea{min-height:110px;resize:vertical}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.plage2{grid-template-columns:1fr 1fr auto;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed #d8cfb8}.retire-pl{border:0;background:#f1ecdf;color:var(--rouge);border-radius:10px;width:44px;height:44px;font-size:18px}.aj-plage{display:block;margin:10px 0 0;font-weight:600}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
-.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
+.gtb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 8px;border:2px solid #e5dcc4;border-radius:12px;background:#fbfdfb;text-align:left}.gtb small{margin-left:auto;margin-right:10px;font-weight:600;color:var(--vert2)}.gtb::after{content:'▾';font-size:18px}.plie>.gtb::after{content:'▸'}.cherche>.gtb{pointer-events:none}.cherche>.gtb::after{content:''}.plie:not(.cherche)>.tache:not(.on){display:none}#hab{margin-bottom:14px}.chr{text-align:center}.chr-t{font:600 44px/1 Jost,sans-serif;color:var(--vert);margin:4px 0 8px;font-variant-numeric:tabular-nums}.chr.on{border:2px solid var(--or)}.chr.on .dire-btn{background:var(--rouge)}.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
 button{font:600 17px Poppins,sans-serif;border:0;border-radius:14px;padding:15px;width:100%;cursor:pointer}.go{background:var(--vert);color:#fff;margin-top:16px}.go:disabled{opacity:.6}
 .micro{width:auto;padding:8px 12px;font-size:14px;background:#efe6cf;color:var(--vert);border-radius:10px;margin-top:8px}.micro.on{background:var(--rouge);color:#fff}
 fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;margin-bottom:6px}legend small,label small{font-weight:400;color:var(--gris)}
@@ -495,6 +493,8 @@ body.fige{overflow:hidden}
   const puces = OBS_PUCES.map(([e, t]) => `<button type="button" class="puce" data-obs="${esc(t)}">${e} ${esc(t.replace(/^Prestation /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('');
   return tete + `<header><small>Magnolia Traiteur</small><h1>Bonjour ${esc(nom)}, vos heures de travail</h1></header>
 <main>
+<section class="carte chr" id="chrCarte"><h2>⏱ Chronomètre</h2><p class="chr-t" id="chrT" aria-live="off">00:00:00</p><p class="g-ex" id="chrQ">Démarrez en commençant, arrêtez en finissant : vos heures se remplissent toutes seules.</p>
+<button type="button" class="dire-btn" id="chrGo">▶ Démarrer</button><button type="button" class="lien" id="chrX" hidden>Annuler ce chronomètre</button><div id="chrMsg" aria-live="polite"></div></section>
 <form class="carte" id="f" novalidate><h2>Remplir ma fiche</h2>
 <div class="dire"><button type="button" class="dire-btn" id="guideGo">🎤 Remplir ma fiche à la voix</button><p class="dire-aide">Je vous pose les questions une par une : le jour, vos horaires, ce que vous avez fait, puis une observation. Vous vérifiez avant d’enregistrer.</p>
 <button type="button" class="lien" id="unePhrase">ou tout dire en une seule phrase</button>
@@ -505,7 +505,7 @@ body.fige{overflow:hidden}
 <div class="deux"><div><label for="debut">De</label><select id="debut" name="debut">${opts.join('')}</select></div><div><label for="fin">À</label><select id="fin" name="fin">${opts.join('')}</select></div></div>
 <div id="plages2"></div><button type="button" class="lien aj-plage" id="ajPlage">+ Ajouter une coupure (2e plage horaire)</button>
 <div class="duree" id="duree" aria-live="polite"></div>
-<fieldset class="taches"><legend>Qu’avez-vous fait ? <small>(cochez une ou plusieurs cases)</small></legend><div id="taches">Chargement…</div>
+<fieldset class="taches"><legend>Qu’avez-vous fait ? <small>(cochez une ou plusieurs cases)</small></legend><input type="search" id="tq" autocomplete="off" placeholder="🔍 Chercher : metro, devis, livraison…" aria-label="Chercher un type de travail"><p class="g-ex" id="tq0" hidden>Aucun type trouvé : essayez un autre mot, ou « Autre… » en bas.</p><div id="hab" hidden><p class="gt">⭐ Vos habituels</p><div class="puces" id="habL"></div></div><div id="taches">Chargement…</div>
 <label class="tache"><input type="checkbox" id="autreChk"> <span>Autre…</span></label>
 <div id="autreBloc" hidden><input id="autre" maxlength="60" placeholder="Écrivez la tâche (elle sera ajoutée à la liste)"></div></fieldset>
 <label for="quoi">Client ou événement <small>(facultatif)</small></label><input id="quoi" name="quoi" placeholder="ex. Mariage Dupont">
@@ -568,7 +568,8 @@ function verif(){var d=$('#date').value,el=$('#duree');
  el.className=err?'err':'duree';el.textContent=err||('Durée'+(P.length>1?' totale : ':' : ')+duree(c.mins)+(P.length>1?' ('+P.length+' plages, la coupure n’est pas comptée)':'')+(c.lend?' (jusqu’au lendemain)':''));return err}
 $('#date').addEventListener('change',defaut);['#debut','#fin'].forEach(function(s){$(s).addEventListener('change',function(){$(s).dataset.touche='1';verif()})});defaut();
 function charger(){fetch(API,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
- if(j.taches&&!document.querySelector('#taches input')){PREC=j.preciser||{};cases(j.taches)}
+ if(j.taches&&!document.querySelector('#taches input')){PREC=j.preciser||{};ANC=j.anciens||{};cases(j.taches);habs(j.habituels||[]);majFam()}
+ CHR=j.chrono||null;chrAff();
  if(j.error){$('#liste').innerHTML='<li><div class="err">'+esc(j.error)+'</div></li>';return}
  var R=j.recap||{},lig=function(t,x){x=x||{nb:0,minutes:0};return '<tr><th>'+t+'</th><td>'+x.nb+' fiche'+(x.nb>1?'s':'')+'</td><td><b>'+duree(x.minutes)+'</b></td></tr>'};
  $('#recap').innerHTML=lig('Ce mois-ci',R.mois)+lig('Le mois dernier',R.moisP)+lig('Depuis le début',R.tout);
@@ -577,10 +578,43 @@ function charger(){fetch(API,{cache:'no-store'}).then(function(r){return r.json(
 /* détail en quelques mots sous les tâches invérifiables (Jean-Luc, 2026-12-30 : « discussion », « récupération »…) */
 var PREC={};
 function detDe(t){return Array.prototype.filter.call(document.querySelectorAll('.detI'),function(i){return i.dataset.det===t})[0]||null}
-function majDets(){Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){var i=detDe(c.value);if(i)i.closest('.det').hidden=!c.checked})}
+/* familles repliées : un appui sur le titre les ouvre ; une case cochée se voit toujours */
+function majFam(){Array.prototype.forEach.call(document.querySelectorAll('#taches .fam'),function(f){var n=f.querySelectorAll('.tache input:checked').length;f.querySelector('.gtb small').textContent=n?n+' cochée'+(n>1?'s':''):''})}
+$('#taches').addEventListener('click',function(e){var b=e.target.closest('.gtb');if(!b)return;var o=b.parentNode.classList.toggle('plie');b.setAttribute('aria-expanded',!o)});
+function majDets(){majHabs();majFam();Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){var i=detDe(c.value);if(i)i.closest('.det').hidden=!c.checked})}
 function details(){var o={};cochees().forEach(function(t){var i=detDe(t);if(i&&i.value.trim())o[t]=i.value.trim()});return o}
 function sansDetail(){return cochees().filter(function(t){var i=detDe(t);return i&&i.value.trim().length<3})}
-function cases(T){$('#taches').innerHTML=T.map(function(g){return '<p class="gt">'+esc(g.groupe)+'</p>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'+(PREC[t]?'<div class="det" hidden><label>Détail de « '+esc(t)+' » <small>(en quelques mots)</small><input class="detI" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" placeholder="'+esc(PREC[t])+'"></label></div>':'')}).join('')}).join('')}
+var ANC={};
+/* habituels de la personne : un appui coche la case du même nom, plus bas */
+function habs(L){$('#hab').hidden=!L.length;$('#habL').innerHTML=L.map(function(t){return '<button type="button" class="puce" data-hab="'+esc(t)+'">'+esc(t)+'</button>'}).join('')}
+function majHabs(){var C=cochees();Array.prototype.forEach.call(document.querySelectorAll('[data-hab]'),function(b){var o=C.indexOf(b.dataset.hab)>=0;b.classList.toggle('on',o);b.setAttribute('aria-pressed',o)})}
+$('#habL').addEventListener('click',function(e){var b=e.target.closest('[data-hab]');if(!b)return;Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){if(c.value===b.dataset.hab)c.click()})});
+function cases(T){$('#taches').innerHTML=T.map(function(g){return '<div class="fam plie"><button type="button" class="gt gtb" aria-expanded="false">'+esc(g.groupe)+' <small></small></button>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'+(PREC[t]?'<div class="det" hidden><label>Détail de « '+esc(t)+' » <small>(en quelques mots)</small><input class="detI" data-det="'+esc(t)+'" maxlength="300" autocomplete="off" placeholder="'+esc(PREC[t])+'"></label></div>':'')}).join('')+'</div>'}).join('')}
+/* recherche dans les types : nom, famille et ancien nom Teamleader ; une case cochée reste toujours visible */
+$('#tq').addEventListener('input',function(){var q=cleT(this.value).split(' ').filter(Boolean),n=0;
+ Array.prototype.forEach.call(document.querySelectorAll('#taches .fam'),function(f){var fam=f.querySelector('.gt').textContent,vu=0;
+  Array.prototype.forEach.call(f.querySelectorAll('.tache'),function(l){var i=l.querySelector('input'),k=cleT(i.value+' '+(ANC[i.value]||'')+' '+fam),ok=q.every(function(m){return k.indexOf(m)>=0});if(ok)n++;ok=ok||i.checked;l.hidden=!ok;if(ok)vu++});f.hidden=!vu;f.classList.toggle('cherche',q.length>0)});
+ $('#tq0').hidden=!q.length||n>0});
+$('#tq').addEventListener('keydown',function(e){if(e.key==='Enter')e.preventDefault()});
+/* chronomètre commun avec le back-office */
+var CHR=null,CHRF=false;
+function p2(n){return String(n).padStart(2,'0')}
+function jourDe(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function chrAff(){var c=$('#chrCarte'),s=CHR?Math.max(0,Math.floor((Date.now()-Date.parse(CHR.debut))/1000)):0;c.classList.toggle('on',!!CHR);$('#chrX').hidden=!CHR;
+ $('#chrT').textContent=p2(Math.floor(s/3600))+':'+p2(Math.floor(s%3600/60))+':'+p2(s%60);$('#chrGo').textContent=CHR?'■ Arrêter et remplir ma fiche':'▶ Démarrer';
+ if(CHR){var d=new Date(CHR.debut);$('#chrQ').textContent='Commencé '+(jourDe(d)===auj()?'à ':dateFr(jourDe(d))+' à ')+hDit(p2(d.getHours())+':'+p2(d.getMinutes()))+(CHR.type?' · '+CHR.type:'')}}
+setInterval(function(){if(CHR)chrAff()},1000);
+function chrApi(b){return fetch(API+'/chrono',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);CHR=j.chrono;chrAff()}).catch(function(e){$('#chrMsg').className='err';$('#chrMsg').textContent=e.message||'Pas de connexion : réessayez.'})}
+/* les listes vont de 15 en 15 minutes : l'heure exacte du chronomètre y est ajoutée */
+function poseH(s,h){if(!Array.prototype.some.call(s.options,function(o){return o.value===h})){var o=document.createElement('option');o.value=h;o.textContent=h.replace(':',' h ');var a=Array.prototype.filter.call(s.options,function(x){return x.value>h})[0];s.insertBefore(o,a||null)}s.value=h;s.dataset.touche='1'}
+$('#chrGo').addEventListener('click',function(){var m=$('#chrMsg');m.className='';m.textContent='';if(!CHR){chrApi({});return}
+ var d=new Date(CHR.debut),f=new Date(),oubli=f-d>10*36e5;if(f-d<6e4){m.className='err';m.textContent='Moins d’une minute : rien à enregistrer pour l’instant.';return}
+ videPlages();$('#date').value=jourDe(d);poseH($('#debut'),p2(d.getHours())+':'+p2(d.getMinutes()));CHRF=true;
+ if(oubli){$('#fin').value='';m.className='err';m.textContent='Chronomètre oublié ? Il tourne depuis '+duree(Math.floor((f-d)/6e4))+'. Choisissez l’heure où vous avez vraiment fini, puis validez.'}
+ else{poseH($('#fin'),p2(f.getHours())+':'+p2(f.getMinutes()));m.className='ok';m.textContent='Heures remplies : dites ce que vous avez fait, puis « Valider mes heures ». Le chronomètre s’efface une fois la fiche enregistrée.'}
+ Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){if(CHR.type&&c.value===CHR.type){c.checked=true;c.closest('.tache').classList.add('on')}});majDets();
+ if(CHR.precision&&!$('#quoi').value)$('#quoi').value=CHR.precision;verif();$(oubli?'#fin':'.taches').scrollIntoView({behavior:'smooth',block:'center'})});
+$('#chrX').addEventListener('click',function(){if(confirm('Annuler ce chronomètre ? Le temps écoulé ne sera pas noté.')){CHRF=false;chrApi({annuler:true})}});
 document.addEventListener('input',function(e){if(e.target.classList.contains('detI')||e.target.classList.contains('gdet'))e.target.classList.remove('manque')});
 document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c){c.closest('.tache').classList.toggle('on',c.checked);majDets();if(c.checked&&detDe(c.value))detDe(c.value).focus()}if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
 function cochees(){return Array.prototype.map.call(document.querySelectorAll('#taches .tache input:checked'),function(c){return c.value})}
@@ -599,8 +633,8 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';autreConnue()
  if(!cochees().length&&!autre&&$('#quoi').value.trim().length<3){m.className='err';m.textContent='Cochez au moins une tâche.';return}
  var sd=sansDetail();if(sd.length){m.className='err';m.textContent='Écrivez en quelques mots le détail de : '+sd.join(', ')+'.';sd.forEach(function(t){detDe(t).classList.add('manque')});detDe(sd[0]).focus();return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
- fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),details:details(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+ fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({chrono:CHRF,date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),details:details(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{if(CHRF){CHRF=false;CHR=null;$('#chrMsg').className='';$('#chrMsg').textContent='';chrAff()}$('#tq').value='';$('#tq').dispatchEvent(new Event('input'));m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
@@ -809,4 +843,4 @@ charger();
 </script></body></html>`;
 }
 
-module.exports = { horairesTxt, plagesDe, TACHES, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };
+module.exports = { horairesTxt, plagesDe, quoiDe, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };
