@@ -53,5 +53,14 @@ test('en ligne : page Cocktails & buffets et fiche', async () => {
     for (const t of titres) assert.match(t, /<span class="formule">\d+ pièces/, t);
     const f = await (await fetch(base + '/cocktails-buffets/cocktail-corporate-magnolia')).text();
     assert.match(f, /<h1>Cocktail Corporate Magnolia<span class="formule">15 pièces par personne<\/span><\/h1>/);
+    /* Petit Cocktail Apéritif 7 pièces : que du salé, fiche et brochure ; le 8 pièces garde ses 3 sucrées */
+    const a = await (await fetch(base + '/cocktails-buffets/petit-cocktail-aperitif')).text();
+    assert.match(a, /<span class="formule">7 pièces salées par personne<\/span><\/h1>/);
+    assert.match(a, /7 pièces, uniquement salées/);
+    const b = await (await fetch(base + '/brochure?impression')).text();
+    const pg = b.split('<section').find(x => /<h2>Petit Cocktail Apéritif<\/h2>/.test(x));
+    assert.match(pg, /7 pièces salées par personne/);
+    assert.doesNotMatch(pg, /sucr|douceurs/i);
+    assert.match(await (await fetch(base + '/cocktails-buffets/petit-cocktail-aperitif-8-pieces')).text(), /5 salées et 3 sucrées/);
   } finally { srv.close(); }
 });
