@@ -8154,3 +8154,18 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
   .tp-chro .btn { flex: 1 1 100%; } .tp-pied .btn { flex: 1 1 0; padding-inline: 10px; font-size: 14px; } .tp-pied .btn[data-x] { display: none; } /* la croix ferme déjà */ .tp-pied { padding-bottom: env(safe-area-inset-bottom); }
   .mtop .go-site.sm { font-size: 0; gap: 0; } .mtop .go-site.sm::before { content: "Site ↗"; font-size: 13px; }
 }
+/* Devis › 📄 Devis / 🗄 Archivés (2026-12-31) */
+.dv-ong { display: flex; gap: 8px; margin: 0 0 14px; }
+.dv-ong a { text-decoration: none; padding: 9px 16px; font-size: 14px; }
+.dv-sup1 { display: block; margin: 8px auto 0; padding: 4px 6px; background: none; border: 0; border-radius: 8px; font-size: 16px; line-height: 1; cursor: pointer; }
+.dv-sup1:hover { background: #f6dfdb; }
+.dva-q { width: 100%; max-width: 460px; margin: 0 0 14px; }
+.dva { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dva li { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 18px; background: var(--bo-card); border: 1px solid var(--bo-line); border-radius: 14px; }
+.dva li[hidden] { display: none; }
+.dva-t { flex: 1 1 320px; min-width: 0; }
+.dva-t p { margin: 0 0 3px; }
+.dva-t small { color: var(--bo-soft); }
+.dva-m { white-space: nowrap; }
+.dva-b { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 860px) { .dv-sup1 { margin: 0 0 0 8px; padding: 8px; } .dv-ong a { flex: 1; text-align: center; } }

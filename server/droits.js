@@ -12,7 +12,7 @@ const DROITS = [
   { k: 'fichiers', nom: 'Imports et exports de fichiers', aide: 'Télécharger les fichiers Excel, importer des clients, mettre le catalogue à jour par fichier.' },
   { k: 'diffusion', nom: 'Envois groupés e-mail et SMS', aide: 'Envoyer un e-mail ou un SMS à plusieurs clients d’un coup.' },
   { k: 'factures', nom: 'Factures et règlements', aide: 'Créer et envoyer les factures, noter les paiements, faire un avoir.' },
-  { k: 'effacerDevis', nom: 'Effacer des devis', aide: 'Mettre des devis à la corbeille (jamais un devis signé ou facturé).' },
+  { k: 'effacerDevis', nom: 'Supprimer des devis', aide: 'Les devis supprimés restent dans Tous les devis › Archivés (jamais un devis signé ou facturé).' },
   { k: 'effacerContacts', nom: 'Effacer des contacts et des entreprises', aide: 'Cocher des contacts dans Contacts et les effacer (jamais un contact qui a une demande, un devis ou une facture, annulable), et supprimer une fiche entreprise (ses contacts sont gardés).' },
   { k: 'devisSignes', nom: 'Modifier un devis signé', aide: 'Changer un devis déjà signé par le client.' },
   /* Jean-Luc, 2026-12-30 : « je veux que les commerciaux, à part Stéphanie et moi-même, ne puissent pas modifier les frais de livraison ».
