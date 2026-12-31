@@ -66,7 +66,7 @@ test('site et Boîte mail : demande pour les Champs-Élysées → devis Loft de 
     assert.ok(!dem.priseEnCharge, 'reste dans Nouvelles opportunités');
     const dv = (await app.locals.store.list('devis')).map(x => x.data).find(d => d.id === dem.devisAuto.devisId);
     assert.equal(dv.statut, 'envoye');
-    assert.deepEqual(dv.lignes.filter(l => l.type !== 'titre').map(l => [l.produit, l.puCents, l.tva]), [['lieu-' + tito.slug, 264000, 20]], 'seulement le Loft de Tito, au prix TTC affiché, sans livraison');
+    assert.deepEqual(dv.lignes.filter(l => l.type !== 'titre').map(l => [l.produit || l.fraisType, l.puCents, l.tva]), [['lieu-' + tito.slug, 264000, 20], ['nettoyage', 12000, 20], ['regisseur', 22000, 20]], 'seulement le Loft de Tito, au prix TTC affiché, avec nettoyage et régisseur, sans livraison');
     const out = (await app.locals.store.list('_outbox')).map(x => x.data).filter(o => o.kind === 'email');
     const mail = out.find(o => o.payload.to?.[0]?.email === 'marc@client.test' && /Votre devis/.test(o.payload.subject));
     assert.ok(mail, 'e-mail du devis au client');

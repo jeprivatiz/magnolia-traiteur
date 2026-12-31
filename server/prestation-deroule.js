@@ -6,6 +6,7 @@
 const { esc } = require('./util');
 const SEC = require('../public/js/devis-sections.js');
 const DEF = require('./definitions');
+const FLIEU = require('../public/js/frais-lieu.js');
 
 const BLOCS = [['traiteur', '🍽️ Traiteur'], ['materiel', '🪑 Matériel'], ['boissons', '🥂 Boissons'], ['personnel', '🤵 Personnel et animations'], ['libre', '📝 Informations complémentaires']];
 const MAX = 15000;
@@ -82,7 +83,7 @@ function construire({ lignes = [], personnel = [], devis = null, bySlug = new Ma
       else if (x.off && x.rep === 'aucun') alertes.push(`« ${nom} » : sur le bon de commande, le plateau « ${x.nom} » est retiré. Corrigez la composition si besoin.`);
     }
   }
-  out.personnel.unshift(...personnel.map(x => String(x).replace(PRIX, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean));
+  out.personnel.unshift(...personnel.map(x => { const t = String(x).replace(PRIX, ' ').replace(/\s+/g, ' ').trim(); return PREP.REG_FORFAIT.test(t) ? t.replace(/\s*×\s*1 forfait\s*$/i, '') + '\n- ' + FLIEU.PRESENCE + '\n- Répond à toutes vos questions et règle les imprévus' : t; }).filter(Boolean));
   if (String(allergies || '').trim()) alertes.push(`Allergies ou régimes notés sur le bon : ${String(allergies).trim().replace(/\s*\n\s*/g, ' · ')}. Vérifiez que la composition en tient compte.`);
   return { prestation: nettoyer(Object.fromEntries(Object.entries(out).map(([k, L]) => [k, L.join('\n\n')]))), alertes: [...new Set(alertes)] };
 }

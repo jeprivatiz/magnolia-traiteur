@@ -29,10 +29,11 @@ const totalSupplements = s => (s || []).reduce((t, x) => t + x.n * x.puCents, 0)
 /* ligne de livraison (Jean-Luc, 2026-11-25) : vendue volontairement sous son coût (remise des paliers), jamais bloquée par le contrôle de marge,
    jamais touchée par la remise globale du devis ; montant réservé au droit « Modifier les frais de livraison » (2026-12-30) */
 const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
+const FLIEU = require('../public/js/frais-lieu'); /* nettoyage + régisseur des lieux */
 /* prestations vraiment vendues sur un devis (Jean-Luc 2026-12-15, demande de Marina TEP : devis parti avec la seule livraison) :
    ni titre, ni livraison (de la commande ou d'un produit lourd), ni remise, ni cadeau, ni ligne à 0 €. Un devis envoyé tout seul
    doit en contenir au moins une, sinon il reste à l'équipe. */
-const lignesVendues = lignes => (lignes || []).filter(l => l && l.type !== 'titre' && !estLivraison(l) && !l.livraisonProduit && !l.cadeau && +l.puCents > 0 && +l.qte > 0);
+const lignesVendues = lignes => (lignes || []).filter(l => l && l.type !== 'titre' && !estLivraison(l) && !l.livraisonProduit && !l.cadeau && !l.fraisLieu && +l.puCents > 0 && +l.qte > 0);
 /* ligne de personnel (Jean-Luc, 2026-11-25) : personnel de service, barman, maître d'hôtel, régisseur, heures supplémentaires…
    prix et remise réservés à l'administrateur, jamais touchée par la remise globale. Repérée par son drapeau `personnel`
    (posé à la création et à chaque enregistrement), ou par la rubrique Personnel de sa fiche catalogue. */
@@ -417,6 +418,7 @@ function verrouPersonnel(avant, lignes, catalogue = {}, tarifs = {}) {
     delete n.puBaseCents; delete n.remisePct; delete n.offert;
     const a = anciens.get(id(l));
     if (a) { Object.assign(n, { puCents: a.puCents, coutCents: a.coutCents, tva: a.tva }); if (a.remisePct) Object.assign(n, { puBaseCents: a.puBaseCents, remisePct: a.remisePct }); return n; }
+    if (FLIEU.estRegisseur(l)) return Object.assign(n, FLIEU.tarif(tarifs, 'regisseur')); /* régisseur d'un lieu : forfait, pas le tarif horaire */
     const p = bySlug.get(l.produit);
     if (p) Object.assign(n, { puCents: p.prixCents ?? 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 20 });
     else Object.assign(n, { puCents: tarifs.personnel?.heureCents || 4188, tva: 20 });
