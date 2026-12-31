@@ -2428,6 +2428,27 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), regisseurTexte1: true });
   }
+  /* Rôle du régisseur précisé (Jean-Luc, 2026-12-31) : là pour répondre à toutes les questions du début à la fin, ni serveur ni vigile. Fiche vendue à
+     l'heure : on dit quelles heures prévoir. Une fois, et seulement les cases qui ont encore l'ancien texte. */
+  const RReg2 = await store.get('site/reglages');
+  if (RReg2 && !RReg2.regisseurTexte2) {
+    const rg = await store.get('produits/regisseur');
+    if (rg) {
+      const role = 'En costume ou en tailleur, votre régisseur est votre interlocuteur unique du début à la fin de votre réception. Il répond à toutes vos questions et trouve une solution au moindre imprévu. Ni serveur ni vigile : il veille au bon déroulement de votre événement, pour que vous en profitiez pleinement. Prévoyez ses heures dès 1 heure avant votre arrivée et jusqu’au départ du dernier invité.';
+      const t = role + ' Tarif horaire TTC, heures supplémentaires au même tarif. Minimum de 4 heures par personne.', court = role + ' Minimum de 4 heures par personne.';
+      const ancien = v => /^En costume ou en tailleur, votre régisseur (est à vos côtés|accueille vos invités)/.test(String(Array.isArray(v) ? v[0] : v || ''));
+      const n = { ...rg };
+      if (ancien(rg.extrait)) n.extrait = t;
+      if (ancien(rg.description)) n.description = [t];
+      if (ancien(rg.sousPhoto)) { n.sousPhoto = [court]; if (rg.sousPhotoAuto) n.sousPhotoAuto = { ...rg.sousPhotoAuto, texte: court }; }
+      if (/accueille les invités, gère la liste/.test(rg.seoDescription || '')) {
+        n.seoDescription = 'Votre régisseur répond à vos questions du début à la fin et règle les imprévus : profitez de votre réception. 43,20 € TTC/h, 4 h minimum.';
+        if (rg.seoAuto) n.seoAuto = { ...rg.seoAuto, description: n.seoDescription };
+      }
+      await store.set('produits/regisseur', n);
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), regisseurTexte2: true });
+  }
 
   /* vraies photos à la place des images qui font « IA » (règle de Jean-Luc, 2026-11-22 : 95 % de vraies photos).
      Chaque remplacement est fait une fois, et seulement si la photo n'a pas déjà été changée dans le back-office. */

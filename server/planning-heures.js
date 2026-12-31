@@ -122,11 +122,11 @@ function calculer({ lignes, du, au, connus = [], bareme = BAREME, kmParCp, equip
     const bon = x.personnelBon || [], signe = x.type === 'devisSigne', prevus = T.attendus || (T.sortie ? 0 : x.attendus || 0);
     /* devis signé sans personnel au devis ni au bon = simple livraison */
     const presta = g === 'prestation', sortieSeule = presta && (T.sortie || (signe && !prevus && !bon.some(p => p.role !== 'Livreur') && !(eq.personnes || []).length)), type = presta && !sortieSeule ? 'prestation' : g === 'retrait' || g === 'partenaire' ? 'recup' : 'livraison';
-    const P = new Map(), ajoute = (nom, genre, source, tel) => { const r = resoudre(String(nom || '').trim(), connus); if (!r || exclus.has(r.cle)) return; const k = r.cle + '|' + genre; if (![...P.values()].some(p => p.genre === genre && (p.cle === r.cle || (source === 'titre' && !r.cle.includes(' ') && p.cle.split(' ')[0] === r.cle)))) P.set(k, { ...r, tel: tel || r.tel, genre, source }); };
+    const P = new Map(), ajoute = (nom, genre, source, tel, avance) => { const r = resoudre(String(nom || '').trim(), connus); if (!r || exclus.has(r.cle)) return; const k = r.cle + '|' + genre; if (![...P.values()].some(p => p.genre === genre && (p.cle === r.cle || (source === 'titre' && !r.cle.includes(' ') && p.cle.split(' ')[0] === r.cle)))) P.set(k, { ...r, tel: tel || r.tel, genre, source, ...(avance ? { avance } : {}) }); };
     const route = reception ? 'prestation' : type === 'recup' ? 'recup' : 'livraison';
     if (x.livreur?.nom) ajoute(x.livreur.nom, route, x.livreur.bon ? 'bon' : 'livreur', x.livreur.tel);
     (eq.personnes || []).forEach(p => ajoute(p.nom, type, 'planning', p.tel));
-    bon.forEach(p => ajoute(p.nom, p.role === 'Livreur' ? route : type, p.deroule ? 'deroule' : 'bon', p.tel));
+    bon.forEach(p => ajoute(p.nom, p.role === 'Livreur' ? route : type, p.deroule ? 'deroule' : 'bon', p.tel, p.avance));
     if (type === 'prestation' || !P.size) T.noms.forEach(n => ajoute(n, type, 'titre'));
     const gens = [...P.values()];
     if (presta && !barres && x.type !== 'devisSigne' && !x.dossier && !gens.length) continue;
@@ -140,6 +140,7 @@ function calculer({ lignes, du, au, connus = [], bareme = BAREME, kmParCp, equip
         const f = pl ? (mf != null && mf < m0 ? mf + 1440 : pl.f) : null;
         o.prevu = pl ? f - m0 : 0; o.sansFin = !!pl?.estimee; o.sansHeure = !pl;
         o.d = j + (m0 ?? 0); o.f = o.d + o.prevu;
+        if (p.avance && pl) { o.avance = p.avance; o.prevu += p.avance; o.d -= p.avance; } /* régisseur d'un lieu : arrivé 1 heure avant le client */
       } else {
         o.prevu = trajet(d.km, bareme);
         const fin = mf != null && m0 != null ? (mf < m0 ? mf + 1440 : mf) : m0, milieu = m0 == null ? 720 : (m0 + fin) / 2;
@@ -209,11 +210,12 @@ function calculer({ lignes, du, au, connus = [], bareme = BAREME, kmParCp, equip
 }
 
 /* classeur Excel : une feuille de totaux, une feuille de détail */
+const heureMoins = (h, n) => { const m = (MC.minutes(h) - n + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const jourFr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const LIB = { prestation: 'Prestation', livraison: 'Livraison', recup: 'Récupération' };
 function feuilles(r, { du, au, cle = '' }) {
   const dec = m => Math.round(m / 60 * 100) / 100, P = r.personnes.filter(p => !cle || p.cle === cle);
-  const det = P.flatMap(p => r.lignes.flatMap(l => l.personnes.filter(q => q.cle === p.cle && !q.double).map(q => [p.nom, jourFr(l.date), LIB[q.genre], l.client, q.debut || l.heure, q.fin || l.heureFin, q.genre === 'prestation' ? '' : l.km ?? '', dureeTxt(q.compte), dec(q.compte), q.corrige ? 'corrigé' + (q.note ? ' : ' + q.note : '') : ''])));
+  const det = P.flatMap(p => r.lignes.flatMap(l => l.personnes.filter(q => q.cle === p.cle && !q.double).map(q => [p.nom, jourFr(l.date), LIB[q.genre], l.client, q.debut || (q.avance && MC.minutes(l.heure) != null ? heureMoins(l.heure, q.avance) : l.heure), q.fin || l.heureFin, q.genre === 'prestation' ? '' : l.km ?? '', dureeTxt(q.compte), dec(q.compte), q.corrige ? 'corrigé' + (q.note ? ' : ' + q.note : '') : ''])));
   return [
     { nom: 'Totaux', largeurs: [30, 14, 14, 16, 14, 14, 12], lignes: [['Personne', 'Livraisons', 'Récupérations', 'Prestations', 'Total', 'Total (décimal)', 'Jours'], ...P.map(p => [p.nom, dureeTxt(p.livraison), dureeTxt(p.recup), dureeTxt(p.prestation), dureeTxt(p.total), dec(p.total), p.jours]), [], [`Du ${jourFr(du)} au ${jourFr(au)}`]] },
     { nom: 'Détail', largeurs: [30, 30, 14, 34, 10, 10, 10, 12, 12, 40], lignes: [['Personne', 'Jour', 'Type', 'Client', 'Début', 'Fin', 'Km aller', 'Temps compté', 'Décimal', 'Correction'], ...det] },

@@ -19,7 +19,7 @@ function couper(lignes, trouver) {
   for (const l of lignes || []) {
     if (SECTIONS.estTitre(l)) continue; /* les titres sont refaits par ranger() */
     const k = SECTIONS.sectionDe(l, trouver);
-    const estL = SECTIONS.estLieu(l) || k === 'lieu' || (l.supplement && prec === lieu);
+    const estL = !!l.fraisLieu || SECTIONS.estLieu(l) || k === 'lieu' || (l.supplement && prec === lieu);
     const dest = SECTIONS.estNote(l) ? (prec || traiteur) : estL ? lieu : traiteur;
     dest.push(l);
     if (!SECTIONS.estNote(l)) prec = dest;
