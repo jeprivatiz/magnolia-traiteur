@@ -16497,6 +16497,7 @@ function nomPropre(v) {
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
       ${peut('admin') ? `<section class="box" id="diag-claude"><h2>🔎 Lecture seule pour Claude</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box ed" id="sauvegarde-nuit"><h2>🛟 Sauvegarde de chaque nuit</h2><p class="muted sm">Chargement…</p></section>` : ''}
+      ${peut('admin') ? `<section class="box ed" id="copie-ordi"><h2>💻 Copie complète sur mon ordinateur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box ed" id="espace-disque"><h2>💾 Espace disque du serveur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
@@ -16591,6 +16592,27 @@ function nomPropre(v) {
     });
     if (d.enCours) setTimeout(() => { if (box.isConnected) sauvegardeNuit(); }, 4000);
   }
+  /* Outils › Copie complète sur mon ordinateur (Jean-Luc, 2026-12-31, server/copie-ordi.js) */
+  async function copieOrdi(plan) {
+    const box = $('#copie-ordi'); if (!box) return;
+    let d = {}; try { d = await api(A + '/actions/copie-ordi'); } catch { /* l'historique est facultatif */ }
+    if (!box.isConnected) return;
+    const quand = t => new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const entiere = d.id && d.faites.length === d.total, ici = plan && d.id === plan.id ? d.faites : [];
+    const s = x => x > 1 ? 's' : '';
+    box.innerHTML = `<h2>💻 Copie complète sur mon ordinateur</h2>
+      <p class="muted sm">Contacts, devis, factures, catalogue, réglages, et tous les fichiers déposés (photos, vidéos, pièces jointes). À faire depuis un ordinateur, pas un téléphone. Ces fichiers contiennent les données de vos clients : gardez-les pour vous.</p>
+      ${d.id ? `<p class="${entiere ? 'okbox' : 'errbox'}">${entiere ? '✓ Dernière copie envoyée en entier' : `⚠ Dernière copie incomplète : ${d.faites.length} partie${s(d.faites.length)} sur ${d.total}`} : <b>${esc(quand(d.at))}</b></p>` : ''}
+      ${plan ? `<p>Il faut <b>${tailleFr(plan.parties.reduce((t, p) => t + p.octets, 0))}</b> de libre. ${plan.parties.length > 1 ? 'Téléchargez chaque partie, l’une après l’autre :' : ''}</p>
+      <ul class="ed-l">${plan.parties.map((p, i) => `<li><span class="ed-n">Partie ${i + 1} sur ${plan.parties.length} <small class="muted">${i ? '' : 'base de données + '}${p.fichiers.toLocaleString('fr-FR')} fichier${s(p.fichiers)}, ${tailleFr(p.octets)}</small></span><a class="btn ghost sm" data-coget href="${A}/actions/copie-ordi/${plan.id}/${i + 1}">${ici.includes(i + 1) ? '✓ Envoyée, recommencer' : '⬇ Télécharger'}</a></li>`).join('')}</ul>
+      <button class="btn ghost sm" data-comaj>🔄 Vérifier ce qui est envoyé</button>` : '<button class="btn" data-coprep>💻 Préparer la copie</button>'}`;
+    $('[data-coprep]', box)?.addEventListener('click', async ev => {
+      ev.currentTarget.disabled = true;
+      try { copieOrdi(await api(A + '/actions/copie-ordi', { method: 'POST', body: {} })); } catch (e) { toast(e.message, true); copieOrdi(); }
+    });
+    $('[data-comaj]', box)?.addEventListener('click', () => copieOrdi(plan));
+    $$('[data-coget]', box).forEach(a => a.addEventListener('click', () => { a.textContent = '⏳ Téléchargement lancé'; }));
+  }
   /* Outils › Espace disque (2026-12-10, server/disque.js) : place du volume, ce qui l'occupe, nettoyage sans perte */
   function tailleFr(o) { return o >= 1073741824 ? (o / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Go' : (o / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 }) + ' Mo'; }
   async function espaceDisque() {
@@ -16629,7 +16651,7 @@ function nomPropre(v) {
     });
   }
   outils.after = () => {
-    rzero(); sauvegardeNuit(); espaceDisque(); diagClaude();
+    rzero(); sauvegardeNuit(); copieOrdi(); espaceDisque(); diagClaude();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];
