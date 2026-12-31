@@ -1407,14 +1407,15 @@ const LANDINGS = {
      compositeur végétarien, nos buffets végétariens, puis toutes les spécialités avec les boutons Végan / Végétarien.
      Bandeau = photo Pexels 41063196 (bruschettas aux légumes) prise en 2400 px ; photo du bloc équipe = Pexels 32121345 (bar à crudités). */
   'traiteur-vegetarien-vegan': {
-    surtitre: 'Traiteur végétarien et végan · par Magnolia Traiteur',
-    titre: 'Traiteur végétarien et végan',
-    signature: 'Tout le goût, sans viande ni poisson',
-    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… Des tables colorées et généreuses, pour que chaque invité se régale.',
-    seo: ['Traiteur végétarien et végan | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans : plus de 120 recettes indiennes, libanaises, chinoises, antillaises, italiennes… Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
+    surtitre: 'Végétarien, végan, halal · par Magnolia Traiteur',
+    titre: 'Traiteur végétarien, végan et halal',
+    signature: 'Tout le goût, pour tous vos invités',
+    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… et un cocktail aux viandes halal. Des tables colorées et généreuses, pour que chaque invité se régale.',
+    seo: ['Traiteur végétarien, végan et halal | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans, plus de 120 recettes du monde, et cocktails halal. Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
     seoAncien: ['Produits végétariens et véganes | Magnolia Traiteur', 'Buffets végétariens et produits véganes de nos spécialités du monde : indien, libanais, africain, chinois, antillais. Livraison 7 j/7 en Île-de-France.'], // anciens textes automatiques, remplacés
     chapoFixe: true, // ce texte d'accroche plutôt que le chapô de la rubrique (fait pour la publicité)
     sections: true,
+    apart: 'veg-halal', // « Nos cocktails halal » juste sous les buffets végétariens, hors des recettes sans viande et de leurs filtres (Jean-Luc, 2026-12-31)
     buffetsCle: 'veg-formules', // « Nos buffets et cocktails végétariens » en tête, comme « Nos buffets » des spécialités
     composer: 'vegetarien', // « Nous composons votre buffet végétarien ou végan » (server/composer.js)
     /* fond « champ de blé » (Jean-Luc, 2026-12-08 : à la place de la vidéo du tracteur, un champ de blé en noir et blanc ; avant : moisson du 2026-12-07),
@@ -1427,7 +1428,7 @@ const LANDINGS = {
     uniteSurtitre: 'Par spécialité',
     uniteTitre: 'Toutes nos recettes végétariennes et véganes',
     voir: 'Voir nos buffets végétariens',
-    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Cocktail aux viandes halal', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     /* avis du site sur des buffets variés, libanais (mezzés) et « tout le monde s'est régalé » (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_56616', 'mt_27762', 'mt_45455', 'mt_39996', 'mt_54332', 'mt_43443'],
     avisTitre: 'Tous leurs invités se sont régalés',
@@ -1527,7 +1528,8 @@ function pageLanding(c, r, x) {
   const buffets = L.buffetsDansSections ? null : tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const unites = rub && L.uniteBloc ? liste.filter(p => alUnite(p, r.slug)) : [];
-  const blocs = tous.filter(b => b[0] !== 'buffets' || L.buffetsDansSections);
+  const apart = L.apart ? tous.find(b => b[0] === L.apart) : null;
+  const blocs = tous.filter(b => (b[0] !== 'buffets' || L.buffetsDansSections) && b !== apart);
   const titreX = rub ? (L.titre || r.titrePage || r.nom) : speTitre(x), chapoX = L.chapoFixe && L.chapo ? L.chapo : rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
   const gLogo = G_LOGO;
@@ -1566,12 +1568,12 @@ function pageLanding(c, r, x) {
   const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}${L.regimes ? ' data-shop' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${regimes}${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
-  const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
+  const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length - (apart ? apart[2].length : 0))); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
   /* L.mer.tel : version téléphone (portrait, recadrée) servie sous 700 px de large, comme /plateaux-repas et /entreprises */
   const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
-${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}${unites.length ? bloc(['produits-a-l-unite', L.uniteBloc, unites]) : ''}</section>`}
+${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}${apart ? bloc(apart) : ''}${unites.length ? bloc(['produits-a-l-unite', L.uniteBloc, unites]) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
@@ -2516,7 +2518,7 @@ const BESOINS_ANNIV = [
   ['Personnel de réception', 'Serveurs, maîtres d’hôtel : profitez de votre fête', '/personnel'],
   ['DJ, musique & spectacles', 'DJ, musiciens, magicien pour faire danser vos invités', '/musique-animations'],
   ['Décoration & matériel', 'Photo booth, décoration, vaisselle, mange-debout', '/indispensables'],
-  ['Végétarien & vegan', 'Des buffets pensés pour tous vos invités', '/traiteur-vegetarien-vegan'],
+  ['Végétarien, vegan & halal', 'Des buffets pensés pour tous vos invités', '/traiteur-vegetarien-vegan'],
   ['Lieux à privatiser', 'Péniches, lofts, rooftops pour votre soirée', '/lieux'],
 ];
 /* avis du site qui parlent d'anniversaires (ids mt_ = data/avis-magnolia.json) */

@@ -14,6 +14,7 @@ const REGIMES = { vegan: 'Végan', vegetarien: 'Végétarien' };
 /* sections de la rubrique, dans l'ordre (clés ajoutées à RANGEMENTS dans server/seed.js) */
 const SECTIONS = [
   ['veg-formules', 'Nos buffets et cocktails végétariens'],
+  ['veg-halal', 'Nos cocktails halal'],
   ['veg-indien', 'Spécialités indiennes'],
   ['veg-libanais', 'Spécialités libanaises'],
   ['veg-africain', 'Spécialités africaines'],
@@ -117,4 +118,36 @@ async function migrerFrancais(store, cat) {
   if (n) console.log(`[demarrage] Produits végétariens : ${n} fiches françaises ajoutées`);
 }
 
-module.exports = { SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, FRANCAIS, regimeNom, migrer, migrerFrancais };
+/* Rubrique élargie au halal (Jean-Luc, 2026-12-31) : « mettre produits végétariens, vegan et halal », et le Cocktail 18 pièces halal
+   quitte Cocktails & buffets français pour cette rubrique (son ancienne adresse redirige toute seule en 301).
+   Une seule fois ; un texte de la rubrique changé au back-office n'est jamais remplacé. */
+const NOM_HALAL = 'Produits végétariens, vegan et halal';
+const HALAL = ['cocktail-18-pieces-halal'];
+async function migrerHalal(store, cat) {
+  if (await store.get('_migr/rubriqueHalal1')) return false;
+  const now = new Date().toISOString();
+  const rb = await store.get('rubriques/' + SLUG);
+  if (rb) {
+    const ordre = (rb.ordreSections || SECTIONS.map(([k]) => k)).filter(k => k !== 'veg-halal');
+    ordre.splice(ordre.indexOf('veg-formules') + 1, 0, 'veg-halal');
+    const n = { ...rb, nom: NOM_HALAL, titrePage: NOM_HALAL, ordreSections: ordre, titresSections: { ...(rb.titresSections || {}), 'veg-halal': 'Nos cocktails halal' }, updatedAt: now };
+    if (/^Tous nos produits sans viande ni poisson, rangés par spécialité/.test(rb.chapo || '')) n.chapo = 'Tous nos produits végétariens et véganes, rangés par spécialité, et nos cocktails halal.';
+    if (rb.introTitre === 'Tout le goût, sans viande ni poisson') n.introTitre = 'Tout le goût, pour tous vos invités';
+    if (/^Nos buffets et cocktails végétariens, et tous les produits/.test(rb.introTexte || '')) n.introTexte = rb.introTexte + '\nPour vos invités qui mangent halal, retrouvez aussi notre cocktail préparé avec des viandes halal.';
+    await store.set('rubriques/' + SLUG, n);
+  }
+  const faits = [];
+  for (const id of HALAL) {
+    const p = await store.get('produits/' + id);
+    if (!p) continue;
+    const { 'cocktails-buffets': _o, ...ordres } = p.ordres || {};
+    await store.set('produits/' + id, { ...p, rubrique: SLUG, autresRubriques: (p.autresRubriques || []).filter(r => r !== 'cocktails-buffets' && r !== SLUG),
+      rangement: 'veg-halal', rangements: { ...(p.rangements || {}), [SLUG]: 'veg-halal' }, ...(p.ordres ? { ordres } : {}), halal: true, updatedAt: now });
+    faits.push(id);
+  }
+  cat?.invalidate?.();
+  await store.set('_migr/rubriqueHalal1', { at: now, faits });
+  return true;
+}
+
+module.exports = { NOM_HALAL, HALAL, migrerHalal, SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, FRANCAIS, regimeNom, migrer, migrerFrancais };
