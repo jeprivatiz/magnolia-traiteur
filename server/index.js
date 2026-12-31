@@ -4341,12 +4341,13 @@ ${texteAppel}`;
   /* « 🗑 Supprimés » (Jean-Luc 2026-12-09, Équipe & activité, Administrateur seulement) : tout ce que l'équipe a supprimé, par qui et quand,
      pour vérifier qu'aucune demande client n'est détournée. Les e-mails de la Boîte mail ne sont jamais effacés (simple marque « supprimé »),
      le reste part dans la corbeille (_corbeille) avec son contenu : tout peut être restauré. */
-  const TYPES_SUPP = { demandes: '📥 Demande', devis: '📄 Devis', clients: '👤 Contact', entreprises: '🏢 Entreprise', blog: '📰 Article', factures: '🧾 Facture', depenses: '💸 Dépense', ticket: '✉ E-mail (boîte partagée)' };
+  const TYPES_SUPP = { demandes: '📥 Demande', devis: '📄 Devis', clients: '👤 Contact', entreprises: '🏢 Entreprise', blog: '📰 Article', factures: '🧾 Facture', depenses: '💸 Dépense', piecesOpp: '📎 Pièce jointe', ticket: '✉ E-mail (boîte partagée)' };
   const titreSupp = (coll, d) => {
     if (!d) return '';
     if (coll === 'devis') return [d.numero, d.nomProposition, d.client?.nom || d.clientNom].filter(Boolean).join(' · ');
     if (coll === 'demandes') return [d.ref, d.contact?.nom, d.evenement?.type, d.evenement?.date ? dateFr(d.evenement.date) : '', d.evenement?.invites ? d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · ');
     if (coll === 'depenses') return [d.fournisseur, euros(d.ttcCents), d.ref].filter(Boolean).join(' · ');
+    if (coll === 'piecesOpp') return [d.nom, d.client, d.ref].filter(Boolean).join(' · ');
     return d.nom || d.titre || d.raisonSociale || d.email || '';
   };
   /* « 🏷 Modification prix et produit » (Équipe & activité, Administrateur seulement) */
@@ -4401,6 +4402,7 @@ ${texteAppel}`;
         const k = '_corbeille/' + String(cle || ''), c = /^[\w.-]{3,120}$/.test(String(cle || '')) && await store.get(k);
         if (!c?.path) continue;
         await store.delete(k); n++;
+        if (c.path.startsWith('piecesOpp/') && !c.restaure) PIECES.detruire(c.data);
         audit(req.ctx, 'corbeille : effacé définitivement', c.path, `${titreSupp(c.path.split('/')[0], c.data)} · supprimé par ${c.par || '?'}`);
       }
     }
@@ -6532,8 +6534,11 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* « Clôturer » / « Annuler » une opportunité, réglée ou non (Jean-Luc, 2026-12-23, server/cloture.js) */
   const FIN_OPP = require('./cloture').routes(A, { store, sameSite, json, wrap, audit, voitDoc, priseDe, creerAvoir, rid });
   /* factures fournisseurs rattachées à une opportunité, acomptes et soldes payés, marge réelle (Jean-Luc, 2026-12-23, server/depenses.js) */
-  const DEPENSES = require('./depenses').routes(A, { store, cat, sameSite, json, wrap, audit, peut, visibles, multer, rid, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
-    disque: octets => { const pl = DISQUE.place(uploadDir); if (pl && pl.libre < octets + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); throw Object.assign(new Error(DISQUE.MSG_PLEIN), { saisie: true, status: 507 }); } } });
+  const docsPrives = { priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')),
+    disque: octets => { const pl = DISQUE.place(uploadDir); if (pl && pl.libre < octets + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); throw Object.assign(new Error(DISQUE.MSG_PLEIN), { saisie: true, status: 507 }); } } };
+  const DEPENSES = require('./depenses').routes(A, { store, cat, sameSite, json, wrap, audit, peut, visibles, multer, rid, ...docsPrives });
+  /* pièces jointes d'une opportunité (Jean-Luc, 2026-12-31, server/pieces-opp.js) */
+  const PIECES = require('./pieces-opp').routes(A, { store, sameSite, wrap, audit, visibles, multer, rid, ...docsPrives });
   /* factures reçues par e-mail : ajoutées toutes seules à l'opportunité quand c'est certain, sinon « à rattacher » (Jean-Luc, 2026-12-23) */
   RECUES = require('./factures-recues').creer(A, { store, cat, ia, iaJson: IA.json, brevo, SITE, sameSite, json, wrap, audit, peut, visibles, rid, log, env, boiteConfig: () => BOITE.config(), depenses: DEPENSES,
     droitsDe: DR.droitsDe, trouverLieu: BM.trouverLieu, priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
