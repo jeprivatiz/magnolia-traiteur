@@ -489,3 +489,4 @@ h2 { font-size: 27pt; }
 }
 @media print { .cat-h, .cat-p, .cat-fl, .cat-env { display: none !important; } }
 @media screen and (max-width: 699px) and (min-height: 620px) { .cat-h { padding-top: calc(30px + env(safe-area-inset-top)); } }
+.form-ph[style*="--cadrage"] img { transform: scale(var(--cadrage)); transform-origin: 0 60%; }

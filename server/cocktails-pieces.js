@@ -5,7 +5,7 @@
    comme les formules de buffet. Adresses, prix et textes inchangés ; l'ancien nom est gardé dans `anciensTitres` (nomsDe, util.js).
    Une fois (_migr/cocktailsPieces1) ; modifiable ensuite dans le Catalogue. */
 const NOMS = {
-  'petit-cocktail-aperitif': 'Petit Cocktail Apéritif — 7 pièces par personne', /* brochure : 5 salées + 2 sucrées ; texte de la fiche : 7 salées */
+  'petit-cocktail-aperitif': 'Petit Cocktail Apéritif — 7 pièces salées par personne', /* que du salé (Jean-Luc, 2026-12-31) */
   'petit-cocktail-aperitif-8-pieces': 'Petit Cocktail Apéritif — 8 pièces par personne : 5 salées et 3 sucrées', /* détail demandé par Jean-Luc le 2026-12-18 */
   'petit-cocktail-festif': 'Petit Cocktail Festif — 13 pièces salées par personne',
   'cocktail-14-pieces': 'Cocktail salé et sucré — 14 pièces par personne', /* « 14 pièces » était tout son nom */
@@ -41,4 +41,23 @@ async function cocktailsPieces(store) {
   return faits.length > 0;
 }
 
-module.exports = { cocktailsPieces, NOMS };
+/* Petit Cocktail Apéritif 7 pièces (Jean-Luc, 2026-12-31) : « c'est 7 pièces salées », « pas de pièces sucrées dans la définition »,
+   « il faut bien l'indiquer ». La version 8 pièces (5 salées + 3 sucrées, demandée par lui) ne change pas. Une fois. */
+const APERO = 'petit-cocktail-aperitif';
+const PHRASE = 'Une formule conviviale de 7 pièces, uniquement salées.';
+async function aperitifSale(store) {
+  if (await store.get('_migr/aperitifSale1')) return false;
+  const at = new Date().toISOString(), p = await store.get('produits/' + APERO);
+  if (p) {
+    const phrase = t => /^Une formule conviviale de 7 pièces\.$/.test(String(t || '').trim()) ? PHRASE : t;
+    await store.set('produits/' + APERO, { ...p,
+      titre: p.titre === 'Petit Cocktail Apéritif — 7 pièces par personne' ? NOMS[APERO] : p.titre,
+      extrait: phrase(p.extrait), description: Array.isArray(p.description) ? p.description.map(phrase) : p.description,
+      ...(Array.isArray(p.sousPhoto) ? { sousPhoto: p.sousPhoto.map(l => /^COCKTAIL APERITIF 7 PIÈCES SALÉES$/.test(l) ? '**COCKTAIL APÉRITIF : 7 PIÈCES SALÉES PAR PERSONNE**' : l) } : {}),
+      ...(p.seoDescription ? { seoDescription: p.seoDescription.replace(/conviviale de 7 pièces,/, 'conviviale de 7 pièces salées,') } : {}), updatedAt: at });
+  }
+  await store.set('_migr/aperitifSale1', { at, fait: !!p });
+  return !!p;
+}
+
+module.exports = { cocktailsPieces, aperitifSale, NOMS };

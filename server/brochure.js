@@ -222,15 +222,15 @@ const FRANCAIS = [
       ['Plateaux de fromages', 'Comté 20 mois AOP, Saint-Nectaire fermier AOP, Roquefort AOP, Brie de Meaux, Selles-sur-Cher AOP, servis avec du pain frais.'],
       ['5 pièces sucrées', 'Mini macarons et petits fours : éclairs vanille, tartelettes cacao-fraise et citron, fondants au chocolat · Douceurs pâtissières et verrines à la mousse de fruits.']],
     vignettes: ['/site/c/brochure/salade-taboule.webp', '/site/c/plateau-charcuteries.webp'] },
-  { slug: 'petit-cocktail-aperitif', tags: ['7 pièces par personne', '5 salées · 2 sucrées'], accroche: 'La convivialité, dès les premières bouchées.',
-    chapo: 'Un assortiment salé et sucré pour ouvrir la réception : canapés, mini-clubs, wraps et petites douceurs à savourer ensemble.',
+  { slug: 'petit-cocktail-aperitif', cadrage: 1.24 /* sans les desserts au bord droit de la photo */, tags: ['7 pièces salées par personne', 'Dès 10 personnes'], accroche: 'La convivialité, dès les premières bouchées.',
+    chapo: 'Un assortiment uniquement salé pour ouvrir la réception : canapés, mini-clubs, wraps et mini-brochettes à savourer ensemble.',
     compo: [['Canapés saveurs régionales', 'Camembert de Normandie et pomme sur pain au malt · Saumon fumé et crème citronnée sur blini · Tomate, poivrons marinés et basilic · Flammekueche sur bretzel · Poivron au piment d’Espelette.'],
       ['Canapés végétariens', 'Mini-burger coriandre-yuzu · Sandwich aux légumes · Cake oignon, mascarpone-framboise · Financier tomate-ricotta · Blini à la crème de poivron.'],
       ['Mini-clubs & wraps', 'Clubs saumon fumé-aneth, comté-beurre aux noix, pesto-tomate · Wraps chèvre-légumes, saumon-ciboulette, poulet-poivrons, pastrami-moutarde.'],
       ['Mini-brochettes', 'Tomate confite et mozzarella : une bouchée fraîche pour compléter l’apéritif.'],
-      ['2 pièces sucrées', 'Crumble citron · Moelleux noisette-praliné · Financier citron vert, coco et framboise · Chou vanille · Amande-poire · Biscuit vanille-mangue.'],
+      /* que du salé (Jean-Luc, 2026-12-31) : pas de pièces sucrées dans cette formule */
       ['À compléter selon vos envies', 'Une formule légère pour commencer la réception : ajoutez des amuse-bouches ou des plateaux de charcuteries et de fromages.']],
-    vignettes: ['/site/c/brochure/canapes-verrines.webp', 'petits-fours-sucres'] },
+    vignettes: ['/site/c/brochure/canapes-verrines.webp', '/site/c/brochure/brochettes-tomate-mozzarella.webp'] },
 ];
 
 const MONDE = [
@@ -516,7 +516,7 @@ ${bullesCouverture()}
     pageDe[cle] = pages.length + 1;
     if (p) montres.add(p.slug);
     compo.forEach(x => x[2] && montres.add(x[2]));
-    ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
+    ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph"${d.cadrage ? ` style="--cadrage:${d.cadrage}"` : ''}>${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">${esc(d.accroche || '')}</p><ul class="tags">${(d.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <p class="chapo">${esc(d.chapo || '')}</p>
 <div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div>${(d.inline || []).length ? `<div class="f-inline"><h3 class="titre-or">Nos formules</h3><div class="f-inl${d.inline.length === 4 ? ' f-inl4' : ''}">${d.inline.map(p => `<a class="f-inl-c" href="${esc(lien(p.slug))}">${photo(photoDe(p), p.titre)}<span><b>${esc(p.titre)}</b><i>Voir le prix ↗</i></span>${qrSvg(lien(p.slug))}</a>`).join('')}</div></div>` : ''}</div>
