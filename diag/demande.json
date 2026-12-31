@@ -1,9 +1,0 @@
-{
- "nonce": "mybf97kg6c4ccc1f",
- "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAplvxfu1IPFVyrpqfPXF/\nInqr6ftZ1VC2u5eNh2/Lhx5lG0prFA2yGevz3uQfFjjAOGWXOmAZd2rjjKxcbuLN\nhE8LFx68CePKwFN4okpo2plDw9tfmmrc1oBArli3e5vWsuXq+eginNAAGgyFAadZ\nCoZaTPAB0kSrvzeYT6oDSsRJ7xHx8WjziIZyBhXkW9o6D3N/vZVtM09nVlPG7rK4\nLWndljZMf4clcGCyjtlnX1cmWL9i7pC6ry/yLtPvmPM24QDhyBqhHFmqnv2WkITW\nSc9GUEH1Hj80SzuuDX5reI7mowUXGuar4jv3D9vbJC04OQO0vtIZ7Eu9gLg3Q8bQ\nxSAtoQghAUbKNB5ZQNzZR/yKC2DAujzUf5XZ3clazXQyfEw/HcnYz83PM6Hfpp/k\n4rYrLCGQ7C6s17VTqbuHPug7m5n3oXRjmKE3W+p/Vi5Xjocx//Ngdzakr3rYOnNe\nQy9LpV8KiTmRW6y2xR5ob/RH9TabzUtsByxtEAkBwJKWh21pTu3pXOUASrHFhH2W\nOSqAiGqtXxsg+EDRK8LKhEfoNo5qVHIb2g0IrvMAIl4/4pbhBG+qp8Qd/PwJ/9hl\nBhSKpxIN0o3uwk6IvDfEoJhIkFTaq50GTk29BU2G2buZ+/uDlqn1oqVJ4y3C/96O\n10IdTXEtF60LH97lEIZayoMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
- "requetes": [
-  "cherche:produits:thermos",
-  "doc:produits/bouilloire-electrique-inox-1-5-l",
-  "liste:produits?n=400&champs=slug,titre,rubrique,rangement,prixCents,statut,ordre"
- ]
-}
