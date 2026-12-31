@@ -1,10 +1,12 @@
 'use strict';
 /*
  * « Suivi du temps » du back-office (Jean-Luc, 2026-12-31) : comme dans Teamleader, que Stéphanie et Hermine utilisent depuis longtemps,
- * « en amélioré ». Même nom, mêmes repères : jour / semaine / mois, chronomètre, client, type de travail, facturable, gel, rapport du matin.
+ * « en amélioré ». Même nom, mêmes repères : jour / semaine / mois, chronomètre, client, type de travail, gel, rapport du matin.
+ * PAS de temps facturable ni de tarif horaire (Jean-Luc, 2026-12-31 : « on n'a pas besoin de facturer du temps client, elles le feront jamais »).
  * UNE seule réserve de fiches (heuresSup), celle de l'application téléphone « Heures de travail » (server/heures-sup.js) : ce qui est saisi
  * d'un côté se voit de l'autre, et le contrôle des chevauchements empêche de compter une heure deux fois.
- * Chacun voit et corrige les siennes ; l'administrateur (droit « equipe ») voit tout le monde.
+ * Chacun voit et corrige les siennes. Seul le PROPRIÉTAIRE voit tout le monde (Jean-Luc, 2026-12-31 : « il n'y a que moi qui peux voir tous
+ * les suivis du temps ») : être administrateur ne suffit pas.
  * Collections : tempsChrono/<uid> (chronomètre en marche), _temps/types, _temps/reglages, _temps/rapport.
  */
 const { horairesTxt, duree, quoiDe } = require('./heures-sup');
@@ -17,17 +19,15 @@ const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.p
 const sem = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const dateFr = d => d.split('-').reverse().join('/');
 const jourFr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const euros = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
-/* réglages repris de l'écran Teamleader de Jean-Luc : gel après 7 jours, non facturable par défaut, rapport quotidien.
-   tauxCents = personnel de service du site (41,88 € TTC/h) ; supprimerSoi = non, sa règle du 2026-11-27 (« seul le manager supprime ») */
-const DEFAUT = { gel: true, gelJours: 7, facturable: false, tauxCents: 4188, kmCents: 0, rapport: true, supprimerSoi: false, heuresJour: 8, diversMax: 2, personnes: {} };
+/* réglages repris de l'écran Teamleader de Jean-Luc : gel après 7 jours, rapport quotidien.
+   supprimerSoi = non, sa règle du 2026-11-27 (« seul le manager supprime ») */
+const DEFAUT = { gel: true, gelJours: 7, kmCents: 0, rapport: true, supprimerSoi: false, heuresJour: 8, diversMax: 2, personnes: {} };
 const borne = (v, min, max, d) => { const n = Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? d : Math.min(max, Math.max(min, n)); };
 function lireReglages(b, avant = DEFAUT) {
   const o = { ...DEFAUT, ...avant };
-  for (const k of ['gel', 'facturable', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
+  for (const k of ['gel', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
   if ('gelJours' in (b || {})) o.gelJours = Math.round(borne(b.gelJours, 1, 365, o.gelJours));
-  if ('tauxCents' in (b || {})) o.tauxCents = Math.round(borne(b.tauxCents, 0, 1e5, o.tauxCents));
   if ('kmCents' in (b || {})) o.kmCents = Math.round(borne(b.kmCents, 0, 1000, o.kmCents));
   if ('heuresJour' in (b || {})) o.heuresJour = borne(b.heuresJour, 0, 24, o.heuresJour);
   if ('diversMax' in (b || {})) o.diversMax = borne(b.diversMax, 0, 100, o.diversMax);
@@ -36,26 +36,25 @@ function lireReglages(b, avant = DEFAUT) {
 }
 
 const fraisDe = x => (x.frais || []).reduce((s, f) => s + (f.cents || 0), 0) + Math.round((x.km || 0) * (x.kmCents || 0));
-const montantDe = x => x.facturable ? Math.round((x.minutes || 0) / 60 * (x.tauxCents || 0)) : 0;
 
 /* totaux d'une liste de fiches ; une fiche à plusieurs types partage son temps à parts égales entre eux */
 function statistiques(liste, F) {
   const idx = TYPES.index(F), famille = new Map(F.flatMap(f => f.types.map(t => [t.nom, f.nom])));
   const m = { types: new Map(), familles: new Map(), personnes: new Map(), clients: new Map(), jours: new Map() };
   const plus = (map, k, min, extra = {}) => { const t = map.get(k) || { nom: k, minutes: 0, nb: 0, ...extra }; t.minutes += min; t.nb++; map.set(k, t); };
-  let minutes = 0, facturable = 0, montant = 0, frais = 0;
+  let minutes = 0, frais = 0;
   for (const x of liste) {
     const min = x.minutes || 0;
-    minutes += min; montant += montantDe(x); frais += fraisDe(x); if (x.facturable) facturable += min;
+    minutes += min; frais += fraisDe(x);
     const L = (x.taches || []).length ? x.taches : ['Sans type de travail'];
     for (const t of L) { const n = idx.get(TYPES.cleT(t)) || t, f = famille.get(n) || 'Anciens types'; plus(m.types, n, min / L.length, { famille: f }); plus(m.familles, f, min / L.length); }
     plus(m.personnes, x.uid || x.nom, min, { nom: x.nom, uid: x.uid });
-    if (x.precision) plus(m.clients, TYPES.cleT(x.precision), min, { nom: x.precision, clientId: x.clientId || '' });
+    if (x.precision) plus(m.clients, x.demandeId || TYPES.cleT(x.precision), min, { nom: x.precision, clientId: x.clientId || '', demandeId: x.demandeId || '' });
     plus(m.jours, x.date, min);
   }
   const tri = map => [...map.values()].map(t => ({ ...t, minutes: Math.round(t.minutes) })).sort((a, b) => b.minutes - a.minutes || a.nom.localeCompare(b.nom, 'fr'));
   const divers = [...m.types.values()].filter(t => /^divers\b/i.test(t.nom)).reduce((s, t) => s + t.minutes, 0);
-  return { minutes, facturable, montant, frais, nb: liste.length, jours: m.jours.size, diversPct: minutes ? Math.round(divers / minutes * 1000) / 10 : 0, types: tri(m.types), familles: tri(m.familles), personnes: tri(m.personnes), clients: tri(m.clients) };
+  return { minutes, frais, nb: liste.length, jours: m.jours.size, diversPct: minutes ? Math.round(divers / minutes * 1000) / 10 : 0, types: tri(m.types), familles: tri(m.familles), personnes: tri(m.personnes), clients: tri(m.clients) };
 }
 
 /* rapport du matin : ce que chacun a noté la veille, et qui n'a rien noté alors qu'il se sert du suivi ; null = rien à dire */
@@ -78,21 +77,23 @@ ${r.vides.length ? `<p style="margin-top:20px"><b>N’ont rien noté :</b> ${esc
 <p style="color:#5d6a62;font-size:13px">Pour ne plus recevoir cet e-mail : Suivi du temps › Réglages › Rapport du matin.</p></div>`;
 }
 
-function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', destinataire = '', feries = () => [] }) {
-  const gere = req => !!req.ctx.droits?.equipe;
+function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', destinataire = '', feries = () => [], estProprio = () => false, voitOpp = async () => false, visibles = async () => null }) {
+  const gere = req => estProprio(req.ctx);
   const reglages = async () => ({ ...DEFAUT, ...((await store.get('_temps/reglages')) || {}) });
   const gelee = (R, date) => !!R.gel && date < jourPlus(H.parisAuj(), -R.gelJours);
   const peutModifier = (req, R, x) => gere(req) || (x.uid === req.ctx.uid && !gelee(R, x.date));
   const peutSupprimer = (req, R, x) => gere(req) || (R.supprimerSoi && peutModifier(req, R, x));
   const feriesEntre = (du, au) => { const L = []; for (let y = +du.slice(0, 4); y <= +au.slice(0, 4) && L.length < 200; y++) L.push(...feries(y)); return L.filter(j => j >= du && j <= au); };
-  const manager = (req, res, next) => gere(req) ? next() : res.status(403).json({ error: 'Réservé à l’administrateur.' });
+  const manager = (req, res, next) => gere(req) ? next() : res.status(403).json({ error: 'Réservé au responsable.' });
   const nomDe = d => d.data.name || d.data.email;
 
-  /* champs en plus de l'application téléphone : client relié, facturable (au tarif du jour, gardé sur la fiche), frais, kilomètres */
-  async function extras(b, R, avant) {
+  /* champs en plus de l'application téléphone : client relié, frais, kilomètres (au coût du jour, gardé sur la fiche) */
+  /* opportunité choisie : seulement une que la personne a le droit de voir (ou celle déjà écrite sur la fiche) */
+  const oppOk = async (req, id, avant) => /^[\w-]{3,60}$/.test(String(id || '')) && (id === avant || (!!(await store.get('demandes/' + id)) && await voitOpp(req, id)));
+  async function extras(req, b, R, avant) {
     const o = {};
+    if (await oppOk(req, b.demandeId, avant?.demandeId)) o.demandeId = String(b.demandeId);
     if (/^[\w-]{3,60}$/.test(String(b.clientId || '')) && await store.get('clients/' + b.clientId)) o.clientId = String(b.clientId);
-    if (b.facturable === true) { o.facturable = true; o.tauxCents = avant?.facturable && avant.tauxCents != null ? avant.tauxCents : R.tauxCents; }
     const frais = (Array.isArray(b.frais) ? b.frais : []).slice(0, 10).map(f => ({ nom: String(f?.nom || '').trim().slice(0, 80) || 'Frais', cents: Math.round(borne(f?.cents, 0, 1e7, 0)) })).filter(f => f.cents > 0);
     if (frais.length) o.frais = frais;
     const km = Math.round(borne(b.km, 0, 3000, 0) * 10) / 10;
@@ -114,7 +115,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
 
   A.get('/temps', wrap(async (req, res) => {
     const [f, F, R, pers, chrono] = await Promise.all([filtre(req, req.query || {}), H.types.lire(), reglages(), H.toutesPers(), store.get('tempsChrono/' + req.ctx.uid)]);
-    const g = gere(req), chronos = g ? (await store.list('tempsChrono')).filter(d => d.data?.debut && d.id !== req.ctx.uid) : [];
+    const g = gere(req), chronos = g ? (await store.list('tempsChrono')).filter(d => d.data?.debut && !d.data.fin && d.id !== req.ctx.uid) : [];
     const toutes = await H.tout(), depuis = jourPlus(H.parisAuj(), -120);
     const noms = new Map(pers.map(d => [d.id, nomDe(d)]));
     const personnes = pers.filter(d => (g || d.id === req.ctx.uid) && (!d.data.disabled || f.liste.some(x => x.uid === d.id)))
@@ -122,7 +123,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
     const { personnes: _p, ...Rmoi } = R;
     res.set('Cache-Control', 'no-store').json({ gere: g, moi: req.ctx.uid, auj: H.parisAuj(), du: f.du, au: f.au, qui: f.qui, types: F, reglages: g ? R : Rmoi, feries: feriesEntre(f.du, f.au), personnes,
-      liste: f.liste.map(x => ({ ...x, montant: montantDe(x), fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
+      liste: f.liste.map(x => ({ ...x, fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
       stats: statistiques(f.liste, F), chrono: chrono || null, enCours: chronos.map(d => ({ nom: noms.get(d.id) || 'Quelqu’un', debut: d.data.debut, type: d.data.type || '' })) });
   }));
 
@@ -130,10 +131,10 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     const f = await filtre(req, req.query || {}), F = await H.types.lire(), S = statistiques(f.liste, F), h = m => Math.round(m / 60 * 100) / 100, e = c => Math.round(c) / 100;
     const L = [...f.liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
     const x = ecrireXlsx([
-      { nom: 'Détail', largeurs: [22, 12, 24, 10, 12, 44, 44, 28, 40, 12, 14, 12], lignes: [
-        ['Personne', 'Date', 'Horaires', 'Durée', 'Heures (décimal)', 'Type de travail', 'Détail', 'Client ou événement', 'Observation', 'Facturable', 'Montant TTC', 'Frais'],
-        ...L.map(r => [r.nom, dateFr(r.date), horairesTxt(r), duree(r.minutes), h(r.minutes), (r.taches || []).join(', '), Object.values(r.details || {}).join(' ; '), r.precision || '', r.observation || '', r.facturable ? 'Oui' : 'Non', e(montantDe(r)), e(fraisDe(r))]),
-        [], ['Total', '', '', duree(S.minutes), h(S.minutes), '', '', '', '', '', e(S.montant), e(S.frais)]] },
+      { nom: 'Détail', largeurs: [22, 12, 24, 10, 12, 44, 44, 28, 40, 12], lignes: [
+        ['Personne', 'Date', 'Horaires', 'Durée', 'Heures (décimal)', 'Type de travail', 'Détail', 'Client ou événement', 'Observation', 'Frais'],
+        ...L.map(r => [r.nom, dateFr(r.date), horairesTxt(r), duree(r.minutes), h(r.minutes), (r.taches || []).join(', '), Object.values(r.details || {}).join(' ; '), r.precision || '', r.observation || '', e(fraisDe(r))]),
+        [], ['Total', '', '', duree(S.minutes), h(S.minutes), '', '', '', '', e(S.frais)]] },
       { nom: 'Par personne', largeurs: [30, 12, 16, 10], lignes: [['Personne', 'Durée', 'Heures (décimal)', 'Fiches'], ...S.personnes.map(t => [t.nom, duree(t.minutes), h(t.minutes), t.nb])] },
       { nom: 'Par type de travail', largeurs: [30, 48, 12, 16], lignes: [['Famille', 'Type de travail', 'Durée', 'Heures (décimal)'], ...S.types.map(t => [t.famille, t.nom, duree(t.minutes), h(t.minutes)])] },
       { nom: 'Par client', largeurs: [44, 12, 16], lignes: [['Client ou événement', 'Durée', 'Heures (décimal)'], ...S.clients.map(t => [t.nom, duree(t.minutes), h(t.minutes)])] },
@@ -148,7 +149,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     if (!cible) return res.status(403).json({ error: 'Vous ne pouvez noter que votre propre temps.' });
     const R = await reglages(), plusieurs = Array.isArray(b.lignes), out = [];
     for (const l of plusieurs ? b.lignes.slice(0, 30) : [b]) {
-      const r = await H.creer(req.ctx, cible, { ...l, depuis: l.chrono ? 'chrono' : '', chrono: !!l.chrono }, await extras(l, R));
+      const r = await H.creer(req.ctx, cible, { ...l, depuis: l.chrono ? 'chrono' : '', chrono: !!l.chrono }, await extras(req, l, R));
       out.push(r.erreur ? { error: r.erreur } : { ok: true, ...r });
     }
     if (plusieurs) return res.json({ ok: out.every(x => x.ok), resultats: out });
@@ -159,11 +160,11 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   A.patch('/temps/:id', sameSite, json, wrap(async (req, res) => {
     const x = await store.get('heuresSup/' + req.params.id), R = await reglages();
     if (!x || (!gere(req) && x.uid !== req.ctx.uid)) return res.status(404).json({ error: 'Fiche introuvable.' });
-    if (!peutModifier(req, R, x)) return res.status(403).json({ error: `Cette fiche a plus de ${R.gelJours} jours : elle est gelée. Demandez à l’administrateur de la corriger.` });
-    const b = req.body || {}, p = await H.preparer({ uid: x.uid, nom: x.nom, exterieur: x.exterieur }, b, req.params.id);
+    if (!peutModifier(req, R, x)) return res.status(403).json({ error: `Cette fiche a plus de ${R.gelJours} jours : elle est gelée. Demandez au responsable de la corriger.` });
+    const b = req.body || {}, p = await H.preparer({ uid: x.uid, nom: x.nom, exterieur: x.exterieur }, b, req.params.id, x.taches);
     if (p.erreur) return res.status(400).json({ error: p.erreur });
     if (!gere(req) && gelee(R, p.fiche.date)) return res.status(400).json({ error: `On ne peut pas déplacer une fiche à plus de ${R.gelJours} jours en arrière.` });
-    const y = { ...p.fiche, ...await extras(b, R, x), createdAt: x.createdAt, par: x.par, ...(x.depuis ? { depuis: x.depuis } : {}), modifieLe: new Date().toISOString(), modifiePar: req.ctx.name || req.ctx.email };
+    const y = { ...p.fiche, ...await extras(req, b, R, x), createdAt: x.createdAt, par: x.par, ...(x.depuis ? { depuis: x.depuis } : {}), modifieLe: new Date().toISOString(), modifiePar: req.ctx.name || req.ctx.email };
     await store.set('heuresSup/' + req.params.id, y);
     audit(req.ctx, 'suivi du temps modifié', 'heuresSup/' + req.params.id, `${x.nom} : ${dateFr(x.date)} ${horairesTxt(x)} (${duree(x.minutes)}) → ${dateFr(y.date)} ${horairesTxt(y)} (${duree(y.minutes)})`);
     res.json({ ok: true, id: req.params.id, ...y });
@@ -172,7 +173,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   A.delete('/temps/:id', sameSite, wrap(async (req, res) => {
     const x = await store.get('heuresSup/' + req.params.id), R = await reglages();
     if (!x || (!gere(req) && x.uid !== req.ctx.uid)) return res.status(404).json({ error: 'Fiche introuvable.' });
-    if (!peutSupprimer(req, R, x)) return res.status(403).json({ error: 'Seul l’administrateur peut supprimer cette fiche.' });
+    if (!peutSupprimer(req, R, x)) return res.status(403).json({ error: 'Seul le responsable peut supprimer cette fiche.' });
     await store.delete('heuresSup/' + req.params.id);
     audit(req.ctx, 'suivi du temps supprimé', 'heuresSup/' + req.params.id, `${x.nom} : ${dateFr(x.date)} ${horairesTxt(x)} (${duree(x.minutes)}) · ${x.quoi || ''}`);
     res.json({ ok: true });
@@ -181,13 +182,28 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   /* « Dire mon temps » : la phrase remplit la fenêtre, ouverte à toute l'équipe (rien n'est enregistré) */
   A.post('/temps/dictee', sameSite, json, wrap(H.dictee));
 
+  /* opportunités à choisir (Jean-Luc, 2026-12-31 : « choisir l'opportunité sur laquelle elles vont travailler ») : celles que la personne a le
+     droit de voir ; sans recherche, les dernières de ses fiches, puis les siennes, puis les plus récentes */
+  A.get('/temps/opps', wrap(async (req, res) => {
+    const mots = TYPES.cleT(String(req.query?.q || '').slice(0, 80)).split(' ').filter(Boolean), vis = await visibles(req), moi = TYPES.cleT(req.ctx.name);
+    let D = (await store.list('demandes')).map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => d.type !== 'contact' && !d.supprime && !d.archive && (!vis || vis.demandes.has(d.id)));
+    const soc = d => String(d.contact?.societe || d.societe || ''), jour = d => dateOk(d.evenement?.date) ? dateFr(d.evenement.date) : '';
+    if (mots.length) D = D.filter(d => { const k = TYPES.cleT([d.contact?.nom, soc(d), d.ref, d.numero, d.evenement?.type, d.evenement?.ville, d.evenement?.lieu, jour(d)].join(' ')); return mots.every(m => k.includes(m)); });
+    else D = D.filter(d => !['refuse', 'annule', 'termine'].includes(d.statut));
+    const rang = new Map(); if (!mots.length) (await H.tout()).filter(x => x.uid === req.ctx.uid && x.demandeId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).forEach(x => { if (!rang.has(x.demandeId)) rang.set(x.demandeId, rang.size); });
+    const sien = d => { const c = d.commercial?.nom || d.commercial; return !!moi && TYPES.cleT(c) === moi; };
+    D.sort((a, b) => (rang.get(a.id) ?? 1e6) - (rang.get(b.id) ?? 1e6) || sien(b) - sien(a) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    res.set('Cache-Control', 'no-store').json({ opps: D.slice(0, 8).map(d => ({ id: d.id, clientId: d.clientId || '', nom: d.contact?.nom || soc(d) || 'Sans nom', detail: [d.contact?.nom ? soc(d) : '', d.evenement?.type, jour(d), d.evenement?.ville || d.evenement?.lieu].filter(x => x && typeof x === 'string').join(' · ') })) });
+  }));
+
   /* chronomètre : une seule marche par personne ; l'arrêter ouvre la fiche à vérifier, il n'est effacé qu'à l'enregistrement */
   A.get('/temps/chrono', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ chrono: await store.get('tempsChrono/' + req.ctx.uid) || null })));
   A.post('/temps/chrono', sameSite, json, wrap(async (req, res) => {
     const cle = 'tempsChrono/' + req.ctx.uid, b = req.body || {};
-    if (b.annuler) { await store.delete(cle); return res.json({ ok: true, chrono: null }); }
+    if (b.annuler || b.arreter || b.reprendre) return res.json(await H.chronoGeste(req.ctx.uid, b));
     const s = (v, n) => String(v || '').trim().slice(0, n);
-    const c = await store.get(cle) || { debut: new Date().toISOString(), type: s(b.type, 60), precision: s(b.precision, 300), clientId: s(b.clientId, 60) };
+    const avant = await store.get(cle), sur = { type: s(b.type, 60), precision: s(b.precision, 300), clientId: s(b.clientId, 60), demandeId: await oppOk(req, b.demandeId, avant?.demandeId) ? String(b.demandeId) : '' };
+    const c = avant ? (b.modifier ? { ...avant, ...sur } : avant) : { debut: new Date().toISOString(), ...sur };
     await store.set(cle, c);
     res.json({ ok: true, chrono: c });
   }));
@@ -195,7 +211,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   A.put('/temps/reglages', sameSite, json, manager, wrap(async (req, res) => {
     const R = lireReglages(req.body, await reglages());
     await store.set('_temps/reglages', R);
-    audit(req.ctx, 'réglages du suivi du temps', '_temps/reglages', `gel ${R.gel ? R.gelJours + ' j' : 'non'}, ${euros(R.tauxCents)}/h, rapport du matin ${R.rapport ? 'oui' : 'non'}`);
+    audit(req.ctx, 'réglages du suivi du temps', '_temps/reglages', `gel ${R.gel ? R.gelJours + ' j' : 'non'}, rapport du matin ${R.rapport ? 'oui' : 'non'}`);
     res.json({ ok: true, reglages: R });
   }));
 

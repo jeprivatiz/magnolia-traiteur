@@ -5,7 +5,7 @@
  *  plus AUCUNE restriction d'horaire — n'importe quelle heure, tous les jours —, case « Observation générale »
  *  (ex. prestation sur un bateau, une péniche, un loft), questions vocales une par une, intervenants extérieurs.)
  * Chacun déclare : jour, heure de début et de fin, sur quoi il a travaillé, observation. Une plage qui finit avant son début passe minuit (ex. 22:00 → 01:00).
- * Le manager (droit « equipe ») voit tout, filtre et totalise.
+ * Seul le propriétaire voit les heures de tous (Jean-Luc, 2026-12-31) ; un autre administrateur gère les liens, sans voir ni heures ni liens.
  */
 const JOUR = 24 * 60;
 /* types de travail : une seule liste, commune avec « Suivi du temps » du back-office (server/temps-types.js, Jean-Luc 2026-12-31) ;
@@ -107,8 +107,8 @@ const { isEmail } = require('./brevo');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nouveauJeton = () => crypto.randomBytes(18).toString('base64url');
 
-function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe, log = console }) {
-  const gere = req => !!req.ctx.droits?.equipe;
+function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe, estProprio = () => false, log = console }) {
+  const gere = req => estProprio(req.ctx), equipe = req => !!req.ctx.droits?.equipe;
   const tout = async () => (await store.list('heuresSup')).map(d => ({ id: d.id, ...d.data })).filter(x => x.date);
   const lienDe = t => SITE + '/heures/' + t;
   const types = TYPES.creerTypes(store);
@@ -125,11 +125,12 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   const toutesPers = async () => [...(await store.list('_users')), ...(await store.list(EXT))].filter(d => d.data);
 
   /* vérifie une déclaration ; rend { erreur } ou la fiche prête à enregistrer. `sauf` = fiche en cours de modification */
-  async function preparer(cible, b, sauf = '') {
+  async function preparer(cible, b, sauf = '', gardees = []) {
     const v = verifier(b, parisAuj());
     if (v.erreur) return { erreur: v.erreur };
     /* types cochés (+ « Autre ») ; ancien champ libre « quoi » encore accepté */
     const F = await types.lire(), connues = TYPES.index(F);
+    for (const t of gardees || []) if (!connues.has(cleT(t))) connues.set(cleT(t), t); /* type retiré de la liste depuis : il reste sur sa fiche */
     const taches = [];
     for (const t of Array.isArray(b.taches) ? b.taches.slice(0, 40) : []) { const n = connues.get(cleT(t)); if (n && !taches.includes(n)) taches.push(n); }
     const autre = nomTache(b.autre);
@@ -149,10 +150,13 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     if (autre && !connues.has(cleT(autre))) await types.ajouter(autre);
     return { fiche: { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, ...(Object.keys(details).length ? { details } : {}), precision, quoi, ...(observation ? { observation } : {}) } };
   }
-  /* enregistre une déclaration ; `extra` = champs du Suivi du temps (client relié, facturable, frais), jamais lus depuis le téléphone */
+  /* enregistre une déclaration ; `extra` = champs du Suivi du temps (client relié, frais), jamais lus depuis le téléphone */
   async function creer(ctx, cible, b, extra = {}) {
     const p = await preparer(cible, b); if (p.erreur) return p;
     const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), v = p.fiche;
+    /* fiche tirée du chronomètre : le client ou l'opportunité choisis au départ suivent, tant que le nom n'a pas été changé */
+    const c = b.chrono ? await store.get('tempsChrono/' + cible.uid) : null;
+    if (c?.precision && c.precision === v.precision) extra = { ...(c.clientId ? { clientId: c.clientId } : {}), ...(c.demandeId ? { demandeId: c.demandeId } : {}), ...extra };
     const x = { ...v, ...extra, createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
     await store.set('heuresSup/' + id, x);
     audit(ctx, 'heures de travail déclarées', 'heuresSup/' + id, `${cible.nom} : ${v.date} ${horairesTxt(v)} (${duree(v.minutes)})${b.depuis === 'telephone' ? ' · depuis son téléphone' : ''}`);
@@ -178,18 +182,18 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   /* ---------- back-office ---------- */
   A.get('/actions/heures-sup', wrap(async (req, res) => {
     const q = req.query || {}, admin = gere(req);
-    if (!admin) return res.status(403).json({ error: 'Réservé au manager. Déclarez vos heures avec votre lien personnel sur le téléphone.' });
+    if (!admin && !equipe(req)) return res.status(403).json({ error: 'Réservé au manager. Déclarez vos heures avec votre lien personnel sur le téléphone.' });
     let L = await tout();
     if (!admin) L = L.filter(x => x.uid === req.ctx.uid);
     else if (q.qui) L = L.filter(x => x.uid === String(q.qui));
     if (dateOk(q.du)) L = L.filter(x => x.date >= q.du);
     if (dateOk(q.au)) L = L.filter(x => x.date <= q.au);
     L.sort((a, b) => b.date.localeCompare(a.date) || String(b.debut).localeCompare(String(a.debut)));
-    const users = (await toutesPers()).filter(d => admin || d.id === req.ctx.uid);
-    const liens = users.map(d => ({ uid: d.id, nom: d.data.name || d.data.email, portable: d.data.portable || '', desactive: !!d.data.disabled, exterieur: estExt(d.id), metier: d.data.metier || '', lien: d.data.hsLien ? lienDe(d.data.hsLien) : '', lienEnvoyeLe: d.data.hsLienEnvoyeLe || '' }))
+    const users = (await toutesPers()).filter(d => admin || equipe(req) || d.id === req.ctx.uid);
+    const liens = users.map(d => ({ uid: d.id, nom: d.data.name || d.data.email, portable: d.data.portable || '', desactive: !!d.data.disabled, exterieur: estExt(d.id), metier: d.data.metier || '', aLien: !!d.data.hsLien, lien: d.data.hsLien && (admin || d.id === req.ctx.uid) ? lienDe(d.data.hsLien) : '', lienEnvoyeLe: d.data.hsLienEnvoyeLe || '' }))
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
     const F = await types.lire();
-    res.json({ admin, liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: groupes(F), preciser: TYPES.details(F) });
+    res.json({ admin: admin || equipe(req), liste: L, totaux: totaux(L), minutes: L.reduce((s, x) => s + (x.minutes || 0), 0), liens, taches: groupes(F), preciser: TYPES.details(F) });
   }));
 
   A.post('/actions/heures-sup', sameSite, json, wrap(async (req, res) => {
@@ -215,7 +219,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     res.json({ ok: true });
   }));
 
-  A.post('/actions/heures-sup/supprimer', sameSite, json, peutEquipe, wrap(async (req, res) => {
+  A.post('/actions/heures-sup/supprimer', sameSite, json, wrap(async (req, res) => {
+    if (!gere(req)) return res.status(403).json({ error: 'Seul le responsable peut supprimer une déclaration.' });
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 500);
     let n = 0;
     for (const id of ids) {
@@ -244,13 +249,13 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   }
   A.post('/actions/heures-sup/lien/:uid', sameSite, json, wrap(async (req, res) => {
     const soi = req.params.uid === req.ctx.uid;
-    if (!soi && !gere(req)) return res.status(403).json({ error: 'Réservé aux personnes qui gèrent l’équipe.' });
+    if (!soi && !equipe(req)) return res.status(403).json({ error: 'Réservé aux personnes qui gèrent l’équipe.' });
     const u = await preparerLien(req.params.uid, { nouveau: !!req.body?.nouveau });
     if (!u) return res.status(404).json({ error: 'Personne introuvable.' });
     if (req.body?.nouveau) audit(req.ctx, 'nouveau lien heures de travail (ancien coupé)', cheminDe(req.params.uid), u.name || u.email);
     let sms = null;
-    if (req.body?.sms) { sms = await envoyerLien(req.ctx, req.params.uid, u); if (sms.erreur) return res.status(400).json({ error: 'SMS non envoyé : ' + sms.erreur + '.', lien: lienDe(u.hsLien) }); }
-    res.json({ ok: true, lien: lienDe(u.hsLien), sms: !!sms, live: !!brevo.live });
+    if (req.body?.sms) { sms = await envoyerLien(req.ctx, req.params.uid, u); if (sms.erreur) return res.status(400).json({ error: 'SMS non envoyé : ' + sms.erreur + '.', ...(soi || gere(req) ? { lien: lienDe(u.hsLien) } : {}) }); }
+    res.json({ ok: true, ...(soi || gere(req) ? { lien: lienDe(u.hsLien) } : {}), sms: !!sms, live: !!brevo.live });
   }));
   A.post('/actions/heures-sup/liens-sms', sameSite, json, peutEquipe, wrap(async (req, res) => {
     const envoyes = [], rates = [];
@@ -276,7 +281,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     audit(req.ctx, 'intervenant extérieur ajouté (heures de travail)', EXT + '/' + id, u.name + ' · ' + u.portable);
     let sms = null;
     if (b.sms) { sms = await envoyerLien(req.ctx, id, u); }
-    res.json({ ok: true, id, nom: u.name, lien: lienDe(u.hsLien), sms: sms ? (sms.ok ? 'ok' : sms.erreur) : '', live: !!brevo.live });
+    res.json({ ok: true, id, nom: u.name, ...(gere(req) ? { lien: lienDe(u.hsLien) } : {}), sms: sms ? (sms.ok ? 'ok' : sms.erreur) : '', live: !!brevo.live });
   }));
   A.patch('/actions/heures-sup/exterieurs/:id', sameSite, json, peutEquipe, wrap(async (req, res) => {
     if (!estExt(req.params.id)) return res.status(404).json({ error: 'Intervenant introuvable.' });
@@ -328,13 +333,26 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     if (n > 40) return res.status(429).json({ error: 'Trop d’essais : remplissez les cases à la main.' });
     return dictee(req, res);
   }));
+  /* chronomètre : arrêter le fige tout de suite (heure de fin gardée), même avant l'enregistrement de la fiche ; sous une minute il n'y a
+     rien à noter, il est effacé (Jean-Luc, 2026-12-31 : « j'essaie de l'arrêter, ça continue à tourner ») */
+  async function chronoGeste(uid, b) {
+    const cle = 'tempsChrono/' + uid, c = await store.get(cle);
+    if (b.annuler || !c) { if (c) await store.delete(cle); return { ok: true, chrono: null }; }
+    const { fin, ...reste } = c;
+    if (b.reprendre) { await store.set(cle, reste); return { ok: true, chrono: reste }; }
+    if (!fin && Date.now() - Date.parse(c.debut) < 6e4) { await store.delete(cle); return { ok: true, chrono: null, court: true }; }
+    const x = { ...reste, fin: fin || new Date().toISOString() };
+    await store.set(cle, x);
+    return { ok: true, chrono: x };
+  }
   /* chronomètre : le même que celui du back-office (tempsChrono/<uid>), à démarrer d'un côté et à arrêter de l'autre */
   app.post('/api/heures/:t/chrono', sameSite, json, wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
     if (!p) return res.status(404).json({ error: 'Lien invalide ou coupé : demandez un nouveau lien à votre responsable.' });
     const cle = 'tempsChrono/' + p.uid;
-    if (req.body?.annuler) { await store.delete(cle); return res.json({ ok: true, chrono: null }); }
-    const c = await store.get(cle) || { debut: new Date().toISOString(), depuis: 'telephone' };
+    const b = req.body || {};
+    if (b.annuler || b.arreter || b.reprendre) return res.json(await chronoGeste(p.uid, b));
+    const c = await store.get(cle) || { debut: new Date().toISOString(), depuis: 'telephone', precision: String(b.precision || '').trim().slice(0, 300) };
     await store.set(cle, c);
     res.json({ ok: true, chrono: c });
   }));
@@ -419,7 +437,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par SMS', 'hsPartages/' + id, `${nom} ${per} → ${tel.tel}`);
     res.json({ ok: true, live: !!brevo.live });
   }));
-  return { creer, preparer, tout, toutesPers, estExt, dictee, types, parisAuj };
+  return { creer, preparer, tout, toutesPers, estExt, dictee, types, parisAuj, chronoGeste };
 }
 
 /* ---------- récapitulatif imprimable (PDF via « Imprimer ») : page du lien personnel ou lien de consultation envoyé par SMS ---------- */
@@ -454,7 +472,7 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border
 select{background:#fbfdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231f3b2d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert2);box-shadow:0 0 0 3px rgba(45,86,64,.15)}textarea{min-height:110px;resize:vertical}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.plage2{grid-template-columns:1fr 1fr auto;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed #d8cfb8}.retire-pl{border:0;background:#f1ecdf;color:var(--rouge);border-radius:10px;width:44px;height:44px;font-size:18px}.aj-plage{display:block;margin:10px 0 0;font-weight:600}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
-.gtb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 8px;border:2px solid #e5dcc4;border-radius:12px;background:#fbfdfb;text-align:left}.gtb small{margin-left:auto;margin-right:10px;font-weight:600;color:var(--vert2)}.gtb::after{content:'▾';font-size:18px}.plie>.gtb::after{content:'▸'}.cherche>.gtb{pointer-events:none}.cherche>.gtb::after{content:''}.plie:not(.cherche)>.tache:not(.on){display:none}#hab{margin-bottom:14px}.chr{text-align:center}.chr-t{font:600 44px/1 Jost,sans-serif;color:var(--vert);margin:4px 0 8px;font-variant-numeric:tabular-nums}.chr.on{border:2px solid var(--or)}.chr.on .dire-btn{background:var(--rouge)}.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
+.gtb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 8px;border:2px solid #e5dcc4;border-radius:12px;background:#fbfdfb;text-align:left}.gtb small{margin-left:auto;margin-right:10px;font-weight:600;color:var(--vert2)}.gtb::after{content:'▾';font-size:18px}.plie>.gtb::after{content:'▸'}.cherche>.gtb{pointer-events:none}.cherche>.gtb::after{content:''}.plie:not(.cherche)>.tache:not(.on){display:none}#hab{margin-bottom:14px}.chr{text-align:center}#chrCl{text-align:left;margin-bottom:12px}.chr-t{font:600 44px/1 Jost,sans-serif;color:var(--vert);margin:4px 0 8px;font-variant-numeric:tabular-nums}.chr.on{border:2px solid var(--or)}.chr.on .dire-btn{background:var(--rouge)}.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
 button{font:600 17px Poppins,sans-serif;border:0;border-radius:14px;padding:15px;width:100%;cursor:pointer}.go{background:var(--vert);color:#fff;margin-top:16px}.go:disabled{opacity:.6}
 .micro{width:auto;padding:8px 12px;font-size:14px;background:#efe6cf;color:var(--vert);border-radius:10px;margin-top:8px}.micro.on{background:var(--rouge);color:#fff}
 fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;margin-bottom:6px}legend small,label small{font-weight:400;color:var(--gris)}
@@ -494,7 +512,8 @@ body.fige{overflow:hidden}
   return tete + `<header><small>Magnolia Traiteur</small><h1>Bonjour ${esc(nom)}, vos heures de travail</h1></header>
 <main>
 <section class="carte chr" id="chrCarte"><h2>⏱ Chronomètre</h2><p class="chr-t" id="chrT" aria-live="off">00:00:00</p><p class="g-ex" id="chrQ">Démarrez en commençant, arrêtez en finissant : vos heures se remplissent toutes seules.</p>
-<button type="button" class="dire-btn" id="chrGo">▶ Démarrer</button><button type="button" class="lien" id="chrX" hidden>Annuler ce chronomètre</button><div id="chrMsg" aria-live="polite"></div></section>
+<div id="chrCl"><label for="chrC">Pour quel client ? <small>(facultatif)</small></label><input id="chrC" maxlength="300" autocomplete="off" placeholder="ex. Mariage Dupont"></div>
+<button type="button" class="dire-btn" id="chrGo">▶ Démarrer</button><button type="button" class="lien" id="chrR" hidden>▶ Continuer (arrêté par erreur)</button><button type="button" class="lien" id="chrX" hidden>Effacer ce chronomètre</button><div id="chrMsg" aria-live="polite"></div></section>
 <form class="carte" id="f" novalidate><h2>Remplir ma fiche</h2>
 <div class="dire"><button type="button" class="dire-btn" id="guideGo">🎤 Remplir ma fiche à la voix</button><p class="dire-aide">Je vous pose les questions une par une : le jour, vos horaires, ce que vous avez fait, puis une observation. Vous vérifiez avant d’enregistrer.</p>
 <button type="button" class="lien" id="unePhrase">ou tout dire en une seule phrase</button>
@@ -600,21 +619,25 @@ $('#tq').addEventListener('keydown',function(e){if(e.key==='Enter')e.preventDefa
 var CHR=null,CHRF=false;
 function p2(n){return String(n).padStart(2,'0')}
 function jourDe(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
-function chrAff(){var c=$('#chrCarte'),s=CHR?Math.max(0,Math.floor((Date.now()-Date.parse(CHR.debut))/1000)):0;c.classList.toggle('on',!!CHR);$('#chrX').hidden=!CHR;
- $('#chrT').textContent=p2(Math.floor(s/3600))+':'+p2(Math.floor(s%3600/60))+':'+p2(s%60);$('#chrGo').textContent=CHR?'■ Arrêter et remplir ma fiche':'▶ Démarrer';
- if(CHR){var d=new Date(CHR.debut);$('#chrQ').textContent='Commencé '+(jourDe(d)===auj()?'à ':dateFr(jourDe(d))+' à ')+hDit(p2(d.getHours())+':'+p2(d.getMinutes()))+(CHR.type?' · '+CHR.type:'')}}
-setInterval(function(){if(CHR)chrAff()},1000);
-function chrApi(b){return fetch(API+'/chrono',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);CHR=j.chrono;chrAff()}).catch(function(e){$('#chrMsg').className='err';$('#chrMsg').textContent=e.message||'Pas de connexion : réessayez.'})}
+function chrAff(){var c=$('#chrCarte'),s=CHR?Math.max(0,Math.floor(((CHR.fin?Date.parse(CHR.fin):Date.now())-Date.parse(CHR.debut))/1000)):0;c.classList.toggle('on',!!CHR&&!CHR.fin);$('#chrX').hidden=!CHR;$('#chrCl').hidden=!!CHR;$('#chrR').hidden=!(CHR&&CHR.fin);
+ $('#chrT').textContent=p2(Math.floor(s/3600))+':'+p2(Math.floor(s%3600/60))+':'+p2(s%60);$('#chrGo').textContent=!CHR?'▶ Démarrer':CHR.fin?'Remplir ma fiche avec ces heures':'■ Arrêter et remplir ma fiche';
+ if(CHR){var d=new Date(CHR.debut);$('#chrQ').textContent=(CHR.fin?'Arrêté. ':'')+'Commencé '+(jourDe(d)===auj()?'à ':dateFr(jourDe(d))+' à ')+hDit(p2(d.getHours())+':'+p2(d.getMinutes()))+(CHR.precision?' · '+CHR.precision:'')+(CHR.type?' · '+CHR.type:'')}}
+setInterval(function(){if(CHR&&!CHR.fin)chrAff()},1000);
+function chrApi(b){return fetch(API+'/chrono',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);CHR=j.chrono;chrAff();return j}).catch(function(e){$('#chrMsg').className='err';$('#chrMsg').textContent=e.message||'Pas de connexion : réessayez.'})}
 /* les listes vont de 15 en 15 minutes : l'heure exacte du chronomètre y est ajoutée */
 function poseH(s,h){if(!Array.prototype.some.call(s.options,function(o){return o.value===h})){var o=document.createElement('option');o.value=h;o.textContent=h.replace(':',' h ');var a=Array.prototype.filter.call(s.options,function(x){return x.value>h})[0];s.insertBefore(o,a||null)}s.value=h;s.dataset.touche='1'}
-$('#chrGo').addEventListener('click',function(){var m=$('#chrMsg');m.className='';m.textContent='';if(!CHR){chrApi({});return}
- var d=new Date(CHR.debut),f=new Date(),oubli=f-d>10*36e5;if(f-d<6e4){m.className='err';m.textContent='Moins d’une minute : rien à enregistrer pour l’instant.';return}
+$('#chrGo').addEventListener('click',function(){var m=$('#chrMsg');m.className='';m.textContent='';if(!CHR){chrApi({precision:$('#chrC').value}).then(function(){$('#chrC').value=''});return}
+ if(CHR.fin){chrRemplir();return}
+ chrApi({arreter:true}).then(function(j){if(!j)return;if(j.court){m.className='ok';m.textContent='Chronomètre arrêté. Moins d’une minute : rien à enregistrer.'}else if(CHR)chrRemplir()})});
+$('#chrR').addEventListener('click',function(){CHRF=false;$('#chrMsg').className='';$('#chrMsg').textContent='';chrApi({reprendre:true})});
+function chrRemplir(){var m=$('#chrMsg');
+ var d=new Date(CHR.debut),f=new Date(CHR.fin),oubli=f-d>10*36e5;
  videPlages();$('#date').value=jourDe(d);poseH($('#debut'),p2(d.getHours())+':'+p2(d.getMinutes()));CHRF=true;
- if(oubli){$('#fin').value='';m.className='err';m.textContent='Chronomètre oublié ? Il tourne depuis '+duree(Math.floor((f-d)/6e4))+'. Choisissez l’heure où vous avez vraiment fini, puis validez.'}
+ if(oubli){$('#fin').value='';m.className='err';m.textContent='Chronomètre oublié ? Il a tourné '+duree(Math.floor((f-d)/6e4))+'. Choisissez l’heure où vous avez vraiment fini, puis validez.'}
  else{poseH($('#fin'),p2(f.getHours())+':'+p2(f.getMinutes()));m.className='ok';m.textContent='Heures remplies : dites ce que vous avez fait, puis « Valider mes heures ». Le chronomètre s’efface une fois la fiche enregistrée.'}
  Array.prototype.forEach.call(document.querySelectorAll('#taches .tache input'),function(c){if(CHR.type&&c.value===CHR.type){c.checked=true;c.closest('.tache').classList.add('on')}});majDets();
- if(CHR.precision&&!$('#quoi').value)$('#quoi').value=CHR.precision;verif();$(oubli?'#fin':'.taches').scrollIntoView({behavior:'smooth',block:'center'})});
-$('#chrX').addEventListener('click',function(){if(confirm('Annuler ce chronomètre ? Le temps écoulé ne sera pas noté.')){CHRF=false;chrApi({annuler:true})}});
+ if(CHR.precision&&!$('#quoi').value)$('#quoi').value=CHR.precision;verif();$(oubli?'#fin':'.taches').scrollIntoView({behavior:'smooth',block:'center'})}
+$('#chrX').addEventListener('click',function(){if(confirm('Effacer ce chronomètre ? Le temps écoulé ne sera pas noté.')){CHRF=false;$('#chrMsg').className='';$('#chrMsg').textContent='';chrApi({annuler:true})}});
 document.addEventListener('input',function(e){if(e.target.classList.contains('detI')||e.target.classList.contains('gdet'))e.target.classList.remove('manque')});
 document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c){c.closest('.tache').classList.toggle('on',c.checked);majDets();if(c.checked&&detDe(c.value))detDe(c.value).focus()}if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
 function cochees(){return Array.prototype.map.call(document.querySelectorAll('#taches .tache input:checked'),function(c){return c.value})}
