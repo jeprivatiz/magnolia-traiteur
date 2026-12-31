@@ -3483,9 +3483,9 @@ ${texteAppel}`;
     typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
   app.locals.mailing = MAILING;
   MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });
-  const HEURES = HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), estProprio: ctx => CONSO.estProprio(ctx, env), log });
+  const HEURES = HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), portable: () => portableProprio(), estProprio: ctx => CONSO.estProprio(ctx, env), log });
   /* « Suivi du temps » comme Teamleader (Jean-Luc, 2026-12-31) : mêmes fiches que l'application téléphone Heures de travail (server/suivi-temps.js) */
-  const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries, estProprio: ctx => CONSO.estProprio(ctx, env), voitOpp: (req, id) => voitDoc(req, 'demandes', id), visibles });
+  const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries, estProprio: ctx => CONSO.estProprio(ctx, env), voitOpp: (req, id) => voitDoc(req, 'demandes', id), visibles, portable: () => portableProprio() });
   app.locals.temps = TEMPS;
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
@@ -11190,6 +11190,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
     setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
+    setInterval(() => TEMPS.alertes().catch(e => log.error?.('[heures dépassées]', e)), 15 * 6e4).unref(); /* SMS au responsable */
     setInterval(() => TEMPS.tour().catch(e => log.error?.('[suivi du temps]', e)), 15 * 6e4).unref(); /* le matin : heures de la veille par e-mail */
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();

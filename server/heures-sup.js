@@ -12,6 +12,7 @@ const JOUR = 24 * 60;
    « Autre » ajoute un type à la liste pour la prochaine fois. Détail obligatoire (Jean-Luc, 2026-12-30) : types qu'il ne peut pas
    vérifier lui-même dans le back-office + TOUS ceux « Ajoutés par l'équipe » */
 const TYPES = require('./temps-types');
+const BILAN = require('./temps-bilan');
 const { cleT, nomTache } = TYPES;
 const DETAIL_MAX = 300;
 /* { tâche: détail } nettoyé, seulement pour les tâches données */
@@ -107,7 +108,7 @@ const { isEmail } = require('./brevo');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nouveauJeton = () => crypto.randomBytes(18).toString('base64url');
 
-function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe, estProprio = () => false, log = console }) {
+function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe, estProprio = () => false, portable, log = console }) {
   const gere = req => estProprio(req.ctx), equipe = req => !!req.ctx.droits?.equipe;
   const tout = async () => (await store.list('heuresSup')).map(d => ({ id: d.id, ...d.data })).filter(x => x.date);
   const lienDe = t => SITE + '/heures/' + t;
@@ -345,6 +346,18 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     await store.set(cle, x);
     return { ok: true, chrono: x };
   }
+  /* bilan de la semaine et du mois (server/temps-bilan.js) : mêmes messages au téléphone et au back-office, vus une seule fois */
+  const bilan = BILAN.creer({ store, brevo, tout, portable, personnes: async () => (await toutesPers()).filter(d => !d.data.disabled && !estExt(d.id)).map(d => ({ uid: d.id, nom: d.data.name || d.data.email })) });
+  app.get('/api/heures/:t/bilan', wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien invalide.' });
+    noStore(res).json({ messages: estExt(p.uid) ? [] : await bilan.aMontrer(p.uid, p.u.name) });
+  }));
+  app.post('/api/heures/:t/bilan', sameSite, json, wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien invalide.' });
+    await bilan.vu(p.uid, p.u.name, String(req.body?.cle || '')); res.json({ ok: true });
+  }));
   /* chronomètre : le même que celui du back-office (tempsChrono/<uid>), à démarrer d'un côté et à arrêter de l'autre */
   app.post('/api/heures/:t/chrono', sameSite, json, wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
@@ -437,7 +450,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par SMS', 'hsPartages/' + id, `${nom} ${per} → ${tel.tel}`);
     res.json({ ok: true, live: !!brevo.live });
   }));
-  return { creer, preparer, tout, toutesPers, estExt, dictee, types, parisAuj, chronoGeste };
+  return { creer, preparer, tout, toutesPers, estExt, dictee, types, parisAuj, chronoGeste, bilan };
 }
 
 /* ---------- récapitulatif imprimable (PDF via « Imprimer ») : page du lien personnel ou lien de consultation envoyé par SMS ---------- */
@@ -472,7 +485,8 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border
 select{background:#fbfdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231f3b2d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert2);box-shadow:0 0 0 3px rgba(45,86,64,.15)}textarea{min-height:110px;resize:vertical}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.plage2{grid-template-columns:1fr 1fr auto;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed #d8cfb8}.retire-pl{border:0;background:#f1ecdf;color:var(--rouge);border-radius:10px;width:44px;height:44px;font-size:18px}.aj-plage{display:block;margin:10px 0 0;font-weight:600}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
-.gtb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 8px;border:2px solid #e5dcc4;border-radius:12px;background:#fbfdfb;text-align:left}.gtb small{margin-left:auto;margin-right:10px;font-weight:600;color:var(--vert2)}.gtb::after{content:'▾';font-size:18px}.plie>.gtb::after{content:'▸'}.cherche>.gtb{pointer-events:none}.cherche>.gtb::after{content:''}.plie:not(.cherche)>.tache:not(.on){display:none}#hab{margin-bottom:14px}.chr{text-align:center}#chrCl{text-align:left;margin-bottom:12px}.chr-t{font:600 44px/1 Jost,sans-serif;color:var(--vert);margin:4px 0 8px;font-variant-numeric:tabular-nums}.chr.on{border:2px solid var(--or)}.chr.on .dire-btn{background:var(--rouge)}.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
+.gtb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 8px;border:2px solid #e5dcc4;border-radius:12px;background:#fbfdfb;text-align:left}.gtb small{margin-left:auto;margin-right:10px;font-weight:600;color:var(--vert2)}.gtb::after{content:'▾';font-size:18px}.plie>.gtb::after{content:'▸'}.cherche>.gtb{pointer-events:none}.cherche>.gtb::after{content:''}.plie:not(.cherche)>.tache:not(.on){display:none}#hab{margin-bottom:14px}.bil{position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:18px;background:rgba(20,30,24,.6)}.bil>div{width:min(440px,100%);max-height:90vh;overflow:auto;padding:24px 20px;border-radius:18px;background:#fffdf7;border-top:12px solid var(--vert2);text-align:center}.bil.attention>div,.bil.depasse>div{border-top-color:var(--rouge)}.bil h2{margin:4px 0 10px;font-size:23px;color:var(--vert2)}.bil.attention h2,.bil.depasse h2{color:var(--rouge)}.bil-i{margin:0;font-size:52px;line-height:1.1}.bil p{margin:0 0 12px}.bil .bil-d{color:var(--gris)}
+.chr{text-align:center}#chrCl{text-align:left;margin-bottom:12px}.chr-t{font:600 44px/1 Jost,sans-serif;color:var(--vert);margin:4px 0 8px;font-variant-numeric:tabular-nums}.chr.on{border:2px solid var(--or)}.chr.on .dire-btn{background:var(--rouge)}.duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
 button{font:600 17px Poppins,sans-serif;border:0;border-radius:14px;padding:15px;width:100%;cursor:pointer}.go{background:var(--vert);color:#fff;margin-top:16px}.go:disabled{opacity:.6}
 .micro{width:auto;padding:8px 12px;font-size:14px;background:#efe6cf;color:var(--vert);border-radius:10px;margin-top:8px}.micro.on{background:var(--rouge);color:#fff}
 fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;margin-bottom:6px}legend small,label small{font-weight:400;color:var(--gris)}
@@ -657,10 +671,15 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';autreConnue()
  var sd=sansDetail();if(sd.length){m.className='err';m.textContent='Écrivez en quelques mots le détail de : '+sd.join(', ')+'.';sd.forEach(function(t){detDe(t).classList.add('manque')});detDe(sd[0]).focus();return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
  fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({chrono:CHRF,date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),details:details(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{if(CHRF){CHRF=false;CHR=null;$('#chrMsg').className='';$('#chrMsg').textContent='';chrAff()}$('#tq').value='';$('#tq').dispatchEvent(new Event('input'));m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{if(CHRF){CHRF=false;CHR=null;$('#chrMsg').className='';$('#chrMsg').textContent='';chrAff()}$('#tq').value='';$('#tq').dispatchEvent(new Event('input'));setTimeout(bil,1500);m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.detI'),function(i){i.value=''});majDets();Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
+/* bilan de la semaine ou du mois, un message à la fois */
+function bil(){if($('.bil'))return;fetch(API+'/bilan').then(function(r){return r.json()}).then(function(j){var m=(j.messages||[])[0];if(!m||$('.bil'))return;
+ var d=document.createElement('div');d.className='bil '+m.type;d.innerHTML='<div role="alertdialog" aria-modal="true" aria-label="'+esc(m.titre)+'"><p class="bil-i" aria-hidden="true">'+(m.type==='bravo'?'👏':'⚠️')+'</p><h2>'+esc(m.titre)+'</h2>'+(m.texte?'<p>'+esc(m.texte)+'</p>':'')+'<p class="bil-d">'+esc(m.detail)+'</p><button type="button" class="dire-btn">'+(m.type==='bravo'?'Merci':'J’ai compris')+'</button></div>';
+ document.body.appendChild(d);var b=d.querySelector('button');b.focus();b.addEventListener('click',function(){d.parentNode.removeChild(d);fetch(API+'/bilan',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({cle:m.cle})}).then(bil).catch(function(){})})}).catch(function(){})}
+bil();
 var D=window.MGDictee||{clavier:false,SR:window.SpeechRecognition||window.webkitSpeechRecognition,ouvrirClavier:function(c){c.focus()},AIDE:''};
 var SR=D.SR;
 /* l'IA a lu la phrase (ou les réponses) : on remplit la fiche, rien n'est enregistré */

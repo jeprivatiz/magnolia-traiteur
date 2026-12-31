@@ -8127,6 +8127,10 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .tp-ty .tp-list, .tp-cl .tp-list { position: static; max-height: min(230px, 32dvh); overscroll-behavior: contain; box-shadow: none; }
 .tp-hl.tp-list { position: fixed; top: auto; right: auto; z-index: 60; margin: 0; overscroll-behavior: contain; }
 .tp-hl.tp-list button { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.tp-modal .tp-bil { width: min(520px, 100%); align-items: center; gap: 12px; text-align: center; border-top: 14px solid var(--bo-green); overflow-y: auto; } .tp-bil p, .tp-bil h2 { margin: 0; } .tp-bil h2 { font-size: 27px; } .tp-bil .tp-bi { font-size: 60px; line-height: 1.1; }
+.tp-bil .btn { margin-top: 6px; min-width: 160px; } .tp-modal .tp-bil:not(.bravo) { border-top-color: var(--rouge); } .tp-bil:not(.bravo) h2 { color: var(--rouge); }
+@media (max-width: 700px) { .tp-modal:has(.tp-bil) { align-items: center; place-items: center; padding: 16px; } .tp-modal .tp-bil { height: auto; min-height: 0; border-radius: 18px; padding: 22px 18px; } }
+.tp-al { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; }
 .tp-lien { margin: 6px 0 0; color: var(--vert-ok); }
 .tp-dep .tp-dets { display: none; }
 .tp-list p { margin: 8px 10px 3px; font-size: 12px; font-weight: 600; color: var(--gris); }
