@@ -19,7 +19,7 @@ test('page /traiteur-vegetarien-vegan : bandeau 2400 px, livraison, compositeur,
     assert.equal(r.status, 200);
     const h = await r.text();
     assert.match(h, /class="phero land lp-hero/);
-    assert.match(h, /<h1>Traiteur végétarien<br>et végan<\/h1>|<h1>Traiteur végétarien et végan<\/h1>/);
+    assert.match(h, /<h1>Traiteur végétarien, végan(<br>| )et halal<\/h1>/);
     assert.match(h, /pexels-photo-41063196\.jpeg\?auto=compress&amp;cs=tinysrgb&amp;w=2400/);
     assert.match(h, /Livraison 7 j\/7 sur Paris et toute l’Île-de-France/);
     assert.match(h, /data-compo[ >]/);
@@ -28,7 +28,22 @@ test('page /traiteur-vegetarien-vegan : bandeau 2400 px, livraison, compositeur,
     assert.match(h, /data-regime-f="vegan"/);
     assert.match(h, /id="veg-indien"[^>]*data-bloc/);
     assert.match(h, /class="lp-avis/);
-    assert.match(h, /<title>Traiteur végétarien et végan \| Magnolia Traiteur<\/title>/);
+    assert.match(h, /<title>Traiteur végétarien, végan et halal \| Magnolia Traiteur<\/title>/);
     assert.match(h, /og:image" content="https:\/\/images\.pexels\.com\//);
+    /* rubrique élargie au halal (Jean-Luc, 2026-12-31) : le 18 pièces halal sort de Cocktails & buffets français */
+    const base = 'http://127.0.0.1:' + srv.address().port, lien = 'href="/traiteur-vegetarien-vegan/cocktail-18-pieces-halal"';
+    const halal = h.indexOf('id="veg-halal"');
+    assert.ok(halal > h.indexOf('id="nos-buffets"') && halal < h.indexOf('data-regime-f'), 'bloc halal sous les buffets, hors des filtres');
+    assert.ok(h.indexOf(lien) > halal && h.indexOf(lien) < h.indexOf('data-regime-f'));
+    assert.match(await (await fetch(base + '/')).text(), /Produits végétariens, vegan et halal/);
+    const fr = await (await fetch(base + '/cocktails-buffets')).text();
+    assert.doesNotMatch(fr, /cocktail-18-pieces-halal/);
+    assert.match(fr, /cocktail-22-pieces-halal/);
+    const anc = await fetch(base + '/cocktails-buffets/cocktail-18-pieces-halal', { redirect: 'manual' });
+    assert.equal(anc.status, 301);
+    assert.equal(anc.headers.get('location'), '/traiteur-vegetarien-vegan/cocktail-18-pieces-halal');
+    const fiche = await fetch(base + '/traiteur-vegetarien-vegan/cocktail-18-pieces-halal');
+    assert.equal(fiche.status, 200);
+    assert.doesNotMatch((await fiche.text()).match(/<title>.*?<\/title>/)[0], /végétarien/);
   } finally { srv.close(); }
 });

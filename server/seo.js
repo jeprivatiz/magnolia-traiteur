@@ -20,7 +20,7 @@ const RUB = {
   'boissons': ['Boissons, vins et champagne | Magnolia Traiteur', 'Champagne, vins, softs, open bars et boissons chaudes pour accompagner votre buffet ou votre cocktail, livrés avec votre commande traiteur.'],
   'coffrets-plateaux': ['Coffrets et plateaux à partager | Magnolia Traiteur', 'Coffrets antillais, italien, libanais, plateaux de mini burgers, de fromages ou de fruits : à partager, prêts à servir. Livraison 7 j/7.'],
   'plateaux-repas': ['Plateaux repas livrés au bureau | Magnolia Traiteur', 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.'],
-  'traiteur-vegetarien-vegan': ['Traiteur végétarien et végan | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans : plus de 120 recettes indiennes, libanaises, chinoises, antillaises, italiennes… Livraison 7 j/7 en Île-de-France.'],
+  'traiteur-vegetarien-vegan': ['Traiteur végétarien, végan et halal | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans, plus de 120 recettes du monde, et cocktails halal. Livraison 7 j/7 en Île-de-France.'],
   'animations-salees': ['Animations culinaires salées | Magnolia Traiteur', 'Pizzaïolo, bar à burrata, barbecue, ti punch et accras : des animations cuisinées devant vos invités pour vos mariages, soirées et séminaires.'],
   'douceurs': ['Animations sucrées et desserts | Magnolia Traiteur', 'Crêpes à volonté, barbe à papa, fontaine à chocolat, sorbets, gâteaux et pièces montées pour régaler vos invités. Livraison en Île-de-France.'],
   'petits-dejeuners': ['Petit-déjeuner et pause café traiteur | Magnolia Traiteur', 'Pause café, petit-déjeuner classique ou luxe pour vos séminaires, réunions et accueils d’invités, dès 20 personnes. Livraison 7 j/7 en Île-de-France.'],
@@ -122,7 +122,7 @@ function contientMot(titre, mot) {
 /* modèle simple, sans IA */
 function modeleProduit(p, { extraitsCommuns } = {}) {
   const nom = nomNet(p.titre || '');
-  const mot = MOT_SOUS[p.sous] || MOT_RUB[p.rubrique] || 'traiteur';
+  const mot = p.halal && !p.regime && p.rubrique === 'traiteur-vegetarien-vegan' ? 'traiteur' /* cocktail halal : pas « traiteur végétarien » */ : MOT_SOUS[p.sous] || MOT_RUB[p.rubrique] || 'traiteur';
   let coeur = nom;
   if (!contientMot(nom, mot) && (nom + ' – ' + mot + ' | Magnolia').length <= T_MAX) coeur = nom + ' – ' + mot;
   const titre = titreAvecMarque(coeur);
