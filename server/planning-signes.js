@@ -11,6 +11,7 @@
      recopié, tout est relu à chaque affichage. Pour chaque champ, la correction la plus récente gagne : `evenementMaj` (devis, bon de
      commande, posé par `noterMaj`), `modifsEvenement` (« Modifier l'événement » de l'opportunité), `livraisonLe` (fiche client). */
 const LC = require('./livraison-client');
+const FLIEU = require('../public/js/frais-lieu.js');
 const FAC = require('./factures');
 const { totaux } = require('./devis');
 const { norm } = require('./util');
@@ -140,6 +141,8 @@ function enCase({ dem, date, plat, ds, b, sources, client, anciennes, bonsG, fac
   const motif = `${plat ? 'LIV ' : ''}✅ ${ds.length ? 'DEVIS SIGNÉ ' + numeros.join(' + ') : 'ACCORD CLIENT ' + s(dem?.ref, 30)}`.trim() + ` //${nom}// ${quoi}`.trimEnd();
   const DR = gensDuDeroule(deroules, ds, bonsG);
   const gens = [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livreur']].flatMap(([k, role]) => bonsG.flatMap(x => (x[k] || []).filter(y => y?.nom).map(y => ({ role, nom: s(y.nom, 80), tel: s(y.tel, 30) })))).filter(y => !(DR.regDeroule && y.role === 'Régisseur')).concat(DR.gens);
+  /* régisseur au forfait d'un lieu : sur place 1 heure avant le client (Jean-Luc, 2026-12-31) */
+  if (ds.some(d => (d.lignes || []).some(FLIEU.estRegisseur))) for (const g of gens) if (g.role === 'Régisseur') g.avance = 60;
   const personnelBon = gens.filter((x, i) => gens.findIndex(y => y.role === x.role && norm(y.nom) === norm(x.nom)) === i), liv = personnelBon.find(x => x.role === 'Livreur');
   /* personnes prévues au devis (« 3 pers. × 5 h ») et équipe de la récupération : pour le tableau des heures (server/planning-heures.js) */
   const attendus = ds.flatMap(d => d.lignes || []).filter(l => l?.personnel).reduce((n, l) => n + (+(/(\d+)\s*pers/i.exec(l.detail || '') || [])[1] || 1), 0);

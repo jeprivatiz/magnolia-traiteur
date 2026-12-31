@@ -229,13 +229,13 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       .filter(u => u.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   }
   /* confier une tâche à quelqu'un : elle arrive dans SES tâches, SMS tout de suite + rappel à l'heure dite */
-  async function confier(ctx, b) {
+  async function confier(ctx, b, avec = []) {
     const u = await store.get('_users/' + String(b.pour));
     if (!u || u.disabled) { const e = new Error('Personne introuvable dans l’équipe.'); e.status = 404; e.texte = e.message; throw e; }
     const t = propre({ priorite: 4, ...b, sms: b.sms === true }); /* SMS seulement si on l'a demandé (Jean-Luc 2026-12-11) ; l'e-mail part toujours */
     if (!t.titre) { const e = new Error('Écrivez d’abord la tâche.'); e.status = 400; e.texte = e.message; throw e; }
     const de = String(ctx.name || ctx.email || 'Votre responsable').trim(), prenomDe = de.split(/\s+/)[0];
-    Object.assign(t, { id: 't_' + rid(8), uid: String(b.pour), deUid: ctx.uid, deNom: de, fait: false, createdAt: new Date().toISOString(), confieeLe: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '' });
+    Object.assign(t, { id: 't_' + rid(8), uid: String(b.pour), deUid: ctx.uid, deNom: de, fait: false, createdAt: new Date().toISOString(), confieeLe: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '', ...(avec.length ? { avec } : {}) });
     let smsEnvoye = false;
     if (u.portable && b.sms === true) {
       const quand = t.date ? ' (pour le ' + new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', 'h') : '') + ')' : '';
@@ -248,15 +248,40 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       const quandM = t.date ? new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', ' h ') : '') : '';
       const lien = (site || '') + '/admin#/taches';
       const prenomU = String(u.prenom || String(u.name || '').split(/\s+/)[0] || '').trim();
-      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous confie une tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p><p style="color:#8a6d1f;font-size:13px">📥 ${esc(phraseConfiee(t))}</p>${quandM ? `<p>Pour le <b>${esc(quandM)}</b>. ${t.sms ? ' Vous recevrez un rappel par SMS à ce moment-là.' : ''}</p>` : ''}${t.note ? `<p style="color:#555">${esc(t.note)}</p>` : ''}<p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Une fois faite, cochez-la dans Mes tâches : ${esc(prenomDe)} le verra.</p>`;
-      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Tâche de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous confie une tâche : ${t.titre}${quandM ? ' (pour le ' + quandM + ')' : ''}\n${phraseConfiee(t)}${t.note ? '\n' + t.note : ''}\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
+      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous confie une tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p><p style="color:#8a6d1f;font-size:13px">📥 ${esc(phraseConfiee(t))}</p>${quandM ? `<p>Pour le <b>${esc(quandM)}</b>. ${t.sms ? ' Vous recevrez un rappel par SMS à ce moment-là.' : ''}</p>` : ''}${t.note ? `<p style="color:#555">${esc(t.note)}</p>` : ''}${avec.length ? `<p style="color:#555;font-size:13px">👥 Envoyée aussi à ${esc(avec.join(', '))}.</p>` : ''}<p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Une fois faite, cochez-la dans Mes tâches : ${esc(prenomDe)} le verra.</p>`;
+      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Tâche de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous confie une tâche : ${t.titre}${quandM ? ' (pour le ' + quandM + ')' : ''}\n${phraseConfiee(t)}${t.note ? '\n' + t.note : ''}${avec.length ? '\nEnvoyée aussi à ' + avec.join(', ') + '.' : ''}\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
       catch (e) { log.error?.('[tâches] e-mail confiée', e.message); }
     }
     t.smsEnvoye = smsEnvoye; t.mailEnvoye = mailEnvoye;
     await store.set('taches/' + t.id, t);
     return { ok: true, n: 1, taches: [t], pour: { id: String(b.pour), nom: u.name || u.email, portable: !!u.portable }, smsEnvoye, mailEnvoye };
   }
-
+  /* la même tâche à plusieurs personnes d'un coup (Jean-Luc 2026-12-31) : chacun a la sienne et la coche de son côté,
+     et voit à qui d'autre elle a été envoyée. Tout est vérifié avant le premier envoi. */
+  async function confierPlusieurs(ctx, b) {
+    const refus = (status, texte) => Object.assign(new Error(texte), { status, texte });
+    const ids = [...new Set(b.pour.map(x => str(x, 80)).filter(Boolean))];
+    if (!ids.length) throw refus(400, 'Choisissez d’abord à qui envoyer la tâche.');
+    if (!str(b.titre, 300)) throw refus(400, 'Écrivez d’abord la tâche.');
+    const noms = Object.fromEntries((await equipe()).map(u => [u.id, u.nom]));
+    noms[ctx.uid] ||= String(ctx.name || ctx.email || '').trim();
+    if (ids.some(id => !(id in noms))) throw refus(404, 'Personne introuvable dans l’équipe.');
+    const taches = [], envois = [];
+    for (const id of ids) {
+      if (id === ctx.uid) {
+        const t = propre({ priorite: 4, ...b, sms: b.smsMoi !== false });
+        Object.assign(t, { id: 't_' + rid(8), uid: ctx.uid, fait: false, createdAt: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '' });
+        await store.set('taches/' + t.id, t);
+        taches.push(t);
+        continue;
+      }
+      const { todo, ...reste } = b; /* « Ma to-do list » ne concerne que soi */
+      const r = await confier(ctx, { ...reste, pour: id }, ids.filter(x => x !== id).map(x => noms[x]));
+      taches.push(...r.taches);
+      envois.push({ id, nom: noms[id], smsEnvoye: r.smsEnvoye, mailEnvoye: r.mailEnvoye });
+    }
+    return { ok: true, n: taches.length, taches, envois, moi: ids.includes(ctx.uid) };
+  }
 
   /* répondre à une tâche confiée (Jean-Luc 2026-12-27) : celui qui l'a reçue écrit à celui qui l'a envoyée, et inversement ;
      la réponse part par e-mail et reste sous la tâche des deux côtés */
@@ -342,7 +367,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);
       const u = await store.get('_users/' + req.ctx.uid);
-      res.set('Cache-Control', 'no-store').json({ taches: l.map(({ passages, ...t }) => ({ ...t, todo: estTodo(t), reponses: reponsesVues(t, req.ctx.uid), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+      res.set('Cache-Control', 'no-store').json({ taches: l.map(({ passages, ...t }) => ({ ...t, todo: estTodo(t), reponses: reponsesVues(t, req.ctx.uid), ...(t.deNom ? { confiee: phraseConfiee(t) } : {}) })).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), moi: req.ctx.uid, google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
     /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
     A.get('/taches/equipe', wrap(async (req, res) => {
@@ -359,6 +384,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '', fetc
     }));
     A.post('/taches', sameSite, json, wrap(async (req, res) => {
       const b = req.body || {};
+      if (Array.isArray(b.pour)) { try { return res.json(await confierPlusieurs(req.ctx, b)); } catch (e) { if (e.status) return res.status(e.status).json({ error: e.texte }); throw e; } }
       if (b.pour && b.pour !== req.ctx.uid) { try { return res.json(await confier(req.ctx, b)); } catch (e) { if (e.status) return res.status(e.status).json({ error: e.texte }); throw e; } }
       const liste = Array.isArray(b.taches) ? b.taches.slice(0, 400) : [b];
       const regl = await store.get('_tachesReglages/' + req.ctx.uid);

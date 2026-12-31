@@ -151,7 +151,7 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(fa.devis[0].numero, dv.numero);
     assert.equal(fa.devis[0].envoye, true);
     assert.equal(fa.devis[0].genre, 'Lieu');
-    assert.equal(fa.devis[0].ttcCents, 144000);
+    assert.equal(fa.devis[0].ttcCents, 144000 + 34000, 'lieu + nettoyage 120 € + régisseur 220 €');
     assert.ok(fa.devis[0].envoi >= 0, 'œil = copie figée de l’envoi');
     assert.equal((await call(`/api/admin/devis/${dv.id}/apercu?envoi=${fa.devis[0].envoi}`)).status, 200);
     const f1 = LA.find(x => x.id === t1.id).fiche;

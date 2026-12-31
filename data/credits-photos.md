@@ -160,3 +160,7 @@ Photos Pexels regardées avant usage (vraies photos, sans texte ni logo), licenc
 Première photo : médiathèque de Jean-Luc. Les autres : photos Pexels regardées avant usage, licence Pexels, copiées dans public/site/c/mini-bagels/ :
 - bagels-saumon-ciboulette.webp (recadrée) : https://www.pexels.com/photo/bagel-with-salmon-3957499/
 - bagel-saumon-coupe.webp : https://www.pexels.com/photo/delicious-smoked-salmon-bagel-sandwich-38399734/
+
+## Thermos café et thé 4 litres (2026-12-31)
+Photo Pexels regardée avant usage (vraie photo, sans texte ni logo), licence Pexels, copiée dans public/site/c/materiel/ :
+- thermos-inox-4-litres.webp (recadrée sur le grand thermos) : https://www.pexels.com/photo/pitcher-and-cups-on-table-18842943/
