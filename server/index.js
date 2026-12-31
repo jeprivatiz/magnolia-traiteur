@@ -4347,6 +4347,9 @@ ${texteAppel}`;
     res.json({ ok: true });
   }));
 
+  /* Devis › « 🗄 Archivés » : les devis supprimés, à relire ou à remettre */
+  require('./devis-archives')({ A, store, wrap, sameSite, json, refus, visibles, nomCle, audit, cat, views, apres: () => { app.locals.boite?.oublierIndex(); cat.invalidate(); } });
+
   /* « 🗑 Supprimés » (Jean-Luc 2026-12-09, Équipe & activité, Administrateur seulement) : tout ce que l'équipe a supprimé, par qui et quand,
      pour vérifier qu'aucune demande client n'est détournée. Les e-mails de la Boîte mail ne sont jamais effacés (simple marque « supprimé »),
      le reste part dans la corbeille (_corbeille) avec son contenu : tout peut être restauré. */
