@@ -275,6 +275,7 @@ Photos et textes repris de corbeillesparis.fr (partenaire de Magnolia, à la dem
 |---|---|---|
 | Table ronde dressée pour un mariage (public/site/c/accueil/table-ronde-mariage.webp), recadrée en portrait ; carton imprimé remplacé par un bouquet d'hortensias, logos des tasses et numéro de table effacés | https://www.pexels.com/photo/round-dining-table-2306282/ (licence Pexels) | 24/11/2026 |
 | Fiche « regisseur » v2 (homme en smoking aux côtés d’invités élégants, Ron Lach, recadrée) | https://www.pexels.com/photo/five-people-in-the-restaurant-8921562/ | 24/11/2026 (demande directe : la v1 faisait visite d’appartement) |
+| Fiche « regisseur » v3 (homme en costume-cravate, documents en main, avec un client dans une salle de réception fleurie, recadrée) | https://www.pexels.com/photo/6699279/ (licence Pexels) | 31/12/2026 (demande directe : la v2 faisait serveur) |
 
 ## Buffet antillais — formules et boudin à la crevette (2026-11-24)
 - Entrée + plat ou plat + dessert : bas de sa photo buffet-equipe-colombo (colombo, haricots rouges, gratins), recadrée en public/site/c/antilles-menus/buffet-colombo-chafing.webp.
