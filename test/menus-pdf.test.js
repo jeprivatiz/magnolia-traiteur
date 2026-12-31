@@ -57,7 +57,7 @@ test('Menus du PDF : en ligne, 14 pièces supprimé et redirigé, classement par
     assert.equal(r.status, 301);
     assert.equal(r.headers.get('location'), '/traiteur-vegetarien-vegan/cocktail-vegane-15-pieces');
     const cb = await get('/cocktails-buffets');
-    const ordre = ['cocktail-14-pieces', 'cocktail-premium-15-pieces', 'cocktail-22-pieces-halal', 'cocktail-fete-de-fin-d-annee-magnolia', 'cocktail-magnolia-avec-2-animations', 'cocktail-premium-22-pieces-avec-animation'];
+    const ordre = ['cocktail-14-pieces', 'cocktail-premium-15-pieces', 'cocktail-fete-de-fin-d-annee-magnolia', 'cocktail-magnolia-avec-2-animations', 'cocktail-premium-22-pieces-avec-animation'];
     const pos = ordre.map(s => cb.indexOf(`href="/cocktails-buffets/${s}"`));
     assert.ok(pos.every(p => p > 0), JSON.stringify(pos));
     assert.deepEqual([...pos].sort((a, b) => a - b), pos);

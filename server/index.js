@@ -10131,7 +10131,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
      14 pièces remplacé par le 15 pièces (supprimé comme au back-office) : server/menus-pdf.js */
   try { if (await require('./menus-pdf').menusPdf(store, async id => { const p = await store.get('produits/' + id); await store.set('_produitsSupprimes/' + id, { id, at: new Date().toISOString(), par: 'Menus manquants (PDF du 2026-12-10)', lot: 'menusPdf1', titre: p?.titre || '' }); produitsSupprimes.add(id); await store.delete('produits/' + id); })) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus du PDF', e); }
   /* Rubrique « Produits végétariens, vegan et halal » + Cocktail 18 pièces halal déplacé (Jean-Luc, 2026-12-31), une fois : server/vegetarien.js */
-  try { await require('./vegetarien').migrerHalal(store, cat); } catch (e) { console.error('[demarrage] rubrique halal', e); }
+  try { await require('./vegetarien').migrerHalal(store, cat); await require('./vegetarien').migrerHalal22(store, cat); } catch (e) { console.error('[demarrage] rubrique halal', e); }
   /* Tableau des prestations encore « Sur devis » rempli par la direction (Jean-Luc, 2026-12-12) : prix TTC, prix d'achat,
      formats des pièces montées, packs son et lumière, formules de chanteurs. Seulement les fiches encore sans prix : server/prix-sur-devis.js */
   try { const b = await require('./prix-sur-devis').initPrixSurDevis(store); if (b) { cat.invalidate?.(); console.log(`[demarrage] Prix du tableau « Sur devis » : ${b.misAPrix.length} fiches mises à prix ; déjà à prix (non touchées) : ${b.dejaPrix.join(', ') || 'aucune'} ; introuvables : ${b.introuvables.join(', ') || 'aucune'}`); } } catch (e) { console.error('[demarrage] prix du tableau Sur devis', e); }

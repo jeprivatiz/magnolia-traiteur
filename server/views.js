@@ -1410,7 +1410,7 @@ const LANDINGS = {
     surtitre: 'Végétarien, végan, halal · par Magnolia Traiteur',
     titre: 'Traiteur végétarien, végan et halal',
     signature: 'Tout le goût, pour tous vos invités',
-    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… et un cocktail aux viandes halal. Des tables colorées et généreuses, pour que chaque invité se régale.',
+    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… et des cocktails aux viandes halal. Des tables colorées et généreuses, pour que chaque invité se régale.',
     seo: ['Traiteur végétarien, végan et halal | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans, plus de 120 recettes du monde, et cocktails halal. Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
     seoAncien: ['Produits végétariens et véganes | Magnolia Traiteur', 'Buffets végétariens et produits véganes de nos spécialités du monde : indien, libanais, africain, chinois, antillais. Livraison 7 j/7 en Île-de-France.'], // anciens textes automatiques, remplacés
     chapoFixe: true, // ce texte d'accroche plutôt que le chapô de la rubrique (fait pour la publicité)
@@ -1428,7 +1428,7 @@ const LANDINGS = {
     uniteSurtitre: 'Par spécialité',
     uniteTitre: 'Toutes nos recettes végétariennes et véganes',
     voir: 'Voir nos buffets végétariens',
-    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Cocktail aux viandes halal', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Cocktails aux viandes halal', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     /* avis du site sur des buffets variés, libanais (mezzés) et « tout le monde s'est régalé » (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_56616', 'mt_27762', 'mt_45455', 'mt_39996', 'mt_54332', 'mt_43443'],
     avisTitre: 'Tous leurs invités se sont régalés',

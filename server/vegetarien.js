@@ -136,8 +136,25 @@ async function migrerHalal(store, cat) {
     if (/^Nos buffets et cocktails végétariens, et tous les produits/.test(rb.introTexte || '')) n.introTexte = rb.introTexte + '\nPour vos invités qui mangent halal, retrouvez aussi notre cocktail préparé avec des viandes halal.';
     await store.set('rubriques/' + SLUG, n);
   }
+  const faits = await deplacerHalal(store, HALAL, now);
+  cat?.invalidate?.();
+  await store.set('_migr/rubriqueHalal1', { at: now, faits });
+  return true;
+}
+/* Le Cocktail 22 pièces halal rejoint le 18 pièces (2026-12-31, choix proposé à Jean-Luc), une fois */
+async function migrerHalal22(store, cat) {
+  if (await store.get('_migr/rubriqueHalal2')) return false;
+  const now = new Date().toISOString();
+  const faits = await deplacerHalal(store, ['cocktail-22-pieces-halal'], now);
+  const rb = await store.get('rubriques/' + SLUG), un = 'notre cocktail préparé avec des viandes halal';
+  if (String(rb?.introTexte || '').includes(un)) await store.set('rubriques/' + SLUG, { ...rb, introTexte: rb.introTexte.replace(un, 'nos cocktails préparés avec des viandes halal'), updatedAt: now });
+  cat?.invalidate?.();
+  await store.set('_migr/rubriqueHalal2', { at: now, faits });
+  return true;
+}
+async function deplacerHalal(store, ids, now) {
   const faits = [];
-  for (const id of HALAL) {
+  for (const id of ids) {
     const p = await store.get('produits/' + id);
     if (!p) continue;
     const { 'cocktails-buffets': _o, ...ordres } = p.ordres || {};
@@ -145,9 +162,7 @@ async function migrerHalal(store, cat) {
       rangement: 'veg-halal', rangements: { ...(p.rangements || {}), [SLUG]: 'veg-halal' }, ...(p.ordres ? { ordres } : {}), halal: true, updatedAt: now });
     faits.push(id);
   }
-  cat?.invalidate?.();
-  await store.set('_migr/rubriqueHalal1', { at: now, faits });
-  return true;
+  return faits;
 }
 
-module.exports = { NOM_HALAL, HALAL, migrerHalal, SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, FRANCAIS, regimeNom, migrer, migrerFrancais };
+module.exports = { NOM_HALAL, HALAL, migrerHalal, migrerHalal22, SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, FRANCAIS, regimeNom, migrer, migrerFrancais };
