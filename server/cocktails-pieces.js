@@ -5,7 +5,7 @@
    comme les formules de buffet. Adresses, prix et textes inchangés ; l'ancien nom est gardé dans `anciensTitres` (nomsDe, util.js).
    Une fois (_migr/cocktailsPieces1) ; modifiable ensuite dans le Catalogue. */
 const NOMS = {
-  'petit-cocktail-aperitif': 'Petit Cocktail Apéritif — 7 pièces salées par personne',
+  'petit-cocktail-aperitif': 'Petit Cocktail Apéritif — 7 pièces par personne', /* brochure : 5 salées + 2 sucrées ; texte de la fiche : 7 salées */
   'petit-cocktail-aperitif-8-pieces': 'Petit Cocktail Apéritif — 8 pièces par personne : 5 salées et 3 sucrées', /* détail demandé par Jean-Luc le 2026-12-18 */
   'petit-cocktail-festif': 'Petit Cocktail Festif — 13 pièces salées par personne',
   'cocktail-14-pieces': 'Cocktail salé et sucré — 14 pièces par personne', /* « 14 pièces » était tout son nom */

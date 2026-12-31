@@ -505,7 +505,7 @@ ${bullesCouverture()}
   const formule = (d, eyebrow) => {
     const p = d.slug ? P(d.slug) : null, s = d.sous ? sous(d.sous) : null;
     if (d.slug && !p) return; if (d.sous && !s) return;
-    const titre = d.titre || (p ? coupeTitre(p.titre)[0] : s.nom), pieces = !d.titre && p ? coupeTitre(p.titre)[1] : '', cle = d.slug || d.sous;
+    const titre = d.titre || (p ? coupeTitre(p.titre)[0] : s.nom) /* nombre de pièces : déjà dans les pastilles de la page */, cle = d.slug || d.sous;
     const ph = d.photo || (p ? photoDe(p) : (s.bandeauPhoto || s.photo));
     let vign = (d.vignettes || []).map(vignette).filter(Boolean).slice(0, 2);
     let ph2 = ph;
@@ -516,7 +516,7 @@ ${bullesCouverture()}
     pageDe[cle] = pages.length + 1;
     if (p) montres.add(p.slug);
     compo.forEach(x => x[2] && montres.add(x[2]));
-    ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2>${pieces ? `<p class="form-pcs">${esc(pieces)}</p>` : ''}</div></div>
+    ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">${esc(d.accroche || '')}</p><ul class="tags">${(d.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <p class="chapo">${esc(d.chapo || '')}</p>
 <div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div>${(d.inline || []).length ? `<div class="f-inline"><h3 class="titre-or">Nos formules</h3><div class="f-inl${d.inline.length === 4 ? ' f-inl4' : ''}">${d.inline.map(p => `<a class="f-inl-c" href="${esc(lien(p.slug))}">${photo(photoDe(p), p.titre)}<span><b>${esc(p.titre)}</b><i>Voir le prix ↗</i></span>${qrSvg(lien(p.slug))}</a>`).join('')}</div></div>` : ''}</div>
