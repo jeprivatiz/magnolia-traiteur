@@ -1,0 +1,8 @@
+{
+ "nonce": "mybgf4hrb36ce334",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAg79rPWb3x/HuQR5APkI0\nydyENfmvRj2OMZwBcbAZUFXkhFy0UJRYDBKO5NLdRk4PBlNDnxqeWzj2LiVjy5J8\nrYvuOhSDAymAKyR0B6dRC1S0VKh87pibTzT/uwmkXPQmdDTa93tOxrLYbfZ6XC6R\nBEdjoFPwCxHJ3xQQrrc29E2J6d03f7i1xzyjf3ycoAnv82uYBCsAO+P0ORqo2QAd\nZJjgmoQ1sTNawe7414GO3/ixuLh8bhp9eG2sZWBDu9g0NDMsri9ZQ6bDx5m9g86Y\nXYG0k5EkglzivjLPkK+ryLb4Q0ItYHupzsprxEhl4hAqjLaO2HPvQJHVubnjrUN1\nG2WulOTZDKn8UYtKbzzqluEhtStGUEOBitS2EYoad0WOi0s5kjmG5DXwK5wKc1Db\nN2hFwpJvFA/0NDKjWjPpPA4dTwjkOi5km0JHdi3RndmE8tzaVT7tgAc3KrI/Z1vK\nZu00e3hjGD9tmdh/I8TIQhzxxubuqbMYiVJKOjImXSF965Zd9V+/UzXw3dQ3ayoO\nZXCyuvDfyzzT1rhvksgZCm7qzYHP6Kjz9yuX64A+l5nOEk+ngmp8EfEk5E7PDFkO\nxfx9+JR0bDmgOq6faHeEUbhDWC1FlhPjOV0pLzjQ+witTlbcVFPDil6Ktl2+xrk+\nNxnbC86lyRl+XD8nhIh0gwcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "sante",
+  "doc:produits/regisseur"
+ ]
+}
