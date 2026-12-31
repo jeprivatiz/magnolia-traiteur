@@ -10217,6 +10217,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { const GG = require('./grand-cocktail-gateaux'); if ((await GG.gateauxGrandCocktail(store)) | (await GG.supplementGrandCocktail(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] gâteaux du grand cocktail', e); }
   /* Spécialités du monde : formules dès 5 personnes au lieu de 10 (Jean-Luc, 2026-12-27). Après la création de toutes les formules. */
   try { if (await require('./monde-min5').mondeMin5(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] spécialités du monde dès 5', e); }
+  /* Cocktails : le nombre de pièces à la ligne sous le nom, partout pareil (Jean-Luc, 2026-12-31). Après la création de tous les cocktails. */
+  try { if (await require('./cocktails-pieces').cocktailsPieces(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] pièces des cocktails', e); }
   /* Lien du devis dans les SMS client de Gestion des alertes (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » ajouté UNE fois
      aux 5 SMS (Mariage, Anniversaire, Entreprise, Grand événement, Standard) déjà enregistrés, le reste du texte gardé */
   if (!(await store.get('_migr/smsLienDevis1'))) {

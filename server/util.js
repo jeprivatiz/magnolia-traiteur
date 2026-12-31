@@ -85,7 +85,7 @@ function dateNaissance(v) {
 
 /* Formules de buffet (Jean-Luc, 2026-11-24) : « Buffet antillais — Entrée + plat + dessert » s'affiche sans tiret,
    le nom du buffet sur une ligne puis la formule en dessous, plus petit. Le titre enregistré ne change pas (adresses, recherche). */
-const FORMULE_RE = /^((?:Buffets?|Escale|Festin|Apéro|Palais|Balade|Banquet|Voyage|Délices|Nuit|Mezzés|Escapade|Jardins|Table(?= du Cèdre)|Splendeurs|Trattoria|Bella(?= Italia)|Maquis|Soleil(?= de Dakar)|Le(?= Grand Baobab)|Festa|Menu(?= (?:Bistrot|Gourmet|Prestige|Excellence) ))\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u;
+const FORMULE_RE = /^((?:Buffets?|Escale|Festin|Apéro|Palais|Balade|Banquet|Voyage|Délices|Nuit|Mezzés|Escapade|Jardins|Table(?= du Cèdre)|Splendeurs|Trattoria|Bella(?= Italia)|Maquis|Soleil(?= de Dakar)|Le(?= Grand Baobab)|Festa|Menu(?= (?:Bistrot|Gourmet|Prestige|Excellence) )|(?:(?:Petit|Grand) )?[Cc]ocktail(?=\s.*\s[—·–-]\s+\d+ pièces))\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u;
 /* taille d'une portion, ajoutée au nom partout où il s'affiche (Jean-Luc, 2026-11-24) : tous les accras = 4 accras, samoussas = 1 samoussa, boudins = 1 boudin.
    Copiée dans public/js/site.js et public/admin/admin.js. */
 const PORTIONS = [[/^a?c+ras?\b/i, '1 portion = 4 accras'], [/^boudins?\b/i, '1 portion = 1 boudin']];
@@ -93,6 +93,10 @@ const avecPortion = t => { t = String(t ?? ''); const x = PORTIONS.find(([re]) =
 const coupeTitre = t => { t = avecPortion(t); const m = FORMULE_RE.exec(String(t ?? '').trim()); return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [String(t ?? ''), '']; };
 const titreHtml = t => { const [n, f] = coupeTitre(t); return f ? `${esc(n)}<span class="formule">${esc(f)}</span>` : esc(n); };
 const titreTexte = t => { const [n, f] = coupeTitre(t); return f ? `${n} (${f.charAt(0).toLowerCase() + f.slice(1)})` : n; };
+
+/* noms d'une fiche : le nom actuel puis ses anciens noms (champ `anciensTitres`), pour que les lignes tapées à la main dans
+   d'anciens devis retrouvent toujours leur fiche après un changement de nom (cocktails, 2026-12-31) */
+const nomsDe = p => [p?.titre, ...(Array.isArray(p?.anciensTitres) ? p.anciensTitres : [])].filter(Boolean);
 
 /* recherche de contacts (Jean-Luc, 2026-12-01) : accents, majuscules, traits d'union et apostrophes ignorés ;
    « Jean-Luc », « Jean Luc » et « jeanluc » trouvent la même personne. hayC = le texte sans espaces ni ponctuation. */
@@ -128,4 +132,4 @@ function accordUnite(q, u) {
 /* « 100 personnes », « 1,5 kg », « 2 gâteaux » */
 const qteUnite = (q, u) => `${String(q ?? '').replace('.', ',')} ${accordUnite(q, u)}`.trim();
 
-module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, prenomDe, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine, accordUnite, qteUnite };
+module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, nomsDe, dateNaissance, nomPropre, prenomDe, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine, accordUnite, qteUnite };
