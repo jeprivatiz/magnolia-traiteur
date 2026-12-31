@@ -1714,7 +1714,7 @@ async function createApp(opts = {}) {
   /* Filet du journal (Jean-Luc, 2026-12-06 : « tout ce qui sera fait, je veux absolument savoir ce que chacun a fait ») :
      chaque ajout / modification / suppression réussi dans le back-office ou l'appli Stock est noté, même si sa route
      n'écrit pas elle-même dans le journal. Les simples signes de vie et la voix lue ne sont pas notés. */
-  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Bon de commande', 'prepa-kits': 'Bon de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', bons: 'Bons d’achat', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', 'relance-un-an': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
+  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Nouvelles opportunités', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Bon de commande', 'prepa-kits': 'Bon de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', bons: 'Bons d’achat', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', 'relance-un-an': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', temps: 'Suivi du temps', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
   const SANS_FILET = /^\/api\/admin\/(actions\/presence|voix$|voix\/etat|stocks\/voix)/;
   app.use((req, res, next) => {
     if (!/^(POST|PUT|PATCH|DELETE)$/.test(req.method) || !req.path.startsWith('/api/admin/') || SANS_FILET.test(req.path)) return next();
@@ -3483,7 +3483,10 @@ ${texteAppel}`;
     typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
   app.locals.mailing = MAILING;
   MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });
-  HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
+  const HEURES = HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
+  /* « Suivi du temps » comme Teamleader (Jean-Luc, 2026-12-31) : mêmes fiches que l'application téléphone Heures de travail (server/suivi-temps.js) */
+  const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries });
+  app.locals.temps = TEMPS;
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log, ia, delaiIa: opts.delaiIaPhoto });
@@ -11169,6 +11172,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
     setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
+    setInterval(() => TEMPS.tour().catch(e => log.error?.('[suivi du temps]', e)), 15 * 6e4).unref(); /* le matin : heures de la veille par e-mail */
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();

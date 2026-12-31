@@ -215,6 +215,7 @@ function nomPropre(v) {
     ['', 'Tableau de bord'],
     ['agenda', 'Agenda'], /* juste après le Tableau de bord (Jean-Luc, 2026-12-15) */
     ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
+    ['temps', 'Suivi du temps'], /* comme dans Teamleader, même nom pour garder leurs repères (Jean-Luc, 2026-12-31) */
     ['gmail', 'Ma boîte Gmail'], /* chacun relie SA boîte Gmail à Barbara (Jean-Luc, 2026-12-12) */
     ['appels-ecoutes', 'Appels écoutés'], /* « Barbara en écoute » : résumés et conversations (Jean-Luc, 2026-12-11) */
     ['crm', 'CRM'],
@@ -479,10 +480,10 @@ function nomPropre(v) {
   });
   function shell(inner, cur) {
     return `<div class="bo">
-      <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
+      <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>${tpChip()}
       ${menuHtml(cur)}
       <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : session.partage?.length ? 'Commercial · ses dossiers et ceux de ' + esc(session.partage.join(', ')) : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef && !session.compteurIa ? '<p class="me-bb off">👩‍💼 Barbara coupée par le responsable</p>' : session.barbaraPause ? `<p class="me-bb off">🌙 Barbara en pause, revient à ${esc(session.barbaraPause)}</p>` : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
-      <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
+      <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span>${tpChip()}<a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
   const sansAcces = async () => (k => ONGLETS_RES.includes(k) || ferme(k))(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) ? '<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Cet onglet est réservé aux personnes choisies par le propriétaire du site.</p><a class="btn" href="#/">← Tableau de bord</a></section>' : `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
   const page = (titre, actions, body) => `<div class="ph"><h1>${titre}</h1><div class="pa">${actions || ''}</div></div>${body}`;
@@ -545,7 +546,7 @@ function nomPropre(v) {
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, 'produits-teamleader': produitsTeamleader, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, 'produits-teamleader': produitsTeamleader, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, temps, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -556,6 +557,7 @@ function nomPropre(v) {
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
     if (cache.depRec == null && peut('factures')) { cache.depRec = { recues: [], opps: {} }; depCompteur(); }
     avCompteur(); /* pastille « Avis clients » : réponses de clients pas encore vues */
+    tpChronoInit(); /* chronomètre du Suivi du temps, bouton en haut du menu */
     tcCompteur(); /* pastille « Mes tâches », remise à jour à chaque écran */
     if (cache.ovNb == null && cache.nouvelles != null) { cache.ovNb = 0; chargerValidees(); }
     if (cache.urgBon == null) { cache.urgBon = 0; api(A + '/prepa').then(pcUrgBadges).catch(() => {}); }
@@ -15354,7 +15356,7 @@ function nomPropre(v) {
     ['Produits et site internet', ['catalogue', 'produits-teamleader', 'achats', 'lieux', 'tarifs', 'site', 'pages', 'avis', 'blog', 'medias', 'photos']],
     ['Publicité et offres', ['promos', 'bons', 'remarketing', 'anniversaires', 'bilan-ads']],
     ['Factures et dépenses', ['factures', 'depenses', 'depenses-ia']],
-    ['Organisation et équipe', ['accueil', 'agenda', 'taches', 'alertes', 'regles-envoi', 'entreprise', 'equipe', 'outils']],
+    ['Organisation et équipe', ['accueil', 'agenda', 'taches', 'temps', 'alertes', 'regles-envoi', 'entreprise', 'equipe', 'outils']],
     ['Autre ou non précisé', []],
   ];
   const typeDe = z => { const i = TYPES_TRAVAIL.findIndex(t => t[1].includes(z)); return i < 0 ? 7 : i; };
@@ -15650,27 +15652,14 @@ function nomPropre(v) {
     }
   });
   /* ---------- Heures de travail (Jean-Luc, 2026-11-27, renommé le 2026-12-06 ; server/heures-sup.js) ----------
-     Chacun déclare les siennes, à n'importe quel horaire, tous les jours (plus de règle 9 h – 18 h depuis le 2026-12-06), avec une observation générale.
+     Ici : le lien personnel de l'application téléphone. Les fiches se lisent et se corrigent dans Suivi du temps (2026-12-31).
      Intervenants extérieurs : nom + portable, seulement le lien téléphone (pas de compte back-office).
-     L'admin (droit « equipe ») voit tout : filtre par personne et par période, total par personne, liens de la mini-application. */
-  const hsF = { qui: '', per: 'mois', du: '', au: '' };
-  let hsDernier = '';
-  const HS_PER = [['mois', 'Ce mois-ci'], ['moisP', 'Le mois dernier'], ['sem', 'Cette semaine'], ['m3', 'Les 3 derniers mois'], ['an', 'Cette année'], ['tout', 'Tout'], ['choix', 'Dates au choix…']];
-  const hsBornes = () => {
-    const t = jourIci();
-    if (hsF.per === 'choix') return [hsF.du, hsF.au];
-    if (hsF.per === 'sem') { const d = new Date(); const j = (d.getDay() + 6) % 7; d.setDate(d.getDate() - j); return [jourIci(d), t]; }
-    if (hsF.per === 'm3') { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 2); return [jourIci(d), t]; }
-    if (hsF.per === 'an') return [t.slice(0, 4) + '-01-01', t];
-    return (PERIODES[hsF.per] || PERIODES.tout)();
-  };
+     Réservé à l'administrateur (droit « equipe »). */
   const HS_J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const hsJs = d => new Date(d + 'T12:00:00').getDay();
   const hsMin = h => { const [a, b] = String(h).split(':'); return +a * 60 + +b; };
   const hsDuree = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
   const hsDate = d => { const [y, m, j] = d.split('-'); return `${HS_J[hsJs(d)]} ${+j}/${m}/${y}`; };
-  const HS_HEURES = Array.from({ length: 96 }, (_, i) => String(Math.floor(i / 4)).padStart(2, '0') + ':' + String(i % 4 * 15).padStart(2, '0'));
-  const hsOpts = v => HS_HEURES.map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${h.replace(':', ' h ')}</option>`).join('');
   /* même règle que le serveur, pour prévenir tout de suite : tous les horaires sont permis */
   /* plusieurs plages (coupure, ex. 9 h → 12 h puis 13 h → 17 h = 7 h) : même calcul que server/heures-sup.js enMinutes */
   const hsVerif = (d, plages) => {
@@ -15688,121 +15677,23 @@ function nomPropre(v) {
     return { min, lendemain: fin > 1440, n: plages.length };
   };
   const hsHor = x => (x.plages?.length ? x.plages : [x]).map(p => `${p.debut.replace(':', ' h ')} → ${p.fin.replace(':', ' h ')}`).join(', ');
-  const HS_OBS = [['🚢', 'Prestation sur un bateau'], ['⛴️', 'Prestation sur une péniche'], ['🏙️', 'Prestation dans un loft'], ['🏰', 'Prestation dans un château'], ['🌳', 'Prestation en plein air'], ['🪜', 'Sans ascenseur, matériel porté à pied']];
   async function hsCharger() {
     const box = $('#heures-sup'); if (!box) return;
-    const [du, au] = hsBornes();
-    let r; try { r = await api(A + '/actions/heures-sup?' + new URLSearchParams({ qui: hsF.qui, du: du || '', au: au || '' })); } catch (e) { box.innerHTML = `<h2>⏱ Heures de travail</h2><p class="err">${esc(e.message)}</p>`; return; }
-    const admin = r.admin, moi = (cache.equipeUsers || []).find(u => u.email === session.email);
-    const pers = r.liens.filter(x => !x.desactive).map(x => ({ id: x.uid, nom: x.nom + (x.exterieur ? ' · extérieur' : '') }));
-    const lienMoi = r.liens.find(x => x.uid === moi?.id);
-    box.innerHTML = `<h2>⏱ Heures de travail</h2>
-      <p class="hs-regle"><b>Tous les horaires</b> sont acceptés, de jour comme de nuit, <b>tous les jours</b>. Une plage qui finit avant son début (ex. 18 h → 2 h) continue le lendemain. ${admin ? 'Vous voyez les heures de toute l’équipe et des intervenants extérieurs.' : 'Vous voyez seulement les vôtres.'}</p>
-      <form class="hs-form" id="hsForm" novalidate>
-        ${hsDernier ? `<p class="hs-fait">✅ ${esc(hsDernier)} <b>Pour un autre jour</b> : remplissez à nouveau ci-dessous et enregistrez.</p>` : ''}
-        <div class="hs-dire"><button type="button" class="btn hs-dire-btn" data-hsdire>🎤 Dire mes heures</button><span class="muted sm">ex. « J’ai travaillé samedi de 17 h à 2 h du matin, service sur une péniche » : l’IA remplit le jour, les heures et coche les cases. Vous vérifiez, puis vous enregistrez.</span>
-          <div class="hs-dire-z" data-hsdirez hidden><textarea data-hsphrase rows="2" placeholder="Ou écrivez la phrase ici"></textarea><button type="button" class="btn ghost sm" data-hsremplir>✨ Remplir les cases</button></div><p class="sm" data-hsdmsg aria-live="polite"></p></div>
-        <div class="hs-g">
-          ${admin ? `<label>Pour<select name="uid">${pers.map(u => `<option value="${u.id}"${u.id === moi?.id ? ' selected' : ''}>${esc(u.nom || u.email)}${u.id === moi?.id ? ' (moi)' : ''}</option>`).join('')}</select></label>` : ''}
-          <label>Jour travaillé<input type="date" name="date" value="${jourIci()}" max="${jourIci()}" required></label>
-          <label>De<select name="debut">${hsOpts('09:00')}</select></label>
-          <label>À<select name="fin">${hsOpts('17:00')}</select></label>
-        </div>
-        <div data-hsplages></div><button type="button" class="btn ghost sm hs-ajpl" data-hsajpl>+ Ajouter une coupure (2e plage horaire)</button>
-        <p class="hs-duree" data-hsduree aria-live="polite"></p>
-        <fieldset class="hs-taches"><legend>Qu’avez-vous fait ? <small class="muted">(cochez une ou plusieurs cases)</small></legend>
-          ${(r.taches || []).map(g => `<p class="hs-gt">${esc(g.groupe)}</p><div class="hs-cases">${g.taches.map(t => `<div class="hs-cw"><label class="hs-case"><input type="checkbox" name="t" value="${esc(t)}"> <span>${esc(t)}</span></label>${r.preciser?.[t] ? `<label class="hs-det" hidden>Détail de « ${esc(t)} » <small class="muted">(en quelques mots)</small><input data-hsdet="${esc(t)}" maxlength="300" autocomplete="off" placeholder="${esc(r.preciser[t])}"></label>` : ''}</div>`).join('')}</div>`).join('')}
-          <div class="hs-cases"><label class="hs-case"><input type="checkbox" data-hsautre> <span>Autre…</span></label></div>
-          <label data-hsautrebloc hidden>La tâche à ajouter <small class="muted">(elle restera dans la liste pour la prochaine fois)</small><input name="autre" maxlength="60" placeholder="ex. Dégustation avec les mariés"></label></fieldset>
-        <label>Client ou événement <small class="muted">(facultatif)</small><input name="precision" maxlength="300" placeholder="ex. Mariage Dupont"></label>
-        <div class="hs-obs"><label>📝 Observation générale <small class="muted">(facultatif : lieu particulier, conditions de travail… cliquez une case ou écrivez)</small></label>
-          <div class="hs-puces">${HS_OBS.map(([e, t]) => `<button type="button" class="hs-puce" data-hsobs="${esc(t)}">${e} ${esc(t.replace(/^Prestation /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('')}</div>
-          <textarea name="observation" rows="2" maxlength="1000" placeholder="ex. J’ai travaillé sur une péniche, embarquement à 17 h"></textarea></div>
-        <div class="row"><button class="btn">✔ Enregistrer ${admin ? 'les heures' : 'mes heures'}</button></div>
-      </form>
-      <div class="hs-app"><b>📱 Sur le téléphone</b> <span class="muted sm">Une petite page à son nom, installable sur l’écran d’accueil de l’iPhone : la personne remplit sa fiche en 30 secondes (l’appli peut lui poser les questions à voix haute) et elle arrive ici à son nom.</span>
+    let r; try { r = await api(A + '/actions/heures-sup?du=9999-01-01'); /* les liens seulement, pas les fiches */ } catch (e) { box.innerHTML = `<h2>⏱ Heures de travail</h2><p class="err">${esc(e.message)}</p>`; return; }
+    const admin = r.admin, moi = (cache.equipeUsers || []).find(u => u.email === session.email), lienMoi = r.liens.find(x => x.uid === moi?.id);
+    box.innerHTML = `<h2>📱 Heures de travail : application téléphone</h2>
+      <p class="hs-regle">Les heures de toute l’équipe se lisent, s’ajoutent et se corrigent maintenant dans <a href="#/temps"><b>Suivi du temps</b></a>. Ce qui est noté sur le téléphone y arrive tout seul.</p>
+      <div class="hs-app"><b>📱 Sur le téléphone</b> <span class="muted sm">Une petite page à son nom, installable sur l’écran d’accueil de l’iPhone : la personne remplit sa fiche en 30 secondes (l’appli peut lui poser les questions à voix haute) et elle arrive dans Suivi du temps, à son nom.</span>
         ${admin ? `<div class="hs-envoi"><label>Envoyer le lien par SMS à<select data-hsqui1><option value="">— Choisir une personne —</option>${r.liens.filter(x => !x.desactive).map(x => `<option value="${x.uid}"${x.portable ? '' : ' disabled'}>${esc(x.nom)}${x.portable ? ' · ' + esc(x.portable) : ' (pas de portable)'}</option>`).join('')}</select></label><button type="button" class="btn sm" data-hssms1 disabled>📱 Envoyer le lien</button><span class="muted sm">ou</span><button type="button" class="btn ghost sm" data-hssmsall>📨 À toute l’équipe</button></div>
         <details class="hs-ext"><summary>➕ Ajouter un intervenant extérieur <span class="muted sm">(serveur, régisseur… sans compte back-office : il reçoit seulement son lien par SMS)</span></summary>
           <form class="hs-extf" data-hsextf novalidate><label>Prénom<input name="prenom" required autocomplete="off"></label><label>Nom<input name="nomFamille" required autocomplete="off"></label><label>Portable<input name="portable" type="tel" required placeholder="06 12 34 56 78"></label><label>Métier <small class="muted">(facultatif)</small><input name="metier" list="hsMetiers" placeholder="ex. Régisseur-serveur"><datalist id="hsMetiers"><option>Serveur</option><option>Serveuse</option><option>Régisseur</option><option>Régisseur-serveur</option><option>Maître d’hôtel</option><option>Barman</option><option>Cuisinier</option><option>Plongeur</option><option>Chauffeur-livreur</option></datalist></label>
           <label class="chk hs-extsms"><input type="checkbox" name="sms" checked> Lui envoyer son lien par SMS tout de suite</label><button class="btn sm">➕ Ajouter</button></form></details>
         <table class="hs-t hs-liens"><thead><tr><th>Personne</th><th>Portable</th><th>Lien</th><th></th></tr></thead><tbody>${r.liens.filter(x => !x.desactive).map(x => `<tr><td>${esc(x.nom)}${x.exterieur ? ` <span class="pill hs-extp">extérieur${x.metier ? ' · ' + esc(x.metier) : ''}</span>` : ''}</td><td>${x.portable ? esc(x.portable) : '<span class="muted">à renseigner (Les comptes de l’équipe)</span>'}</td><td>${x.lien ? (x.lienEnvoyeLe ? `envoyé le ${new Date(x.lienEnvoyeLe).toLocaleDateString('fr-FR')}` : 'créé, pas encore envoyé') : '<span class="muted">pas encore créé</span>'}</td><td class="hs-btns"><button type="button" class="btn ghost sm" data-hssms="${x.uid}"${x.portable ? '' : ' disabled'}>📱 Envoyer par SMS</button>${x.lien ? `<button type="button" class="lnk" data-hscopie="${esc(x.lien)}">Copier le lien</button><button type="button" class="lnk" data-hsnouveau="${x.uid}">Nouveau lien</button>` : ''}${x.exterieur ? `<button type="button" class="lnk hs-extret" data-hsextret="${x.uid}" data-nom="${esc(x.nom)}">Retirer</button>` : ''}</td></tr>`).join('')}</tbody></table>
-        <p class="muted sm">« Nouveau lien » coupe l’ancien (téléphone perdu, personne partie). Un compte désactivé ne peut plus rien déclarer. Seul le manager peut supprimer une déclaration (cases à cocher plus bas).</p>`
+        <p class="muted sm">« Nouveau lien » coupe l’ancien (téléphone perdu, personne partie). Un compte désactivé ne peut plus rien déclarer. Seul le manager peut supprimer une déclaration (dans Suivi du temps).</p>`
         : `<div class="row">${moi?.portable ? `<button type="button" class="btn sm" data-hssms="${moi.id}">📱 M’envoyer mon lien par SMS</button>` : '<span class="muted sm">Demandez à votre responsable d’ajouter votre portable à votre compte.</span>'}${lienMoi?.lien ? `<a class="btn ghost sm" href="${esc(lienMoi.lien)}" target="_blank" rel="noopener">Ouvrir ma page</a>` : ''}</div>`}
       </div>
-      <h3 class="hs-h3">${admin ? 'Les heures déclarées' : 'Mes heures déclarées'}</h3>
-      <div class="hs-filtres">
-        ${admin ? `<label>Personne<select data-hsqui><option value="">Toute l’équipe</option>${pers.map(u => `<option value="${u.id}"${u.id === hsF.qui ? ' selected' : ''}>${esc(u.nom || u.email)}</option>`).join('')}</select></label>` : ''}
-        <label>Période<select data-hsper>${HS_PER.map(([k, t]) => `<option value="${k}"${k === hsF.per ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        ${hsF.per === 'choix' ? `<label>Du<input type="date" data-hsdu value="${esc(hsF.du)}"></label><label>Au<input type="date" data-hsau value="${esc(hsF.au)}"></label>` : ''}
-      </div>
-      <div class="hs-recap"><h3>📊 Récapitulatif de la période</h3><table class="hs-t hs-rt"><thead><tr><th>Personne</th><th>Déclarations</th><th>Total d’heures</th></tr></thead><tbody>${r.totaux.map(t => `<tr><td>${esc(t.nom)}</td><td>${t.nb}</td><td><b>${hsDuree(t.minutes)}</b></td></tr>`).join('')}<tr class="hs-rtot"><td>Total</td><td>${r.liste.length}</td><td><b>${hsDuree(r.minutes)}</b></td></tr></tbody></table></div>
-      ${admin && r.liste.length ? `<div class="hs-sel"><label class="chk"><input type="checkbox" data-hstout> Tout cocher</label><button type="button" class="btn sm hs-supbtn" data-hssupsel disabled>🗑 Supprimer la sélection</button><span class="muted sm" data-hsnb></span></div>` : ''}
-      ${r.liste.length ? `<div class="hs-scroll"><table class="hs-t"><thead><tr><th>Jour</th>${admin ? '<th>Personne</th>' : ''}<th>Horaire et durée</th><th>Travail et observation</th></tr></thead><tbody>${r.liste.map(x => `<tr${admin ? ` data-hsrow="${x.id}"` : ''}><td class="hs-j">${admin ? `<input type="checkbox" class="hs-chk" data-hschk="${x.id}" aria-label="Sélectionner"> ` : ''}${hsDate(x.date)}</td>${admin ? `<td>${esc(x.nom)}</td>` : ''}<td class="hs-hor">${hsHor(x)} · <b>${hsDuree(x.minutes)}</b></td><td class="hs-quoi">${esc(x.quoi)}${x.observation ? `<div class="hs-obsl">📝 ${esc(x.observation)}</div>` : ''}${x.depuis === 'telephone' ? ' <span class="pill hs-tel" title="Déclaré depuis son téléphone">📱</span>' : ''}${x.par && x.par !== x.nom ? `<small class="muted"> · saisi par ${esc(x.par)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune heure de travail déclarée sur cette période.</p>'}`;
-    if (!box.isConnected || !$('#hsForm')) return; /* écran redessiné pendant le chargement : l'autre appel s'en charge */
-    const f = $('#hsForm');
-    const plages = () => [{ debut: f.debut.value, fin: f.fin.value }, ...$$('[data-hspl]', f).map(w => ({ debut: $('[data-p=d]', w).value, fin: $('[data-p=f]', w).value }))];
-    const maj = () => { const v = hsVerif(f.date.value, plages()), el = $('[data-hsduree]'); el.className = 'hs-duree' + (v.err ? ' err' : ''); el.textContent = v.err || `Durée${v.n > 1 ? ' totale' : ''} : ${hsDuree(v.min)}${v.n > 1 ? ` (${v.n} plages, la coupure n’est pas comptée)` : ''}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
-    const ajPlage = (d, fi) => { const w = document.createElement('div'); w.className = 'hs-g hs-pl'; w.dataset.hspl = '1'; w.innerHTML = `<label>Reprise à<select data-p="d">${hsOpts(d)}</select></label><label>Jusqu’à<select data-p="f">${hsOpts(fi)}</select></label><button type="button" class="btn ghost sm" data-hsplx title="Retirer cette plage">✕ Retirer</button>`; $('[data-hsplages]', f).append(w); $$('select', w).forEach(x => x.addEventListener('change', maj)); $('[data-hsplx]', w).addEventListener('click', () => { w.remove(); maj(); }); maj(); };
-    const hhmmA = m => { m = (m + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-    $('[data-hsajpl]', f).addEventListener('click', () => { const P = plages(), fi = hsMin(P[P.length - 1].fin); touche = true; ajPlage(hhmmA(fi + 60), hhmmA(fi + 240)); });
-    let touche = false;
-    f.date.addEventListener('change', maj);
-    /* cases d'observation : ajoutent (ou retirent) leur phrase dans la case */
-    $$('[data-hsobs]', f).forEach(b => b.addEventListener('click', () => { const t = b.dataset.hsobs, el = f.observation, v = el.value.trim(); el.value = v.includes(t) ? v.replace(t, '').replace(/^[\s.,]+|[\s,]+$/g, '').replace(/\.\s*\./g, '.') : (v ? v.replace(/[.\s]*$/, '. ') : '') + t + '.'; b.classList.toggle('on', el.value.includes(t)); }));
-    [f.debut, f.fin].forEach(x => x.addEventListener('change', () => { touche = true; maj(); })); maj();
-    /* « 🎤 Dire mes heures » : dictée → l'IA remplit, rien n'est enregistré sans « Enregistrer » */
-    const dmsg = (t, bad) => { const el = $('[data-hsdmsg]', f); el.className = 'sm ' + (bad ? 'err' : 'hs-ok'); el.textContent = t; };
-    /* détail en quelques mots sous les tâches invérifiables (Jean-Luc, 2026-12-30) */
-    const hsDet = t => $$('[data-hsdet]', f).find(i => i.dataset.hsdet === t);
-    const majDets = () => $$('input[name=t]', f).forEach(c => { const i = hsDet(c.value); if (i) i.closest('.hs-det').hidden = !c.checked; });
-    const remplir = async () => {
-      const t = $('[data-hsphrase]', f).value.trim(); if (t.length < 4) { dmsg('Dites ou écrivez d’abord vos heures.', true); return; }
-      dmsg('✨ Je remplis les cases…');
-      try {
-        const j = await api(A + '/actions/heures-sup/dictee', { method: 'POST', body: { texte: t } });
-        const P = j.plages?.length ? j.plages : [{ debut: j.debut, fin: j.fin }]; $('[data-hsplages]', f).innerHTML = '';
-        f.date.value = j.date; if (P[0].debut) { f.debut.value = P[0].debut; touche = true; } if (P[0].fin) { f.fin.value = P[0].fin; touche = true; }
-        P.slice(1).forEach(p => ajPlage(p.debut, p.fin));
-        $$('input[name=t]', f).forEach(c => { c.checked = j.taches.includes(c.value); c.closest('.hs-case').classList.toggle('on', c.checked); const i = hsDet(c.value); if (i) i.value = j.details?.[c.value] || ''; }); majDets();
-        const ca = $('[data-hsautre]', f); ca.checked = !!j.autre; ca.closest('.hs-case').classList.toggle('on', !!j.autre); $('[data-hsautrebloc]', f).hidden = !j.autre; f.autre.value = j.autre || '';
-        if (j.precision) f.precision.value = j.precision;
-        if (j.observation) f.observation.value = j.observation;
-        const v = maj(); dmsg(v.err || '✅ Cases remplies : vérifiez, puis « Enregistrer ».' + (j.debut && j.fin ? '' : ' Choisissez les heures qui manquent.'), !!v.err);
-      } catch (err) { dmsg(err.message, true); }
-    };
-    $('[data-hsremplir]', f).addEventListener('click', remplir);
-    let recH = null;
-    $('[data-hsdire]', f).addEventListener('click', e => {
-      const bt = e.currentTarget; if (recH) { recH.stop(); return; }
-      $('[data-hsdirez]', f).hidden = false;
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { dmsg('Dictée indisponible sur ce navigateur : écrivez la phrase (ou utilisez le micro du clavier), puis « Remplir les cases ».'); $('[data-hsphrase]', f).focus(); return; }
-      recH = new SR(); recH.lang = 'fr-FR'; recH.interimResults = true; recH.continuous = false; let dit = '';
-      recH.onresult = ev => { dit = [...ev.results].map(r => r[0].transcript).join(''); $('[data-hsphrase]', f).value = dit; };
-      recH.onerror = ev => dmsg(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le, ou écrivez la phrase.' : 'Je n’ai pas bien entendu : réessayez ou écrivez la phrase.', true);
-      recH.onend = () => { recH = null; bt.classList.remove('on'); bt.textContent = '🎤 Dire mes heures'; if (dit.trim()) remplir(); };
-      try { recH.start(); bt.classList.add('on'); bt.textContent = '■ J’écoute… cliquez pour arrêter'; dmsg(''); } catch { recH = null; }
-    });
-    f.addEventListener('change', e => { const c = e.target.closest('.hs-case input'); if (c) { c.closest('.hs-case').classList.toggle('on', c.checked); majDets(); if (c.checked && c.name === 't') hsDet(c.value)?.focus(); } if (e.target.matches('[data-hsautre]')) { $('[data-hsautrebloc]', f).hidden = !e.target.checked; if (e.target.checked) f.autre.focus(); } });
-    f.addEventListener('submit', async e => {
-      e.preventDefault(); const v = maj(); if (v.err) { toast(v.err, true); return; }
-      const taches = $$('input[name=t]:checked', f).map(c => c.value), autre = $('[data-hsautre]', f).checked ? f.autre.value.trim() : '';
-      if ($('[data-hsautre]', f).checked && autre.length < 2) { toast('Écrivez la tâche « Autre ».', true); f.autre.focus(); return; }
-      if (!taches.length && !autre && f.precision.value.trim().length < 3) { toast('Cochez au moins une tâche.', true); return; }
-      const details = Object.fromEntries(taches.filter(hsDet).map(t => [t, hsDet(t).value.trim()])), manque = Object.keys(details).filter(t => details[t].length < 3);
-      if (manque.length) { toast(`Écrivez en quelques mots le détail de : ${manque.join(', ')}.`, true); hsDet(manque[0]).focus(); return; }
-      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, plages: plages(), taches, details, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsHor(x)} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
-    });
-    $('[data-hsqui]')?.addEventListener('change', e => { hsF.qui = e.target.value; hsCharger(); });
-    $('[data-hsper]').addEventListener('change', e => { hsF.per = e.target.value; if (hsF.per === 'choix' && !hsF.du) { hsF.du = jourIci().slice(0, 8) + '01'; hsF.au = jourIci(); } hsCharger(); });
-    $('[data-hsdu]')?.addEventListener('change', e => { hsF.du = e.target.value; hsCharger(); });
-    $('[data-hsau]')?.addEventListener('change', e => { hsF.au = e.target.value; hsCharger(); });
-    /* suppression : cases à cocher, réservé au manager */
-    const coches = () => $$('[data-hschk]').filter(c => c.checked).map(c => c.dataset.hschk);
-    const majSel = () => { const n = coches().length, b = $('[data-hssupsel]'); if (!b) return; b.disabled = !n; $('[data-hsnb]').textContent = n ? `${n} déclaration${n > 1 ? 's' : ''} cochée${n > 1 ? 's' : ''}` : ''; $$('[data-hsrow]').forEach(tr => tr.classList.toggle('hs-on', !!$('[data-hschk]', tr)?.checked)); };
-    $$('[data-hschk]').forEach(c => c.addEventListener('change', majSel));
-    $('[data-hstout]')?.addEventListener('change', e => { $$('[data-hschk]').forEach(c => { c.checked = e.target.checked; }); majSel(); });
-    $('[data-hssupsel]')?.addEventListener('click', async () => { const ids = coches(); if (!ids.length || !confirm(`Supprimer définitivement ${ids.length > 1 ? 'ces ' + ids.length + ' déclarations' : 'cette déclaration'} d’heures de travail ?`)) return; try { const x = await api(A + '/actions/heures-sup/supprimer', { method: 'POST', body: { ids } }); toast(`${x.supprimees} déclaration${x.supprimees > 1 ? 's' : ''} supprimée${x.supprimees > 1 ? 's' : ''}.`); hsCharger(); } catch (err) { toast(err.message, true); } });
+`;
+    if (!box.isConnected) return;
     $$('[data-hssms]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(A + '/actions/heures-sup/lien/' + b.dataset.hssms, { method: 'POST', body: { sms: true } }); toast(x.live ? 'Lien envoyé par SMS.' : 'Mode test : le SMS est noté dans « E-mails et SMS envoyés », rien n’est parti.'); hsCharger(); } catch (err) { toast(err.message, true); b.disabled = false; } }));
     $$('[data-hsnouveau]').forEach(b => b.addEventListener('click', async () => { if (!confirm('Créer un nouveau lien ? L’ancien ne marchera plus. Pensez à envoyer le nouveau par SMS.')) return; try { await api(A + '/actions/heures-sup/lien/' + b.dataset.hsnouveau, { method: 'POST', body: { nouveau: true } }); toast('Nouveau lien créé : l’ancien est coupé.'); hsCharger(); } catch (err) { toast(err.message, true); } }));
     $$('[data-hscopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.hscopie); toast('Lien copié.'); } catch { prompt('Copiez le lien :', b.dataset.hscopie); } }));
@@ -15818,6 +15709,314 @@ function nomPropre(v) {
     $('[data-hssms1]')?.addEventListener('click', async e => { const sel = $('[data-hsqui1]'), uid = sel.value; if (!uid) return; const nom = sel.selectedOptions[0].textContent.split(' · ')[0]; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/lien/' + uid, { method: 'POST', body: { sms: true } }); toast(x.live ? `Lien envoyé par SMS à ${nom}.` : `Mode test : le SMS pour ${nom} est noté dans « E-mails et SMS envoyés », rien n’est parti.`); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     $('[data-hssmsall]')?.addEventListener('click', async e => { if (!confirm('Envoyer à chaque personne de l’équipe son lien personnel par SMS ?')) return; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/liens-sms', { method: 'POST', body: {} }); toast(`${x.envoyes.length} SMS ${x.live ? 'envoyé(s)' : 'noté(s) en mode test'}${x.rates.length ? ` · pas envoyé à : ${x.rates.map(y => y.nom + ' (' + y.raison + ')').join(', ')}` : ''}.`, !!x.rates.length); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
   }
+  /* ---------- ⏱ Suivi du temps (Jean-Luc, 2026-12-31 ; server/suivi-temps.js) : comme Teamleader, « en amélioré » ----------
+     #/temps = aperçu jour / semaine / mois, #/temps/statistiques, #/temps/reglages (administrateur). Mêmes fiches que l'application
+     téléphone « Heures de travail ». Le chronomètre se voit et se commande de partout (bouton en haut du menu). */
+  const TP = { vue: mem.get('mg_tp_vue') || 'jour', date: '', qui: null, d: null, st: { per: 'mois', du: '', au: '', qui: '' }, F: null };
+  const tpH = m => { m = Math.round(m || 0); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+  const tpPlus = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return jourIci(x); };
+  const tpHeure = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  const tpJour = d => { const t = new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); };
+  const tpBornes = () => {
+    const d = TP.date || jourIci();
+    if (TP.vue === 'semaine') { const l = tpPlus(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7)); return [l, tpPlus(l, 6)]; }
+    if (TP.vue === 'mois') { const x = new Date(d.slice(0, 7) + '-01T12:00:00'); x.setMonth(x.getMonth() + 1); x.setDate(0); return [d.slice(0, 7) + '-01', jourIci(x)]; }
+    return [d, d];
+  };
+  const tpTypes = () => TP.d.types.flatMap(f => f.types.map(t => ({ ...t, famille: f.nom })));
+  const tpNorm = t => rechNorm(t).replace(/[^a-z0-9]+/g, ' ').trim();
+  const tpOuvre = d => { const j = new Date(d + 'T12:00:00').getDay(); return j > 0 && j < 6 && !TP.d.feries.includes(d); };
+  /* heures prévues d'une personne sur la période, jusqu'à aujourd'hui : jours de semaine, sans les jours fériés */
+  const tpPrevu = p => { let n = 0; for (let d = TP.d.du; d <= TP.d.au && d <= TP.d.auj; d = tpPlus(d, 1)) if (tpOuvre(d)) n++; return n * (p?.heures || 0) * 60; };
+  const tpCharge = async (du, au, qui) => { TP.d = await api(`${A}/temps?${new URLSearchParams({ du, au, qui: qui || '' })}`); tpChrono(TP.d.chrono); };
+
+  /* chronomètre : pastille du menu, remise à jour chaque seconde ; rouge au-delà de 10 h (oublié) */
+  function tpChrono(c) { TP.chrono = c; tpTic(); }
+  const tpEcoule = () => TP.chrono ? Math.max(0, Math.floor((Date.now() - Date.parse(TP.chrono.debut)) / 1000)) : 0;
+  function tpTic() {
+    const s = tpEcoule(), t = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':'), on = !!TP.chrono;
+    $$('[data-tpt]').forEach(x => { x.textContent = t; });
+    $$('[data-tpchip]').forEach(b => { b.classList.toggle('on', on); b.classList.toggle('oubli', s > 36000); b.setAttribute('aria-label', on ? 'Arrêter le chronomètre' : 'Démarrer le chronomètre'); b.title = on ? 'Cliquez pour arrêter et enregistrer' : 'Cliquez pour démarrer le chronomètre'; $('i', b).textContent = on ? '■' : '▶'; });
+  }
+  setInterval(() => { if (TP.chrono) tpTic(); }, 1000);
+  function tpChronoInit() { if (TP.chronoLu) return tpTic(); TP.chronoLu = true; api(A + '/temps/chrono').then(r => tpChrono(r.chrono)).catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && session && TP.chronoLu) { TP.chronoLu = false; tpChronoInit(); } }); /* démarré ou arrêté depuis le téléphone */
+  async function tpDemarre(b = {}) {
+    if (TP.chrono) { toast('Un chronomètre tourne déjà : arrêtez-le d’abord.', true); return; }
+    try { tpChrono((await api(A + '/temps/chrono', { method: 'POST', body: b })).chrono); toast('Chronomètre démarré à ' + tpHeure(TP.chrono.debut) + '.'); if (/^#\/temps\/?$/.test(location.hash)) tpDessine(); } catch (e) { toast(e.message, true); }
+  }
+  async function tpArrete() {
+    const c = TP.chrono; if (!c) return;
+    if (tpEcoule() < 60) { toast('Moins d’une minute : rien à enregistrer pour l’instant.', true); return; }
+    if (!TP.d) await tpCharge(jourIci(), jourIci(), '');
+    const oubli = tpEcoule() > 36000, date = jourIci(new Date(c.debut));
+    tpFiche({ date, debut: tpHeure(c.debut), fin: oubli ? '' : tpHeure(Date.now()), taches: c.type ? [c.type] : [], precision: c.precision || '', clientId: c.clientId || '' }, { chrono: true, titre: 'Arrêter le chronomètre', oubli });
+  }
+  document.addEventListener('click', e => { const b = e.target.closest?.('[data-tpchip]'); if (!b) return; if (TP.chrono) tpArrete().catch(x => toast(x.message, true)); else tpDemarre(); });
+  const tpChip = () => '<button type="button" class="tp-chip" data-tpchip><i aria-hidden="true">▶</i><span data-tpt>00:00:00</span></button>';
+
+  /* choix des types : recherche par nom, famille ou ancien nom Teamleader ; « Vos habituels » d'abord ; détail obligatoire dessous */
+  function tpChoix(box, { taches = [], details = {}, multi = true, pour = () => TP.d.moi } = {}) {
+    let sel = [...taches], autre = '', act = -1, ouvert = false; const det = { ...details }, id = 'tpl' + Math.random().toString(36).slice(2, 8);
+    box.innerHTML = `<div class="tp-ty"><div class="tp-chips"></div><input type="text" class="tp-q" role="combobox" aria-expanded="false" aria-controls="${id}" aria-autocomplete="list" autocomplete="off" placeholder="Chercher : metro, devis, livraison…"><div class="tp-list" id="${id}" role="listbox" hidden></div></div><div class="tp-dets"></div>`;
+    const q = $('.tp-q', box), list = $('.tp-list', box), connu = n => tpTypes().find(t => t.nom === n);
+    const lireDet = () => $$('[data-tpdet]', box).forEach(i => { det[i.dataset.tpdet] = i.value; });
+    const chips = () => {
+      const L = [...sel, ...(autre ? [autre] : [])];
+      $('.tp-chips', box).innerHTML = L.map(n => `<span class="tp-chipt">${esc(n)}${n === autre ? ' <small>(nouveau)</small>' : ''}<button type="button" data-tpx="${esc(n)}" aria-label="Retirer ${esc(n)}">×</button></span>`).join('');
+      q.hidden = !multi && L.length > 0; q.placeholder = L.length ? '+ un autre type (facultatif)' : 'Chercher : metro, devis, livraison…';
+      $('.tp-dets', box).innerHTML = sel.filter(n => connu(n)?.detail).map(n => `<label>Détail de « ${esc(n)} » <small class="muted">(en quelques mots, obligatoire)</small><input data-tpdet="${esc(n)}" maxlength="300" autocomplete="off" value="${esc(det[n] || '')}" placeholder="${esc(connu(n).detail)}"></label>`).join('');
+    };
+    const montre = o => { ouvert = o; list.hidden = !o; q.setAttribute('aria-expanded', String(o)); if (!o) { act = -1; q.removeAttribute('aria-activedescendant'); } };
+    const dessine = () => {
+      const mots = tpNorm(q.value).split(' ').filter(Boolean), tous = tpTypes().filter(t => !sel.includes(t.nom));
+      const ok = t => { const k = tpNorm([t.nom, t.famille, ...(t.alias || [])].join(' ')); return mots.every(m => k.includes(m)); };
+      const ligne = t => { const a = mots.length && !mots.every(m => tpNorm(t.nom + ' ' + t.famille).includes(m)) ? (t.alias || []).find(x => mots.some(m => tpNorm(x).includes(m))) : ''; return `<button type="button" role="option" tabindex="-1" data-tpo="${esc(t.nom)}">${esc(t.nom)}${a ? `<small>avant : ${esc(a)}</small>` : ''}</button>`; };
+      const hab = mots.length ? [] : (TP.d.personnes.find(p => p.uid === pour())?.habituels || []).map(n => tous.find(t => t.nom === n)).filter(Boolean);
+      let h = hab.length ? `<p>⭐ ${pour() === TP.d.moi ? 'Vos habituels' : 'Ses habituels'}</p>${hab.map(ligne).join('')}` : '';
+      for (const f of TP.d.types) { const L = tous.filter(t => t.famille === f.nom && ok(t)); if (L.length) h += `<p>${esc(f.nom)}</p>${L.map(ligne).join('')}`; }
+      /* le plus probable d'abord : l'ancien nom Teamleader exact, puis un habituel de la personne (« insta » → Instagram, pas Installation) */
+      const k0 = mots.join(' '), siens = TP.d.personnes.find(p => p.uid === pour())?.habituels || [], top = mots.length ? tous.find(t => [t.nom, ...(t.alias || [])].some(x => tpNorm(x) === k0)) || siens.map(n => tous.find(t => t.nom === n)).find(t => t && ok(t)) : null;
+      if (top) h = `<p>⭐ Le plus probable</p>${ligne(top)}` + h.replace(ligne(top), '');
+      const v = q.value.trim();
+      if (v.length > 2 && !tpTypes().some(t => tpNorm(t.nom) === tpNorm(v))) h += `<p>Pas dans la liste ?</p><button type="button" role="option" tabindex="-1" data-tpn="${esc(v.slice(0, 60))}">+ Ajouter le type « ${esc(v.slice(0, 60))} »</button>`;
+      list.innerHTML = h; $$('button', list).forEach((b, i) => { b.id = id + '-' + i; }); act = mots.length ? 0 : -1; marque(); montre(true);
+    };
+    const marque = () => $$('button', list).forEach((b, i) => { b.classList.toggle('act', i === act); if (i === act) { q.setAttribute('aria-activedescendant', b.id); b.scrollIntoView({ block: 'nearest' }); } });
+    const prend = b => { lireDet(); if (b.dataset.tpn) autre = b.dataset.tpn; else sel = multi ? [...sel, b.dataset.tpo] : [b.dataset.tpo]; q.value = ''; montre(false); chips(); ($$('[data-tpdet]', box).find(i => !i.value) || (q.hidden ? null : q))?.focus(); if (!$$('[data-tpdet]', box).some(i => !i.value)) montre(false); };
+    q.addEventListener('focus', () => { if (!q.value && sel.length) return; dessine(); }); q.addEventListener('click', () => { if (!ouvert) dessine(); }); q.addEventListener('input', dessine);
+    q.addEventListener('keydown', e => {
+      const B = $$('button', list);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!ouvert) return dessine(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + B.length) % B.length; marque(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ouvert && B[act]) prend(B[act]); }
+      else if (e.key === 'Escape' && ouvert) { e.stopPropagation(); montre(false); }
+    });
+    q.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) montre(false); }, 150));
+    list.addEventListener('mousedown', e => e.preventDefault());
+    list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) prend(b); });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-tpx]'); if (!b) return; lireDet(); if (b.dataset.tpx === autre) autre = ''; else sel = sel.filter(n => n !== b.dataset.tpx); chips(); });
+    chips();
+    return { lire: () => { lireDet(); return { taches: sel, autre, details: Object.fromEntries(sel.filter(n => connu(n)?.detail).map(n => [n, (det[n] || '').trim()])) }; },
+      pose: (t, d, a) => { sel = [...t]; autre = a || ''; Object.assign(det, d || {}); chips(); },
+      manque: () => { lireDet(); if (!sel.length && !autre) { q.focus(); return 'Choisissez un type de travail.'; } const n = sel.find(x => connu(x)?.detail && (det[x] || '').trim().length < 3); if (n) { $$('[data-tpdet]', box).find(i => i.dataset.tpdet === n)?.focus(); return `Écrivez en quelques mots le détail de « ${n} ».`; } return ''; } };
+  }
+  /* client ou événement : texte libre, avec les contacts proposés pendant la frappe */
+  function tpClient(box, nom = '', cid = '') {
+    let choisi = cid, t = 0; box.innerHTML = `<input name="precision" maxlength="300" autocomplete="off" value="${esc(nom)}" placeholder="Nom d’un client ou d’un événement"><div class="tp-list" hidden></div>`;
+    const i = $('input', box), l = $('.tp-list', box);
+    i.addEventListener('input', () => { choisi = ''; clearTimeout(t); const q = i.value.trim(); if (q.length < 2) { l.hidden = true; return; } t = setTimeout(async () => { try { const r = await api(A + '/clients?' + new URLSearchParams({ q, par: 10 })); if (i.value.trim() !== q || !box.contains(document.activeElement)) return; l.innerHTML = (r.items || []).slice(0, 7).map(c => `<button type="button" tabindex="-1" data-c="${esc(c.id)}" data-n="${esc(c.nom || c.societe || '')}">${esc(c.nom || c.societe || 'Sans nom')}${c.societe && c.nom ? `<small>${esc(c.societe)}</small>` : ''}</button>`).join(''); l.hidden = !l.innerHTML; } catch { l.hidden = true; } }, 250); });
+    i.addEventListener('blur', () => setTimeout(() => { l.hidden = true; }, 150)); l.addEventListener('mousedown', e => e.preventDefault());
+    l.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; i.value = b.dataset.n; choisi = b.dataset.c; l.hidden = true; });
+    return () => ({ precision: i.value.trim(), clientId: choisi });
+  }
+  function tpModal(html) {
+    const m = document.createElement('div'), avant = document.activeElement; m.className = 'modal tp-modal'; m.innerHTML = html; document.body.append(m);
+    const ferme = () => { m.remove(); removeEventListener('hashchange', ferme); avant?.focus?.(); }; addEventListener('hashchange', ferme);
+    m.addEventListener('click', e => { if (e.target.closest('[data-x]')) ferme(); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); });
+    m.ferme = ferme; return m;
+  }
+  /* même contrôle que le serveur ; '' = tout va bien, plus de 10 h = on demande */
+  const tpVerif = (date, plages) => plages.some(p => !p.debut || !p.fin) ? { err: 'Choisissez l’heure de début et l’heure de fin.' } : hsVerif(date, plages);
+  const tpLong = v => v.min <= 600 || confirm(`Cette fiche dure ${tpH(v.min)}. Est-ce bien le temps travaillé ?`);
+  const tpPers = uid => `<label>Pour<select name="uid">${TP.d.personnes.filter(p => !p.inactif || p.uid === uid).map(p => `<option value="${p.uid}"${p.uid === uid ? ' selected' : ''}>${esc(p.nom)}${p.uid === TP.d.moi ? ' (moi)' : p.exterieur ? ' · extérieur' : ''}</option>`).join('')}</select></label>`;
+  /* dernière fin notée ce jour-là : la fiche suivante commence là */
+  const tpSuite = (uid, date) => { const L = TP.d.liste.filter(x => x.uid === uid && x.date === date && hsMin(x.fin) > hsMin(x.debut)); return L.length ? L.map(x => x.fin).sort().pop() : '09:00'; };
+
+  function tpFiche(x = {}, o = {}) {
+    const moi = TP.d.moi, uid = x.uid || (o.chrono ? moi : TP.qui || moi), date = x.date || (TP.vue === 'jour' ? TP.date : '') || jourIci(), R = TP.d.reglages, modif = !!x.id;
+    const maint = tpHeure(Date.now()), debut = x.debut || tpSuite(uid, date), fin = 'fin' in x ? x.fin : date === jourIci() && maint > debut ? maint : '';
+    const P = x.plages?.length ? x.plages : [{ debut, fin }], autreFrais = (x.frais || [])[0] || {};
+    const m = tpModal(`<form class="modal-in tp-f" novalidate role="dialog" aria-modal="true" aria-label="Suivi du temps"><div class="bh"><h2>${o.titre || (modif ? 'Modifier le suivi du temps' : 'Ajouter suivi du temps')}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
+      <div class="tp-corps">${o.oubli ? `<p class="tp-av">⏱ <b>Chronomètre oublié ?</b> Il tourne depuis ${tpH(tpEcoule() / 60)}. Indiquez l’heure où vous avez vraiment fini.</p>` : ''}<p class="tp-av" data-tppour hidden></p>
+      ${modif || o.chrono ? '' : `<div class="tp-dire"><button type="button" class="btn ghost sm" data-tpdire>🎤 Dire mon temps</button><span class="muted sm">« Ce matin de 9 h à 11 h, courses à Metro pour le mariage Dupont »</span><div data-tpdz hidden><textarea rows="2" data-tpph placeholder="Ou écrivez la phrase ici"></textarea><button type="button" class="btn sm" data-tpremplir>✨ Remplir la fiche</button></div><p class="sm" data-tpdm aria-live="polite"></p></div>`}
+      ${TP.d.gere && !modif && !o.chrono ? tpPers(uid) : ''}
+      <div class="tp-lab"><span>Type de travail</span><div data-tpty></div></div>
+      <div class="tp-deux"><div class="tp-lab"><span>Client ou événement <small class="muted">(facultatif)</small></span><div class="tp-cl" data-tpcl></div></div><label class="chk tp-fac"><input type="checkbox" name="facturable"${(modif ? x.facturable : R.facturable) ? ' checked' : ''}> Facturable <small class="muted">(${euros(R.tauxCents)}/h)</small></label></div>
+      <div class="tp-trois"><label>Date<input type="date" name="date" value="${date}" max="${jourIci()}" required></label><label>Heure de début<input type="time" data-tpd value="${P[0].debut}"></label><label>Heure de fin<input type="time" data-tpfi value="${P[0].fin}"></label></div>
+      <div data-tppl></div><p class="tp-du"><b data-tpdu aria-live="polite"></b><button type="button" class="lnk" data-tpaj>+ Ajouter une coupure</button></p>
+      <label>Description <small class="muted">(facultatif)</small><textarea name="observation" rows="2" maxlength="1000" placeholder="Saisir une description ici…">${esc(x.observation || '')}</textarea></label>
+      <details class="tp-frais"${x.km || x.frais?.length ? ' open' : ''}><summary>Kilomètres et frais supplémentaires</summary><div class="tp-trois"><label>Kilomètres${R.kmCents ? ` <small class="muted">(${euros(R.kmCents)}/km)</small>` : ''}<input name="km" inputmode="decimal" value="${x.km ? String(x.km).replace('.', ',') : ''}" placeholder="0"></label><label>Autre frais<input name="fnom" maxlength="80" value="${esc(autreFrais.nom || '')}" placeholder="ex. parking, péage"></label><label>Montant TTC<input name="fmt" inputmode="decimal" value="${fromCents(autreFrais.cents)}" placeholder="0,00"></label></div></details></div>
+      <div class="tp-pied">${o.chrono ? '<button type="button" class="lnk tp-annule" data-tpannule>Effacer ce chronomètre</button>' : ''}<button type="button" class="btn ghost" data-x>Annuler</button>${modif || o.chrono ? '' : '<button class="btn ghost" value="suite">Enregistrer et noter la suite</button>'}<button class="btn" value="fin">${modif ? 'Enregistrer' : 'Ajouter suivi du temps'}</button></div></form>`);
+    const f = $('form', m), ty = tpChoix($('[data-tpty]', m), { taches: x.taches || [], details: x.details, pour: () => modif ? x.uid : f.uid?.value || moi }); let cl = tpClient($('[data-tpcl]', m), x.precision || '', x.clientId || '');
+    const plages = () => [{ debut: $('[data-tpd]', f).value, fin: $('[data-tpfi]', f).value }, ...$$('[data-tpp]', f).map(w => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }))];
+    const maj = () => { const v = tpVerif(f.date.value, plages()), el = $('[data-tpdu]', f); el.className = v.err ? 'err' : ''; el.textContent = v.err || `Durée totale : ${tpH(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
+    const ajPlage = (a, b) => { const w = document.createElement('div'); w.className = 'tp-trois'; w.dataset.tpp = '1'; w.innerHTML = `<label>Reprise à<input type="time" data-a value="${a || ''}"></label><label>Jusqu’à<input type="time" data-b value="${b || ''}"></label><button type="button" class="btn ghost sm" data-r>✕ Retirer</button>`; $('[data-tppl]', f).append(w); $('[data-r]', w).addEventListener('click', () => { w.remove(); maj(); }); };
+    const posePlages = L => { $('[data-tpd]', f).value = L[0]?.debut || ''; $('[data-tpfi]', f).value = L[0]?.fin || ''; $('[data-tppl]', f).innerHTML = ''; L.slice(1).forEach(p => ajPlage(p.debut, p.fin)); maj(); };
+    const pour = () => { const u = modif ? x.uid : f.uid?.value || moi, el = $('[data-tppour]', f); el.hidden = u === moi; el.innerHTML = `🔔 Vous ${modif ? 'modifiez le' : 'ajoutez du'} suivi du temps pour : <b>${esc(TP.d.personnes.find(p => p.uid === u)?.nom || x.nom || '')}</b>`; return u; };
+    P.slice(1).forEach(p => ajPlage(p.debut, p.fin)); maj(); pour();
+    f.addEventListener('input', e => { if (e.target.matches('[type=time],[type=date]')) maj(); }); f.uid?.addEventListener('change', pour);
+    $('[data-tpaj]', f).addEventListener('click', () => { ajPlage('', ''); $$('[data-tpp] [data-a]', f).pop().focus(); maj(); });
+    $('[data-tpannule]', f)?.addEventListener('click', async () => { if (!confirm('Effacer ce chronomètre ? Le temps écoulé ne sera pas noté.')) return; try { await api(A + '/temps/chrono', { method: 'POST', body: { annuler: true } }); tpChrono(null); m.ferme(); tpRafraichit(); } catch (e) { toast(e.message, true); } });
+    /* dictée : l'IA remplit, la personne vérifie */
+    const dm = (t, bad) => { const el = $('[data-tpdm]', f); el.className = 'sm' + (bad ? ' err' : ''); el.textContent = t; };
+    const remplir = async () => {
+      const t = $('[data-tpph]', f).value.trim(); if (t.length < 4) { dm('Dites ou écrivez d’abord votre phrase.', true); return; }
+      dm('✨ Je remplis la fiche…');
+      try { const j = await api(A + '/temps/dictee', { method: 'POST', body: { texte: t } }); f.date.value = j.date; posePlages(j.plages?.length ? j.plages : [{ debut: j.debut, fin: j.fin }]); ty.pose(j.taches, j.details, j.autre); if (j.precision) cl = tpClient($('[data-tpcl]', f), j.precision); if (j.observation) f.observation.value = j.observation; const v = maj(); dm(v.err || '✅ Fiche remplie : vérifiez, puis enregistrez.', !!v.err); } catch (e) { dm(e.message, true); }
+    };
+    $('[data-tpremplir]', f)?.addEventListener('click', remplir);
+    let rec = null;
+    $('[data-tpdire]', f)?.addEventListener('click', e => {
+      const bt = e.currentTarget; if (rec) { rec.stop(); return; }
+      $('[data-tpdz]', f).hidden = false; const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { dm('Écrivez la phrase, ou utilisez le micro du clavier.'); $('[data-tpph]', f).focus(); return; }
+      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; let dit = '';
+      rec.onresult = ev => { dit = [...ev.results].map(r => r[0].transcript).join(''); $('[data-tpph]', f).value = dit; };
+      rec.onerror = ev => dm(/not-allowed/.test(ev.error) ? 'Le micro est bloqué : autorisez-le, ou écrivez la phrase.' : 'Je n’ai pas bien entendu : réessayez ou écrivez la phrase.', true);
+      rec.onend = () => { rec = null; bt.textContent = '🎤 Dire mon temps'; if (dit.trim() && m.isConnected) remplir(); };
+      try { rec.start(); bt.textContent = '■ J’écoute… cliquez pour arrêter'; dm(''); } catch { rec = null; }
+    });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const suite = e.submitter?.value === 'suite', v = maj(), t = ty.manque();
+      if (t) { toast(t, true); return; } if (v.err) { toast(v.err, true); return; } if (!tpLong(v)) return;
+      const cents = toCents(f.fmt.value), L = ty.lire(), c = cl(), B = $$('button', f).filter(b => !b.disabled);
+      if (f.fnom.value.trim() && !cents) { toast('Écrivez le montant du frais.', true); f.fmt.focus(); return; }
+      B.forEach(b => { b.disabled = true; });
+      const body = { uid: modif ? x.uid : f.uid?.value || '', ...L, ...c, date: f.date.value, plages: plages(), observation: f.observation.value, facturable: f.facturable.checked, km: f.km.value.replace(',', '.'), frais: cents ? [{ nom: f.fnom.value, cents }, ...(x.frais || []).slice(1)] : [], ...(o.chrono ? { chrono: true } : {}) };
+      try {
+        const r = await api(A + '/temps' + (modif ? '/' + x.id : ''), { method: modif ? 'PATCH' : 'POST', body });
+        if (o.chrono) tpChrono(null); m.ferme();
+        toast(`${modif ? 'Corrigé' : 'Enregistré'} : ${tpJour(r.date)}, ${hsHor(r)} · ${tpH(r.minutes)}.`);
+        await tpRafraichit(); if (suite) tpFiche({ uid: r.uid, date: r.date, debut: r.fin, ...(r.date === jourIci() ? {} : { fin: '' }) });
+      } catch (err) { toast(err.message, true); B.forEach(b => { b.disabled = false; }); }
+    });
+    if (o.oubli) $('[data-tpfi]', f).focus(); else if (!(x.taches || []).length && matchMedia('(min-width: 700px)').matches) $('.tp-q', f).focus({ preventScroll: true });
+  }
+
+  /* « Ajouter plusieurs suivis du temps » : une journée entière, ligne après ligne ; chaque ligne commence où la précédente finit */
+  function tpPlusieurs() {
+    const uid = TP.qui || TP.d.moi, date = (TP.vue === 'jour' ? TP.date : '') || jourIci();
+    const m = tpModal(`<form class="modal-in tp-f" novalidate role="dialog" aria-modal="true" aria-label="Ajouter plusieurs suivis du temps"><div class="bh"><h2>Ajouter plusieurs suivis du temps</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><div class="tp-corps">
+      <div class="tp-deux">${TP.d.gere ? tpPers(uid) : ''}<label>Date<input type="date" name="date" value="${date}" max="${jourIci()}"></label></div><div data-tpls></div><button type="button" class="btn ghost sm" data-tpl1>+ Ajouter une ligne</button><p class="tp-du"><b data-tpdu aria-live="polite"></b></p></div>
+      <div class="tp-pied"><button type="button" class="btn ghost" data-x>Annuler</button><button class="btn">Tout enregistrer</button></div></form>`);
+    const f = $('form', m), L = [];
+    const total = () => { let t = 0; for (const l of L) { const v = tpVerif(f.date.value, [l.h()]); if (!v.err) t += v.min; } $('[data-tpdu]', f).textContent = `Total de la journée : ${tpH(t)}`; };
+    const ligne = () => {
+      const w = document.createElement('fieldset'), prec = L.length ? L[L.length - 1].h().fin : tpSuite(f.uid?.value || uid, f.date.value); w.className = 'tp-ln';
+      w.innerHTML = `<div class="tp-trois"><label>Début<input type="time" data-a value="${prec || ''}"></label><label>Fin<input type="time" data-b></label><button type="button" class="btn ghost sm" data-r aria-label="Retirer la ligne">✕ Retirer</button></div><div class="tp-lab"><span>Type de travail</span><div data-ty></div></div><div class="tp-lab"><span>Client ou événement <small class="muted">(facultatif)</small></span><div class="tp-cl" data-cl></div></div><p class="err sm" data-e></p>`;
+      $('[data-tpls]', f).append(w);
+      const l = { w, h: () => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }), ty: tpChoix($('[data-ty]', w), { pour: () => f.uid?.value || TP.d.moi }), cl: tpClient($('[data-cl]', w)), err: t => { $('[data-e]', w).textContent = t || ''; } };
+      L.push(l); $('[data-r]', w).addEventListener('click', () => { if (L.length < 2) return; L.splice(L.indexOf(l), 1); w.remove(); total(); }); total(); return l;
+    };
+    ligne(); f.addEventListener('input', total);
+    $('[data-tpl1]', f).addEventListener('click', () => { $('[data-b]', ligne().w).focus(); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); let bad = false;
+      for (const l of L) { const v = tpVerif(f.date.value, [l.h()]), t = v.err || l.ty.manque(); l.err(t); if (t) bad = true; }
+      if (bad) { toast('Complétez les lignes signalées en rouge.', true); return; }
+      const bt = $('.tp-pied .btn:not(.ghost)', f); bt.disabled = true;
+      try {
+        const r = await api(A + '/temps', { method: 'POST', body: { uid: f.uid?.value || '', lignes: L.map(l => ({ date: f.date.value, plages: [l.h()], ...l.ty.lire(), ...l.cl(), facturable: TP.d.reglages.facturable })) } });
+        const n = r.resultats.filter(y => y.ok).length; [...L].forEach((l, i) => { const y = r.resultats[i]; if (y.ok) { L.splice(L.indexOf(l), 1); l.w.remove(); } else l.err(y.error); });
+        toast(r.ok ? `${n} fiche${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}.` : `${n} enregistrée(s), ${L.length} à corriger.`, !r.ok); await tpRafraichit(); if (r.ok) m.ferme(); else { bt.disabled = false; total(); }
+      } catch (err) { toast(err.message, true); bt.disabled = false; }
+    });
+  }
+
+  /* ---------- aperçu ---------- */
+  const tpBarre = (v, max, cl = '') => `<span class="tp-bar${cl}" aria-hidden="true"><i style="width:${max ? Math.min(100, v / max * 100).toFixed(1) : 0}%"></i></span>`;
+  /* journée dessinée de 6 h à minuit (les fiches de nuit s'arrêtent au bord) */
+  const tpFrise = L => `<div class="tp-frise" aria-hidden="true">${L.flatMap(x => (x.plages?.length ? x.plages : [x]).map(p => { const a = Math.max(360, hsMin(p.debut)), b = hsMin(p.fin) <= hsMin(p.debut) ? 1440 : hsMin(p.fin); return b <= a ? '' : `<i class="${x.facturable ? 'f' : ''}" style="left:${((a - 360) / 10.8).toFixed(2)}%;width:${((b - a) / 10.8).toFixed(2)}%" title="${esc(p.debut)} à ${esc(p.fin)} · ${esc((x.taches || []).join(', '))}"></i>`; })).join('')}${[8, 12, 16, 20].map(h => `<em style="left:${((h * 60 - 360) / 10.8).toFixed(2)}%">${h} h</em>`).join('')}</div>`;
+  const tpLigne = (x, nom) => `<li class="tp-l"><div class="tp-l1"><b>${esc((x.taches || []).join(', ') || 'Sans type de travail')}</b>${nom ? `<span class="tp-qui">${esc(x.nom)}</span>` : ''}${x.precision ? `<span class="tp-cli">${x.clientId ? `<a href="#/clients/${esc(x.clientId)}">${esc(x.precision)}</a>` : esc(x.precision)}</span>` : ''}${Object.values(x.details || {}).length ? `<small>${esc(Object.values(x.details).join(' · '))}</small>` : ''}${x.observation ? `<small>${esc(x.observation)}</small>` : ''}</div>
+    <div class="tp-tags">${x.facturable ? `<span class="tp-tag f">Facturable · ${euros(x.montant)}</span>` : ''}${x.fraisCents || x.km ? `<span class="tp-tag">${x.km ? esc(String(x.km).replace('.', ',')) + ' km' : ''}${x.km && x.fraisCents ? ' · ' : ''}${x.fraisCents ? 'frais ' + euros(x.fraisCents) : ''}</span>` : ''}${x.depuis === 'telephone' ? '<span class="tp-tag" title="Noté depuis l’application téléphone">📱 Téléphone</span>' : x.depuis === 'chrono' ? '<span class="tp-tag" title="Noté avec le chronomètre">⏱ Chronomètre</span>' : ''}</div>
+    <div class="tp-h"><b>${tpH(x.minutes)}</b><small>${hsHor(x)}</small></div>
+    <div class="tp-act">${x.modifiable ? `<button type="button" class="btn ghost sm" data-tpm="${x.id}">✏ Modifier</button>` : '<span class="tp-tag" title="Fiche trop ancienne : seul l’administrateur peut la corriger">🔒 Gelée</span>'}${x.uid === TP.d.moi ? `<button type="button" class="lnk" data-tpr="${x.id}" title="Relancer le chronomètre sur le même travail">▶ Reprendre</button>` : ''}${x.supprimable ? `<button type="button" class="lnk tp-sup" data-tps="${x.id}">Supprimer</button>` : ''}</div></li>`;
+  function tpApercu() {
+    const d = TP.d, S = d.stats, R = d.reglages, un = TP.qui ? d.personnes.find(p => p.uid === TP.qui) : d.gere ? null : d.personnes[0], prevu = un ? tpPrevu(un) : 0;
+    const [du, au] = [d.du, d.au], jours = []; for (let j = au < d.auj ? au : d.auj; j >= du; j = tpPlus(j, -1)) jours.push(j);
+    const titre = TP.vue === 'jour' ? tpJour(du) : TP.vue === 'mois' ? new Date(du + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()) : `Du ${dateFr(du, { day: 'numeric', month: 'short' })} au ${dateFr(au, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const c = TP.chrono;
+    const chrono = `<section class="box tp-chro${c ? ' on' : ''}"><div class="tp-ch1"><b class="tp-big" data-tpt>00:00:00</b><span class="muted sm">${c ? `Commencé à ${tpHeure(c.debut)}${c.type ? ' · ' + esc(c.type) : ''}${c.precision ? ' · ' + esc(c.precision) : ''}` : 'Démarrez en commençant, arrêtez en finissant : la fiche se remplit toute seule.'}</span></div>${c ? '<button type="button" class="btn tp-stop" data-tpstop>■ Arrêter et enregistrer</button>' : '<button type="button" class="btn" data-tpgo>▶ Démarrer le chronomètre</button>'}</section>`;
+    const enC = d.enCours.length ? `<p class="tp-enc">🟢 En ce moment : ${d.enCours.map(e => `<b>${esc(e.nom)}</b> depuis ${tpHeure(e.debut)}${e.type ? ` (${esc(e.type)})` : ''}`).join(', ')}</p>` : '';
+    const nav = `<div class="tp-nav"><div class="tp-n1"><button type="button" class="btn ghost sm" data-tpn2="-1" aria-label="Période précédente">‹</button><button type="button" class="btn ghost sm" data-tpn2="1" aria-label="Période suivante"${au >= d.auj ? ' disabled' : ''}>›</button><input type="date" data-tpdate value="${TP.date}" max="${d.auj}" aria-label="Aller à une date">${du <= d.auj && au >= d.auj ? '' : '<button type="button" class="lnk" data-tpauj>Aujourd’hui</button>'}</div>
+      <div class="tp-vues" role="group" aria-label="Affichage">${[['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].map(([k, t]) => `<button type="button" class="chip-mod${TP.vue === k ? ' on' : ''}" data-tpv="${k}" aria-pressed="${TP.vue === k}">${t}</button>`).join('')}</div>
+      ${d.gere ? `<select data-tpqui aria-label="Personne"><option value="">Toute l’équipe</option>${d.personnes.map(p => `<option value="${p.uid}"${p.uid === TP.qui ? ' selected' : ''}>${esc(p.nom)}${p.exterieur ? ' · extérieur' : ''}</option>`).join('')}</select>` : ''}</div>`;
+    const trop = S.diversPct > R.diversMax;
+    const tuiles = `<div class="tp-tuiles"><div><small>Temps suivi</small><b>${tpH(S.minutes)}</b>${prevu ? `${tpBarre(S.minutes, prevu)}<small>sur ${tpH(prevu)} prévues</small>` : ''}</div><div><small>Non facturable</small><b>${tpH(S.minutes - S.facturable)}</b></div><div><small>Facturable</small><b>${tpH(S.facturable)}</b></div><div><small>Montant facturable</small><b>${euros(S.montant)}</b></div><div class="${trop ? 'trop' : ''}"><small>Part de « Divers »</small><b>${String(S.diversPct).replace('.', ',')} %</b><small>${trop ? '⚠️ ' : ''}maximum ${String(R.diversMax).replace('.', ',')} %</small></div></div>`;
+    const equipe = !un && d.personnes.length ? `<section class="box"><h2>Par personne</h2><ul class="tp-eq">${d.personnes.map(p => ({ p, t: S.personnes.find(y => y.uid === p.uid)?.minutes || 0 })).filter(y => y.t || (!y.p.exterieur && !y.p.inactif)).sort((a, b) => b.t - a.t).map(({ p, t }) => { const pr = tpPrevu(p); return `<li><button type="button" data-tpp1="${p.uid}"><span>${esc(p.nom)}</span>${tpBarre(t, pr || S.personnes[0]?.minutes)}<b>${tpH(t)}</b><small>${pr ? 'sur ' + tpH(pr) : ''}</small></button></li>`; }).join('')}</ul></section>` : '';
+    const jh = jours.map(j => {
+      const L = d.liste.filter(x => x.date === j), t = L.reduce((s, x) => s + x.minutes, 0), pr = un && tpOuvre(j) ? un.heures * 60 : 0;
+      if (!L.length && TP.vue !== 'jour' && (!un || !tpOuvre(j))) return '';
+      return `<section class="box tp-j"><div class="tp-jt"><h2>${tpJour(j)}${j === d.auj ? ' <span class="tp-tag">Aujourd’hui</span>' : ''}${d.feries.includes(j) ? ' <span class="tp-tag">Jour férié</span>' : ''}</h2><div class="tp-jd"><b>${tpH(t)}</b>${pr ? `<small>/ ${tpH(pr)}</small>` : ''}<button type="button" class="btn ghost sm" data-tpa="${j}">+ Ajouter</button></div></div>${un && L.length ? tpFrise(L) : ''}${L.length ? `<ul class="tp-ls">${L.map(x => tpLigne(x, !un)).join('')}</ul>` : `<p class="muted tp-vide">Rien de noté ce jour-là.</p>`}</section>`;
+    }).join('');
+    return `${chrono}${enC}<section class="box tp-res">${nav}<h2 class="tp-ti">${titre}</h2>${tuiles}</section>${equipe}${jh || '<section class="box"><p class="muted">Aucun temps noté sur cette période.</p></section>'}`;
+  }
+  /* ---------- statistiques ---------- */
+  const TP_PER = [['sem', 'Cette semaine'], ['semP', 'La semaine dernière'], ['mois', 'Ce mois-ci'], ['moisP', 'Le mois dernier'], ['choix', 'De date à date…']];
+  const tpStB = () => TP.st.per === 'choix' ? [TP.st.du, TP.st.au] : PERIODES[TP.st.per]();
+  function tpStats() {
+    const d = TP.d, S = d.stats, max = L => Math.max(1, ...L.map(x => x.minutes)), pct = v => S.minutes ? (v / S.minutes * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %' : '';
+    const L = (T, m, sous) => T.map(x => `<li${sous ? ' class="sous"' : ''}><span>${esc(x.nom)}</span>${tpBarre(x.minutes, m)}<b>${tpH(x.minutes)}</b><small>${pct(x.minutes)}</small></li>`).join('');
+    const bloc = (t, corps, vide) => `<section class="box"><h2>${t}</h2>${corps ? `<ul class="tp-st">${corps}</ul>` : `<p class="muted">${vide}</p>`}</section>`;
+    return `<section class="box tp-res"><div class="tp-nav"><label>Période<select data-tpsp>${TP_PER.map(([k, t]) => `<option value="${k}"${k === TP.st.per ? ' selected' : ''}>${t}</option>`).join('')}</select></label>${TP.st.per === 'choix' ? `<label>Du<input type="date" data-tpsdu value="${TP.st.du}"></label><label>Au<input type="date" data-tpsau value="${TP.st.au}"></label>` : ''}${d.gere ? `<label>Personne<select data-tpsq><option value="">Toute l’équipe</option>${d.personnes.map(p => `<option value="${p.uid}"${p.uid === TP.st.qui ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>` : ''}</div>
+      <div class="tp-tuiles"><div><small>Temps suivi</small><b>${tpH(S.minutes)}</b><small>${S.jours} jour${S.jours > 1 ? 's' : ''}, ${S.nb} fiche${S.nb > 1 ? 's' : ''}</small></div><div><small>Facturable</small><b>${tpH(S.facturable)}</b><small>${pct(S.facturable)}</small></div><div><small>Montant facturable</small><b>${euros(S.montant)}</b></div><div><small>Frais</small><b>${euros(S.frais)}</b></div><div class="${S.diversPct > d.reglages.diversMax ? 'trop' : ''}"><small>Part de « Divers »</small><b>${String(S.diversPct).replace('.', ',')} %</b><small>maximum ${String(d.reglages.diversMax).replace('.', ',')} %</small></div></div></section>
+      ${bloc('Où passe le temps', S.familles.map(f => L([f], max(S.familles)) + L(S.types.filter(t => t.famille === f.nom), max(S.familles), true)).join(''), 'Aucun temps noté sur cette période.')}
+      ${d.gere && !TP.st.qui ? bloc('Par personne', L(S.personnes, max(S.personnes)), 'Personne pour l’instant.') : ''}
+      ${bloc('Par client ou événement', L(S.clients.slice(0, 30), max(S.clients)), 'Aucun client indiqué sur les fiches.')}<p class="muted sm">Une fiche qui a plusieurs types de travail partage son temps à parts égales entre eux.</p>`;
+  }
+  /* ---------- réglages (administrateur) ---------- */
+  function tpReglages() {
+    const R = TP.d.reglages, sw = (n, t, a) => `<label class="chk tp-sw"><input type="checkbox" name="${n}"${R[n] ? ' checked' : ''}><span><b>${t}</b><small>${a}</small></span></label>`;
+    return `<form id="tpR"><div class="tp-r2"><section class="box"><h2>Préférences</h2>${sw('rapport', 'Rapport du matin par e-mail', 'Chaque matin dès 7 h 30 : les heures de la veille, personne par personne, et qui n’a rien noté.')}${sw('facturable', 'Facturable par défaut', 'Coche « Facturable » d’avance sur chaque nouvelle fiche.')}
+      <label>Tarif facturable (€ TTC par heure)<input name="taux" inputmode="decimal" value="${fromCents(R.tauxCents)}"></label><label>Coût par kilomètre (€)<input name="kmc" inputmode="decimal" value="${fromCents(R.kmCents)}"></label><label>Part maximum de « Divers » (%)<input name="diversMax" inputmode="decimal" value="${String(R.diversMax).replace('.', ',')}"></label></section>
+      <section class="box"><h2>Corrections</h2>${sw('gel', 'Geler les anciennes fiches', 'Passé ce délai, seul l’administrateur peut corriger une fiche.')}<label>Geler après (jours)<input type="number" name="gelJours" min="1" max="365" value="${R.gelJours}"></label><p class="row">${[7, 14, 30].map(n => `<button type="button" class="btn ghost sm" data-tpg="${n}">${n} jours</button>`).join('')}</p>${sw('supprimerSoi', 'Chacun peut supprimer ses propres fiches', 'Sinon, seul l’administrateur supprime. Chacun peut toujours corriger les siennes.')}</section></div>
+      <section class="box"><h2>Heures prévues par jour</h2><p class="muted sm">Du lundi au vendredi, sans les jours fériés. Mettez 0 pour une personne sans horaire fixe.</p><div class="tp-hp"><label>Par défaut<input name="heuresJour" inputmode="decimal" value="${String(R.heuresJour).replace('.', ',')}"></label>${TP.d.personnes.filter(p => !p.exterieur && !p.inactif).map(p => `<label>${esc(p.nom)}<input data-tphp="${p.uid}" inputmode="decimal" value="${R.personnes?.[p.uid] != null ? String(R.personnes[p.uid]).replace('.', ',') : ''}" placeholder="${String(R.heuresJour).replace('.', ',')}"></label>`).join('')}</div></section>
+      <div class="row"><button class="btn">Enregistrer les réglages</button><a class="btn ghost" href="#/equipe/heures">📱 Application téléphone et intervenants extérieurs</a></div></form>
+      <section class="box tp-tys"><div class="bh"><h2>Types de travail</h2><button type="button" class="btn sm" data-tptsave>Enregistrer la liste</button></div><p class="muted sm">La même liste sert ici et dans l’application téléphone. Un nom corrigé est corrigé aussi sur les fiches déjà faites ; un type retiré reste écrit sur les siennes. « Détail » : la personne doit écrire quelques mots.</p><div data-tptys></div><button type="button" class="btn ghost" data-tpfa>+ Ajouter une famille</button></section>`;
+  }
+  function tpTysDessine() {
+    const F = TP.F; $('[data-tptys]').innerHTML = F.map((f, i) => `<details class="tp-fam" data-f="${i}"${f.ouvert ? ' open' : ''}><summary><b>${esc(f.nom || 'Nouvelle famille')}</b><small>${f.types.length} type${f.types.length > 1 ? 's' : ''}</small></summary><label>Nom de la famille<input data-fn value="${esc(f.nom)}" maxlength="60"></label>${f.types.map((t, k) => `<div class="tp-t" data-t="${k}"><input data-tn value="${esc(t.nom)}" maxlength="60" aria-label="Nom du type"${t.alias?.length ? ` title="Avant : ${esc(t.alias.join(' · '))}"` : ''}><label class="chk"><input type="checkbox" data-td${t.detail ? ' checked' : ''}> Détail</label><select data-tf aria-label="Famille">${F.map((g, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(g.nom || 'Nouvelle famille')}</option>`).join('')}</select><button type="button" class="lnk tp-sup" data-tx>Retirer</button></div>`).join('')}<button type="button" class="btn ghost sm" data-ta>+ Ajouter un type</button></details>`).join('');
+  }
+  function tpTysLire() { $$('[data-f]').forEach(z => { const f = TP.F[+z.dataset.f]; f.ouvert = z.open; f.nom = $('[data-fn]', z).value; $$('[data-t]', z).forEach(l => { const t = f.types[+l.dataset.t]; t.nom = $('[data-tn]', l).value; t.detail = $('[data-td]', l).checked ? t.detail || 'ex. quoi, avec qui' : ''; }); }); }
+
+  /* ---------- écran ---------- */
+  const tpOnglet = id => id === 'statistiques' ? 'statistiques' : id === 'reglages' && peut('equipe') ? 'reglages' : '';
+  async function temps(id) {
+    const o = tpOnglet(id); TP.date ||= jourIci();
+    if (o === 'statistiques') { const [a, b] = tpStB(); await tpCharge(a, b, TP.st.qui); }
+    else { const [a, b] = o ? [jourIci(), jourIci()] : tpBornes(); await tpCharge(a, b, o ? '' : TP.qui); }
+    if (o === 'reglages') TP.F = TP.d.types.map(f => ({ nom: f.nom, types: f.types.map(t => ({ ...t, ancien: t.nom })) }));
+    const x = o === 'statistiques' ? tpStB() : [TP.d.du, TP.d.au];
+    return page('Suivi du temps', o === 'reglages' ? '' : `<a class="btn ghost" data-tpexp href="${A}/temps/export.xlsx?${new URLSearchParams({ du: x[0], au: x[1], qui: (o ? TP.st.qui : TP.qui) || '' })}">⬇ Exporter</a>${o ? '' : '<button type="button" class="btn ghost" data-tpplus>Ajouter plusieurs</button><button type="button" class="btn" data-tpaj1>+ Ajouter suivi du temps</button>'}`,
+      `<nav class="df-tabs">${[['', 'Aperçu'], ['statistiques', 'Statistiques'], ...(peut('equipe') ? [['reglages', 'Réglages']] : [])].map(([k, t]) => `<a class="df-tab${o === k ? ' on' : ''}" href="#/temps${k ? '/' + k : ''}"${o === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="tp" data-tp="${o}">${o === 'statistiques' ? tpStats() : o ? tpReglages() : tpApercu()}</div>`);
+  }
+  async function tpDessine() { try { const id = location.hash.replace(/^#\/?/, '').split('/')[1], h = await temps(id); if (!/^#\/temps/.test(location.hash)) return; $('.content').innerHTML = h; temps.after(id); } catch (e) { toast(e.message, true); } }
+  const tpRafraichit = async () => { if (/^#\/temps\/?($|statistiques)/.test(location.hash)) await tpDessine(); else TP.d = null; };
+  temps.after = id => {
+    const o = tpOnglet(id), box = $('[data-tp]'); if (!box) return; tpTic();
+    const trouve = i => TP.d.liste.find(x => x.id === i), va = f => { f(); tpDessine(); };
+    $('[data-tpaj1]')?.addEventListener('click', () => tpFiche()); $('[data-tpplus]')?.addEventListener('click', tpPlusieurs);
+    if (o === '') {
+      box.addEventListener('click', async e => {
+        const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+        if ('tpgo' in D) tpDemarre(); else if ('tpstop' in D) tpArrete();
+        else if (D.tpn2) va(() => { if (TP.vue === 'mois') { const x = new Date(TP.date.slice(0, 7) + '-15T12:00:00'); x.setMonth(x.getMonth() + +D.tpn2); TP.date = jourIci(x).slice(0, 7) + '-01'; } else TP.date = tpPlus(TP.date, +D.tpn2 * (TP.vue === 'semaine' ? 7 : 1)); if (TP.date > jourIci()) TP.date = jourIci(); });
+        else if ('tpauj' in D) va(() => { TP.date = jourIci(); }); else if (D.tpv) va(() => { TP.vue = D.tpv; mem.set('mg_tp_vue', D.tpv); });
+        else if (D.tpp1) va(() => { TP.qui = D.tpp1; }); else if (D.tpa) tpFiche({ date: D.tpa }); else if (D.tpm) tpFiche(trouve(D.tpm));
+        else if (D.tpr) { const x = trouve(D.tpr); tpDemarre({ type: (x.taches || [])[0] || '', precision: x.precision || '', clientId: x.clientId || '' }); }
+        else if (D.tps) { const x = trouve(D.tps); if (!confirm(`Supprimer définitivement cette fiche de ${x.nom} (${tpJour(x.date)}, ${hsHor(x)}) ?`)) return; try { await api(A + '/temps/' + x.id, { method: 'DELETE' }); toast('Fiche supprimée.'); tpDessine(); } catch (err) { toast(err.message, true); } }
+      });
+      $('[data-tpdate]').addEventListener('change', e => { if (e.target.value) va(() => { TP.date = e.target.value > jourIci() ? jourIci() : e.target.value; }); });
+      $('[data-tpqui]')?.addEventListener('change', e => va(() => { TP.qui = e.target.value; }));
+    } else if (o === 'statistiques') {
+      $('[data-tpsp]').addEventListener('change', e => va(() => { if (e.target.value === 'choix') [TP.st.du, TP.st.au] = tpStB(); TP.st.per = e.target.value; }));
+      $('[data-tpsq]')?.addEventListener('change', e => va(() => { TP.st.qui = e.target.value; }));
+      const dates = () => { const a = $('[data-tpsdu]').value, b = $('[data-tpsau]').value; if (!a || !b) return; if (a > b) { toast('La date de début doit être avant la date de fin.', true); return; } va(() => { TP.st.du = a; TP.st.au = b; }); };
+      $('[data-tpsdu]')?.addEventListener('change', dates); $('[data-tpsau]')?.addEventListener('change', dates);
+    } else {
+      const f = $('#tpR'), n = v => String(v).trim().replace(',', '.'); tpTysDessine();
+      $$('[data-tpg]', f).forEach(b => b.addEventListener('click', () => { f.gelJours.value = b.dataset.tpg; f.gel.checked = true; }));
+      f.addEventListener('submit', async e => { e.preventDefault(); try { await api(A + '/temps/reglages', { method: 'PUT', body: { ...Object.fromEntries(['rapport', 'facturable', 'gel', 'supprimerSoi'].map(k => [k, f[k].checked])), tauxCents: toCents(f.taux.value) ?? 0, kmCents: toCents(f.kmc.value) ?? 0, diversMax: n(f.diversMax.value), gelJours: f.gelJours.value, heuresJour: n(f.heuresJour.value), personnes: Object.fromEntries($$('[data-tphp]', f).map(i => [i.dataset.tphp, n(i.value)])) } }); toast('Réglages enregistrés.'); } catch (err) { toast(err.message, true); } });
+      const z = $('.tp-tys'), i = (el, s) => +el.closest(s).dataset[s === '[data-f]' ? 'f' : 't'];
+      z.addEventListener('click', async e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if ('tptsave' in b.dataset) { tpTysLire(); b.disabled = true; try { const r = await api(A + '/temps/types', { method: 'PUT', body: { familles: TP.F } }); toast(`Liste enregistrée${r.corrigees ? ` · ${r.corrigees} fiche${r.corrigees > 1 ? 's' : ''} corrigée${r.corrigees > 1 ? 's' : ''}` : ''}.`); tpDessine(); } catch (err) { toast(err.message, true); b.disabled = false; } return; }
+        tpTysLire(); if ('tpfa' in b.dataset) TP.F.push({ nom: '', types: [{ nom: '' }], ouvert: true }); else if ('ta' in b.dataset) TP.F[i(b, '[data-f]')].types.push({ nom: '' }); else if ('tx' in b.dataset) TP.F[i(b, '[data-f]')].types.splice(i(b, '[data-t]'), 1); else return;
+        const k = 'ta' in b.dataset ? i(b, '[data-f]') : -1; tpTysDessine(); if (k >= 0) $$(`[data-f="${k}"] [data-tn]`).pop()?.focus(); else if ('tpfa' in b.dataset) $$('[data-fn]').pop().focus();
+      });
+      z.addEventListener('change', e => { if (!e.target.matches('[data-tf]')) return; const a = i(e.target, '[data-f]'), k = i(e.target, '[data-t]'), v = +e.target.value; tpTysLire(); TP.F[v].types.push(...TP.F[a].types.splice(k, 1)); toast(`Déplacé dans « ${TP.F[v].nom} ». Pensez à enregistrer la liste.`); tpTysDessine(); });
+    }
+  };
   /* ---------- Gestion des alertes (Jean-Luc, 2026-12-04) : #/alertes/<onglet> ----------
      Règles lues de haut en bas, la première qui correspond s'applique (sinon la règle par défaut) ;
      chaque règle : e-mail et/ou SMS au client (modèles modifiables) + alerte à l'équipe au texte choisi (server/gestion-alertes.js). */
@@ -16085,7 +16284,7 @@ function nomPropre(v) {
      Toute la page est construite une fois ; le menu montre une sous-page à la fois (adresse propre : retour arrière et rechargement OK). */
   const EQ_ONGLETS = [
     ['comptes', '👥', 'Comptes & droits', 'Les personnes, leurs droits, mon mot de passe'],
-    ['heures', '⏱', 'Heures de travail', 'Fiches d’heures, observations, lien téléphone, intervenants extérieurs'],
+    ['heures', '📱', 'Heures : application téléphone', 'Lien personnel par SMS, intervenants extérieurs'],
     ['alertes', '🔔', 'Alertes & qui prévenir', 'Carnet, règles selon la demande, simulation'],
     ['journal', '📜', 'Journal d’activité', 'Qui a fait quoi, temps passé'],
     ['remuneration', '💶', 'Rémunération', 'Barème par action, gains de chacun'],
@@ -16237,7 +16436,7 @@ function nomPropre(v) {
         <div class="moi-bb" data-moibb><p class="muted sm">Barbara…</p></div>
         <form id="pw"><h3>Mon mot de passe</h3><div class="g2"><label>Actuel<input type="password" name="current" required></label><label>Nouveau (10 caractères min.)<input type="password" name="password" minlength="10" required></label></div><button class="btn ghost">Changer</button></form></section>
 </div></div>
-      <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>⏱ Heures de travail</h2><p class="muted">Chargement…</p></section></div>
+      <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>📱 Heures de travail : application téléphone</h2><p class="muted">Chargement…</p></section></div>
       ${gere ? `<div data-eqp="journal"><section class="box pli${plie('journal') ? ' ferme' : ''}" data-pli="journal"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('journal')}"><span class="pli-fl" aria-hidden="true">▼</span>Journal d’activité <span class="pill ${j.intact ? 'd-accepte' : 'd-refuse'}">${j.intact ? 'intact' : 'ALTÉRÉ'}</span><small class="pli-nb">${j.total} action${j.total > 1 ? 's' : ''}</small></button></h2><div class="pli-corps"><p class="muted sm">Chaque action est enregistrée et chaînée : une modification du journal se verrait. Les filtres ne font que trier l’affichage, ils ne changent rien au journal.</p>${journalFiltres(j)}<div id="jrnRes">${journalRes(j)}</div></div></section></div>` : ''}
       ${gere ? `<div data-eqp="remuneration"><section class="box pli${plie('remun') ? ' ferme' : ''}" data-pli="remun"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('remun')}"><span class="pli-fl" aria-hidden="true">▼</span>💶 Rémunération par action</button></h2><div class="pli-corps"><p class="muted sm">Chaque action d’un membre de l’équipe (créer une fiche, envoyer un devis…) lui rapporte le montant fixé dans le barème ci-dessous. Choisissez la période, puis touchez une personne pour voir le détail.</p><div id="remBloc">${remBloc(rem)}</div></div></section></div>` : ''}
       ${gere ? `<div data-eqp="alertes"><section class="box" id="alertes"><h2>Alertes de l’équipe</h2><p class="muted sm">Le carnet des personnes à prévenir. Elles reçoivent le récapitulatif des dossiers sans action depuis 24 h, les avis et les devis signés. Pour les <b>nouvelles demandes de devis</b>, c’est le cadre « Qui prévenir selon la demande » juste en dessous qui décide. Messages automatiques aux clients et alertes au texte choisi (mariage, gros devis…) : <a href="#/alertes">Gestion des alertes</a>.</p><div id="alp"></div><div class="row"><button type="button" class="btn ghost sm" data-addal>+ Ajouter une personne à prévenir</button><button type="button" class="btn ghost sm" data-addtous hidden>+ Ajouter toute l’équipe</button><button type="button" class="btn sm" data-saveal>Enregistrer les alertes</button></div></section>
