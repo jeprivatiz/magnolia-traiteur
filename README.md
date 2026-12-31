@@ -56,6 +56,8 @@ node scripts/restaurer-sauvegarde.js --vers /app/var-restaure            # la pl
 node scripts/restaurer-sauvegarde.js --vers /app/var-restaure --jour 2026-12-27
 ```
 
+Copie faite sur l’ordinateur (Outils › Copie complète sur mon ordinateur) : ouvrir toutes les archives `.tar` dans un même dossier, puis `node scripts/restaurer-sauvegarde.js --dossier <ce dossier> --vers <dossier vide>`.
+
 Le dossier obtenu contient `db.json`, `uploads/` et `prive/` : il remplace le dossier `var/`.
 
 ## Période d'essai à côté de l'ancien site, puis bascule

@@ -8038,6 +8038,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     SAUVEGARDE.lancer().catch(() => {}); /* longue : l'écran suit l'avancement */
     res.json({ ok: true });
   }));
+  /* Outils › Copie complète sur mon ordinateur (Jean-Luc, 2026-12-31), server/copie-ordi.js */
+  const COPIE_ORDI = require('./copie-ordi').createCopieOrdi({ store, sauvegarde: SAUVEGARDE });
+  A.get('/actions/copie-ordi', peut('admin'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json((await COPIE_ORDI.etat()) || {})));
+  A.post('/actions/copie-ordi', sameSite, peut('admin'), wrap(async (req, res) => res.json(COPIE_ORDI.preparer())));
+  A.get('/actions/copie-ordi/:id/:n', peut('admin'), wrap(async (req, res) => {
+    audit(req.ctx, 'copie complète du site téléchargée', `partie ${+req.params.n}`);
+    try { if (!await COPIE_ORDI.envoyer(req.params.id, +req.params.n, res)) res.status(410).type('text/plain; charset=utf-8').send('Cette préparation n’est plus valable : revenez dans Outils et appuyez de nouveau sur « Préparer la copie ».'); }
+    catch (e) { log.error?.('[copie ordinateur]', e.message); if (!res.headersSent && !res.destroyed) throw e; }
+  }));
   A.get('/actions/disque/alerte', (req, res) => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); res.json(a && (a.juste || store.erreur) ? { ...a, baseErreur: !!store.erreur } : { ok: true }); });
   A.get('/actions/bandeaux-defaut', (req, res) => res.json(views.BANDEAUX_DEFAUT));
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
