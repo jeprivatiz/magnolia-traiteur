@@ -164,3 +164,11 @@ Première photo : médiathèque de Jean-Luc. Les autres : photos Pexels regardé
 ## Thermos café et thé 4 litres (2026-12-31)
 Photo Pexels regardée avant usage (vraie photo, sans texte ni logo), licence Pexels, copiée dans public/site/c/materiel/ :
 - thermos-inox-4-litres.webp (recadrée sur le grand thermos) : https://www.pexels.com/photo/pitcher-and-cups-on-table-18842943/
+
+## Stand de ice rolls (`/douceurs/stand-de-ice-rolls`, 2026-12-31)
+Photos Pexels regardées avant usage (vraies photos), licence Pexels, copiées dans public/site/c/ice-rolls/ :
+- ice-rolls-mangue-coco.webp (photo principale, recadrée) : https://www.pexels.com/photo/32578566/
+- ice-rolls-animateur-stand.webp (recadrée) : https://www.pexels.com/photo/15929362/
+- ice-rolls-roules-spatule.webp : https://www.pexels.com/photo/8250721/
+- ice-rolls-pot-fraise.webp : https://www.pexels.com/photo/8250688/
+- ice-rolls-coco.webp : https://www.pexels.com/photo/12310609/

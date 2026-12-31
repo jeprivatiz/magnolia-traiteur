@@ -485,6 +485,8 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   else for (const l of lignes) {
     const p = catalogue.bySlug.get(l.slug);
     if (p && /personne/.test(p.unite || l.unite || '') && (Number(l.qte) || 0) < +e.invites) r.push(`« ${String(l.titre || l.slug || '').replace(/\*\*/g, '')} » pour ${Number(l.qte) || 0} personnes alors que ${+e.invites} invités sont annoncés : quantité à vérifier avec le client`);
+    const cap = p && require('./ice-rolls').capacite(p, l); /* forfait limité en personnes (stand de ice rolls, 2026-12-31) */
+    if (cap && cap < +e.invites) r.push(`« ${String(l.titre || l.slug || '').replace(/\*\*/g, '')} » prévu pour ${cap} personnes alors que ${+e.invites} invités sont annoncés : supplément à vérifier avec le client`);
   }
   /* une ville ou un code postal suffit (Jean-Luc, 2026-12-15) : le nom de la rue n'est pas nécessaire pour les frais de livraison */
   if (!(e.ville || /^\d{5}$/.test(String(e.cp || '')))) r.push('ville ou code postal du lieu manquant (frais de livraison impossibles à calculer)');
