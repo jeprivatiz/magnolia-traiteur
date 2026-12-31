@@ -1,0 +1,9 @@
+{
+ "nonce": "mybhunvtc752bf24",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqEAbWUHV6bj9Wg7+/JOo\nOQ37vihoWfLVa4g64JLsaXYQpbPmAODh5E2uKsawQiT7GaKDdgS27+snX00gw6Ox\nuXNgRadSRhVWxRXuF5zUgpecTHD0Y8t8zmhXQAZsKVSUQMx0i3JK3M83rtmJzv4m\nut/5aMrh4wV8xsMnGVaSMye6DQ2EUQ6U+SZ1rSfJAF9RmAL8of7a2wkSEx0ebM9Y\nl5IkTjZqF5BqdyZlRaS59sFwV6KVX3kh67wPDTWaggaSOZFClsqKuu6RS+4bgP8V\neAX7KmGQ6kwtGpL58DQ/Hu7mLIycYtnlCyTo0tRgMToy4fhjoKDz3XnJlaxFVcWY\nR+5waolmYRgKqRdUnzu4AhWMslFXlRkxmMZNa5JSL40J0oX3bvuAGpxgym1oN5Pr\nKKjtTJzYoc0l9iHlOXUMLvR67Vdryb5i8nJwmQxwD9gfLmJJrjmU7L56ccRguKyn\n1DXO068Jxd7gOOeBAFc/EdLDxDU5P8Y5bh+nGdMuKyYDRD3N2oPCch7DavTsLukt\nLV6dl4eMmnW8O3LSY5pv3X/47mCD7KmVSKQUxKopYtAuub89Ff4Kt9qj5Ez+iIwR\nZEGPIssHkXIyg599j4Uiz/tmXaSwLaWfz1D5wre2HvzHZ5It+7ZofsdyQxqSgZcn\nzKFju9dICON7KLEgGRjz4bkCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:produits/animateur-trice-animations-sucrees-et-salees",
+  "doc:produits/animation-sorbet-coco-antillais-1h30",
+  "cherche:produits:roll"
+ ]
+}
