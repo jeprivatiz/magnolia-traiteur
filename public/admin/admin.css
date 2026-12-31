@@ -8034,3 +8034,19 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .mc-corps { overflow: auto; }
 @media (max-width: 640px) { .mc { padding: 12px; } .mc-l { grid-template-columns: 1fr; } .mc-b { min-height: 42px; } .mc-nb { min-height: 34px; margin-top: 0; } }
 .mc-modal .mc-tete { position: relative; padding-right: 46px; } .mc-modal .mc-tete .x { position: absolute; right: 0; top: -6px; }
+
+/* 📎 Pièces jointes d'une opportunité (Jean-Luc, 2026-12-31) */
+.pj-zone{position:relative;margin:0 0 8px}.pj-zone:focus-within{outline:3px solid var(--or);outline-offset:2px}.pj-zone.occupe{opacity:.55;cursor:progress}
+.pj-in{position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:0;opacity:0;pointer-events:none}
+.pj-dit{margin:0 0 8px;overflow-wrap:anywhere}.pj-dit:empty{display:none}
+.pj-n{margin-left:8px}
+.pj-l{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
+.pj-l li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--ligne);border-radius:14px;background:var(--doux)}
+.pj-v{display:block;width:64px;height:64px;border-radius:9px;overflow:hidden;border:1px solid var(--ligne);background:var(--carte);text-decoration:none}
+.pj-v img{width:100%;height:100%;object-fit:cover;display:block}.pj-v span{display:grid;place-items:center;height:100%;font-size:1.6rem}.pj-v .pdf{background:#b4412f;color:#fff;font-size:1rem;font-weight:700}
+.pj-t a{font-weight:600;overflow-wrap:anywhere}.pj-t small{display:block;color:var(--gris)}
+.pj-a{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+[data-pjl]{container-type:inline-size}
+@container (max-width:620px){.pj-l li{grid-template-columns:64px minmax(0,1fr)}.pj-a{grid-column:1/-1}.pj-a .btn{flex:1 1 auto;min-height:44px;justify-content:center}}
+.pj-dit.err{color:light-dark(#a3352b,#f0a59b)}
+#opPj{scroll-margin-top:76px}

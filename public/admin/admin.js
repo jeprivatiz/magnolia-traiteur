@@ -7461,7 +7461,7 @@ function nomPropre(v) {
     /* prise en charge : on reste dans « Opps en cours » (ou « Opps validées »), menu et retour compris, pas dans Nouvelles opportunités (Jean-Luc, 2026-12-30) */
     const prise = d.type !== 'contact' && !aTraiter(d, dv), suivie = prise && !d.archive;
     if (prise) { /* la frise d'Opps en cours en haut de la fiche : mêmes données que la liste */
-      const [dem, eq, R, dep] = await Promise.all([api(A + '/demandes'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site').catch(() => ({})), api(A + '/actions/depenses/resume').catch(() => ({})), chargerAlertesP(), chargerValidees()]);
+      const [dem, eq, R, dep] = await Promise.all([api(A + '/demandes'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site').catch(() => ({})), api(A + '/actions/depenses/resume').catch(() => ({})), chargerAlertesP(), chargerValidees(), pjCompter()]);
       if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R) cache.R = R;
       cache.depR = dep; cache.devisL = devisL; cache.demTout = dem;
       cache.opps = dem.filter(x => x.type !== 'contact' && (x.id === d.id || !aTraiter(x, devisL))).map(x => opportunite(x, devisL)); badgesCrm(dem, devisL);
@@ -7469,7 +7469,7 @@ function nomPropre(v) {
     }
     const ret = !suivie ? '' : cache.ovIds?.has(d.id) ? (voitEcran('validees') ? 'validees' : '') : oppEnCours(opportunite(d, dv)) ? 'suivi' : '';
     if (ret && location.hash.includes(d.id)) { menuCur = ret; menuRedessine(); const t = $('.mtitle'); if (t) t.textContent = MENU.find(m => m[0] === ret)[1]; }
-    return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/${ret || 'demandes'}">← ${ret === 'suivi' ? 'Opportunités en cours' : ret ? 'Opps validées' : 'Demandes'}</a>${d.type !== 'contact' ? `<button class="btn ghost" data-opmailsv title="Relire les e-mails échangés avec ce client (boîte mail partagée, archivés compris)">✉ E-mails du client</button><button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
+    return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/${ret || 'demandes'}">← ${ret === 'suivi' ? 'Opportunités en cours' : ret ? 'Opps validées' : 'Demandes'}</a>${d.type !== 'contact' ? `<button class="btn ghost" data-oppjv title="Ajouter ou ouvrir les documents de cette opportunité (plan, menu, photos, bon de commande…)">📎 Pièces jointes</button><button class="btn ghost" data-opmailsv title="Relire les e-mails échangés avec ce client (boîte mail partagée, archivés compris)">✉ E-mails du client</button><button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
       ${prise ? `<div id="opTl" data-optl="${esc(d.id)}"></div>` : ''}<div data-prlz="demande=${esc(d.id)}"></div>${origineTag(d)}${jointesHtml(d)}${d.type !== 'contact' ? chorusCase(d) : ''}
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite, d.provenance)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
@@ -7477,6 +7477,7 @@ function nomPropre(v) {
         <section class="box"><h2>Suivi${d.annulee ? ' <span class="pill pill-ko">✕ Annulée</span>' : d.cloture ? ' <span class="pill pill-ent">✓ Clôturée</span>' : ''}</h2>${d.type !== 'contact' ? finOppHtml(d) + (d.annulee || d.cloture ? '<p><button type="button" class="btn ghost sm" data-finrouvrir>↺ Rouvrir l’opportunité</button></p>' : '') : ''}${d.type !== 'contact' && !aTraiter(d, dv) && d.statut !== 'termine' && !d.annulee ? '<p><button type="button" class="btn ghost sm qs-renouv" data-dmnouv title="Devis, notes et historique sont gardés">↩ Remettre en Nouvelles opportunités</button></p>' : ''}<label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${h.annule ? 'Annulé (' + esc(h.motif || '') + ')' : (h.reouverture ? '↺ Rouverte : ' : '') + (STATUTS[h.statut] || h.statut)}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
+      ${d.type !== 'contact' ? '<section class="box" id="opPj"><h2>📎 Pièces jointes</h2><div data-pjz><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.type !== 'contact' ? '<section class="box" id="opDep"><h2>💸 Dépenses de cette opportunité</h2><div data-depz><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.type !== 'contact' ? '<section class="box" id="opMails"><h2>✉ E-mails du client</h2><div data-opmails><p class="muted">Chargement…</p></div></section>' : ''}
       ${d.message ? `<section class="box"><h2>Message du client</h2><p class="pre">${esc(d.message)}</p></section>` : ''}
@@ -7504,6 +7505,13 @@ function nomPropre(v) {
       const direct = new URLSearchParams(location.hash.split('?')[1] || '').has('mails'); if (direct) mailsOuvrir(id);
       mailsOpp(id).then(() => { if (direct) voir(); });
       $('[data-opmailsv]')?.addEventListener('click', () => { plisPartout(); const b = $('#opMails'); if (b.classList.contains('bp-box')) bpMettre(b, false); voir(); });
+    }
+    if ($('[data-pjz]')) {
+      const voir = () => { plisPartout(); const b = $('#opPj'); if (b.classList.contains('bp-box')) bpMettre(b, false); b.scrollIntoView({ block: 'start' }); };
+      const direct = new URLSearchParams(location.hash.split('?')[1] || '').has('pieces');
+      if (direct) { BP_OPP.id = bpOpp(); BP_OPP.etat[bpCle($('#opPj > h2'))] = 0; history.replaceState(null, '', `#/demandes/${id}`); }
+      pjCadre(id).then(() => { if (direct && $('#opPj')) voir(); });
+      $('[data-oppjv]')?.addEventListener('click', voir);
     }
     if ($('[data-depz]')) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); depCadre(id, { voir: q.has('depenses'), ajouter: q.has('ajouter') });
       /* bouton « 💸 Dépenses » d'une carte : ce cadre-là s'ouvre ; l'adresse est nettoyée pour que la fiche soit fermée au retour */
@@ -7786,7 +7794,7 @@ function nomPropre(v) {
     const [dem, devisL, eq, cl, fac, R, prods, rap] = await Promise.all([Promise.all([api(A + '/demandes'), chargerAlertesP(), chargerValidees()]).then(r => r[0]), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null), api(A + '/actions/rappels').catch(() => [])]);
     if (prods) cache.produits = prods;
     cache.factures = fac; await Promise.all([segmentsCharger(true), cache.rubriques ? null : api(A + '/rubriques').then(r => { cache.rubriques = r; }).catch(() => {})]);
-    cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R; cache.depR = await api(A + '/actions/depenses/resume').catch(() => ({}));
+    cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R; [cache.depR] = await Promise.all([api(A + '/actions/depenses/resume').catch(() => ({})), pjCompter()]);
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL)); badgesCrm(dem, devisL);
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
@@ -8106,7 +8114,7 @@ function nomPropre(v) {
       o.main ? btn(d.statut !== 'refuse', 'a', `href="#/devis/${esc(o.main.id)}?lignes=1"`, '✏️', 'Modifier le devis', d.statut === 'refuse' ? 'Opportunité classée' : 'Ouvrir directement les lignes du devis', o.cat === 'draft' ? ' fort' : '')
         : btn(actif, 'button', `type="button" data-qdevis="${d.id}"`, '✏️', 'Préparer le devis', actif ? 'Préparer le devis' : 'Opportunité classée', ' fort'),
       ...(fiche ? [] : [btn(true, 'button', `type="button" data-qopen="${d.id}"`, '📂', 'Ouvrir la fiche', 'Tout le détail de l’opportunité', ' vert')])];
-    const autres = `${o.late ? `<button class="qs-back" type="button" data-qfait="${d.id}" title="J’ai déjà relancé ce client autrement">✓ Relance faite (noter)</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(d.statut) ? `<button class="qs-back" type="button" data-qanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${mailsBouton(d.id)}${depBouton(d.id)}${d.clientId ? `<a class="qs-back" href="#/clients/${esc(d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${d.statut !== 'termine' && !d.annulee ? `<button class="qs-back" type="button" data-qnouv="${d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}${d.annulee ? '' : finCases(d)}`;
+    const autres = `${o.late ? `<button class="qs-back" type="button" data-qfait="${d.id}" title="J’ai déjà relancé ce client autrement">✓ Relance faite (noter)</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(d.statut) ? `<button class="qs-back" type="button" data-qanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${pjBouton(d.id)}${mailsBouton(d.id)}${depBouton(d.id)}${d.clientId ? `<a class="qs-back" href="#/clients/${esc(d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}${d.statut !== 'termine' && !d.annulee ? `<button class="qs-back" type="button" data-qnouv="${d.id}" title="Renvoyer cette fiche dans « Nouvelles opportunités », sans commercial. Devis, notes et historique sont gardés.">↩ Remettre en Nouvelles opportunités</button>` : ''}${d.annulee ? '' : finCases(d)}`;
     return `<div class="occ-t">${finInfo(d)}${alertePHtml(apR, 'ap-bande')}${frise(o)}${obsCarte(o)}${SV.rsv === d.id ? formReserver(o) : ''}${SV.rel?.id === d.id ? formRelance(o) : ''}${SV.refus === d.id ? formRefus(o) : ''}</div>
       <div class="occ-f" data-stop><div class="occ-bs">${principaux.join('')}</div>
         <details class="occ-plus"><summary>Autres actions${dep?.retard ? ' <span class="occ-ret">💸 dépense en retard</span>' : ''}</summary><div class="occ-au">${autres}</div></details></div>`;
@@ -8222,6 +8230,56 @@ function nomPropre(v) {
         await api(`${A}/actions/rdv-client/${res.dataset.client}`, { method: 'POST', body: { type, date, heure, commerciaux: [session.nom || x.com].filter(Boolean), motif: (acc ? 'Paiement : ' : 'En discussion : ') + res.dataset.motif } });
         toast(`${type === 'visio' ? 'Visio' : 'Rappel'} ajouté à votre agenda : ${JOUR_LONG(date)} à ${heure.replace(':', ' h ')}.`); fermer();
       } catch (err) { go.disabled = false; go.textContent = '✓ Ajouter à mon agenda'; toast(err.message, true); }
+    });
+  }
+  /* ---------- 📎 Pièces jointes d'une opportunité (Jean-Luc, 2026-12-31 ; server/pieces-opp.js) ----------
+     plan, menu, photos, bon de commande du client… Interne à l'équipe. */
+  const PJ_MAX = 25 * 1024 * 1024;
+  const PJ_ACCEPT = 'image/*,application/pdf,.heic,.heif,.doc,.docx,.odt,.rtf,.pages,.xls,.xlsx,.ods,.csv,.numbers,.ppt,.pptx,.odp,.key,.txt,.eml,.msg,.ics,.vcf,.mp3,.m4a,.wav,.mp4,.mov,.m4v,.zip';
+  const pjCompter = async () => { cache.pjR = await api(A + '/actions/pieces/resume').catch(() => cache.pjR || {}); };
+  const pjBouton = id => { const n = cache.pjR?.[id]; return `<a class="qs-back" href="#/demandes/${esc(id)}?pieces=1" title="Ajouter ou ouvrir les documents de cette opportunité">📎 Pièces jointes${n ? ` · ${n}` : ''}</a>`; };
+  const pjTaille = o => o >= 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko';
+  const pjIco = p => { const e = (p.nom.split('.').pop() || '').toLowerCase(); return p.type === 'application/pdf' ? 'PDF' : /^image\//.test(p.type) ? '🖼' : /^(doc|docx|odt|rtf|pages|txt)$/.test(e) ? '📝' : /^(xls|xlsx|ods|csv|numbers)$/.test(e) ? '📊' : /^(mp4|mov|m4v)$/.test(e) ? '🎬' : /^(mp3|m4a|wav)$/.test(e) ? '🎵' : /^(eml|msg)$/.test(e) ? '✉' : '📄'; };
+  function pjListe(id, L) {
+    return L.length ? `<ul class="pj-l">${L.map(p => { const u = `${A}/actions/pieces/${encodeURIComponent(id)}/${encodeURIComponent(p.id)}`, photo = /^image\/(jpeg|png|webp)$/.test(p.type);
+      return `<li><a class="pj-v" href="${u}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${photo ? `<img src="${u}" alt="" loading="lazy">` : `<span class="${p.type === 'application/pdf' ? 'pdf' : ''}">${pjIco(p)}</span>`}</a>
+        <div class="pj-t"><a href="${u}" target="_blank" rel="noopener">${esc(p.nom)}</a><small>${pjTaille(p.octets)} · ajouté le ${dateH(p.at)}${p.par ? ' par ' + esc(p.par) : ''}</small></div>
+        <div class="pj-a"><a class="btn ghost sm" href="${u}?dl=1">⬇ Télécharger</a><button type="button" class="btn ghost sm danger" data-pjdel="${esc(p.id)}" aria-label="Supprimer ${esc(p.nom)}">🗑 Supprimer</button></div></li>`; }).join('')}</ul>` : '<p class="muted">Aucune pièce jointe pour l’instant.</p>';
+  }
+  async function pjCadre(id) {
+    const z = $('[data-pjz]'); if (!z) return;
+    let L; try { L = (await api(`${A}/actions/pieces/${encodeURIComponent(id)}`)).pieces; } catch (err) { z.innerHTML = `<p class="err">${esc(err.message)}</p>`; return; }
+    if (!z.isConnected) return;
+    z.innerHTML = `<label class="vt-zone pj-zone"><input type="file" multiple class="pj-in" accept="${PJ_ACCEPT}" data-pjf aria-label="Ajouter des pièces jointes"><span class="vt-zi" aria-hidden="true">📎</span><b>Ajouter des pièces jointes</b><small>PDF, photos, Word, Excel… · cliquez ou glissez les documents ici · 25 Mo maximum chacun</small></label>
+      <p class="sm pj-dit" data-pjdit role="status"></p><div data-pjl></div><p class="muted sm">🔒 Visible seulement par l’équipe, jamais par le client. Les factures des fournisseurs vont dans « Dépenses ».</p>`;
+    const zone = $('.pj-zone', z), inp = $('[data-pjf]', z), dit = $('[data-pjdit]', z), l = $('[data-pjl]', z);
+    const dessin = () => {
+      l.innerHTML = pjListe(id, L); (cache.pjR ||= {})[id] = L.length;
+      const h2 = $('#opPj > h2'); $('.pj-n', h2)?.remove(); if (L.length) h2.firstChild.after(Object.assign(document.createElement('span'), { className: 'pill pj-n', textContent: L.length }));
+      $$('#opTl a[href$="?pieces=1"]').forEach(a => { a.textContent = `📎 Pièces jointes${L.length ? ' · ' + L.length : ''}`; });
+    };
+    dessin();
+    async function envoyer(fichiers) {
+      if (!fichiers.length || inp.disabled) return;
+      inp.disabled = true; zone.classList.add('occupe'); const refus = []; let n = 0;
+      for (const [i, f] of fichiers.entries()) {
+        dit.className = 'sm pj-dit'; dit.textContent = `⏳ Envoi ${i + 1} sur ${fichiers.length} : ${f.name}`;
+        if (f.size > PJ_MAX) { refus.push(`« ${f.name} » : trop lourd (25 Mo maximum).`); continue; }
+        try { const form = new FormData(); form.append('fichier', f); L.unshift((await api(`${A}/actions/pieces/${encodeURIComponent(id)}`, { method: 'POST', form })).piece); n++; dessin(); }
+        catch (err) { refus.push(`« ${f.name} » : ${err.message}`); }
+      }
+      inp.disabled = false; zone.classList.remove('occupe');
+      dit.classList.toggle('err', !!refus.length); dit.textContent = refus.length ? '⚠ Non ajouté : ' + refus.join(' ') : '';
+      if (n) toast(`✓ ${n} pièce${n > 1 ? 's' : ''} jointe${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''}.`);
+    }
+    inp.addEventListener('change', () => { const f = [...inp.files]; inp.value = ''; envoyer(f); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('sur'); }); zone.addEventListener('dragleave', () => zone.classList.remove('sur'));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('sur'); envoyer([...e.dataTransfer.files]); });
+    l.addEventListener('click', async e => {
+      const b = e.target.closest('[data-pjdel]'), p = b && L.find(x => x.id === b.dataset.pjdel); if (!p) return;
+      if (!await confirmer(`<h2>Supprimer cette pièce jointe ?</h2><p><b>${esc(p.nom)}</b></p><p>Un administrateur peut la retrouver dans Équipe &amp; activité › Supprimés.</p>`, '🗑 Supprimer')) return;
+      b.disabled = true;
+      try { await api(`${A}/actions/pieces/${encodeURIComponent(id)}/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); L = L.filter(x => x !== p); dessin(); toast('Pièce jointe supprimée.'); } catch (err) { toast(err.message, true); b.disabled = false; }
     });
   }
   /* ---------- 💸 Dépenses d'une opportunité (Jean-Luc, 2026-12-23, demande de Stéphanie ; server/depenses.js) ----------
