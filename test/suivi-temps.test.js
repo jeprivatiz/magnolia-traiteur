@@ -107,6 +107,33 @@ test('écran, droits, téléphone dans les deux sens, gel, chronomètre, types',
     await rom('/api/admin/temps', 'POST', { date: J(3), debut: '09:00', fin: '10:00', taches: ['Livraison'], chrono: true });
     assert.equal((await tel('/api/heures/' + jeton)).j.chrono, null);
 
+    /* arrêt immédiat : sous une minute il s'efface ; au-delà il est figé, et peut repartir */
+    await rom('/api/admin/temps/chrono', 'POST', {}); let ch = (await rom('/api/admin/temps/chrono', 'POST', { arreter: true })).j; assert.equal(ch.chrono, null); assert.equal(ch.court, true);
+    await tel(`/api/heures/${jeton}/chrono`, 'POST', { precision: 'Mariage Exemple' }); ch = (await tel(`/api/heures/${jeton}/chrono`, 'POST', { arreter: true })).j; assert.equal(ch.court, true); assert.equal((await rom('/api/admin/temps/chrono')).j.chrono, null);
+
+    /* opportunité : seulement une que la personne voit ; elle suit du chronomètre jusqu'à la fiche */
+    const opp = async (nom, commercial) => { const id = 'dessai' + nom.length; await app.locals.store.set('demandes/' + id, { id, type: 'devis', statut: 'demande', commercial, contact: { nom }, evenement: { type: 'Mariage', date: J(-60) }, createdAt: new Date().toISOString() }); return { id }; };
+    const mienne = await opp('Alice ESSAI', 'Romain GOUJON'), autre = await opp('Zoe SECRET', 'Liam Bernard');
+    assert.ok(mienne?.id && autre?.id, JSON.stringify(mienne));
+    const oL = (await rom('/api/admin/temps/opps')).j.opps; assert.ok(oL.some(o => o.id === mienne.id)); assert.ok(!oL.some(o => o.id === autre.id), 'opportunité d’un collègue');
+    assert.equal((await rom('/api/admin/temps/opps?q=secret')).j.opps.length, 0); assert.equal((await chef('/api/admin/temps/opps?q=secret')).j.opps.length, 1);
+    assert.equal((await rom('/api/admin/temps/chrono', 'POST', { demandeId: autre.id, precision: 'x' })).j.chrono.demandeId, ''); await rom('/api/admin/temps/chrono', 'POST', { annuler: true });
+    await rom('/api/admin/temps/chrono', 'POST', {}); assert.equal((await rom('/api/admin/temps/chrono', 'POST', { modifier: true, demandeId: mienne.id, precision: 'Alice ESSAI' })).j.chrono.demandeId, mienne.id);
+    const fo = (await tel('/api/heures/' + jeton, 'POST', { date: J(4), debut: '09:00', fin: '10:00', taches: ['Livraison'], precision: 'Alice ESSAI', chrono: true })).j; assert.equal(fo.error, undefined);
+    assert.equal((await rom(url)).j.liste.find(y => y.date === J(4)).demandeId, mienne.id);
+
+    /* Jean-Luc seul voit tout le monde : un autre administrateur ne voit que ses heures, nulle part ailleurs non plus */
+    await chef('/api/admin/actions/equipe', 'POST', { prenom: 'Anna', nomFamille: 'ADMIN', portable: '0633333333', email: 'anna@x.test', password: 'anna-essai-1234', droits: { admin: true, toutes: true, equipe: true } });
+    const adm = mk(); await adm('/api/auth/login', 'POST', { email: 'anna@x.test', password: 'anna-essai-1234' });
+    const va = (await adm(url)).j; assert.equal(va.gere, false); assert.equal(va.liste.length, 0); assert.equal(va.personnes.length, 1); assert.equal(va.enCours.length, 0);
+    assert.equal((await adm(url + '&qui=' + uid)).j.liste.length, 0);
+    assert.equal((await adm('/api/admin/temps/' + a.j.id, 'PATCH', { date: J(1), debut: '14:00', fin: '15:00', taches: ['Livraison'] })).status, 404);
+    assert.equal((await adm('/api/admin/temps/reglages', 'PUT', { gel: false })).status, 403);
+    const h = (await adm('/api/admin/actions/heures-sup')).j; assert.equal(h.liste.length, 0); assert.ok(h.liens.length > 1); assert.ok(h.liens.every(l => !l.lien), 'le lien personnel ouvrirait les heures');
+    assert.equal((await adm('/api/admin/actions/heures-sup/lien/' + uid, 'POST', {})).j.lien, undefined);
+    assert.equal((await adm('/api/admin/actions/heures-sup/supprimer', 'POST', { ids: [a.j.id] })).status, 403);
+    const jo = (await adm('/api/admin/actions/journal')).j; assert.ok(jo.lignes.length); assert.ok(!jo.lignes.some(l => /^heuresSup/.test(l.path || ''))); assert.ok((await chef('/api/admin/actions/journal')).j.lignes.some(l => /^heuresSup/.test(l.path || '')));
+
     /* un type renommé est corrigé partout ; la liste est la même au téléphone */
     const familles = v.types.map(f => ({ nom: f.nom, types: f.types.map(x => ({ ...x, ancien: x.nom, nom: x.nom === 'Livraison' ? 'Livraison chez le client' : x.nom })) }));
     const r = await chef('/api/admin/temps/types', 'PUT', { familles }); assert.equal(r.status, 200, r.b.toString()); assert.ok(r.j.corrigees >= 4);

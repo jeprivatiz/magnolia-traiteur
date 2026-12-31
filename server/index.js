@@ -3483,9 +3483,9 @@ ${texteAppel}`;
     typeDevis: (v, c) => SECTIONS.typeDevis(v, slug => c.bySlug.get(slug), c.lieux), auto: !opts.noTimers && env.JP_NO_TIMERS !== '1' });
   app.locals.mailing = MAILING;
   MAILING.routes(A, { sameSite, json, wrap, audit, limiteIa: uid => iaLimit(uid) });
-  const HEURES = HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
+  const HEURES = HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), estProprio: ctx => CONSO.estProprio(ctx, env), log });
   /* « Suivi du temps » comme Teamleader (Jean-Luc, 2026-12-31) : mêmes fiches que l'application téléphone Heures de travail (server/suivi-temps.js) */
-  const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries });
+  const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries, estProprio: ctx => CONSO.estProprio(ctx, env), voitOpp: (req, id) => voitDoc(req, 'demandes', id), visibles });
   app.locals.temps = TEMPS;
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
@@ -7844,6 +7844,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.json({ ok: true, ...r });
   }));
   /* journal : vérifié en entier (chaîne intacte), puis filtré par personne et par dates sans rien modifier */
+  /* heures de travail des AUTRES : Jean-Luc seul (2026-12-31), donc jamais dans le journal d'un autre administrateur, ni dans ses e-mails et SMS envoyés */
+  const heuresDesAutres = (req, r) => !CONSO.estProprio(req.ctx, env) && r?.uid !== req.ctx.uid && (/^(heuresSup|hsPartages|tempsChrono)/.test(r?.path || '') || /heures-sup|\/temps(\/|$)/.test(r?.path || ''));
+  const envoiHeures = e => /\/heures(-recap)?\/|#\/temps|suivi-temps/.test(JSON.stringify(e?.payload || e || ''));
   A.get('/actions/journal', wrap(async (req, res) => {
     const rows = (await store.list('_audit')).map(d => d.data).sort((a, b) => a.n - b.n);
     let prev = '0'.repeat(64), intact = true;
@@ -7863,7 +7866,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (JDET.generique(r) && JDET.technique(r.path)) continue; /* anciennes lignes « barbara : action /barbara/voix » : pas des actions */
       const cle = cleDe(r.uid, r.who), j = jourParis(r.at);
       if (!pers.has(cle)) pers.set(cle, { cle, who: r.who || 'Système', actions: 0, minutes: 0, jours: 0, zones: {} });
-      if (!dansDates(j)) continue;
+      if (!dansDates(j) || heuresDesAutres(req, r)) continue;
       pers.get(cle).actions++;
       if (!qui || qui === cle) lignes.push(r);
     }
@@ -7890,7 +7893,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* clic sur une ligne : ce qui a été demandé ou changé, et la fiche concernée */
   A.get('/actions/journal/:n/detail', wrap(async (req, res) => {
     const r = /^\d{1,10}$/.test(req.params.n) ? await store.get('_audit/' + req.params.n.padStart(10, '0')) : null;
-    if (!r) return res.status(404).json({ error: 'Ligne introuvable.' });
+    if (!r || heuresDesAutres(req, r)) return res.status(404).json({ error: 'Ligne introuvable.' });
     res.set('Cache-Control', 'no-store');
     const d = await store.get(JDET.cleDe(r.n)), chef = CONSO.estProprio(req.ctx, env);
     if (d?.barbara || JDET.estQuestion(r.path)) {
@@ -7971,7 +7974,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* signe de vie envoyé par la page du back-office tant que la personne s'en sert */
   A.post('/actions/presence', sameSite, wrap(async (req, res) => { await presence(req.ctx, Date.now(), req.ctx.stockSeul ? 'stocks' : String(req.query.z || '')); res.json({ ok: true }); }));
-  A.get('/actions/envois', wrap(async (req, res) => res.json({ live: brevo.live, envois: (await store.list('_outbox')).map(d => d.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100) })));
+  A.get('/actions/envois', wrap(async (req, res) => res.json({ live: brevo.live, envois: (await store.list('_outbox')).map(d => d.data).filter(e => CONSO.estProprio(req.ctx, env) || !envoiHeures(e)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100) })));
 
   /* photos et vidéos : envoyées depuis le back-office, rangées hors du dossier de l'application */
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 150 * 1024 * 1024 } });

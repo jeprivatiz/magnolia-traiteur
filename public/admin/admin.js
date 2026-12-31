@@ -8821,10 +8821,14 @@ function nomPropre(v) {
     const bulle = document.createElement('div'); bulle.className = 'mic-bulle'; bulle.hidden = true; bulle.setAttribute('role', 'status');
     document.body.append(bt, bulle);
     let cible = null, rec = null;
+    const suit = window.ResizeObserver ? new ResizeObserver(() => { if (cible) placer(); }) : null; /* la fenêtre grandit quand une liste s'ouvre : le micro suit sa case */
     const placer = () => {
       if (!cible || !cible.isConnected) { cacher(); return; }
       const r = cible.getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight || !r.width) { bt.hidden = true; return; }
+      /* case défilée hors de sa fenêtre : le micro ne reste pas posé sur le titre ou la croix (Jean-Luc, 2026-12-31) */
+      const cadre = cible.closest('.tp-corps')?.getBoundingClientRect();
+      if (cadre && !rec && (r.top < cadre.top - 6 || r.bottom > cadre.bottom + 6)) { bt.hidden = true; return; }
       const grand = cible.tagName !== 'INPUT' && r.height > 60;
       bt.hidden = false;
       const lb = bt.offsetWidth || 96, hb = bt.offsetHeight || 38;
@@ -8895,7 +8899,7 @@ function nomPropre(v) {
       const el = e.target;
       if (el === bt) return;
       if (!dictable(el)) { if (cible && el !== cible) { if (enfonce) document.addEventListener('pointerup', plusTard, { once: true, capture: true }); else cacher(); } return; }
-      if (cible !== el) { if (rec) rec.stop(); cible?.classList.remove('mic-cible'); cible = el; el.classList.add('mic-cible'); }
+      if (cible !== el) { if (rec) rec.stop(); cible?.classList.remove('mic-cible'); cible = el; el.classList.add('mic-cible'); suit?.disconnect(); const fen = el.closest('.tp-modal .modal-in'); if (fen) { suit?.observe(fen); suit?.observe(fen.querySelector('.tp-corps')); } }
       placer();
     });
     document.addEventListener('focusout', e => { if (e.target !== cible) return; if (enfonce) document.addEventListener('pointerup', plusTard, { once: true, capture: true }); else plusTard(); });
@@ -15688,7 +15692,7 @@ function nomPropre(v) {
         <details class="hs-ext"><summary>➕ Ajouter un intervenant extérieur <span class="muted sm">(serveur, régisseur… sans compte back-office : il reçoit seulement son lien par SMS)</span></summary>
           <form class="hs-extf" data-hsextf novalidate><label>Prénom<input name="prenom" required autocomplete="off"></label><label>Nom<input name="nomFamille" required autocomplete="off"></label><label>Portable<input name="portable" type="tel" required placeholder="06 12 34 56 78"></label><label>Métier <small class="muted">(facultatif)</small><input name="metier" list="hsMetiers" placeholder="ex. Régisseur-serveur"><datalist id="hsMetiers"><option>Serveur</option><option>Serveuse</option><option>Régisseur</option><option>Régisseur-serveur</option><option>Maître d’hôtel</option><option>Barman</option><option>Cuisinier</option><option>Plongeur</option><option>Chauffeur-livreur</option></datalist></label>
           <label class="chk hs-extsms"><input type="checkbox" name="sms" checked> Lui envoyer son lien par SMS tout de suite</label><button class="btn sm">➕ Ajouter</button></form></details>
-        <table class="hs-t hs-liens"><thead><tr><th>Personne</th><th>Portable</th><th>Lien</th><th></th></tr></thead><tbody>${r.liens.filter(x => !x.desactive).map(x => `<tr><td>${esc(x.nom)}${x.exterieur ? ` <span class="pill hs-extp">extérieur${x.metier ? ' · ' + esc(x.metier) : ''}</span>` : ''}</td><td>${x.portable ? esc(x.portable) : '<span class="muted">à renseigner (Les comptes de l’équipe)</span>'}</td><td>${x.lien ? (x.lienEnvoyeLe ? `envoyé le ${new Date(x.lienEnvoyeLe).toLocaleDateString('fr-FR')}` : 'créé, pas encore envoyé') : '<span class="muted">pas encore créé</span>'}</td><td class="hs-btns"><button type="button" class="btn ghost sm" data-hssms="${x.uid}"${x.portable ? '' : ' disabled'}>📱 Envoyer par SMS</button>${x.lien ? `<button type="button" class="lnk" data-hscopie="${esc(x.lien)}">Copier le lien</button><button type="button" class="lnk" data-hsnouveau="${x.uid}">Nouveau lien</button>` : ''}${x.exterieur ? `<button type="button" class="lnk hs-extret" data-hsextret="${x.uid}" data-nom="${esc(x.nom)}">Retirer</button>` : ''}</td></tr>`).join('')}</tbody></table>
+        <table class="hs-t hs-liens"><thead><tr><th>Personne</th><th>Portable</th><th>Lien</th><th></th></tr></thead><tbody>${r.liens.filter(x => !x.desactive).map(x => `<tr><td>${esc(x.nom)}${x.exterieur ? ` <span class="pill hs-extp">extérieur${x.metier ? ' · ' + esc(x.metier) : ''}</span>` : ''}</td><td>${x.portable ? esc(x.portable) : '<span class="muted">à renseigner (Les comptes de l’équipe)</span>'}</td><td>${x.aLien ? (x.lienEnvoyeLe ? `envoyé le ${new Date(x.lienEnvoyeLe).toLocaleDateString('fr-FR')}` : 'créé, pas encore envoyé') : '<span class="muted">pas encore créé</span>'}</td><td class="hs-btns"><button type="button" class="btn ghost sm" data-hssms="${x.uid}"${x.portable ? '' : ' disabled'}>📱 Envoyer par SMS</button>${x.lien ? `<button type="button" class="lnk" data-hscopie="${esc(x.lien)}">Copier le lien</button>` : ''}${x.aLien ? `<button type="button" class="lnk" data-hsnouveau="${x.uid}">Nouveau lien</button>` : ''}${x.exterieur ? `<button type="button" class="lnk hs-extret" data-hsextret="${x.uid}" data-nom="${esc(x.nom)}">Retirer</button>` : ''}</td></tr>`).join('')}</tbody></table>
         <p class="muted sm">« Nouveau lien » coupe l’ancien (téléphone perdu, personne partie). Un compte désactivé ne peut plus rien déclarer. Seul le manager peut supprimer une déclaration (dans Suivi du temps).</p>`
         : `<div class="row">${moi?.portable ? `<button type="button" class="btn sm" data-hssms="${moi.id}">📱 M’envoyer mon lien par SMS</button>` : '<span class="muted sm">Demandez à votre responsable d’ajouter votre portable à votre compte.</span>'}${lienMoi?.lien ? `<a class="btn ghost sm" href="${esc(lienMoi.lien)}" target="_blank" rel="noopener">Ouvrir ma page</a>` : ''}</div>`}
       </div>
@@ -15710,7 +15714,7 @@ function nomPropre(v) {
     $('[data-hssmsall]')?.addEventListener('click', async e => { if (!confirm('Envoyer à chaque personne de l’équipe son lien personnel par SMS ?')) return; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/liens-sms', { method: 'POST', body: {} }); toast(`${x.envoyes.length} SMS ${x.live ? 'envoyé(s)' : 'noté(s) en mode test'}${x.rates.length ? ` · pas envoyé à : ${x.rates.map(y => y.nom + ' (' + y.raison + ')').join(', ')}` : ''}.`, !!x.rates.length); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
   }
   /* ---------- ⏱ Suivi du temps (Jean-Luc, 2026-12-31 ; server/suivi-temps.js) : comme Teamleader, « en amélioré » ----------
-     #/temps = aperçu jour / semaine / mois, #/temps/statistiques, #/temps/reglages (administrateur). Mêmes fiches que l'application
+     #/temps = aperçu jour / semaine / mois, #/temps/statistiques, #/temps/reglages (Jean-Luc seul). Mêmes fiches que l'application
      téléphone « Heures de travail ». Le chronomètre se voit et se commande de partout (bouton en haut du menu). */
   const TP = { vue: mem.get('mg_tp_vue') || 'jour', date: '', qui: null, d: null, st: { per: 'mois', du: '', au: '', qui: '' }, F: null };
   const tpH = m => { m = Math.round(m || 0); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
@@ -15732,30 +15736,50 @@ function nomPropre(v) {
 
   /* chronomètre : pastille du menu, remise à jour chaque seconde ; rouge au-delà de 10 h (oublié) */
   function tpChrono(c) { TP.chrono = c; tpTic(); }
-  const tpEcoule = () => TP.chrono ? Math.max(0, Math.floor((Date.now() - Date.parse(TP.chrono.debut)) / 1000)) : 0;
+  const tpEcoule = () => TP.chrono ? Math.max(0, Math.floor(((TP.chrono.fin ? Date.parse(TP.chrono.fin) : Date.now()) - Date.parse(TP.chrono.debut)) / 1000)) : 0;
   function tpTic() {
-    const s = tpEcoule(), t = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':'), on = !!TP.chrono;
+    const s = tpEcoule(), t = [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':'), on = !!TP.chrono && !TP.chrono.fin, fini = !!TP.chrono?.fin;
     $$('[data-tpt]').forEach(x => { x.textContent = t; });
-    $$('[data-tpchip]').forEach(b => { b.classList.toggle('on', on); b.classList.toggle('oubli', s > 36000); b.setAttribute('aria-label', on ? 'Arrêter le chronomètre' : 'Démarrer le chronomètre'); b.title = on ? 'Cliquez pour arrêter et enregistrer' : 'Cliquez pour démarrer le chronomètre'; $('i', b).textContent = on ? '■' : '▶'; });
+    $$('[data-tpchip]').forEach(b => { b.classList.toggle('on', on); b.classList.toggle('oubli', on && s > 36000); b.classList.toggle('fini', fini); b.setAttribute('aria-label', on ? 'Arrêter le chronomètre' : fini ? 'Chronomètre arrêté, fiche à enregistrer' : 'Démarrer le chronomètre'); b.title = on ? 'Cliquez pour arrêter' : fini ? 'Arrêté : cliquez pour enregistrer la fiche' : 'Cliquez pour démarrer le chronomètre'; $('i', b).textContent = on ? '■' : fini ? 'Arrêté · à enregistrer' : '▶'; });
   }
-  setInterval(() => { if (TP.chrono) tpTic(); }, 1000);
+  setInterval(() => { if (TP.chrono && !TP.chrono.fin) tpTic(); }, 1000);
   function tpChronoInit() { if (TP.chronoLu) return tpTic(); TP.chronoLu = true; api(A + '/temps/chrono').then(r => tpChrono(r.chrono)).catch(() => {}); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && session && TP.chronoLu) { TP.chronoLu = false; tpChronoInit(); } }); /* démarré ou arrêté depuis le téléphone */
   async function tpDemarre(b = {}) {
-    if (TP.chrono) { toast('Un chronomètre tourne déjà : arrêtez-le d’abord.', true); return; }
+    if (TP.chrono) { toast(TP.chrono.fin ? 'Enregistrez d’abord la fiche du chronomètre arrêté.' : 'Un chronomètre tourne déjà : arrêtez-le d’abord.', true); return; }
     try { tpChrono((await api(A + '/temps/chrono', { method: 'POST', body: b })).chrono); toast('Chronomètre démarré à ' + tpHeure(TP.chrono.debut) + '.'); if (/^#\/temps\/?$/.test(location.hash)) tpDessine(); } catch (e) { toast(e.message, true); }
   }
-  async function tpArrete() {
-    const c = TP.chrono; if (!c) return;
-    if (tpEcoule() < 60) { toast('Moins d’une minute : rien à enregistrer pour l’instant.', true); return; }
+  /* avant de démarrer : pour quel client ou quelle opportunité ? « sans client » pour l'entrepôt, la comptabilité… ; modifiable en marche */
+  async function tpDepart() {
     if (!TP.d) await tpCharge(jourIci(), jourIci(), '');
-    const oubli = tpEcoule() > 36000, date = jourIci(new Date(c.debut));
-    tpFiche({ date, debut: tpHeure(c.debut), fin: oubli ? '' : tpHeure(Date.now()), taches: c.type ? [c.type] : [], precision: c.precision || '', clientId: c.clientId || '' }, { chrono: true, titre: 'Arrêter le chronomètre', oubli });
+    const c = TP.chrono, m = tpModal(`<form class="modal-in tp-f tp-dep" novalidate role="dialog" aria-modal="true" aria-label="Chronomètre"><div class="bh"><h2>${c ? 'Client et tâche du chronomètre' : 'Démarrer le chronomètre'}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><div class="tp-corps">
+      <div class="tp-lab"><span>Pour quel client ou quelle opportunité ?</span><div class="tp-cl" data-tpcl></div></div><div class="tp-lab"><span>Type de travail <small class="muted">(facultatif, à compléter à la fin)</small></span><div data-tpty></div></div></div>
+      <div class="tp-pied">${c ? '<button type="button" class="btn ghost" data-x>Annuler</button><button class="btn">Enregistrer</button>' : '<button type="button" class="btn ghost" data-tpsans>Démarrer sans client</button><button class="btn">▶ Démarrer</button>'}</div></form>`);
+    const f = $('form', m), connu = c?.type && tpTypes().some(t => t.nom === c.type), ty = tpChoix($('[data-tpty]', m), { taches: connu ? [c.type] : [], multi: false }), cl = tpClient($('[data-tpcl]', m), c?.precision || '', c?.clientId || '', c?.demandeId || '');
+    if (c?.type && !connu) ty.pose([], {}, c.type);
+    const go = async sans => {
+      const t = ty.lire(), b = { type: t.taches[0] || t.autre || '', ...(sans ? {} : cl()) }; $$('.tp-pied button', f).forEach(x => { x.disabled = true; });
+      if (c) { try { tpChrono((await api(A + '/temps/chrono', { method: 'POST', body: { modifier: true, ...b } })).chrono); } catch (e) { toast(e.message, true); } m.ferme(); tpRafraichit(); } else { m.ferme(); await tpDemarre(b); }
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); go(false); }); $('[data-tpsans]', f)?.addEventListener('click', () => go(true)); $('[name=precision]', f).focus();
   }
-  document.addEventListener('click', e => { const b = e.target.closest?.('[data-tpchip]'); if (!b) return; if (TP.chrono) tpArrete().catch(x => toast(x.message, true)); else tpDemarre(); });
+  async function tpArrete() {
+    let c = TP.chrono; if (!c) return;
+    if (!c.fin) { /* il s'arrête d'abord, à la vue de tous ; la fiche vient ensuite */
+      const r = await api(A + '/temps/chrono', { method: 'POST', body: { arreter: true } });
+      tpChrono(r.chrono); c = r.chrono; if (/^#\/temps\/?$/.test(location.hash)) await tpDessine();
+      if (!c) { toast(r.court ? 'Chronomètre arrêté. Moins d’une minute : rien à enregistrer.' : 'Chronomètre arrêté.'); return; }
+    }
+    if (!TP.d) await tpCharge(jourIci(), jourIci(), '');
+    const connu = tpTypes().some(t => t.nom === c.type), oubli = tpEcoule() > 36000, date = jourIci(new Date(c.debut));
+    tpFiche({ date, debut: tpHeure(c.debut), fin: oubli ? '' : tpHeure(c.fin), taches: c.type && connu ? [c.type] : [], precision: c.precision || '', clientId: c.clientId || '', demandeId: c.demandeId || '' }, { autre: connu ? '' : c.type, chrono: true, titre: 'Chronomètre arrêté : enregistrer la fiche', oubli });
+  }
+  document.addEventListener('click', e => { const b = e.target.closest?.('[data-tpchip]'); if (!b) return; if (TP.chrono) tpArrete().catch(x => toast(x.message, true)); else tpDepart().catch(x => toast(x.message, true)); });
   const tpChip = () => '<button type="button" class="tp-chip" data-tpchip><i aria-hidden="true">▶</i><span data-tpt>00:00:00</span></button>';
 
   /* choix des types : recherche par nom, famille ou ancien nom Teamleader ; « Vos habituels » d'abord ; détail obligatoire dessous */
+  /* liste ouverte : la case et sa liste restent visibles ensemble dans la fenêtre */
+  const tpVoir = (q, l) => { l.scrollIntoView({ block: 'nearest' }); q.scrollIntoView({ block: 'nearest' }); };
   function tpChoix(box, { taches = [], details = {}, multi = true, pour = () => TP.d.moi } = {}) {
     let sel = [...taches], autre = '', act = -1, ouvert = false; const det = { ...details }, id = 'tpl' + Math.random().toString(36).slice(2, 8);
     box.innerHTML = `<div class="tp-ty"><div class="tp-chips"></div><input type="text" class="tp-q" role="combobox" aria-expanded="false" aria-controls="${id}" aria-autocomplete="list" autocomplete="off" placeholder="Chercher : metro, devis, livraison…"><div class="tp-list" id="${id}" role="listbox" hidden></div></div><div class="tp-dets"></div>`;
@@ -15780,7 +15804,7 @@ function nomPropre(v) {
       if (top) h = `<p>⭐ Le plus probable</p>${ligne(top)}` + h.replace(ligne(top), '');
       const v = q.value.trim();
       if (v.length > 2 && !tpTypes().some(t => tpNorm(t.nom) === tpNorm(v))) h += `<p>Pas dans la liste ?</p><button type="button" role="option" tabindex="-1" data-tpn="${esc(v.slice(0, 60))}">+ Ajouter le type « ${esc(v.slice(0, 60))} »</button>`;
-      list.innerHTML = h; $$('button', list).forEach((b, i) => { b.id = id + '-' + i; }); act = mots.length ? 0 : -1; marque(); montre(true);
+      list.innerHTML = h; $$('button', list).forEach((b, i) => { b.id = id + '-' + i; }); act = mots.length ? 0 : -1; montre(true); marque(); tpVoir(q, list);
     };
     const marque = () => $$('button', list).forEach((b, i) => { b.classList.toggle('act', i === act); if (i === act) { q.setAttribute('aria-activedescendant', b.id); b.scrollIntoView({ block: 'nearest' }); } });
     const prend = b => { lireDet(); if (b.dataset.tpn) autre = b.dataset.tpn; else sel = multi ? [...sel, b.dataset.tpo] : [b.dataset.tpo]; q.value = ''; montre(false); chips(); ($$('[data-tpdet]', box).find(i => !i.value) || (q.hidden ? null : q))?.focus(); if (!$$('[data-tpdet]', box).some(i => !i.value)) montre(false); };
@@ -15800,14 +15824,25 @@ function nomPropre(v) {
       pose: (t, d, a) => { sel = [...t]; autre = a || ''; Object.assign(det, d || {}); chips(); },
       manque: () => { lireDet(); if (!sel.length && !autre) { q.focus(); return 'Choisissez un type de travail.'; } const n = sel.find(x => connu(x)?.detail && (det[x] || '').trim().length < 3); if (n) { $$('[data-tpdet]', box).find(i => i.dataset.tpdet === n)?.focus(); return `Écrivez en quelques mots le détail de « ${n} ».`; } return ''; } };
   }
-  /* client ou événement : texte libre, avec les contacts proposés pendant la frappe */
-  function tpClient(box, nom = '', cid = '') {
-    let choisi = cid, t = 0; box.innerHTML = `<input name="precision" maxlength="300" autocomplete="off" value="${esc(nom)}" placeholder="Nom d’un client ou d’un événement"><div class="tp-list" hidden></div>`;
-    const i = $('input', box), l = $('.tp-list', box);
-    i.addEventListener('input', () => { choisi = ''; clearTimeout(t); const q = i.value.trim(); if (q.length < 2) { l.hidden = true; return; } t = setTimeout(async () => { try { const r = await api(A + '/clients?' + new URLSearchParams({ q, par: 10 })); if (i.value.trim() !== q || !box.contains(document.activeElement)) return; l.innerHTML = (r.items || []).slice(0, 7).map(c => `<button type="button" tabindex="-1" data-c="${esc(c.id)}" data-n="${esc(c.nom || c.societe || '')}">${esc(c.nom || c.societe || 'Sans nom')}${c.societe && c.nom ? `<small>${esc(c.societe)}</small>` : ''}</button>`).join(''); l.hidden = !l.innerHTML; } catch { l.hidden = true; } }, 250); });
-    i.addEventListener('blur', () => setTimeout(() => { l.hidden = true; }, 150)); l.addEventListener('mousedown', e => e.preventDefault());
-    l.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; i.value = b.dataset.n; choisi = b.dataset.c; l.hidden = true; });
-    return () => ({ precision: i.value.trim(), clientId: choisi });
+  /* client, opportunité ou événement : texte libre, avec les opportunités (récentes dès le clic) et les contacts proposés pendant la frappe */
+  function tpClient(box, nom = '', cid = '', did = '') {
+    let choisi = cid, opp = did, t = 0, n = 0; box.innerHTML = `<input name="precision" maxlength="300" autocomplete="off" value="${esc(nom)}" placeholder="Chercher un client ou une opportunité" aria-label="Client ou opportunité"><div class="tp-list" hidden></div><p class="tp-lien sm" hidden></p>`;
+    const i = $('input', box), l = $('.tp-list', box), lien = $('.tp-lien', box);
+    const etat = () => { lien.hidden = !(opp || choisi); lien.textContent = opp ? '📁 Relié à son opportunité' : '👤 Relié à sa fiche contact'; };
+    const cherche = async () => {
+      const q = i.value.trim(), k = ++n; if (q.length === 1) return;
+      const [o, c] = await Promise.all([api(A + '/temps/opps?' + new URLSearchParams({ q })).catch(() => ({})), q ? api(A + '/clients?' + new URLSearchParams({ q, par: 5 })).catch(() => ({})) : {}]);
+      if (k !== n || document.activeElement !== i) return;
+      const L = o.opps || [], C = (c.items || []).slice(0, 5);
+      l.innerHTML = (L.length ? `<p>📁 ${q ? 'Opportunités' : 'Opportunités récentes'}</p>${L.map(x => `<button type="button" tabindex="-1" data-o="${esc(x.id)}" data-c="${esc(x.clientId)}" data-n="${esc([x.nom, x.detail].filter(Boolean).join(' · '))}">${esc(x.nom)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</button>`).join('')}` : '') + (C.length ? `<p>👤 Contacts</p>${C.map(x => `<button type="button" tabindex="-1" data-c="${esc(x.id)}" data-n="${esc(x.nom || x.societe || '')}">${esc(x.nom || x.societe || 'Sans nom')}${x.societe && x.nom ? `<small>${esc(x.societe)}</small>` : ''}</button>`).join('')}` : '');
+      l.hidden = !l.innerHTML; if (!l.hidden) tpVoir(i, l);
+    };
+    i.addEventListener('focus', () => { if (!i.value) cherche(); }); i.addEventListener('input', () => { choisi = opp = ''; etat(); clearTimeout(t); t = setTimeout(cherche, 250); });
+    i.addEventListener('keydown', e => { if (e.key === 'Escape' && !l.hidden) { e.stopPropagation(); l.hidden = true; } else if (e.key === 'ArrowDown' && !l.hidden) { e.preventDefault(); $('button', l)?.focus(); } });
+    l.addEventListener('keydown', e => { const B = $$('button', l), k = B.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (B[k + (e.key === 'ArrowDown' ? 1 : -1)] || i).focus(); } else if (e.key === 'Escape') { e.stopPropagation(); i.focus(); l.hidden = true; } });
+    box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) l.hidden = true; }, 150)); l.addEventListener('mousedown', e => e.preventDefault());
+    l.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; n++; i.value = b.dataset.n; choisi = b.dataset.c || ''; opp = b.dataset.o || ''; l.hidden = true; etat(); });
+    etat(); return () => ({ precision: i.value.trim(), clientId: choisi, demandeId: opp });
   }
   function tpModal(html) {
     const m = document.createElement('div'), avant = document.activeElement; m.className = 'modal tp-modal'; m.innerHTML = html; document.body.append(m);
@@ -15827,17 +15862,17 @@ function nomPropre(v) {
     const maint = tpHeure(Date.now()), debut = x.debut || tpSuite(uid, date), fin = 'fin' in x ? x.fin : date === jourIci() && maint > debut ? maint : '';
     const P = x.plages?.length ? x.plages : [{ debut, fin }], autreFrais = (x.frais || [])[0] || {};
     const m = tpModal(`<form class="modal-in tp-f" novalidate role="dialog" aria-modal="true" aria-label="Suivi du temps"><div class="bh"><h2>${o.titre || (modif ? 'Modifier le suivi du temps' : 'Ajouter suivi du temps')}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
-      <div class="tp-corps">${o.oubli ? `<p class="tp-av">⏱ <b>Chronomètre oublié ?</b> Il tourne depuis ${tpH(tpEcoule() / 60)}. Indiquez l’heure où vous avez vraiment fini.</p>` : ''}<p class="tp-av" data-tppour hidden></p>
+      <div class="tp-corps">${o.oubli ? `<p class="tp-av">⏱ <b>Chronomètre oublié ?</b> Il a tourné ${tpH(tpEcoule() / 60)}. Indiquez l’heure où vous avez vraiment fini.</p>` : ''}<p class="tp-av" data-tppour hidden></p>
       ${modif || o.chrono ? '' : `<div class="tp-dire"><button type="button" class="btn ghost sm" data-tpdire>🎤 Dire mon temps</button><span class="muted sm">« Ce matin de 9 h à 11 h, courses à Metro pour le mariage Dupont »</span><div data-tpdz hidden><textarea rows="2" data-tpph placeholder="Ou écrivez la phrase ici"></textarea><button type="button" class="btn sm" data-tpremplir>✨ Remplir la fiche</button></div><p class="sm" data-tpdm aria-live="polite"></p></div>`}
       ${TP.d.gere && !modif && !o.chrono ? tpPers(uid) : ''}
       <div class="tp-lab"><span>Type de travail</span><div data-tpty></div></div>
-      <div class="tp-lab"><span>Client ou événement <small class="muted">(facultatif)</small></span><div class="tp-cl" data-tpcl></div></div>
+      <div class="tp-lab"><span>Client ou opportunité <small class="muted">(facultatif)</small></span><div class="tp-cl" data-tpcl></div></div>
       <div class="tp-trois"><label>Date<input type="date" name="date" value="${date}" max="${jourIci()}" required></label><label>Heure de début<input type="time" data-tpd value="${P[0].debut}"></label><label>Heure de fin<input type="time" data-tpfi value="${P[0].fin}"></label></div>
       <div data-tppl></div><p class="tp-du"><b data-tpdu aria-live="polite"></b><button type="button" class="lnk" data-tpaj>+ Ajouter une coupure</button></p>
       <label>Description <small class="muted">(facultatif)</small><textarea name="observation" rows="2" maxlength="1000" placeholder="Saisir une description ici…">${esc(x.observation || '')}</textarea></label>
       <details class="tp-frais"${x.km || x.frais?.length ? ' open' : ''}><summary>Kilomètres et frais supplémentaires</summary><div class="tp-trois"><label>Kilomètres${R.kmCents ? ` <small class="muted">(${euros(R.kmCents)}/km)</small>` : ''}<input name="km" inputmode="decimal" value="${x.km ? String(x.km).replace('.', ',') : ''}" placeholder="0"></label><label>Autre frais<input name="fnom" maxlength="80" value="${esc(autreFrais.nom || '')}" placeholder="ex. parking, péage"></label><label>Montant TTC<input name="fmt" inputmode="decimal" value="${fromCents(autreFrais.cents)}" placeholder="0,00"></label></div></details></div>
-      <div class="tp-pied">${o.chrono ? '<button type="button" class="lnk tp-annule" data-tpannule>Effacer ce chronomètre</button>' : ''}<button type="button" class="btn ghost" data-x>Annuler</button>${modif || o.chrono ? '' : '<button class="btn ghost" value="suite">Enregistrer et noter la suite</button>'}<button class="btn" value="fin">${modif ? 'Enregistrer' : 'Ajouter suivi du temps'}</button></div></form>`);
-    const f = $('form', m), ty = tpChoix($('[data-tpty]', m), { taches: x.taches || [], details: x.details, pour: () => modif ? x.uid : f.uid?.value || moi }); let cl = tpClient($('[data-tpcl]', m), x.precision || '', x.clientId || '');
+      <div class="tp-pied">${o.chrono ? '<button type="button" class="lnk tp-annule" data-tpannule>Effacer ce chronomètre</button>' : ''}<button type="button" class="btn ghost" data-x>${o.chrono ? 'Plus tard' : 'Annuler'}</button>${modif || o.chrono ? '' : '<button class="btn ghost" value="suite">Enregistrer et noter la suite</button>'}<button class="btn" value="fin">${modif ? 'Enregistrer' : 'Ajouter suivi du temps'}</button></div></form>`);
+    const f = $('form', m), ty = tpChoix($('[data-tpty]', m), { taches: x.taches || [], details: x.details, pour: () => modif ? x.uid : f.uid?.value || moi }); let cl = tpClient($('[data-tpcl]', m), x.precision || '', x.clientId || '', x.demandeId || ''); if (o.autre) ty.pose([], {}, o.autre);
     const plages = () => [{ debut: $('[data-tpd]', f).value, fin: $('[data-tpfi]', f).value }, ...$$('[data-tpp]', f).map(w => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }))];
     const maj = () => { const v = tpVerif(f.date.value, plages()), el = $('[data-tpdu]', f); el.className = v.err ? 'err' : ''; el.textContent = v.err || `Durée totale : ${tpH(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
     const ajPlage = (a, b) => { const w = document.createElement('div'); w.className = 'tp-trois'; w.dataset.tpp = '1'; w.innerHTML = `<label>Reprise à<input type="time" data-a value="${a || ''}"></label><label>Jusqu’à<input type="time" data-b value="${b || ''}"></label><button type="button" class="btn ghost sm" data-r>✕ Retirer</button>`; $('[data-tppl]', f).append(w); $('[data-r]', w).addEventListener('click', () => { w.remove(); maj(); }); };
@@ -15893,7 +15928,7 @@ function nomPropre(v) {
     const total = () => { let t = 0; for (const l of L) { const v = tpVerif(f.date.value, [l.h()]); if (!v.err) t += v.min; } $('[data-tpdu]', f).textContent = `Total de la journée : ${tpH(t)}`; };
     const ligne = () => {
       const w = document.createElement('fieldset'), prec = L.length ? L[L.length - 1].h().fin : tpSuite(f.uid?.value || uid, f.date.value); w.className = 'tp-ln';
-      w.innerHTML = `<div class="tp-trois"><label>Début<input type="time" data-a value="${prec || ''}"></label><label>Fin<input type="time" data-b></label><button type="button" class="btn ghost sm" data-r aria-label="Retirer la ligne">✕ Retirer</button></div><div class="tp-lab"><span>Type de travail</span><div data-ty></div></div><div class="tp-lab"><span>Client ou événement <small class="muted">(facultatif)</small></span><div class="tp-cl" data-cl></div></div><p class="err sm" data-e></p>`;
+      w.innerHTML = `<div class="tp-trois"><label>Début<input type="time" data-a value="${prec || ''}"></label><label>Fin<input type="time" data-b></label><button type="button" class="btn ghost sm" data-r aria-label="Retirer la ligne">✕ Retirer</button></div><div class="tp-lab"><span>Type de travail</span><div data-ty></div></div><div class="tp-lab"><span>Client ou opportunité <small class="muted">(facultatif)</small></span><div class="tp-cl" data-cl></div></div><p class="err sm" data-e></p>`;
       $('[data-tpls]', f).append(w);
       const l = { w, h: () => ({ debut: $('[data-a]', w).value, fin: $('[data-b]', w).value }), ty: tpChoix($('[data-ty]', w), { pour: () => f.uid?.value || TP.d.moi }), cl: tpClient($('[data-cl]', w)), err: t => { $('[data-e]', w).textContent = t || ''; } };
       L.push(l); $('[data-r]', w).addEventListener('click', () => { if (L.length < 2) return; L.splice(L.indexOf(l), 1); w.remove(); total(); }); total(); return l;
@@ -15917,16 +15952,16 @@ function nomPropre(v) {
   const tpBarre = (v, max, cl = '') => `<span class="tp-bar${cl}" aria-hidden="true"><i style="width:${max ? Math.min(100, v / max * 100).toFixed(1) : 0}%"></i></span>`;
   /* journée dessinée de 6 h à minuit (les fiches de nuit s'arrêtent au bord) */
   const tpFrise = L => `<div class="tp-frise" aria-hidden="true">${L.flatMap(x => (x.plages?.length ? x.plages : [x]).map(p => { const a = Math.max(360, hsMin(p.debut)), b = hsMin(p.fin) <= hsMin(p.debut) ? 1440 : hsMin(p.fin); return b <= a ? '' : `<i style="left:${((a - 360) / 10.8).toFixed(2)}%;width:${((b - a) / 10.8).toFixed(2)}%" title="${esc(p.debut)} à ${esc(p.fin)} · ${esc((x.taches || []).join(', '))}"></i>`; })).join('')}${[8, 12, 16, 20].map(h => `<em style="left:${((h * 60 - 360) / 10.8).toFixed(2)}%">${h} h</em>`).join('')}</div>`;
-  const tpLigne = (x, nom) => `<li class="tp-l"><div class="tp-l1"><b>${esc((x.taches || []).join(', ') || 'Sans type de travail')}</b>${nom ? `<span class="tp-qui">${esc(x.nom)}</span>` : ''}${x.precision ? `<span class="tp-cli">${x.clientId ? `<a href="#/clients/${esc(x.clientId)}">${esc(x.precision)}</a>` : esc(x.precision)}</span>` : ''}${Object.values(x.details || {}).length ? `<small>${esc(Object.values(x.details).join(' · '))}</small>` : ''}${x.observation ? `<small>${esc(x.observation)}</small>` : ''}</div>
+  const tpLigne = (x, nom) => `<li class="tp-l"><div class="tp-l1"><b>${esc((x.taches || []).join(', ') || 'Sans type de travail')}</b>${nom ? `<span class="tp-qui">${esc(x.nom)}</span>` : ''}${x.precision ? `<span class="tp-cli">${x.demandeId || x.clientId ? `<a href="#/${x.demandeId ? 'demandes/' + esc(x.demandeId) : 'clients/' + esc(x.clientId)}">${esc(x.precision)}</a>` : esc(x.precision)}</span>` : ''}${Object.values(x.details || {}).length ? `<small>${esc(Object.values(x.details).join(' · '))}</small>` : ''}${x.observation ? `<small>${esc(x.observation)}</small>` : ''}</div>
     <div class="tp-tags">${x.fraisCents || x.km ? `<span class="tp-tag">${x.km ? esc(String(x.km).replace('.', ',')) + ' km' : ''}${x.km && x.fraisCents ? ' · ' : ''}${x.fraisCents ? 'frais ' + euros(x.fraisCents) : ''}</span>` : ''}${x.depuis === 'telephone' ? '<span class="tp-tag" title="Noté depuis l’application téléphone">📱 Téléphone</span>' : x.depuis === 'chrono' ? '<span class="tp-tag" title="Noté avec le chronomètre">⏱ Chronomètre</span>' : ''}</div>
     <div class="tp-h"><b>${tpH(x.minutes)}</b><small>${hsHor(x)}</small></div>
-    <div class="tp-act">${x.modifiable ? `<button type="button" class="btn ghost sm" data-tpm="${x.id}">✏ Modifier</button>` : '<span class="tp-tag" title="Fiche trop ancienne : seul l’administrateur peut la corriger">🔒 Gelée</span>'}${x.uid === TP.d.moi ? `<button type="button" class="lnk" data-tpr="${x.id}" title="Relancer le chronomètre sur le même travail">▶ Reprendre</button>` : ''}${x.supprimable ? `<button type="button" class="lnk tp-sup" data-tps="${x.id}">Supprimer</button>` : ''}</div></li>`;
+    <div class="tp-act">${x.modifiable ? `<button type="button" class="btn ghost sm" data-tpm="${x.id}">✏ Modifier</button>` : '<span class="tp-tag" title="Fiche trop ancienne : seul le responsable peut la corriger">🔒 Gelée</span>'}${x.uid === TP.d.moi ? `<button type="button" class="lnk" data-tpr="${x.id}" title="Relancer le chronomètre sur le même travail">▶ Reprendre</button>` : ''}${x.supprimable ? `<button type="button" class="lnk tp-sup" data-tps="${x.id}">Supprimer</button>` : ''}</div></li>`;
   function tpApercu() {
     const d = TP.d, S = d.stats, R = d.reglages, un = TP.qui ? d.personnes.find(p => p.uid === TP.qui) : d.gere ? null : d.personnes[0], prevu = un ? tpPrevu(un) : 0;
     const [du, au] = [d.du, d.au], jours = []; for (let j = au < d.auj ? au : d.auj; j >= du; j = tpPlus(j, -1)) jours.push(j);
     const titre = TP.vue === 'jour' ? tpJour(du) : TP.vue === 'mois' ? new Date(du + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()) : `Du ${dateFr(du, { day: 'numeric', month: 'short' })} au ${dateFr(au, { day: 'numeric', month: 'short', year: 'numeric' })}`;
     const c = TP.chrono;
-    const chrono = `<section class="box tp-chro${c ? ' on' : ''}"><div class="tp-ch1"><b class="tp-big" data-tpt>00:00:00</b><span class="muted sm">${c ? `Commencé à ${tpHeure(c.debut)}${c.type ? ' · ' + esc(c.type) : ''}${c.precision ? ' · ' + esc(c.precision) : ''}` : 'Démarrez en commençant, arrêtez en finissant : la fiche se remplit toute seule.'}</span></div>${c ? '<button type="button" class="btn tp-stop" data-tpstop>■ Arrêter et enregistrer</button>' : '<button type="button" class="btn" data-tpgo>▶ Démarrer le chronomètre</button>'}</section>`;
+    const chrono = `<section class="box tp-chro${c && !c.fin ? ' on' : ''}"><div class="tp-ch1"><b class="tp-big" data-tpt>00:00:00</b><span class="muted sm">${c ? `${c.fin ? `<b>Arrêté</b> à ${tpHeure(c.fin)} · commencé` : 'Commencé'} à ${tpHeure(c.debut)}${c.type ? ' · ' + esc(c.type) : ''}${c.precision ? ' · ' + esc(c.precision) : ''}` : 'Démarrez en commençant, arrêtez en finissant : la fiche se remplit toute seule.'}</span></div>${c?.fin ? '<div class="tp-fini"><button type="button" class="lnk" data-tpcont>▶ Continuer (arrêté par erreur)</button><button type="button" class="btn" data-tpstop>Enregistrer la fiche</button></div>' : c ? '<div class="tp-fini"><button type="button" class="lnk" data-tpqui1>✏ Client et tâche</button><button type="button" class="btn tp-stop" data-tpstop>■ Arrêter et enregistrer</button></div>' : '<button type="button" class="btn" data-tpgo>▶ Démarrer le chronomètre</button>'}</section>`;
     const enC = d.enCours.length ? `<p class="tp-enc">🟢 En ce moment : ${d.enCours.map(e => `<b>${esc(e.nom)}</b> depuis ${tpHeure(e.debut)}${e.type ? ` (${esc(e.type)})` : ''}`).join(', ')}</p>` : '';
     const nav = `<div class="tp-nav"><div class="tp-n1"><button type="button" class="btn ghost sm" data-tpn2="-1" aria-label="Période précédente">‹</button><button type="button" class="btn ghost sm" data-tpn2="1" aria-label="Période suivante"${au >= d.auj ? ' disabled' : ''}>›</button><input type="date" data-tpdate value="${TP.date}" max="${d.auj}" aria-label="Aller à une date">${du <= d.auj && au >= d.auj ? '' : '<button type="button" class="lnk" data-tpauj>Aujourd’hui</button>'}</div>
       <div class="tp-vues" role="group" aria-label="Affichage">${[['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].map(([k, t]) => `<button type="button" class="chip-mod${TP.vue === k ? ' on' : ''}" data-tpv="${k}" aria-pressed="${TP.vue === k}">${t}</button>`).join('')}</div>
@@ -15954,12 +15989,12 @@ function nomPropre(v) {
       ${d.gere && !TP.st.qui ? bloc('Par personne', L(S.personnes, max(S.personnes)), 'Personne pour l’instant.') : ''}
       ${bloc('Par client ou événement', L(S.clients.slice(0, 30), max(S.clients)), 'Aucun client indiqué sur les fiches.')}<p class="muted sm">Une fiche qui a plusieurs types de travail partage son temps à parts égales entre eux.</p>`;
   }
-  /* ---------- réglages (administrateur) ---------- */
+  /* ---------- réglages (Jean-Luc seul) ---------- */
   function tpReglages() {
     const R = TP.d.reglages, sw = (n, t, a) => `<label class="chk tp-sw"><input type="checkbox" name="${n}"${R[n] ? ' checked' : ''}><span><b>${t}</b><small>${a}</small></span></label>`;
     return `<form id="tpR"><div class="tp-r2"><section class="box"><h2>Préférences</h2>${sw('rapport', 'Rapport du matin par e-mail', 'Chaque matin dès 7 h 30 : les heures de la veille, personne par personne, et qui n’a rien noté.')}
       <label>Coût par kilomètre (€)<input name="kmc" inputmode="decimal" value="${fromCents(R.kmCents)}"></label><label>Part maximum de « Divers » (%)<input name="diversMax" inputmode="decimal" value="${String(R.diversMax).replace('.', ',')}"></label></section>
-      <section class="box"><h2>Corrections</h2>${sw('gel', 'Geler les anciennes fiches', 'Passé ce délai, seul l’administrateur peut corriger une fiche.')}<label>Geler après (jours)<input type="number" name="gelJours" min="1" max="365" value="${R.gelJours}"></label><p class="row">${[7, 14, 30].map(n => `<button type="button" class="btn ghost sm" data-tpg="${n}">${n} jours</button>`).join('')}</p>${sw('supprimerSoi', 'Chacun peut supprimer ses propres fiches', 'Sinon, seul l’administrateur supprime. Chacun peut toujours corriger les siennes.')}</section></div>
+      <section class="box"><h2>Corrections</h2>${sw('gel', 'Geler les anciennes fiches', 'Passé ce délai, vous seul pouvez corriger une fiche.')}<label>Geler après (jours)<input type="number" name="gelJours" min="1" max="365" value="${R.gelJours}"></label><p class="row">${[7, 14, 30].map(n => `<button type="button" class="btn ghost sm" data-tpg="${n}">${n} jours</button>`).join('')}</p>${sw('supprimerSoi', 'Chacun peut supprimer ses propres fiches', 'Sinon, vous seul supprimez. Chacun peut toujours corriger les siennes.')}</section></div>
       <section class="box"><h2>Heures prévues par jour</h2><p class="muted sm">Du lundi au vendredi, sans les jours fériés. Mettez 0 pour une personne sans horaire fixe.</p><div class="tp-hp"><label>Par défaut<input name="heuresJour" inputmode="decimal" value="${String(R.heuresJour).replace('.', ',')}"></label>${TP.d.personnes.filter(p => !p.exterieur && !p.inactif).map(p => `<label>${esc(p.nom)}<input data-tphp="${p.uid}" inputmode="decimal" value="${R.personnes?.[p.uid] != null ? String(R.personnes[p.uid]).replace('.', ',') : ''}" placeholder="${String(R.heuresJour).replace('.', ',')}"></label>`).join('')}</div></section>
       <div class="row"><button class="btn">Enregistrer les réglages</button><a class="btn ghost" href="#/equipe/heures">📱 Application téléphone et intervenants extérieurs</a></div></form>
       <section class="box tp-tys"><div class="bh"><h2>Types de travail</h2><button type="button" class="btn sm" data-tptsave>Enregistrer la liste</button></div><p class="muted sm">La même liste sert ici et dans l’application téléphone. Un nom corrigé est corrigé aussi sur les fiches déjà faites ; un type retiré reste écrit sur les siennes. « Détail » : la personne doit écrire quelques mots.</p><div data-tptys></div><button type="button" class="btn ghost" data-tpfa>+ Ajouter une famille</button></section>`;
@@ -15970,7 +16005,8 @@ function nomPropre(v) {
   function tpTysLire() { $$('[data-f]').forEach(z => { const f = TP.F[+z.dataset.f]; f.ouvert = z.open; f.nom = $('[data-fn]', z).value; $$('[data-t]', z).forEach(l => { const t = f.types[+l.dataset.t]; t.nom = $('[data-tn]', l).value; t.detail = $('[data-td]', l).checked ? t.detail || 'ex. quoi, avec qui' : ''; }); }); }
 
   /* ---------- écran ---------- */
-  const tpOnglet = id => id === 'statistiques' ? 'statistiques' : id === 'reglages' && peut('equipe') ? 'reglages' : '';
+  const tpChef = () => TP.d ? TP.d.gere : !!session.compteurIa; /* Jean-Luc seul voit les heures des autres et les réglages (2026-12-31) */
+  const tpOnglet = id => id === 'statistiques' ? 'statistiques' : id === 'reglages' && tpChef() ? 'reglages' : '';
   async function temps(id) {
     const o = tpOnglet(id); TP.date ||= jourIci();
     if (o === 'statistiques') { const [a, b] = tpStB(); await tpCharge(a, b, TP.st.qui); }
@@ -15978,7 +16014,7 @@ function nomPropre(v) {
     if (o === 'reglages') TP.F = TP.d.types.map(f => ({ nom: f.nom, types: f.types.map(t => ({ ...t, ancien: t.nom })) }));
     const x = o === 'statistiques' ? tpStB() : [TP.d.du, TP.d.au];
     return page('Suivi du temps', o === 'reglages' ? '' : `<a class="btn ghost" data-tpexp href="${A}/temps/export.xlsx?${new URLSearchParams({ du: x[0], au: x[1], qui: (o ? TP.st.qui : TP.qui) || '' })}">⬇ Exporter</a>${o ? '' : '<button type="button" class="btn ghost" data-tpplus>Ajouter plusieurs</button><button type="button" class="btn" data-tpaj1>+ Ajouter suivi du temps</button>'}`,
-      `<nav class="df-tabs">${[['', 'Aperçu'], ['statistiques', 'Statistiques'], ...(peut('equipe') ? [['reglages', 'Réglages']] : [])].map(([k, t]) => `<a class="df-tab${o === k ? ' on' : ''}" href="#/temps${k ? '/' + k : ''}"${o === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="tp" data-tp="${o}">${o === 'statistiques' ? tpStats() : o ? tpReglages() : tpApercu()}</div>`);
+      `<nav class="df-tabs">${[['', 'Aperçu'], ['statistiques', 'Statistiques'], ...(tpChef() ? [['reglages', 'Réglages']] : [])].map(([k, t]) => `<a class="df-tab${o === k ? ' on' : ''}" href="#/temps${k ? '/' + k : ''}"${o === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="tp" data-tp="${o}">${o === 'statistiques' ? tpStats() : o ? tpReglages() : tpApercu()}</div>`);
   }
   async function tpDessine() { try { const id = location.hash.replace(/^#\/?/, '').split('/')[1], h = await temps(id); if (!/^#\/temps/.test(location.hash)) return; $('.content').innerHTML = h; temps.after(id); } catch (e) { toast(e.message, true); } }
   const tpRafraichit = async () => { if (/^#\/temps\/?($|statistiques)/.test(location.hash)) await tpDessine(); else TP.d = null; };
@@ -15989,11 +16025,11 @@ function nomPropre(v) {
     if (o === '') {
       box.addEventListener('click', async e => {
         const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
-        if ('tpgo' in D) tpDemarre(); else if ('tpstop' in D) tpArrete();
+        if ('tpgo' in D || 'tpqui1' in D) tpDepart().catch(x => toast(x.message, true)); else if ('tpstop' in D) tpArrete().catch(x => toast(x.message, true)); else if ('tpcont' in D) { try { tpChrono((await api(A + '/temps/chrono', { method: 'POST', body: { reprendre: true } })).chrono); tpDessine(); } catch (x) { toast(x.message, true); } }
         else if (D.tpn2) va(() => { if (TP.vue === 'mois') { const x = new Date(TP.date.slice(0, 7) + '-15T12:00:00'); x.setMonth(x.getMonth() + +D.tpn2); TP.date = jourIci(x).slice(0, 7) + '-01'; } else TP.date = tpPlus(TP.date, +D.tpn2 * (TP.vue === 'semaine' ? 7 : 1)); if (TP.date > jourIci()) TP.date = jourIci(); });
         else if ('tpauj' in D) va(() => { TP.date = jourIci(); }); else if (D.tpv) va(() => { TP.vue = D.tpv; mem.set('mg_tp_vue', D.tpv); });
         else if (D.tpp1) va(() => { TP.qui = D.tpp1; }); else if (D.tpa) tpFiche({ date: D.tpa }); else if (D.tpm) tpFiche(trouve(D.tpm));
-        else if (D.tpr) { const x = trouve(D.tpr); tpDemarre({ type: (x.taches || [])[0] || '', precision: x.precision || '', clientId: x.clientId || '' }); }
+        else if (D.tpr) { const x = trouve(D.tpr); tpDemarre({ type: (x.taches || [])[0] || '', precision: x.precision || '', clientId: x.clientId || '', demandeId: x.demandeId || '' }); }
         else if (D.tps) { const x = trouve(D.tps); if (!confirm(`Supprimer définitivement cette fiche de ${x.nom} (${tpJour(x.date)}, ${hsHor(x)}) ?`)) return; try { await api(A + '/temps/' + x.id, { method: 'DELETE' }); toast('Fiche supprimée.'); tpDessine(); } catch (err) { toast(err.message, true); } }
       });
       $('[data-tpdate]').addEventListener('change', e => { if (e.target.value) va(() => { TP.date = e.target.value > jourIci() ? jourIci() : e.target.value; }); });

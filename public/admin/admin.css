@@ -8056,6 +8056,8 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .tp-chip { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 8px); margin: 0 4px 12px; padding: 9px 12px; border-radius: 999px; border: 1px solid var(--or); background: transparent; color: inherit; font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; cursor: pointer; }
 .tp-chip i { font-style: normal; font-size: 11px; }
 .tp-chip.on { background: var(--vert-ok); border-color: var(--vert-ok); color: #fff; }
+.tp-chip.fini { background: var(--or); color: #1f2a24; }
+.tp-fini { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .tp-chip.oubli { background: var(--rouge); border-color: var(--rouge); color: #fff; }
 .mtop .tp-chip { width: auto; margin: 0 0 0 auto; padding: 7px 10px; font-size: 13px; }
 .mtop .tp-chip + .go-site.sm { margin-left: 0; }
@@ -8122,7 +8124,9 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .tp-chipt { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--bo-green); color: var(--bo-on-green); font-size: 14px; }
 .tp-chipt button { width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(128, 128, 128, .3); color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
 .tp-list { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin-top: 4px; max-height: 290px; overflow-y: auto; padding: 6px; border: 1px solid var(--or); border-radius: 12px; background: var(--carte); box-shadow: 0 12px 30px rgba(0, 0, 0, .22); }
-.tp-ty .tp-list { position: static; }
+.tp-ty .tp-list, .tp-cl .tp-list { position: static; max-height: min(230px, 32dvh); overscroll-behavior: contain; box-shadow: none; }
+.tp-lien { margin: 6px 0 0; color: var(--vert-ok); }
+.tp-dep .tp-dets { display: none; }
 .tp-list p { margin: 8px 10px 3px; font-size: 12px; font-weight: 600; color: var(--gris); }
 .tp-list button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tp-list button:hover, .tp-list button.act { background: rgba(184, 149, 90, .22); }
