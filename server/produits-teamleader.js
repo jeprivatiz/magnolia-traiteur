@@ -7,7 +7,7 @@
    - Teamleader est en HT, le back-office en TTC : prix de vente et d'achat sont convertis.
    - Doublons : un nom déjà visible au catalogue ou dans les lieux n'est pas repris ; un nom déjà dans le dossier est mis à jour, jamais doublé. */
 const { lireTableau } = require('./tableur');
-const { norm, slugify, titreTexte } = require('./util');
+const { norm, slugify, titreTexte, nomsDe } = require('./util');
 const SECTIONS = require('../public/js/devis-sections');
 
 const crypto = require('crypto');
@@ -122,7 +122,7 @@ function routes(A, { store, cat, journal, sameSite, json, wrap, audit, peut, upl
   const s = (v, n) => String(v ?? '').slice(0, n).trim();
   const catalogueNoms = async () => {
     const c = await cat.get();
-    return new Set([...(c.produits || []).filter(p => p.statut !== 'masque').map(p => cle(p.titre)), ...(c.lieux || []).filter(l => l.statut !== 'masque').map(l => cle(l.nom))]);
+    return new Set([...(c.produits || []).filter(p => p.statut !== 'masque').flatMap(p => nomsDe(p).map(cle)), ...(c.lieux || []).filter(l => l.statut !== 'masque').map(l => cle(l.nom))]);
   };
   const tous = async () => (await store.list(COLL)).map(d => ({ ...d.data, id: d.id }));
   /* un produit passé au catalogue (fiche visible) quitte tout seul le dossier */

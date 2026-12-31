@@ -7,7 +7,7 @@
    3. de la fiche du catalogue : sa composition en liste, sinon son texte court ;
    4. pour une ligne sans fiche (devis Teamleader, ligne libre) : la fiche ou le produit Teamleader qui porte exactement le même nom.
    Toujours lue au moment d'afficher : corriger la fiche corrige le bon. Jamais de prix. Format du texte : TITRE en majuscules, « - élément », phrase. */
-const { esc } = require('./util');
+const { esc, nomsDe } = require('./util');
 const DC = require('./devis-compo');
 const RG = require('./regimes');
 
@@ -75,7 +75,7 @@ function proche(nom, ix) {
 /* fiche d'une ligne sans lien : packs traiteur, puis nom exact (un seul produit de ce nom) */
 function index(bySlug, tl = []) {
   const parNom = new Map(), pose = (k, v) => { if (k) parNom.set(k, parNom.has(k) && parNom.get(k) !== v ? null : v); };
-  for (const p of new Set(bySlug.values())) if (p && !p.fusionneDans) pose(norm(p.titre), p);
+  for (const p of new Set(bySlug.values())) if (p && !p.fusionneDans) for (const t of new Set(nomsDe(p).map(norm))) pose(t, p);
   const tlNom = new Map(); for (const x of tl) if (x?.descriptif && norm(x.nom)) tlNom.set(norm(x.nom), x);
   /* accroche recopiée sur plusieurs fiches (« Formules petit-déjeuner et pauses café. ») : elle décrit la rubrique, pas le produit */
   const n = new Map(); for (const p of new Set(bySlug.values())) if (p?.extrait) n.set(norm(p.extrait), (n.get(norm(p.extrait)) || 0) + 1);

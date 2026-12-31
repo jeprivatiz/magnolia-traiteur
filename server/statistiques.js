@@ -8,7 +8,7 @@
    Un produit présent dans plusieurs rubriques (ex. une chaise dans « Indispensables » et « Mobilier et matériel à la location »)
    compte dans chacune : les lignes ne s'additionnent donc pas d'une rubrique à l'autre ; le total général est calculé à part, une seule fois.
    Saveurs du monde : une ligne par spécialité (Buffet antillais, Paëlla party…). */
-const { norm } = require('./util');
+const { norm, nomsDe } = require('./util');
 
 const NB_MOIS = 12;
 const visible = x => x && x.statut !== 'masque';
@@ -37,7 +37,7 @@ function statistiques({ rubriques = [], produits = [], devis = [], lieux = [], m
   const bySlug = new Map(produits.map(p => [p.slug, p]));
   const rubDe = new Map(rubs.map(r => [r.slug, r]));
   /* produits par titre, pour les lignes de devis tapées à la main sans lien vers la fiche (le titre le plus long qui commence la désignation) */
-  const parTitre = produits.filter(p => p.titre).map(p => [norm(p.titre).replace(/\s+/g, ' ').trim(), p]).filter(([t]) => t.length >= 4).sort((a, b) => b[0].length - a[0].length);
+  const parTitre = produits.flatMap(p => nomsDe(p).map(t => [norm(t).replace(/\s+/g, ' ').trim(), p])).filter(([t]) => t.length >= 4).sort((a, b) => b[0].length - a[0].length);
   const produitDeLigne = l => {
     if (l.produit && bySlug.has(l.produit)) return bySlug.get(l.produit);
     const d = norm(String(l.designation || '').replace(/\*\*/g, '')).replace(/\s+/g, ' ').trim();
