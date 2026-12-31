@@ -10307,6 +10307,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* une seule fois (Jean-Luc, 2026-12-28) : les opportunités et devis de Liam Bernard passent à Romain GOUJON (server/liam-vers-romain.js) */
   try { await require('./liam-vers-romain').passer({ store, nomCle, commercialDuDevis }); } catch (e) { console.error('[demarrage] Liam vers Romain', e); }
+  /* une seule fois (Jean-Luc, 2026-12-31) : demandes du réveillon non signées à la corbeille (server/reveillon-non-signes.js) */
+  try { await require('./reveillon-non-signes').effacer({ store, audit }); } catch (e) { console.error('[demarrage] réveillon non signé', e); }
   /* Péniche Notre-Dame de Paris = 200 personnes debout maximum (Jean-Luc 2026-12-17 : « j'ai déjà fait des prestations là-bas ») au lieu des
      140 repris de l'ancien site ; la raison « N invités pour « … » (140 personnes maximum) » disparaît des demandes où N ≤ 200, et le devis
      d'Achille DE CUREL (ABC Salles), que Jean-Luc a demandé d'envoyer, part s'il ne lui manque plus rien. Une seule fois. */
