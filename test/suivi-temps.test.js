@@ -32,12 +32,12 @@ test('habituels : départ Teamleader de Stéphanie et d’Hermine, puis ce que l
 
 test('statistiques et rapport du matin', () => {
   const L = [
-    { uid: 'a', nom: 'Ana', date: '2026-12-29', debut: '09:00', fin: '11:00', minutes: 120, taches: ['Livraison', 'Courses à Metro'], precision: 'Dupont', facturable: true, tauxCents: 4188, km: 10, kmCents: 50, frais: [{ nom: 'Parking', cents: 300 }] },
+    { uid: 'a', nom: 'Ana', date: '2026-12-29', debut: '09:00', fin: '11:00', minutes: 120, taches: ['Livraison', 'Courses à Metro'], precision: 'Dupont', km: 10, kmCents: 50, frais: [{ nom: 'Parking', cents: 300 }] },
     { uid: 'a', nom: 'Ana', date: '2026-12-29', debut: '13:00', fin: '14:00', minutes: 60, taches: ['Divers (à préciser)'] },
     { uid: 'b', nom: 'Bob', date: '2026-12-28', debut: '09:00', fin: '10:00', minutes: 60, taches: ['Livraison'] },
   ];
   const S = ST.statistiques(L, T.FAMILLES);
-  assert.equal(S.minutes, 240); assert.equal(S.facturable, 120); assert.equal(S.montant, 8376); assert.equal(S.frais, 800); assert.equal(S.diversPct, 25);
+  assert.equal(S.minutes, 240); assert.equal(S.frais, 800); assert.equal(S.diversPct, 25);
   assert.equal(S.types.find(t => t.nom === 'Livraison').minutes, 120, 'deux types = temps partagé, jamais compté deux fois');
   assert.equal(S.types.reduce((s, t) => s + t.minutes, 0), 240);
   const r = ST.rapport({ jour: '2026-12-29', fiches: L, reglages: ST.DEFAUT });
@@ -75,12 +75,12 @@ test('écran, droits, téléphone dans les deux sens, gel, chronomètre, types',
     /* chevauchement refusé : jamais compté deux fois */
     assert.match((await rom('/api/admin/temps', 'POST', { date: J(1), debut: '10:00', fin: '12:00', taches: ['Fiches produits'] })).j.error, /chevauchent/);
     /* back-office → téléphone */
-    const a = await rom('/api/admin/temps', 'POST', { date: J(1), debut: '14:00', fin: '15:30', taches: ['Fiches produits'], facturable: true, km: '12,5', frais: [{ nom: 'Parking', cents: 250 }] });
-    assert.equal(a.status, 200, a.b.toString()); assert.equal(a.j.tauxCents, 4188);
+    const a = await rom('/api/admin/temps', 'POST', { date: J(1), debut: '14:00', fin: '15:30', taches: ['Fiches produits'], facturable: true /* onglet resté ouvert : ignoré */, km: '12,5', frais: [{ nom: 'Parking', cents: 250 }] });
+    assert.equal(a.status, 200, a.b.toString()); assert.equal(a.j.facturable, undefined); assert.equal(a.j.km, 12.5); assert.equal((await rom(url)).j.stats.frais, 250);
     assert.ok((await tel('/api/heures/' + jeton)).j.liste.some(x => x.id === a.j.id));
     /* correction ; suppression réservée à l'administrateur */
-    const m = await rom('/api/admin/temps/' + a.j.id, 'PATCH', { date: J(1), debut: '14:00', fin: '16:00', taches: ['fiches produits'], facturable: true });
-    assert.equal(m.j.minutes, 120, m.b.toString()); assert.equal(m.j.montant, undefined);
+    const m = await rom('/api/admin/temps/' + a.j.id, 'PATCH', { date: J(1), debut: '14:00', fin: '16:00', taches: ['fiches produits'] });
+    assert.equal(m.j.minutes, 120, m.b.toString());
     assert.equal((await rom('/api/admin/temps/' + a.j.id, 'DELETE')).status, 403);
     /* chacun chez soi */
     const c = (await chef('/api/admin/temps', 'POST', { date: J(1), debut: '09:00', fin: '10:00', taches: ['Livraison'] })).j;

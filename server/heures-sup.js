@@ -149,7 +149,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     if (autre && !connues.has(cleT(autre))) await types.ajouter(autre);
     return { fiche: { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, ...(Object.keys(details).length ? { details } : {}), precision, quoi, ...(observation ? { observation } : {}) } };
   }
-  /* enregistre une déclaration ; `extra` = champs du Suivi du temps (client relié, facturable, frais), jamais lus depuis le téléphone */
+  /* enregistre une déclaration ; `extra` = champs du Suivi du temps (client relié, frais), jamais lus depuis le téléphone */
   async function creer(ctx, cible, b, extra = {}) {
     const p = await preparer(cible, b); if (p.erreur) return p;
     const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), v = p.fiche;

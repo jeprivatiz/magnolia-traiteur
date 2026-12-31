@@ -1,7 +1,8 @@
 'use strict';
 /*
  * « Suivi du temps » du back-office (Jean-Luc, 2026-12-31) : comme dans Teamleader, que Stéphanie et Hermine utilisent depuis longtemps,
- * « en amélioré ». Même nom, mêmes repères : jour / semaine / mois, chronomètre, client, type de travail, facturable, gel, rapport du matin.
+ * « en amélioré ». Même nom, mêmes repères : jour / semaine / mois, chronomètre, client, type de travail, gel, rapport du matin.
+ * PAS de temps facturable ni de tarif horaire (Jean-Luc, 2026-12-31 : « on n'a pas besoin de facturer du temps client, elles le feront jamais »).
  * UNE seule réserve de fiches (heuresSup), celle de l'application téléphone « Heures de travail » (server/heures-sup.js) : ce qui est saisi
  * d'un côté se voit de l'autre, et le contrôle des chevauchements empêche de compter une heure deux fois.
  * Chacun voit et corrige les siennes ; l'administrateur (droit « equipe ») voit tout le monde.
@@ -17,17 +18,15 @@ const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.p
 const sem = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const dateFr = d => d.split('-').reverse().join('/');
 const jourFr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const euros = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
-/* réglages repris de l'écran Teamleader de Jean-Luc : gel après 7 jours, non facturable par défaut, rapport quotidien.
-   tauxCents = personnel de service du site (41,88 € TTC/h) ; supprimerSoi = non, sa règle du 2026-11-27 (« seul le manager supprime ») */
-const DEFAUT = { gel: true, gelJours: 7, facturable: false, tauxCents: 4188, kmCents: 0, rapport: true, supprimerSoi: false, heuresJour: 8, diversMax: 2, personnes: {} };
+/* réglages repris de l'écran Teamleader de Jean-Luc : gel après 7 jours, rapport quotidien.
+   supprimerSoi = non, sa règle du 2026-11-27 (« seul le manager supprime ») */
+const DEFAUT = { gel: true, gelJours: 7, kmCents: 0, rapport: true, supprimerSoi: false, heuresJour: 8, diversMax: 2, personnes: {} };
 const borne = (v, min, max, d) => { const n = Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? d : Math.min(max, Math.max(min, n)); };
 function lireReglages(b, avant = DEFAUT) {
   const o = { ...DEFAUT, ...avant };
-  for (const k of ['gel', 'facturable', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
+  for (const k of ['gel', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
   if ('gelJours' in (b || {})) o.gelJours = Math.round(borne(b.gelJours, 1, 365, o.gelJours));
-  if ('tauxCents' in (b || {})) o.tauxCents = Math.round(borne(b.tauxCents, 0, 1e5, o.tauxCents));
   if ('kmCents' in (b || {})) o.kmCents = Math.round(borne(b.kmCents, 0, 1000, o.kmCents));
   if ('heuresJour' in (b || {})) o.heuresJour = borne(b.heuresJour, 0, 24, o.heuresJour);
   if ('diversMax' in (b || {})) o.diversMax = borne(b.diversMax, 0, 100, o.diversMax);
@@ -36,17 +35,16 @@ function lireReglages(b, avant = DEFAUT) {
 }
 
 const fraisDe = x => (x.frais || []).reduce((s, f) => s + (f.cents || 0), 0) + Math.round((x.km || 0) * (x.kmCents || 0));
-const montantDe = x => x.facturable ? Math.round((x.minutes || 0) / 60 * (x.tauxCents || 0)) : 0;
 
 /* totaux d'une liste de fiches ; une fiche à plusieurs types partage son temps à parts égales entre eux */
 function statistiques(liste, F) {
   const idx = TYPES.index(F), famille = new Map(F.flatMap(f => f.types.map(t => [t.nom, f.nom])));
   const m = { types: new Map(), familles: new Map(), personnes: new Map(), clients: new Map(), jours: new Map() };
   const plus = (map, k, min, extra = {}) => { const t = map.get(k) || { nom: k, minutes: 0, nb: 0, ...extra }; t.minutes += min; t.nb++; map.set(k, t); };
-  let minutes = 0, facturable = 0, montant = 0, frais = 0;
+  let minutes = 0, frais = 0;
   for (const x of liste) {
     const min = x.minutes || 0;
-    minutes += min; montant += montantDe(x); frais += fraisDe(x); if (x.facturable) facturable += min;
+    minutes += min; frais += fraisDe(x);
     const L = (x.taches || []).length ? x.taches : ['Sans type de travail'];
     for (const t of L) { const n = idx.get(TYPES.cleT(t)) || t, f = famille.get(n) || 'Anciens types'; plus(m.types, n, min / L.length, { famille: f }); plus(m.familles, f, min / L.length); }
     plus(m.personnes, x.uid || x.nom, min, { nom: x.nom, uid: x.uid });
@@ -55,7 +53,7 @@ function statistiques(liste, F) {
   }
   const tri = map => [...map.values()].map(t => ({ ...t, minutes: Math.round(t.minutes) })).sort((a, b) => b.minutes - a.minutes || a.nom.localeCompare(b.nom, 'fr'));
   const divers = [...m.types.values()].filter(t => /^divers\b/i.test(t.nom)).reduce((s, t) => s + t.minutes, 0);
-  return { minutes, facturable, montant, frais, nb: liste.length, jours: m.jours.size, diversPct: minutes ? Math.round(divers / minutes * 1000) / 10 : 0, types: tri(m.types), familles: tri(m.familles), personnes: tri(m.personnes), clients: tri(m.clients) };
+  return { minutes, frais, nb: liste.length, jours: m.jours.size, diversPct: minutes ? Math.round(divers / minutes * 1000) / 10 : 0, types: tri(m.types), familles: tri(m.familles), personnes: tri(m.personnes), clients: tri(m.clients) };
 }
 
 /* rapport du matin : ce que chacun a noté la veille, et qui n'a rien noté alors qu'il se sert du suivi ; null = rien à dire */
@@ -88,11 +86,10 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   const manager = (req, res, next) => gere(req) ? next() : res.status(403).json({ error: 'Réservé à l’administrateur.' });
   const nomDe = d => d.data.name || d.data.email;
 
-  /* champs en plus de l'application téléphone : client relié, facturable (au tarif du jour, gardé sur la fiche), frais, kilomètres */
+  /* champs en plus de l'application téléphone : client relié, frais, kilomètres (au coût du jour, gardé sur la fiche) */
   async function extras(b, R, avant) {
     const o = {};
     if (/^[\w-]{3,60}$/.test(String(b.clientId || '')) && await store.get('clients/' + b.clientId)) o.clientId = String(b.clientId);
-    if (b.facturable === true) { o.facturable = true; o.tauxCents = avant?.facturable && avant.tauxCents != null ? avant.tauxCents : R.tauxCents; }
     const frais = (Array.isArray(b.frais) ? b.frais : []).slice(0, 10).map(f => ({ nom: String(f?.nom || '').trim().slice(0, 80) || 'Frais', cents: Math.round(borne(f?.cents, 0, 1e7, 0)) })).filter(f => f.cents > 0);
     if (frais.length) o.frais = frais;
     const km = Math.round(borne(b.km, 0, 3000, 0) * 10) / 10;
@@ -122,7 +119,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
     const { personnes: _p, ...Rmoi } = R;
     res.set('Cache-Control', 'no-store').json({ gere: g, moi: req.ctx.uid, auj: H.parisAuj(), du: f.du, au: f.au, qui: f.qui, types: F, reglages: g ? R : Rmoi, feries: feriesEntre(f.du, f.au), personnes,
-      liste: f.liste.map(x => ({ ...x, montant: montantDe(x), fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
+      liste: f.liste.map(x => ({ ...x, fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
       stats: statistiques(f.liste, F), chrono: chrono || null, enCours: chronos.map(d => ({ nom: noms.get(d.id) || 'Quelqu’un', debut: d.data.debut, type: d.data.type || '' })) });
   }));
 
@@ -130,10 +127,10 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     const f = await filtre(req, req.query || {}), F = await H.types.lire(), S = statistiques(f.liste, F), h = m => Math.round(m / 60 * 100) / 100, e = c => Math.round(c) / 100;
     const L = [...f.liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
     const x = ecrireXlsx([
-      { nom: 'Détail', largeurs: [22, 12, 24, 10, 12, 44, 44, 28, 40, 12, 14, 12], lignes: [
-        ['Personne', 'Date', 'Horaires', 'Durée', 'Heures (décimal)', 'Type de travail', 'Détail', 'Client ou événement', 'Observation', 'Facturable', 'Montant TTC', 'Frais'],
-        ...L.map(r => [r.nom, dateFr(r.date), horairesTxt(r), duree(r.minutes), h(r.minutes), (r.taches || []).join(', '), Object.values(r.details || {}).join(' ; '), r.precision || '', r.observation || '', r.facturable ? 'Oui' : 'Non', e(montantDe(r)), e(fraisDe(r))]),
-        [], ['Total', '', '', duree(S.minutes), h(S.minutes), '', '', '', '', '', e(S.montant), e(S.frais)]] },
+      { nom: 'Détail', largeurs: [22, 12, 24, 10, 12, 44, 44, 28, 40, 12], lignes: [
+        ['Personne', 'Date', 'Horaires', 'Durée', 'Heures (décimal)', 'Type de travail', 'Détail', 'Client ou événement', 'Observation', 'Frais'],
+        ...L.map(r => [r.nom, dateFr(r.date), horairesTxt(r), duree(r.minutes), h(r.minutes), (r.taches || []).join(', '), Object.values(r.details || {}).join(' ; '), r.precision || '', r.observation || '', e(fraisDe(r))]),
+        [], ['Total', '', '', duree(S.minutes), h(S.minutes), '', '', '', '', e(S.frais)]] },
       { nom: 'Par personne', largeurs: [30, 12, 16, 10], lignes: [['Personne', 'Durée', 'Heures (décimal)', 'Fiches'], ...S.personnes.map(t => [t.nom, duree(t.minutes), h(t.minutes), t.nb])] },
       { nom: 'Par type de travail', largeurs: [30, 48, 12, 16], lignes: [['Famille', 'Type de travail', 'Durée', 'Heures (décimal)'], ...S.types.map(t => [t.famille, t.nom, duree(t.minutes), h(t.minutes)])] },
       { nom: 'Par client', largeurs: [44, 12, 16], lignes: [['Client ou événement', 'Durée', 'Heures (décimal)'], ...S.clients.map(t => [t.nom, duree(t.minutes), h(t.minutes)])] },
@@ -195,7 +192,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   A.put('/temps/reglages', sameSite, json, manager, wrap(async (req, res) => {
     const R = lireReglages(req.body, await reglages());
     await store.set('_temps/reglages', R);
-    audit(req.ctx, 'réglages du suivi du temps', '_temps/reglages', `gel ${R.gel ? R.gelJours + ' j' : 'non'}, ${euros(R.tauxCents)}/h, rapport du matin ${R.rapport ? 'oui' : 'non'}`);
+    audit(req.ctx, 'réglages du suivi du temps', '_temps/reglages', `gel ${R.gel ? R.gelJours + ' j' : 'non'}, rapport du matin ${R.rapport ? 'oui' : 'non'}`);
     res.json({ ok: true, reglages: R });
   }));
 

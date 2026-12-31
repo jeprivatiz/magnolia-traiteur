@@ -8067,7 +8067,6 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .tp #tpR { display: grid; gap: 16px; }
 .tp h2 { margin: 0; }
 .tp-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: rgba(140, 130, 100, .16); font-size: 12px; font-weight: 500; white-space: nowrap; }
-.tp-tag.f { background: rgba(60, 140, 90, .18); }
 .tp-chro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .tp-chro.on { border-color: var(--vert-ok); }
 .tp-ch1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-width: 0; }
@@ -8130,7 +8129,6 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .tp-list small { display: block; color: var(--gris); font-size: 12px; }
 .tp-dets label { display: block; margin-top: 10px; }
 .tp-deux { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; } .tp-deux > * { min-width: 0; }
-.tp-fac { padding-bottom: 11px; }
 .tp-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; } [data-tpp] { margin-top: 10px; } [data-tppl]:empty { display: none; }
 .tp-du { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
 .tp-frais .tp-trois { margin-top: 10px; } .tp-frais summary { cursor: pointer; }
@@ -8147,7 +8145,7 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
   .tp-tuiles { grid-template-columns: 1fr 1fr; }
   .tp-eq button, .tp-st li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .tp-eq .tp-bar, .tp-st .tp-bar { grid-row: 2; } .tp-eq small, .tp-st small { text-align: right; grid-row: 2; }
   .tp-n1 { flex-wrap: wrap; } .tp-n1 input { width: 150px; } .tp-tags { grid-column: 1 / -1; }
-  .tp-trois { grid-template-columns: 1fr 1fr; } .tp-corps > .tp-trois > label:first-child { grid-column: 1 / -1; } .tp-deux, .tp-r2 { grid-template-columns: minmax(0, 1fr); } .tp-fac { padding: 0; }
+  .tp-trois { grid-template-columns: 1fr 1fr; } .tp-corps > .tp-trois > label:first-child { grid-column: 1 / -1; } .tp-deux, .tp-r2 { grid-template-columns: minmax(0, 1fr); }
   .tp-t { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0; border-top: 1px solid var(--ligne); }
   .tp-chro .btn { flex: 1 1 100%; } .tp-pied .btn { flex: 1 1 0; padding-inline: 10px; font-size: 14px; } .tp-pied .btn[data-x] { display: none; } /* la croix ferme déjà */ .tp-pied { padding-bottom: env(safe-area-inset-bottom); }
   .mtop .go-site.sm { font-size: 0; gap: 0; } .mtop .go-site.sm::before { content: "Site ↗"; font-size: 13px; }
