@@ -10216,6 +10216,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   } catch (e) { console.error('[demarrage] photo sorbet coco', e); }
   try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').photoBarSucettes2(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').prixBarSucettes59(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
+  try { if (await require('./ice-rolls').creerIceRolls(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] stand de ice rolls', e); }
   try { if (await require('./danseurs-antillais').creerDanseursAntillais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] danseurs antillais', e); }
   try { if (await require('./danseurs-antillais').photosDanseurs2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos danseurs antillais', e); }
   try { if (await require('./coquillettes-jambon').creerCoquillettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] coquillettes jambon', e); }
@@ -10310,6 +10311,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   /* une seule fois (Jean-Luc, 2026-12-28) : les opportunités et devis de Liam Bernard passent à Romain GOUJON (server/liam-vers-romain.js) */
   try { await require('./liam-vers-romain').passer({ store, nomCle, commercialDuDevis }); } catch (e) { console.error('[demarrage] Liam vers Romain', e); }
+  /* une seule fois (Jean-Luc, 2026-12-31) : demandes du réveillon non signées à la corbeille (server/reveillon-non-signes.js) */
+  try { const RV = require('./reveillon-non-signes'); await RV.effacer({ store, audit }); await RV.effacer({ store, audit, ...RV.SUITE }); } catch (e) { console.error('[demarrage] réveillon non signé', e); }
   /* Péniche Notre-Dame de Paris = 200 personnes debout maximum (Jean-Luc 2026-12-17 : « j'ai déjà fait des prestations là-bas ») au lieu des
      140 repris de l'ancien site ; la raison « N invités pour « … » (140 personnes maximum) » disparaît des demandes où N ≤ 200, et le devis
      d'Achille DE CUREL (ABC Salles), que Jean-Luc a demandé d'envoyer, part s'il ne lui manque plus rien. Une seule fois. */
