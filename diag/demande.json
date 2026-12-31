@@ -1,0 +1,12 @@
+{
+ "nonce": "myb7a5zm6ce3c2a2",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1wLHAOf3waXb8YmL7qEx\nEX8CaCauH09EmGIQ1jIwK7jAV8qXpwPI6/l0Db2MnYY83Q7odzXK2WMaFfJz3IfB\ndZwDfpexQ/VxOUW5E6CwYrhAhwbIaxtYVQXXy2HD2NvWO9mJsYUKGTbbB03XmTSE\nrrXkCV6S59/3rJs5Dra3+s5x0BmsR/bCthaJYorxN47P19aihzmuYHkYCUirCLJ9\n6fv8WQUKz8CADT2q32QzdoOR4pppLPGBsNS3Dw5f0OtOBO1u+LlSlzFLBf3nBDrj\nY5L2PaJKE5f1SgiBHE8uFYLkv7uRqLJmamjzlIFagqKmR2rKp/qh4qMiHSIS+Sbb\nywH6b811CdpNFHhT/D4Y7CM9omZzc8GWhH0S4b3sDUt+BKsVJD++NjFPvIy8YMMP\nlhplMucubF3I0MxiVaRBSecO3wIo0HheJspDL5dutF1/B0r8n6kSmaVSdsRSDkQd\nBeSLNzJFHh3HQqUFG5sBSNdg4ZIAKUy5cVYHnuof78zo2j281ZleE6xwwA1Mmn4H\nJBy88+IdSJbqLZiNJN4mSoS+to4nN6SEZDJNTieuDK/G1RHJCiwZcwGgNTO7gTez\nwFYnMtEYYESs18zELn42W3E2FYsV3/PATH1rxKyrKToYUwHug2lPYR/tO5yvP6zn\nHHajMYd729c8BfUeSRpJ7HMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:produits?n=500&champs=slug,titre,extrait,rubrique,statut,unite,prixCents&tri=ordre",
+  "doc:produits/cocktail-gourmand",
+  "doc:produits/cocktail-street-food",
+  "doc:produits/cocktail-premium-magnolia",
+  "doc:produits/cocktail-corporate-magnolia",
+  "cherche:produits:ocktail vég"
+ ]
+}
