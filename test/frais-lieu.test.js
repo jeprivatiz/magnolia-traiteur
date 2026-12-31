@@ -28,6 +28,7 @@ test('chaque lieu a ses frais, séparément, et une seule fois', () => {
   assert.deepEqual(frais(r.lignes), ['n:le-loft-de-tito:12000', 'r:le-loft-de-tito:22000', 'n:la-peniche-aurora:12000', 'r:la-peniche-aurora:22000']);
   const r2 = FL.poser(r.lignes, { lieux, faits: r.faits }); assert.equal(r2.lignes, r.lignes); assert.equal(r2.faits, r.faits);
   assert.deepEqual(frais(FL.poser([loc({ ...tito, nettoyageInclus: 'oui' })], { lieux: [{ ...tito, nettoyageInclus: 'oui' }] }).lignes), ['r:le-loft-de-tito:22000']);
+  assert.match(r.lignes.find(l => l.fraisType === 'regisseur').detail, /^Forfait de 7 heures de prestation\. /); /* Jean-Luc, 2026-12-31 */
   /* ligne retirée à la main : ne revient pas ; lieu retiré : ses frais aussi */
   const sans = r.lignes.filter(l => l.fraisType !== 'regisseur'); assert.equal(FL.poser(sans, { lieux, faits: r.faits }).lignes, sans);
   assert.deepEqual(frais(FL.poser(r.lignes.filter(l => l.produit !== 'lieu-le-loft-de-tito'), { lieux, faits: r.faits }).lignes), ['n:la-peniche-aurora:12000', 'r:la-peniche-aurora:22000']);
