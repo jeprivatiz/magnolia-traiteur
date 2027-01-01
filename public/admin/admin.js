@@ -17087,6 +17087,29 @@ function nomPropre(v) {
     m.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  /* valeur du stock HT et TTC (Jean-Luc, 2027-01-01) : le serveur n'envoie STK.d.valeur qu'au propriétaire (server/stock-valeur.js) */
+  const stkEur = n => euros(Math.round((n || 0) * 100));
+  function stkValeur() {
+    const V = STK.d?.valeur; if (!V) return '';
+    const M = V.marchandises, n = V.sansPrix.length, cats = V.categories.filter(c => c.id !== 'entreprise'), s = k => (k > 1 ? 's' : '');
+    const lig = (ico, nom, x, cl = '') => `<tr${cl}><td>${ico} ${esc(nom)}${x.sansPrix ? `<small class="stk-al">${x.sansPrix} sans prix</small>` : ''}</td><td class="r">${stkEur(x.ht)}</td><td class="r">${stkEur(x.ttc)}</td></tr>`;
+    return `<section class="stk-val" aria-label="Valeur du stock"><p class="stk-val-t">🔒 Valeur totale du stock <small>visible par vous seul</small></p>
+      <div class="stk-val-m"><div><b>${stkEur(M.ht)}</b><span>hors taxes</span></div><div><b>${stkEur(M.ttc)}</b><span>TTC</span></div></div>
+      ${M.sansPrix ? `<p class="stk-al stk-val-n">⚠ ${M.sansPrix} produit${s(M.sansPrix)} en stock sans prix d’achat : pas compté${s(M.sansPrix)} dans ce total.</p>` : ''}
+      <details data-stk-val="cat"${STK.valO?.cat ? ' open' : ''}><summary>Détail par catégorie</summary><table class="stk-val-tb"><thead><tr><th>Catégorie</th><th class="r">HT</th><th class="r">TTC</th></tr></thead><tbody>${cats.map(c => lig(c.ico, c.nom, c)).join('')}${lig('', 'Total du stock', { ...M, sansPrix: 0 }, ' class="tot"')}${V.entreprise.articles ? lig('🏢', 'Équipement de l’entreprise (à part)', V.entreprise) : ''}</tbody></table>
+        <p class="muted sm">Quantité en stock × dernier prix d’achat. TVA d’achat : 5,5 % pour la nourriture et les boissons sans alcool, 20 % pour le reste. Le matériel parti chez un client n’est pas compté.</p></details>
+      ${V.aVerifier.length ? `<details data-stk-val="ver"${STK.valO?.ver ? ' open' : ''}><summary>⚠ ${V.aVerifier.length} prix à vérifier</summary><p class="muted sm">Le prix de la dernière facture et celui de la fiche sont très différents (souvent un prix de boîte pour un produit compté à la pièce). Choisissez le bon prix HT pour une unité.</p>${V.aVerifier.map(x => `<div class="stk-val-v"><span><b>${esc(x.nom)}</b> <small class="muted">${esc(stkQ(x.enStock, x.unite))} · compté ${stkEur(x.ht)} HT</small></span><span class="stk-act">${[[x.prixHt, 'facture'], [x.prixFiche, 'fiche']].map(([p, t]) => `<button type="button" class="btn sm ghost" data-stk-prixok="${esc(x.id)}" data-prix="${p}">${stkEur(p)} (${t})</button>`).join('')}</span></div>`).join('')}</details>` : ''}
+      ${n ? `<details data-stk-val="sans"${STK.valO?.sans ? ' open' : ''}><summary>${n} produit${s(n)} sans prix d’achat : voir la liste</summary><p class="muted sm">Touchez un produit pour ouvrir sa fiche et taper son prix.</p><div class="stk-val-s">${V.sansPrix.map(x => `<button type="button" class="btn sm ghost" data-stk-valfiche="${esc(x.id)}">${esc(x.nom)} <small>(${esc(stkQ(x.enStock, x.unite))})</small></button>`).join('')}</div></details>` : ''}</section>`;
+  }
+  function stkValeurAfter() {
+    $$('[data-stk-val]').forEach(d => d.addEventListener('toggle', () => { (STK.valO ||= {})[d.dataset.stkVal] = d.open; }));
+    $$('[data-stk-valfiche]').forEach(b => b.addEventListener('click', () => stkFicheProduit(b.dataset.stkValfiche)));
+    $$('[data-stk-prixok]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await api(A + '/stocks/articles/' + encodeURIComponent(b.dataset.stkPrixok), { method: 'PUT', body: { prixHt: Number(b.dataset.prix), prixConfirme: true } }); STK.d = await api(A + '/stocks'); toast('Prix enregistré, total recalculé.'); stkRedessine(); }
+      catch (e) { b.disabled = false; toast(e.message, true); }
+    }));
+  }
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
     const ONG = stkOnglets(), tab = ONG.some(t => t[0] === onglet) ? onglet : 'voix';
@@ -17094,9 +17117,9 @@ function nomPropre(v) {
     if (tab !== 'voix' && STK.conv) stkConvStop();
     const nav = `<nav class="eq-menu stk-menu" aria-label="Gestion des stocks">${ONG.map(([k, ico, t, dsc]) => `<a href="#/stocks/${k}" class="eq-onglet${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${dsc}</small></span></a>`).join('')}</nav>`;
     const E = STK.d.etat, alertes = E.filter(l => l.alerte).length, chez = STK.d.commandes.filter(c => c.chez.length).length, aSortir = STK.d.commandes.filter(c => c.aSortir).length;
-    const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><button type="button" data-stk-alertes class="stk-k-btn${alertes ? ' stk-k-bas' : ''}" title="Voir la liste"><b>${alertes}</b><span>stock bas ou manquant${alertes ? ' · voir la liste ›' : ''}</span></button><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div><div><b>${euros(Math.round(E.filter(l => l.categorie !== 'entreprise').reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>valeur du stock de marchandises HT (dernier prix d’achat connu)</span></div><a class="stk-k-btn stk-k-ent" href="#/stocks/voir" data-stk-vc-lien="entreprise"><b>${euros(Math.round(E.filter(l => l.categorie === 'entreprise').reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>🏢 équipement de l’entreprise HT · voir ›</span></a></div>`;
+    const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><button type="button" data-stk-alertes class="stk-k-btn${alertes ? ' stk-k-bas' : ''}" title="Voir la liste"><b>${alertes}</b><span>stock bas ou manquant${alertes ? ' · voir la liste ›' : ''}</span></button><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div></div>`;
     const corps = tab === 'voix' ? stkVoix() : tab === 'etat' ? stkEtat() : tab === 'commandes' ? stkCommandes() : tab === 'mouvements' ? stkMouvements() : tab === 'completer' ? stkCompleter() : tab === 'voir' ? stkVoir() : tab === 'emplacements' ? stkEmplacements() : tab === 'tableau' ? stkTableau() : tab === 'lien' ? await stkLiens() : await stkArticles();
-    return page('Gestion des stocks', STK_ENTETE, nav + (tab === 'voix' || tab === 'voir' || tab === 'emplacements' || tab === 'lien' ? '' : kpis) + stkDl() + corps);
+    return page('Gestion des stocks', STK_ENTETE, nav + stkValeur() + (tab === 'voix' || tab === 'voir' || tab === 'emplacements' || tab === 'lien' ? '' : kpis) + stkDl() + corps);
   }
   /* iPhone (Jean-Luc, 2026-12-06 : « cuillère » impossible à taper, « une correction automatique devenue folle ») :
      pendant la frappe on ne redessine JAMAIS la case où l'on écrit (sinon le clavier perd le mot en cours) ;
@@ -17115,7 +17138,7 @@ function nomPropre(v) {
     if (f && f.dataset?.stkE && c.contains(f)) { const tmp = document.createElement('div'); tmp.innerHTML = html; stkSync(c, tmp, f); }
     else c.innerHTML = html;
   }
-  const stkRedessine = () => { const y = scrollY; stkRemplacer(page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : STK.tab === 'tableau' ? stkTableau() : stkMouvements()))); stocks.after(); scrollTo(0, y); };
+  const stkRedessine = () => { const y = scrollY; stkRemplacer(page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + stkValeur() + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : STK.tab === 'tableau' ? stkTableau() : stkMouvements()))); stocks.after(); scrollTo(0, y); };
 
   /* --- 🗣️ Conversation mains libres (Jean-Luc, 2026-12-06 : « échanger à la voix sans m'arrêter ») ---
      public/js/ecoute.js : le micro reste ouvert, chaque phrase est écrite par Google ; « question suivante » envoie la phrase,
@@ -17607,12 +17630,12 @@ function nomPropre(v) {
     return `<section class="box"><div class="stk-v-tete"><button type="button" class="btn ghost sm" data-stk-vc="">← Toutes les catégories</button><h2>${cat.ico} ${esc(cat.nom)} <small class="muted">(${P.length})</small></h2></div>
       ${!q && !inT && P.some(l => !(l.enStock > 0 || l.chezClients > 0)) ? `<p class="muted sm stk-zero-aide">En couleur : ce qu’on a en stock (${P.filter(l => l.enStock > 0 || l.chezClients > 0).length}). <span class="stk-zero-ex">En grisé</span> : les autres produits de la boutique (${P.filter(l => !(l.enStock > 0 || l.chezClients > 0)).length}) ; touchez-en un pour indiquer sa quantité et son endroit, puis Enregistrer : il repasse en couleur.</p>` : ''}
       ${inT && !ent ? `<div class="stk-ent"><p class="muted sm">${inT.txt}</p>
-        <p class="stk-ent-total">Valeur : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b> <small class="muted">(comptée avec les marchandises)</small></p>
+        ${STK.d.valeur ? `<p class="stk-ent-total">Valeur : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b> <small class="muted">(comptée avec les marchandises)</small></p>` : ''}
         <div class="stk-tete"><label>${inT.label}<input data-ent-nom data-ent-cat="${esc(cat.id)}" data-ent-unite="${esc(inT.unite)}" placeholder="${esc(inT.ph)}"></label><button type="button" class="btn or" data-ent-ajout>${inT.btn}</button></div>
         <p class="muted sm">À la voix aussi : « on a acheté 10 kilos de farine chez Metro, rangé local 2 ».</p></div>` : ''}
       ${!inT && cat.id !== 'plateaux' ? `<div class="stk-ent stk-nouv"><div class="stk-tete"><label>＋ Nouveau produit dans « ${esc(cat.nom)} »<input data-ent-nom data-ent-cat="${esc(cat.id)}" data-ent-unite="${cat.id === 'alcool' || cat.id === 'soft' ? 'bouteille' : cat.id.startsWith('plateaux') ? 'plateau' : 'pièce'}" placeholder="${cat.id === 'materiel' ? 'ex. Coffret 6 compartiments, Chafing dish…' : 'Nom du produit'}" autocomplete="off"></label><button type="button" class="btn or" data-ent-ajout>＋ Ajouter ce produit</button></div>${STK_ALIM.has(cat.id) ? `<div class="stk-gout-choix" data-gout-box><p class="stk-gout-t">Salé ou sucré ? <small>(obligatoire)</small></p>${stkGoutBtns('', 'data-ent-gout')}</div>` : ''}${cat.id === 'materiel' ? '<p class="muted sm">Matériel de location : il sort avec les commandes et revient (bon de retour).</p>' : ''}</div>` : ''}
       ${ent ? `<div class="stk-ent"><p class="muted sm">Le matériel de la maison (ordinateurs, bureaux, chaises et fauteuils du personnel, frigos, congélateurs…). <b>Jamais sur le site ni dans le catalogue</b> : seulement ici, pour savoir ce qu’on a et sa valeur pour le comptable.</p>
-        <p class="stk-ent-total">Valeur totale : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b>${P.some(l => l.enStock > 0 && !l.prixHt) ? ` <small class="stk-al">· ${P.filter(l => l.enStock > 0 && !l.prixHt).length} sans prix d’achat</small>` : ''}</p>
+        ${STK.d.valeur ? `<p class="stk-ent-total">Valeur totale : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b>${P.some(l => l.enStock > 0 && !l.prixHt) ? ` <small class="stk-al">· ${P.filter(l => l.enStock > 0 && !l.prixHt).length} sans prix d’achat</small>` : ''}</p>` : ''}
         <div class="stk-tete"><label>Nouvel équipement<input data-ent-nom placeholder="ex. Ordinateur portable Dell, Bureau, Frigo Liebherr…"></label><button type="button" class="btn or" data-ent-ajout>＋ Ajouter un équipement</button></div>
         <p class="stk-act"><a class="btn sm" href="${A}/stocks/inventaire?type=entreprise" target="_blank" rel="noopener">🧾 Inventaire de l’équipement (imprimer)</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=entreprise&format=xlsx">⬇ Excel</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=tout" target="_blank" rel="noopener">🧾 Inventaire de fin d’année complet (marchandises + équipement)</a></p></div>` : ''}
       <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label>${inT ? '' : `<label class="ck"><input type="checkbox" data-stk-e="vCache"${STK.vCache ? ' checked' : ''}> Cacher ce qui n’est pas en stock</label>`}</div>
@@ -18009,6 +18032,7 @@ function nomPropre(v) {
       else if (k === 'qte' || k === 'casse' || k === 'prixHt') l[k] = x.value.replace(',', '.'); else l[k] = x.value; }); });
   }
   stocks.after = () => {
+    stkValeurAfter();
     if (STK.tab === 'emplacements') stkEmplAfter();
     if (STK.tab === 'lien') stkLiensAfter();
     if (STK.tab === 'tableau') stkTableauAfter();

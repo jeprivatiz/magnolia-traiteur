@@ -8189,3 +8189,23 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .bb-todo-vide { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: #fff; color: #1f2a24; }
 .bb-todo-tout { margin: 16px 0 4px; width: 100%; padding: 11px 14px; border-radius: 999px; border: 1px solid #c9a56b; background: #fffaf0; color: #1d3b2f; font: 600 .92rem var(--sans); cursor: pointer; }
 .bb-avec-scene .bb-todo { color: #eceee7; } .bb-avec-scene .bb-todo .bb-lnk { color: #e3c48f; } .bb-avec-scene .bb-todo-vide .bb-lnk { color: #9a7a2e; }
+
+/* Gestion des stocks : valeur totale HT / TTC, propriétaire seulement (2027-01-01) */
+.stk-val { background: var(--carte); border: 1px solid var(--ligne); border-left: 4px solid var(--or, #b8975a); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.stk-val p { margin: 0 0 8px; }
+.stk-val-t { font-weight: 600; }
+.stk-val-t small { font-weight: 400; color: var(--gris); margin-left: 6px; }
+.stk-val-m { display: flex; flex-wrap: wrap; gap: 6px 32px; margin-bottom: 8px; }
+.stk-val-m > div { display: flex; flex-direction: column; }
+.stk-val-m b { font: 600 1.7rem var(--sans); color: var(--vert); white-space: nowrap; }
+.stk-val-m span { font-size: .88rem; color: var(--gris); }
+.stk-val details { border-top: 1px solid var(--ligne); padding: 4px 0; }
+.stk-val summary { cursor: pointer; padding: 8px 0; font-weight: 500; }
+.stk-val-tb { width: 100%; max-width: 680px; border-collapse: collapse; margin-bottom: 8px; }
+.stk-val-tb th, .stk-val-tb td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--ligne); font-size: .94rem; }
+.stk-val-tb .r { text-align: right; white-space: nowrap; }
+.stk-val-tb td small { display: block; }
+.stk-val-tb .tot td { font-weight: 700; }
+.stk-val-v { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--ligne); }
+.stk-val-v .stk-act, .stk-val-s { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.stk-val-s .btn { white-space: normal; text-align: left; }
