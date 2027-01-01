@@ -9,7 +9,10 @@
  * les suivis du temps ») : être administrateur ne suffit pas.
  * Collections : tempsChrono/<uid> (chronomètre en marche), _temps/types, _temps/reglages, _temps/rapport.
  */
-const { horairesTxt, duree, quoiDe } = require('./heures-sup');
+const { horairesTxt: horairesDe, duree, quoiDe, bornes } = require('./heures-sup');
+const AUTO = require('./temps-auto');
+/* temps du site ajouté tout seul : des moments éparpillés, on dit seulement entre quelle heure et quelle heure */
+const horairesTxt = x => x.depuis === 'auto' ? `entre ${x.debut.replace(':', ' h ')} et ${x.fin.replace(':', ' h ')}` : horairesDe(x);
 const TYPES = require('./temps-types');
 const BILAN = require('./temps-bilan');
 const MAIL = require('./temps-mail');
@@ -24,12 +27,12 @@ const jourFr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { wee
 
 /* réglages repris de l'écran Teamleader de Jean-Luc : gel après 7 jours, rapport quotidien.
    supprimerSoi = non, sa règle du 2026-11-27 (« seul le manager supprime ») */
-const DEFAUT = { gel: true, gelJours: 7, kmCents: 0, rapport: true, supprimerSoi: false, heuresJour: 8, diversMax: 5, personnes: {}, ...BILAN.DEFAUT };
+const DEFAUT = { gel: true, gelJours: 7, kmCents: 0, rapport: true, supprimerSoi: false, siteAuto: true, heuresJour: 8, diversMax: 5, personnes: {}, ...BILAN.DEFAUT };
 const AIDE_ALERTES = 'À chaque fin de semaine, la personne cochée voit un message : félicitations, ou avertissement si elle dépasse. Vous recevez un SMS à partir de la 3e semaine dépassée dans le mois, et quand le maximum du mois est dépassé.';
 const borne = (v, min, max, d) => { const n = Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? d : Math.min(max, Math.max(min, n)); };
 function lireReglages(b, avant = DEFAUT) {
   const o = { ...DEFAUT, ...avant, divers5: true };
-  for (const k of ['gel', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
+  for (const k of ['gel', 'rapport', 'supprimerSoi', 'siteAuto']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
   if ('gelJours' in (b || {})) o.gelJours = Math.round(borne(b.gelJours, 1, 365, o.gelJours));
   if ('kmCents' in (b || {})) o.kmCents = Math.round(borne(b.kmCents, 0, 1000, o.kmCents));
   if ('heuresJour' in (b || {})) o.heuresJour = borne(b.heuresJour, 0, 24, o.heuresJour);
@@ -55,7 +58,7 @@ function statistiques(liste, F) {
     const min = x.minutes || 0;
     minutes += min; frais += fraisDe(x);
     const L = (x.taches || []).length ? x.taches : ['Sans type de travail'];
-    for (const t of L) { const n = idx.get(TYPES.cleT(t)) || t, f = famille.get(n) || 'Anciens types'; plus(m.types, n, min / L.length, { famille: f }); plus(m.familles, f, min / L.length); }
+    for (const t of L) { const n = idx.get(TYPES.cleT(t)) || t, f = famille.get(n) || x.famille || 'Anciens types'; plus(m.types, n, min / L.length, { famille: f }); plus(m.familles, f, min / L.length); }
     plus(m.personnes, x.uid || x.nom, min, { nom: x.nom, uid: x.uid });
     if (x.precision) plus(m.clients, x.demandeId || TYPES.cleT(x.precision), min, { nom: x.precision, clientId: x.clientId || '', demandeId: x.demandeId || '' });
     plus(m.jours, x.date, min);
@@ -95,6 +98,9 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   const feriesEntre = (du, au) => { const L = []; for (let y = +du.slice(0, 4); y <= +au.slice(0, 4) && L.length < 200; y++) L.push(...feries(y)); return L.filter(j => j >= du && j <= au); };
   const manager = (req, res, next) => gere(req) ? next() : res.status(403).json({ error: 'Réservé au responsable.' });
   const nomDe = d => d.data.name || d.data.email;
+  /* temps passé sur le site, pour le seul compte du responsable (Jean-Luc, 2027-01-01 : « juste pour moi… mais pas pour les autres ») */
+  const auto = AUTO.creer({ store, email: destinataire, bornes });
+  const avecAuto = async (du, au, R, now) => { const T = await H.tout(); return R.siteAuto ? [...T, ...await auto.fiches(du, au, T, now)] : T; };
 
   /* champs en plus de l'application téléphone : client relié, frais, kilomètres (au coût du jour, gardé sur la fiche) */
   /* opportunité choisie : seulement une que la personne a le droit de voir (ou celle déjà écrite sur la fiche) */
@@ -117,7 +123,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
   }
   const filtre = async (req, q) => {
     const du = dateOk(q.du) ? q.du : H.parisAuj(), au = dateOk(q.au) && q.au >= du ? q.au : du, qui = gere(req) ? String(q.qui || '') : req.ctx.uid;
-    const liste = (await H.tout()).filter(x => x.date >= du && x.date <= au && (!qui || x.uid === qui))
+    const liste = (gere(req) ? await avecAuto(du, au, await reglages()) : await H.tout()).filter(x => x.date >= du && x.date <= au && (!qui || x.uid === qui))
       .sort((a, b) => b.date.localeCompare(a.date) || String(a.debut).localeCompare(String(b.debut)));
     return { du, au, qui, liste };
   };
@@ -130,9 +136,9 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     const personnes = pers.filter(d => (g || d.id === req.ctx.uid) && (!d.data.disabled || f.liste.some(x => x.uid === d.id)))
       .map(d => ({ uid: d.id, nom: nomDe(d), exterieur: H.estExt(d.id), inactif: !!d.data.disabled, habituels: TYPES.habituels(nomDe(d), toutes.filter(x => x.uid === d.id), F, depuis), heures: H.estExt(d.id) ? 0 : R.personnes[d.id] ?? R.heuresJour, ...(g ? { alerte: !H.estExt(d.id) && BILAN.suivi(R, d.id), bilan: H.estExt(d.id) ? '' : BILAN.bilanDe(R, d.id) } : {}) }))
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
-    const { personnes: _p, alertes: _a, alerteTel: _t, bilans: _b, ...Rmoi } = R; /* personnes suivies et portable prévenu : responsable seulement */
+    const { personnes: _p, alertes: _a, alerteTel: _t, bilans: _b, siteAuto: _s, ...Rmoi } = R; /* personnes suivies et portable prévenu : responsable seulement */
     res.set('Cache-Control', 'no-store').json({ gere: g, moi: req.ctx.uid, auj: H.parisAuj(), du: f.du, au: f.au, qui: f.qui, types: F, reglages: g ? { ...R, telDefaut: await portable(), aideAlertes: AIDE_ALERTES } : Rmoi, feries: feriesEntre(f.du, f.au), personnes,
-      liste: f.liste.map(x => ({ ...x, fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
+      liste: f.liste.map(x => ({ ...x, fraisCents: fraisDe(x), modifiable: x.depuis !== 'auto' && peutModifier(req, R, x), supprimable: x.depuis !== 'auto' && peutSupprimer(req, R, x) })),
       stats: statistiques(f.liste, F), chrono: chrono || null, enCours: chronos.map(d => ({ nom: noms.get(d.id) || 'Quelqu’un', debut: d.data.debut, type: d.data.type || '' })) });
   }));
 
@@ -262,7 +268,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     const R = await reglages();
     if (!R.rapport || (await store.get('_temps/rapport'))?.jour === auj) return null;
     await store.set('_temps/rapport', { jour: auj, at: now.toISOString() }); /* noté AVANT : jamais envoyé deux fois */
-    const jour = jourPlus(auj, -1), r = rapport({ jour, fiches: await H.tout(), reglages: R, ferie: feries(+jour.slice(0, 4)).includes(jour) });
+    const jour = jourPlus(auj, -1), r = rapport({ jour, fiches: await avecAuto(jour, jour, R, +now), reglages: R, ferie: feries(+jour.slice(0, 4)).includes(jour) });
     if (!r) return null;
     const html = rapportHtml(r, SITE + '/admin#/temps');
     await brevo.sendEmail({ equipe: true, to: destinataire, subject: `⏱ Suivi du temps du ${jourFr(jour)} : ${duree(r.minutes)}`, html, text: html.replace(/<li[^>]*>/g, '- ').replace(/<\/(p|h3|li)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#39;/g, '’').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), tags: ['suivi-temps'] });
