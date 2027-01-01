@@ -29,7 +29,7 @@ const AIDE_ALERTES = 'À chaque fin de semaine, la personne cochée voit un mess
 const borne = (v, min, max, d) => { const n = Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? d : Math.min(max, Math.max(min, n)); };
 function lireReglages(b, avant = DEFAUT) {
   const o = { ...DEFAUT, ...avant, divers5: true };
-  for (const k of ['gel', 'rapport', 'supprimerSoi', 'bilanMail']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
+  for (const k of ['gel', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
   if ('gelJours' in (b || {})) o.gelJours = Math.round(borne(b.gelJours, 1, 365, o.gelJours));
   if ('kmCents' in (b || {})) o.kmCents = Math.round(borne(b.kmCents, 0, 1000, o.kmCents));
   if ('heuresJour' in (b || {})) o.heuresJour = borne(b.heuresJour, 0, 24, o.heuresJour);
@@ -38,6 +38,7 @@ function lireReglages(b, avant = DEFAUT) {
   if ('moisMax' in (b || {})) o.moisMax = borne(b.moisMax, 1, 744, o.moisMax);
   if ('alerteTel' in (b || {})) { const t = String(b.alerteTel || '').replace(/[^\d+]/g, '').slice(0, 16); if (!t || t.replace(/\D/g, '').length >= 9) o.alerteTel = t; }
   if (b?.alertes && typeof b.alertes === 'object') o.alertes = Object.fromEntries(Object.entries(b.alertes).filter(([k, v]) => /^[\w-]{3,40}$/.test(k) && typeof v === 'boolean').slice(0, 200));
+  if (b?.bilans && typeof b.bilans === 'object') o.bilans = Object.fromEntries(Object.entries(b.bilans).filter(([k, v]) => /^[\w-]{3,40}$/.test(k) && (v === '' || BILAN.METIERS.includes(v))).slice(0, 200));
   if (b?.personnes && typeof b.personnes === 'object') o.personnes = Object.fromEntries(Object.entries(b.personnes).filter(([k, v]) => /^[\w-]{3,40}$/.test(k) && v !== '' && v != null).slice(0, 200).map(([k, v]) => [k, borne(v, 0, 24, o.heuresJour)]));
   return o;
 }
@@ -127,9 +128,9 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     const toutes = await H.tout(), depuis = jourPlus(H.parisAuj(), -120);
     const noms = new Map(pers.map(d => [d.id, nomDe(d)]));
     const personnes = pers.filter(d => (g || d.id === req.ctx.uid) && (!d.data.disabled || f.liste.some(x => x.uid === d.id)))
-      .map(d => ({ uid: d.id, nom: nomDe(d), exterieur: H.estExt(d.id), inactif: !!d.data.disabled, habituels: TYPES.habituels(nomDe(d), toutes.filter(x => x.uid === d.id), F, depuis), heures: H.estExt(d.id) ? 0 : R.personnes[d.id] ?? R.heuresJour, ...(g ? { alerte: !H.estExt(d.id) && BILAN.suivi(R, d.id) } : {}) }))
+      .map(d => ({ uid: d.id, nom: nomDe(d), exterieur: H.estExt(d.id), inactif: !!d.data.disabled, habituels: TYPES.habituels(nomDe(d), toutes.filter(x => x.uid === d.id), F, depuis), heures: H.estExt(d.id) ? 0 : R.personnes[d.id] ?? R.heuresJour, ...(g ? { alerte: !H.estExt(d.id) && BILAN.suivi(R, d.id), bilan: H.estExt(d.id) ? '' : BILAN.bilanDe(R, d.id) } : {}) }))
       .sort((a, b) => a.exterieur - b.exterieur || String(a.nom).localeCompare(String(b.nom), 'fr'));
-    const { personnes: _p, alertes: _a, alerteTel: _t, ...Rmoi } = R; /* personnes suivies et portable prévenu : responsable seulement */
+    const { personnes: _p, alertes: _a, alerteTel: _t, bilans: _b, ...Rmoi } = R; /* personnes suivies et portable prévenu : responsable seulement */
     res.set('Cache-Control', 'no-store').json({ gere: g, moi: req.ctx.uid, auj: H.parisAuj(), du: f.du, au: f.au, qui: f.qui, types: F, reglages: g ? { ...R, telDefaut: await portable(), aideAlertes: AIDE_ALERTES } : Rmoi, feries: feriesEntre(f.du, f.au), personnes,
       liste: f.liste.map(x => ({ ...x, fraisCents: fraisDe(x), modifiable: peutModifier(req, R, x), supprimable: peutSupprimer(req, R, x) })),
       stats: statistiques(f.liste, F), chrono: chrono || null, enCours: chronos.map(d => ({ nom: noms.get(d.id) || 'Quelqu’un', debut: d.data.debut, type: d.data.type || '' })) });

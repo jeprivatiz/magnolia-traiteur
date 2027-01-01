@@ -57,15 +57,15 @@ test('personne par défaut, choix dans les réglages ; un seul SMS ; message vu 
 
     /* message à l'écran : seuil abaissé pour ne pas dépendre du jour où le test tourne */
     await her('/api/auth/login', 'POST', { email: 'h@x.test', password: 'essai-essai-123' }); await st('/api/auth/login', 'POST', { email: 's@x.test', password: 'essai-essai-123' });
-    await chef('/api/admin/temps/reglages', 'PUT', { semMax: 1 });
+    await chef('/api/admin/temps/reglages', 'PUT', { semMax: 1, moisMax: 1 }); /* le mois aussi : aucune semaine ne compte avant le 4/01/2027 */
     const J = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     for (const u of [S, H]) await store.set('heuresSup/j-' + u, { uid: u, nom: 'x', date: J, debut: '08:00', fin: '10:00', minutes: 120, taches: [] });
-    const m = (await st('/api/admin/temps/bilan')).j.messages; assert.equal(m[0].type, 'attention'); assert.deepEqual((await her('/api/admin/temps/bilan')).j.messages, []);
+    const m = (await st('/api/admin/temps/bilan')).j.messages; assert.match(m[0].type, /^(attention|depasse)$/); assert.deepEqual((await her('/api/admin/temps/bilan')).j.messages, []);
     const jeton = (await chef('/api/admin/actions/heures-sup/lien/' + S, 'POST', {})).j.lien.split('/').pop(), tel = mk();
     assert.equal((await tel(`/api/heures/${jeton}/bilan`)).j.messages[0].cle, m[0].cle);
     await tel(`/api/heures/${jeton}/bilan`, 'POST', { cle: m[0].cle }); assert.ok(!(await st('/api/admin/temps/bilan')).j.messages.some(x => x.cle === m[0].cle), 'vu au téléphone = vu partout');
     await store.set('_temps/reglages', { ...(await store.get('_temps/reglages')), diversMax: 2, divers5: undefined }); assert.equal((await st('/api/admin/temps')).j.reglages.diversMax, 5, 'Divers : 5 % maximum');
-    const vue = (await st('/api/admin/temps')).j.reglages; assert.equal(vue.alerteTel, undefined); assert.equal(vue.alertes, undefined);
+    const vue = (await st('/api/admin/temps')).j.reglages; assert.equal(vue.alerteTel, undefined); assert.equal(vue.alertes, undefined); assert.equal(vue.bilans, undefined);
     const g = (await chef('/api/admin/temps')).j; assert.deepEqual(g.personnes.filter(p => p.alerte).map(p => p.uid), [S]);
   } finally { srv.close(); app.locals.arret?.(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

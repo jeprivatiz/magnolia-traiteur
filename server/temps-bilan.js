@@ -4,11 +4,11 @@
  *   - seuil de la semaine respecté : félicitations ; dépassé : avertissement, dès que le seuil est passé ;
  *   - à partir de la 3e semaine dépassée dans le même mois, et au-delà du maximum du mois : SMS au responsable.
  * Personne n'est suivi par défaut, et aucun nom ne figure ici : le choix est dans les réglages (dépôt public).
- * Une semaine (lundi → dimanche) compte dans le mois où elle se termine. Rien avant la semaine du 28/12/2026.
+ * Une semaine (lundi → dimanche) compte dans le mois où elle se termine. RIEN avant la semaine du 4/01/2027 (demande du 2027-01-01, « très important ») : premier e-mail le lundi 11 janvier, aucun le 4.
  * Collection : tempsAlertes/<uid> { vus: { cle: date }, sms: { cle: { at, ok, essais } } }.
  */
-const DEFAUT = { semMax: 35, moisMax: 151.67, alertes: {}, alerteTel: '', bilanMail: true };
-const DEPUIS = '2026-12-28', MOIS_DEPUIS = '2027-01', ESSAIS = 3;
+const DEFAUT = { semMax: 35, moisMax: 151.67, alertes: {}, alerteTel: '', bilanMail: true, bilans: {} };
+const DEPUIS = '2027-01-04', MOIS_DEPUIS = '2027-01', ESSAIS = 3;
 
 const plusJ = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const lundi = d => plusJ(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
@@ -17,6 +17,9 @@ const jm = (d, o = { day: 'numeric', month: 'long' }) => new Date(d + 'T12:00:00
 const moisTxt = m => jm(m + '-15', { month: 'long', year: 'numeric' });
 const paris = now => ({ auj: now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }), heure: now.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) });
 const suivi = (R, uid) => R.alertes?.[uid] === true;
+/* e-mail du lundi : 'bureau', 'production' (mêmes rubriques, conseils adaptés au métier) ou '' ; indépendant des alertes. Sans choix : les personnes suivies, comme avant */
+const METIERS = ['bureau', 'production'];
+const bilanDe = (R, uid) => typeof R.bilans?.[uid] === 'string' ? R.bilans[uid] : R.bilanMail && suivi(R, uid) ? 'bureau' : '';
 
 /* semaines (avec leur rang parmi les dépassées du mois) et total des mois */
 function compter(fiches, R) {
@@ -92,4 +95,4 @@ function creer({ store, brevo, tout, personnes, portable = async () => '' }) {
   return { aMontrer, vu, sms };
 }
 
-module.exports = { jourPlus: plusJ, lundi, hTxt, jm, paris, DEPUIS, creer, messages, smsDus, compter, suivi, DEFAUT };
+module.exports = { jourPlus: plusJ, lundi, hTxt, jm, paris, DEPUIS, creer, messages, smsDus, compter, suivi, METIERS, bilanDe, DEFAUT };
