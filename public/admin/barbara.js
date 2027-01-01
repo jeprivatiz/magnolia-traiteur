@@ -214,7 +214,55 @@
       B.histL = { horsLigne: true, liste: archives().filter(function (a) { return !n || norm(a.titre + ' ' + a.msgs.map(function (m) { return m.texte; }).join(' ')).indexOf(n) >= 0; }) };
     }).then(function () { var z = document.querySelector('[data-bb-hist-zone]'); if (z && B.hist === 'liste') z.innerHTML = histListe(); });
   }
+  /* ---------- 📝 Ma to-do list (Jean-Luc 2027-01-01) : la liste « Ma to-do list » de Mes tâches, affichée d'un appui dans Barbara.
+     Lue directement (aucun appel à l'IA, rien de facturé) ; on coche, on ajoute, sans quitter Barbara. ---------- */
+  var REP = { jour: 'chaque jour', 'jours-ouvres': 'les jours ouvrés', semaine: 'chaque semaine', mois: 'chaque mois', an: 'chaque année' };
+  function todoListe() {
+    var T = B.todo;
+    if (!T) return '<p class="bb-mini">J’ouvre votre liste…</p>';
+    if (T.erreur) return '<p class="bb-todo-vide">⚠️ Je n’arrive pas à lire votre liste : ' + esc(T.erreur) + ' <button type="button" class="bb-lnk" data-bb-todo-relire>Réessayer</button></p>';
+    var auj = aujourdhui(), l = T.taches.filter(function (t) { return t.todo; }), reste = l.filter(function (t) { return !t.fait; }).length, autres = T.taches.filter(function (t) { return !t.todo && !t.fait; }).length;
+    var ligne = function (t) {
+      var infos = [t.date && t.date !== auj ? '📅 ' + dateLongue(t.date) : '', t.heure ? '⏰ ' + t.heure.replace(':', ' h ') : '', REP[t.repete] ? '🔁 ' + REP[t.repete] : '', t.projet || '', t.deNom ? '📥 ' + t.deNom : ''].filter(Boolean).join(' · ');
+      return '<li class="bb-todo-l' + (t.fait ? ' fait' : t.date && t.date < auj ? ' retard' : t.date === auj ? ' jour' : '') + '"><label><input type="checkbox" data-bb-todo-ok="' + esc(t.id) + '"' + (t.fait ? ' checked' : '') + (t.envoi ? ' disabled' : '') + '><span><b>' + esc(t.titre) + '</b>' + (infos ? '<small>' + esc(infos) + '</small>' : '') + (t.note ? '<small class="bb-todo-n">' + esc(t.note) + '</small>' : '') + '</span></label></li>';
+    };
+    var groupe = function (titre, x) { return x.length ? '<p class="bb-todo-g">' + titre + ' <small>' + x.length + '</small></p><ul class="bb-todo-ul">' + x.map(ligne).join('') + '</ul>' : ''; };
+    return (T.err ? '<p class="bb-todo-vide">⚠️ ' + esc(T.err) + '</p>' : '')
+      + (l.length ? '<p class="bb-todo-r">' + (reste ? 'Il vous reste <b>' + reste + ' chose' + (reste > 1 ? 's' : '') + '</b> à faire.' : '🎉 Tout est fait, bravo !') + '</p>' : '<p class="bb-todo-vide">Votre to-do list est vide. Ajoutez une ligne ci-dessus, ou dites-moi « mets-le dans ma to-do list ».</p>')
+      + groupe('🔴 En retard', l.filter(function (t) { return t.date && t.date < auj; }))
+      + groupe('☀️ Aujourd’hui', l.filter(function (t) { return t.date === auj; }))
+      + groupe('📌 Sans date', l.filter(function (t) { return !t.date; }))
+      + groupe('🗓 À venir', l.filter(function (t) { return t.date > auj; }))
+      + '<button type="button" class="bb-todo-tout" data-bb-todo-tout>' + (autres ? 'Voir aussi ' + (autres > 1 ? 'mes ' + autres + ' autres tâches' : 'mon autre tâche') : 'Ouvrir Mes tâches') + ' →</button>';
+  }
+  function todoHtml() {
+    return '<div class="bb-hist bb-todo"><p class="bb-hist-t">📝 Ma to-do list <button type="button" class="bb-lnk" data-bb-hist-fermer>← Revenir</button></p>'
+      + '<div class="bb-todo-a"><input class="bb-hist-q" data-bb-todo-txt maxlength="300" placeholder="Ajouter à ma liste…" value="' + esc(B.todoTxt || '') + '" aria-label="Ajouter à ma to-do list" enterkeyhint="done"><button type="button" class="bb-oui" data-bb-todo-plus aria-label="Ajouter">＋</button></div>'
+      + '<div data-bb-todo-zone>' + todoListe() + '</div></div>';
+  }
+  function majTodo() { var z = document.querySelector('[data-bb-todo-zone]'); if (z) z.innerHTML = todoListe(); }
+  function chargerTodo() {
+    return api(API + '/taches').then(function (r) { B.todo = { taches: (r.taches || []).filter(function (t) { return !t.fait; }) }; })
+      .catch(function (e) { B.todo = { erreur: e.message }; }).then(majTodo);
+  }
+  function cocherTodo(id, fait) {
+    var T = B.todo, t = T && T.taches && T.taches.filter(function (x) { return x.id === id; })[0]; if (!t || t.envoi) return;
+    t.fait = fait; t.envoi = true; T.err = ''; majTodo();
+    api(API + '/taches/' + encodeURIComponent(id) + '/fait', { method: 'POST', body: { fait: fait } })
+      .then(function (r) { t.fait = !!r.tache.fait; t.date = r.tache.date || ''; }) /* une tâche qui se répète passe à sa prochaine date */
+      .catch(function (e) { t.fait = !fait; T.err = 'Pas enregistré : ' + e.message; })
+      .then(function () { t.envoi = false; majTodo(); });
+  }
+  function ajouterTodo() {
+    var i = document.querySelector('[data-bb-todo-txt]'), v = i ? i.value.trim() : ''; if (!v || B.todoEnvoi) return;
+    B.todoEnvoi = true;
+    api(API + '/taches', { method: 'POST', body: { titre: v, todo: true } }).then(function () {
+      B.todoTxt = ''; var j = document.querySelector('[data-bb-todo-txt]'); if (j) { j.value = ''; j.focus(); }
+      return chargerTodo();
+    }).catch(function (e) { if (B.todo) B.todo.err = 'Pas ajouté : ' + e.message; majTodo(); }).then(function () { B.todoEnvoi = false; });
+  }
   function histHtml() {
+    if (B.hist === 'todo') return todoHtml();
     if (B.hist === 'liste') return '<div class="bb-hist"><p class="bb-hist-t">🕘 Toutes vos conversations <button type="button" class="bb-lnk" data-bb-hist-fermer>← Revenir</button></p>'
       + '<input type="search" class="bb-hist-q" data-bb-hist-q placeholder="Chercher un sujet, un client…" value="' + esc(B.histQ || '') + '" aria-label="Chercher dans vos conversations">'
       + (B.histL && B.histL.horsLigne ? '<p class="bb-mini">Hors connexion : seulement celles gardées sur cet appareil.</p>' : '')
@@ -238,7 +286,7 @@
       return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (mi === dernier && !B.attente ? ouiNonHtml(m) : '') + pauseHtml(m, mi, dernier) + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + (m.temps.d && m.temps.d.length > 1 ? ' : ' + m.temps.d.map(sec).join(' + ') : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + (m.temps.mot ? ' · 1ers mots ' + sec(m.temps.mot) : '') + (m.temps.eclair ? ' · ⚡' : '') + '</small>' : '') + '</div>';
     }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> ' + (B.lecture ? esc(B.lecture) : 'Je regarde…') + '</p></div>' : '');
   }
-  var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
+  var PUCES = [['☀️ Le point du matin', '', true], ['📝 Ma to-do list', '', false, '', 'todo'], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
   /* ---------- réponses longues en morceaux (Jean-Luc, 2026-12-12) ----------
      Barbara annonce son plan, donne le 1er morceau puis demande « C'est clair ? Je répète, ou je passe à la suite ? ».
      Les morceaux suivants arrivent avec la réponse (m.reste) et sont donnés un par un ici, sans refaire appel à l'IA. */
@@ -422,12 +470,13 @@
     var gm = $('[data-bb-memo]', p); if (gm) B.memo = gm.value;
     var etat = B.conv ? (B.convEtat || 'ecoute') : '';
     var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
+    var zt = $('[data-bb-todo-zone]', p), hautTodo = zt ? $('[data-bb-fil]', p).scrollTop : 0;
     c.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
       + '<button type="button" class="bb-ico" data-bb-voix title="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '" aria-label="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '">' + (B.voix ? '🔊' : '🔇') + '</button>'
       + '<button type="button" class="bb-ico" data-bb-ec="" title="Barbara écoute un appel" aria-label="Barbara écoute un appel">🎧</button>'
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation (l’écran se vide, rien n’est perdu)" aria-label="Nouvelle conversation">✨</button>'
-      + '<button type="button" class="bb-ico' + (B.hist ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
+      + '<button type="button" class="bb-ico' + (B.hist && B.hist !== 'todo' ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
       + '<button type="button" class="bb-ico bb-ico-partage" data-bb-partage-tout title="Partager le lien de Barbara" aria-label="Partager le lien de Barbara">📤</button>'
       + '<button type="button" class="bb-ico bb-off' + (B.confOff ? ' on' : '') + '" data-bb-eteindre title="Éteindre Barbara (à rallumer en bas du menu)" aria-label="Éteindre Barbara">⏻</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
@@ -447,6 +496,7 @@
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
     var fil = $('[data-bb-fil]', p);
     hauteurVisage(p, fil);
+    if (B.hist === 'todo') fil.scrollTop = hautTodo; /* la liste se lit depuis le haut */
     if (B.visage) B.visage.regler();
     voirPastille(); setTimeout(voirPastille, 400);
     bouton();
@@ -625,7 +675,7 @@
     var sc = $('#bb-pan .bb-scene'); if (sc && window.MGAvatar && !enVraiePause()) window.MGAvatar.prechauffer(sc);
     var ta = $('[data-bb-texte]'); if (ta && !matchMedia('(max-width: 640px)').matches) ta.focus();
   }
-  function fermer() { B.cote = false; B.dossier = null; B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
+  function fermer() { if (B.hist === 'todo') B.hist = null; B.cote = false; B.dossier = null; B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
 
   /* ---------- voix ---------- */
   var anim = null;
@@ -915,7 +965,7 @@
     o = o || {};
     texte = String(texte || '').trim();
     if ((!texte && !o.briefing) || B.attente) return;
-    B.hist = null;
+    if (!(o.auto && B.hist === 'todo')) B.hist = null; /* le bonjour automatique ne ferme pas la to-do list ouverte entre-temps */
     taire();
     if (B.pause) finPause(); /* une question (puce, carte…) = la pause est finie */
     B.derniere = Date.now();
@@ -960,8 +1010,15 @@
         var geste = B.geste;
         if (o.auto && !geste) {
           m.ecouter = true; sauver(); redessiner();
-          var go = function () { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (m.ecouter) { m.ecouter = false; sauver(); redessiner(); setTimeout(function () { parler(m.texte); }, 60); } };
-          document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
+          /* au clic et pas dès l'appui : redessiner pendant l'appui effaçait le bouton touché, le premier appui de la journée sur une bulle était perdu (2027-01-01) */
+          var go = function () {
+            document.removeEventListener('click', go, true); document.removeEventListener('keydown', go, true);
+            setTimeout(function () {
+              if (!m.ecouter || !B.ouvert || B.attente || B.conv || B.rec || B.hist === 'todo') return; /* la personne a demandé autre chose : « Écouter » reste sous le message */
+              m.ecouter = false; sauver(); redessiner(); parler(m.texte);
+            }, 60);
+          };
+          document.addEventListener('click', go, true); document.addEventListener('keydown', go, true);
           return;
         }
         redessiner();
@@ -1236,7 +1293,10 @@
       if (t.matches('[data-bb-memo-mic]')) return dicterCarnet(t);
       if (t.matches('[data-bb-memo-ok]')) { finDictee(); var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte, null, true); } return; }
-      if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; if (x[3]) { location.hash = x[3]; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; } return envoyer(x[1], { briefing: !!x[2] }); }
+      if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; if (x[4] === 'todo') { B.hist = 'todo'; B.carnet = false; B.todo = null; redessiner(); return chargerTodo(); } if (x[3]) { location.hash = x[3]; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; } return envoyer(x[1], { briefing: !!x[2] }); }
+      if (t.matches('[data-bb-todo-plus]')) return ajouterTodo();
+      if (t.matches('[data-bb-todo-relire]')) { B.todo = null; majTodo(); return chargerTodo(); }
+      if (t.matches('[data-bb-todo-tout]')) { location.hash = '#/taches'; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; }
       if (t.matches('[data-bb-suite]')) return morceauSuite();
       if (t.matches('[data-bb-repete]')) return morceauRepete();
       if (t.matches('[data-bb-assez]')) return morceauStop();
@@ -1249,11 +1309,11 @@
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
       if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }
     });
-    p.addEventListener('change', function (e) { if (e.target.matches('[data-bbph]')) { var a = e.target.dataset.bbph.split('-'); lireCarte(B.msgs[+a[0]].props[+a[1]], a[0] + '-' + a[1]); sauver(); redessiner(); return; } if (e.target.matches('[data-bb-pj]')) { joindre(e.target.files); e.target.value = ''; } });
+    p.addEventListener('change', function (e) { if (e.target.matches('[data-bb-todo-ok]')) return cocherTodo(e.target.dataset.bbTodoOk, e.target.checked); if (e.target.matches('[data-bbph]')) { var a = e.target.dataset.bbph.split('-'); lireCarte(B.msgs[+a[0]].props[+a[1]], a[0] + '-' + a[1]); sauver(); redessiner(); return; } if (e.target.matches('[data-bb-pj]')) { joindre(e.target.files); e.target.value = ''; } });
     p.addEventListener('submit', function (e) { e.preventDefault(); var ta = $('[data-bb-texte]', p); var v = ta.value; ta.value = ''; entendu(v); });
-    p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
+    p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-todo-txt]') && e.key === 'Enter') { e.preventDefault(); return ajouterTodo(); } if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
     var tHistQ = null;
-    p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-hist-q]')) { B.histQ = e.target.value.trim(); clearTimeout(tHistQ); tHistQ = setTimeout(chargerHist, 350); return; } if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
+    p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-todo-txt]')) { B.todoTxt = e.target.value; return; } if (e.target.matches('[data-bb-hist-q]')) { B.histQ = e.target.value.trim(); clearTimeout(tHistQ); tHistQ = setTimeout(chargerHist, 350); return; } if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
   }
 
 
@@ -1470,7 +1530,7 @@
         var envoi = t.confieeLe ? new Date(t.confieeLe) : null, le = '';
         if (envoi && !isNaN(envoi)) le = ' le ' + envoi.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + envoi.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
         var dit = (t.de || 'Quelqu’un') + ' vous a confié une tâche' + le + (quand ? ', à faire' + quand : '') + ' : ' + t.titre + '.' + (t.note ? ' ' + t.note : '') + ' Elle est dans Mes tâches.';
-        ouvrir();
+        if (B.hist === 'todo') B.hist = null; ouvrir();
         B.msgs.push({ role: 'assistant', texte: '📥 ' + dit, props: [{ type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre }] });
         sauver(); redessiner(); parler(dit);
       });
@@ -1479,7 +1539,7 @@
       neufs.forEach(function (t) { vus[t.id + t.date + t.heure] = 1; });
       try { localStorage.setItem('mg_tache_rappel', JSON.stringify(vus)); } catch (e) { /* */ }
       var txt = (neufs.length > 1 ? 'Rappels : ' : 'Rappel : ') + neufs.map(function (t) { return t.titre + ' (' + t.heure.replace(':', ' h ') + ')'; }).join(' ; ') + '.';
-      ouvrir();
+      if (B.hist === 'todo') B.hist = null; ouvrir();
       B.msgs.push({ role: 'assistant', texte: '⏰ ' + txt, props: neufs.map(function (t) { return { type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre }; }) });
       sauver(); redessiner(); parler(txt);
     }).catch(function () { /* */ });
