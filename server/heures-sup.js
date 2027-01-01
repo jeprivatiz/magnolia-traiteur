@@ -876,4 +876,4 @@ charger();
 </script></body></html>`;
 }
 
-module.exports = { horairesTxt, plagesDe, quoiDe, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };
+module.exports = { horairesTxt, plagesDe, quoiDe, promptDictee, lireReponse, verifier, totaux, duree, bornes, chevauche, routes, pageMobile, pageRecap };

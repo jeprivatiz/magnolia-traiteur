@@ -58,6 +58,7 @@ test('écran, droits, téléphone dans les deux sens, gel, chronomètre, types',
   const J = n => new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   try {
     await chef('/api/auth/login', 'POST', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    await chef('/api/admin/temps/reglages', 'PUT', { siteAuto: false }); /* seulement les fiches notées ici ; le temps du site a son test (temps-auto) */
     await chef('/api/admin/actions/equipe', 'POST', { prenom: 'Romain', nomFamille: 'GOUJON', portable: '0622222222', email: 'romain@x.test', password: 'romain-essai-123', droits: { toutes: false } });
     const uid = (await chef('/api/admin/actions/equipe')).j.find(u => u.email === 'romain@x.test').id;
     await rom('/api/auth/login', 'POST', { email: 'romain@x.test', password: 'romain-essai-123' });
