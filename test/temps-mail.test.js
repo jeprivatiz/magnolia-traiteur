@@ -38,3 +38,25 @@ test('envoi : le lundi dès 8 h, personnes cochées seulement, jamais deux fois,
   R = { ...R, bilanMail: false }; D.clear(); assert.equal(await m.tour(at('2027-01-11T09:00')), 0);
   assert.match((await m.apercu('a1', 'Alice', at('2027-03-01T09:00'))).html, /heures inventées/);
 });
+
+test('production : conseils du terrain, bilan possible sans aucune alerte', async () => {
+  const P = [f('2027-01-04', 5, 'Courses à Metro'), f('2027-01-05', 4, 'Courses à Auchan'), f('2027-01-06', 10, 'Service sur l’événement', 'Livraison'), f('2027-01-07', 3, 'Planning')];
+  const m = M.composer({ ...base, fiches: P, moisMin: 22 * 60, metier: 'production' });
+  assert.match(m.text, /Les courses : 9 h dans la semaine/); assert.match(m.text, /avancez la veille/); assert.match(m.text, /trop de travail \? Parlez-en/);
+  assert.doesNotMatch(M.composer({ ...base, fiches: P, moisMin: 22 * 60 }).text, /retourner au magasin/);
+  const { bilanDe, suivi } = require('../server/temps-bilan');
+  const R = { ...DEFAUT, alertes: { a1: true, c3: true }, bilans: { b2: 'production', c3: '' } };
+  assert.deepEqual(['a1', 'b2', 'c3', 'd4'].map(u => bilanDe(R, u)), ['bureau', 'production', '', '']); assert.equal(suivi(R, 'b2'), false);
+  const out = [], D = new Map();
+  const c = M.creer({ store: { get: async k => D.get(k) || null, set: async (k, v) => { D.set(k, v); } }, H: { tout: async () => P.map(x => ({ ...x, uid: 'b2' })), estExt: () => false, toutesPers: async () => [{ id: 'b2', data: { prenom: 'Bob', email: 'b2@x.test' } }] }, SITE: '', destinataire: 'chef@x.test', reglages: async () => R, brevo: { sendEmail: async o => { out.push(o); return {}; } } });
+  assert.equal(await c.tour(at('2027-01-11T08:15')), 1); assert.match(out[0].text, /Les courses : 9 h/);
+});
+
+test('démarrage : rien le lundi 4 ni le mardi 5 janvier 2027, même avec des heures notées ; premier envoi le lundi 11', async () => {
+  const out = [], D = new Map(), T = [f('2026-12-29', 40, 'Planning'), f('2027-01-02', 5, 'Livraison'), f('2027-01-05', 7, 'Planning')];
+  const R = { ...DEFAUT, alertes: { a1: true }, bilans: { a1: 'bureau', b2: 'production' } };
+  const c = M.creer({ store: { get: async k => D.get(k) || null, set: async (k, v) => { D.set(k, v); } }, H: { tout: async () => [...T, ...T.map(x => ({ ...x, uid: 'b2' }))], estExt: () => false, toutesPers: async () => ['a1', 'b2'].map(id => ({ id, data: { prenom: id, email: id + '@x.test' } })) }, SITE: '', destinataire: '', reglages: async () => R, brevo: { sendEmail: async o => { out.push(o); return {}; } } });
+  for (const t of ['2027-01-04T08:00', '2027-01-04T12:00', '2027-01-04T18:45', '2027-01-05T09:00']) assert.equal(await c.tour(at(t)), 0, t);
+  assert.equal(out.length, 0); assert.equal(await c.tour(at('2027-01-11T08:00')), 2);
+  const B = require('../server/temps-bilan'); assert.deepEqual(B.messages(T.slice(0, 2), R, at('2027-01-04T09:00')), []);
+});
