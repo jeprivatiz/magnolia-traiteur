@@ -9456,7 +9456,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     res.set('Cache-Control', 'no-store').json({ soucis, avatar, eleven, ia: !!ia.actif });
   }));
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') setInterval(() => AVATAR.abonnementEleven(true).catch(() => {}), 3 * 3600e3).unref?.();
-  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo, apresSortieBarbara,
+  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo, apresSortieBarbara, estProprio: ctx => CONSO.estProprio(ctx, env),
     plateauxRepas: async () => (await cat.get()).produits.filter(p => SPL.estPlateau(p) && SPL.normStock(p.stock) != null).map(p => ({ slug: p.slug, nom: titreTexte(p.titre || ''), stock: SPL.normStock(p.stock) })) });
   /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
      Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux

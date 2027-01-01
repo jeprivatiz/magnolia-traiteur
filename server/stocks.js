@@ -18,6 +18,7 @@ const { ecrireXlsx } = require('./tableur');
  *    jusqu'au bon de retour (casse notée).
  */
 const { norm, esc } = require('./util');
+const { valeurStock, prixEloignes, achatHtFiche, corrections } = require('./stock-valeur');
 
 const CATEGORIES = [
   { id: 'alcool', nom: 'Boissons alcoolisées', ico: '🍷' },
@@ -259,7 +260,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
     /* boissons et matériel : seulement les objets (pas un open bar, un DJ…) ; plats et buffets : tous, même vendus « à la personne » */
     if (traiteur ? /livraison|frais de/i.test(norm(p.titre || '')) : !estObjet(p)) continue;
     const titre = String(p.titre || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim(); if (!titre) continue;
-    const base = { fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', prixHt: p.coutCents > 0 ? p.coutCents / 100 : null, photoCatalogue: p.photos?.[0]?.src || '', origine: 'catalogue' };
+    const base = { fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', prixHt: achatHtFiche(p), photoCatalogue: p.photos?.[0]?.src || '', origine: 'catalogue' };
     if (p.rubrique === 'boissons') {
       const cb = categorieBoisson(p);
       ajoute({ ...base, nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), produits: [{ slug: p.slug, facteur: 1 }] });
@@ -353,17 +354,18 @@ function goutDe(a = {}) {
   return MOTS_SALE.test(n) ? 'sale' : MOTS_SUCRE.test(n) ? 'sucre' : 'sale';
 }
 function etat({ articles = [], bons = [], cmd = [] }) {
-  const S = calculer(bons), res = {}, prix = {};
-  for (const b of bons) if (!b.annule && b.type === 'entree') for (const l of b.lignes || []) if (l.prixHt > 0) prix[l.articleId] = l.prixHt; /* dernier prix d'achat connu */
-  for (const a of articles) if (!prix[a.id] && a.prixHt > 0) prix[a.id] = a.prixHt; /* sinon le prix d'achat du catalogue */
+  const S = calculer(bons), res = {}, prix = {}, le = {};
+  for (const b of bons) if (!b.annule && b.type === 'entree') for (const l of b.lignes || []) if (l.prixHt > 0) { prix[l.articleId] = l.prixHt; le[l.articleId] = b.at || ''; } /* dernier prix d'achat connu */
+  /* sinon le prix de la fiche ; un prix changé sur la fiche APRÈS la dernière entrée passe devant */
+  for (const a of articles) if (a.prixHt > 0 && (!prix[a.id] || (a.prixMajLe && a.prixMajLe > le[a.id]))) prix[a.id] = a.prixHt;
   for (const c of cmd) if (c.aSortir) for (const b of c.besoins) res[b.articleId] = (res[b.articleId] || 0) + b.qte;
   const vus = new Set(articles.map(a => a.id));
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
     return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], gout: goutDe(a), goutSource: a.gout === 'sale' || a.gout === 'sucre' ? 'main' : goutIaDe(a) ? (a.goutPhoto ? 'photo' : 'ia') : '', unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
-      enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
-  }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
+      enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100, ...(prixEloignes(prix[a.id], a.prixHt) ? { prixFiche: a.prixHt } : {}) } : {}) };
+  }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '', efface: true })));
 }
 
 /* regroupement pour l'écran et le document : par catégorie, par emplacement ou par fournisseur */
@@ -640,16 +642,16 @@ function lignesInventaire(L, type = 'tout') {
   return { parts, total: Math.round(parts.reduce((s0, x) => s0 + x.total, 0) * 100) / 100 };
 }
 const ouTxt = l => Object.entries(l.parEmpl || {}).map(([e, q]) => `${e} : ${nb(q)}`).join(' · ');
-function documentInventaire(L, { type = 'tout', R = {}, retour = '', aujourdhui = '', xlsx = '' } = {}) {
+function documentInventaire(L, { type = 'tout', R = {}, retour = '', aujourdhui = '', xlsx = '', valeurs = true } = {}) {
   const { parts, total } = lignesInventaire(L, type);
   const titre = type === 'entreprise' ? 'Inventaire de l’équipement de l’entreprise' : type === 'marchandises' ? 'Inventaire du stock de marchandises' : 'Inventaire de fin d’année';
-  const corps = `${tete(titre, `au ${esc(dateLong(aujourdhui))} · valeurs au prix d’achat HT`, R, '')}
+  const corps = `${tete(titre, `au ${esc(dateLong(aujourdhui))}${valeurs ? ' · valeurs au prix d’achat HT' : ''}`, R, '')}
 ${xlsx ? `<p class="rq"><a href="${esc(xlsx)}">⬇ Télécharger en Excel</a></p>` : ''}
-${parts.map(x => `<h2>${esc(x.nom)} <small>(${x.L.length})</small></h2><table><thead><tr><th>Catégorie</th><th>Article</th><th style="text-align:right">Quantité</th><th style="text-align:right">Prix unitaire HT</th><th style="text-align:right">Valeur HT</th><th>Date d’achat</th><th>Où</th></tr></thead><tbody>${x.L.map(l => `<tr><td>${esc(catNom(l.categorie))}</td><td><b>${esc(l.nom)}</b>${l.fournisseur ? `<br><small>${esc(l.fournisseur)}</small>` : ''}</td><td class="q">${qteTxt(l.enStock, l.unite)}</td><td class="q">${l.prixHt ? eurInv(l.prixHt) : '<b>à compléter</b>'}</td><td class="q">${eurInv(l.valeur)}</td><td>${l.dateAchat ? esc(dateLong(l.dateAchat)) : '—'}</td><td>${esc(ouTxt(l))}</td></tr>`).join('') || '<tr><td colspan="7">Rien pour l’instant.</td></tr>'}</tbody><tfoot><tr><td colspan="4" style="text-align:right"><b>Total ${esc(x.nom.toLowerCase())}</b></td><td class="q"><b>${eurInv(x.total)}</b></td><td colspan="2">${x.sansPrix ? `${x.sansPrix} article${x.sansPrix > 1 ? 's' : ''} sans prix d’achat` : ''}</td></tr></tfoot></table>`).join('')}
-${parts.length > 1 ? `<p class="rq"><b>Total général : ${eurInv(total)} HT</b></p>` : ''}`;
+${parts.map(x => `<h2>${esc(x.nom)} <small>(${x.L.length})</small></h2><table><thead><tr><th>Catégorie</th><th>Article</th><th style="text-align:right">Quantité</th>${valeurs ? '<th style="text-align:right">Prix unitaire HT</th><th style="text-align:right">Valeur HT</th>' : ''}<th>Date d’achat</th><th>Où</th></tr></thead><tbody>${x.L.map(l => `<tr><td>${esc(catNom(l.categorie))}</td><td><b>${esc(l.nom)}</b>${l.fournisseur ? `<br><small>${esc(l.fournisseur)}</small>` : ''}</td><td class="q">${qteTxt(l.enStock, l.unite)}</td>${valeurs ? `<td class="q">${l.prixHt ? eurInv(l.prixHt) : '<b>à compléter</b>'}</td><td class="q">${eurInv(l.valeur)}</td>` : ''}<td>${l.dateAchat ? esc(dateLong(l.dateAchat)) : '—'}</td><td>${esc(ouTxt(l))}</td></tr>`).join('') || '<tr><td colspan="7">Rien pour l’instant.</td></tr>'}</tbody>${valeurs ? `<tfoot><tr><td colspan="4" style="text-align:right"><b>Total ${esc(x.nom.toLowerCase())}</b></td><td class="q"><b>${eurInv(x.total)}</b></td><td colspan="2">${x.sansPrix ? `${x.sansPrix} article${x.sansPrix > 1 ? 's' : ''} sans prix d’achat` : ''}</td></tr></tfoot>` : ''}</table>`).join('')}
+${valeurs && parts.length > 1 ? `<p class="rq"><b>Total général : ${eurInv(total)} HT</b></p>` : ''}`;
   return page(titre, corps, retour);
 }
-function xlsxInventaire(L, { type = 'tout', aujourdhui = '' } = {}) {
+function xlsxInventaire(L, { type = 'tout', aujourdhui = '', valeurs = true } = {}) {
   const { parts, total } = lignesInventaire(L, type);
   const lignes = [['Partie', 'Catégorie', 'Article', 'Quantité', 'Unité', 'Prix unitaire HT (€)', 'Valeur HT (€)', 'Date d’achat', 'Fournisseur', 'Où']];
   for (const x of parts) {
@@ -658,6 +660,10 @@ function xlsxInventaire(L, { type = 'tout', aujourdhui = '' } = {}) {
   }
   if (parts.length > 1) lignes.push(['', '', 'Total général', '', '', '', total, '', '', '']);
   lignes.push([], ['', '', `Inventaire au ${aujourdhui}, valeurs au prix d’achat HT`]);
+  if (!valeurs) { /* sans prix ni valeur : réservés au propriétaire (Jean-Luc, 2027-01-01) */
+    const nus = lignes.filter(l => l.length > 3 && !/^Total /.test(l[2])).map(l => l.filter((_, i) => i !== 5 && i !== 6));
+    return ecrireXlsx([{ nom: 'Inventaire', largeurs: [24, 26, 44, 10, 12, 14, 20, 40], lignes: nus }]);
+  }
   return ecrireXlsx([{ nom: 'Inventaire', largeurs: [24, 26, 44, 10, 12, 18, 16, 14, 20, 40], lignes }]);
 }
 
@@ -671,7 +677,9 @@ ${G.map(g => `<h2>${esc(g.nom)} <small>(${g.lignes.length})</small></h2><table><
 }
 
 /* ---------- routes du back-office (/api/admin/stocks…) ---------- */
-function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [], apresSortieBarbara = async () => {} }) {
+function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [], apresSortieBarbara = async () => {}, estProprio = () => false }) {
+  /* valeur du stock : le propriétaire seulement (Jean-Luc, 2027-01-01), jamais par un lien « application », même à son nom */
+  const voitValeur = ctx => !!ctx && !ctx.stockSeul && !!estProprio(ctx);
   A.use('/stocks', peutStock); /* droit « Gérer le stock » (Équipe & activité) */
   const GOURM = () => { try { return require('./gourmanding-compositions'); } catch { return []; } };
   const METRO = () => { try { return require('./metro-compositions'); } catch { return []; } };
@@ -844,8 +852,20 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     return L.sort((a, b) => CAT_IDS.indexOf(a.categorie) - CAT_IDS.indexOf(b.categorie) || a.nom.localeCompare(b.nom, 'fr'));
   }
   const bonsListe = async () => (await store.list('stockBons')).map(x => x.data).filter(Boolean).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  /* une fois : prix TTC du catalogue recopiés dans la case HT du stock (anciens prix gardés dans _migr/stockPrixHt1) */
+  let prixHtEnCours = null;
+  function corrigerPrixHt() {
+    return prixHtEnCours ||= (async () => {
+      if (await store.get('_migr/stockPrixHt1')) return;
+      const L = corrections(await articles(), (await cat.get()).produits), at = new Date().toISOString();
+      await store.set('_migr/stockPrixHt1', { at, n: L.length, prix: L });
+      for (const x of L) { const a = await store.get('stockArticles/' + x.id); if (a && a.prixHt === x.avant) await store.set('stockArticles/' + x.id, { ...a, prixHt: x.apres }); }
+      if (L.length) log.info?.(`[stocks] prix d'achat TTC remis en HT : ${L.length}`);
+    })().catch(e => { prixHtEnCours = null; log.error?.('[stocks] prix HT', e.message); });
+  }
   async function contexte() {
     if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue(); /* avant de lire les bons et les réglages */
+    await corrigerPrixHt();
     const [R, art, bons, dv, fa] = await Promise.all([reglages(), articles(), bonsListe(), store.list('devis'), store.list('factures')]);
     const facturees = new Set(fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir).map(f => f.devisId));
     const devis = dv.map(x => ({ ...x.data, id: x.data?.id || x.id }));
@@ -1013,7 +1033,9 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ unites: (() => { const n = {}; for (const a of x.art) if (!a.masque) { const u = uniteNorm(a.unite); n[u] = (n[u] || 0) + 1; } return [...new Set([...UNITES_STOCK, ...Object.keys(n).filter(u => n[u] >= 3).sort((a, b) => n[b] - n[a])])]; })(), /* la liste : les unités prévues + celles d'au moins 3 produits (la valeur d'un produit reste toujours affichée) */ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro(), photosAuto: ((await store.get('stock/photosAuto')) || {}).poses || [] });
+    const valeur = voitValeur(req.ctx) ? valeurStock(lignes, CATEGORIES) : null;
+    if (!valeur) for (const l of lignes) { delete l.valeurHt; delete l.prixFiche; }
+    res.set('Cache-Control', 'no-store').json({ ...(valeur ? { valeur } : {}), unites: (() => { const n = {}; for (const a of x.art) if (!a.masque) { const u = uniteNorm(a.unite); n[u] = (n[u] || 0) + 1; } return [...new Set([...UNITES_STOCK, ...Object.keys(n).filter(u => n[u] >= 3).sort((a, b) => n[b] - n[a])])]; })(), /* la liste : les unités prévues + celles d'au moins 3 produits (la valeur d'un produit reste toujours affichée) */ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro(), photosAuto: ((await store.get('stock/photosAuto')) || {}).poses || [] });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -1099,10 +1121,16 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="stock-${aujourdhui()}.xlsx"`)
       .send(ecrireXlsx([{ nom: 'Stock', largeurs: [40, 24, 10, 12, 30, 18, 22, 14, 12, 8, 30], lignes }]));
   }));
+  /* Barbara : « quel est le montant total du stock ? », en tout et par catégorie (Jean-Luc, 2027-01-01) */
+  A.get('/stocks/valeur', wrap(async (req, res) => {
+    if (!voitValeur(req.ctx)) return res.status(403).json({ error: 'La valeur du stock est réservée au propriétaire.' });
+    const x = await contexte();
+    res.set('Cache-Control', 'no-store').json(valeurStock(etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), CATEGORIES));
+  }));
   A.get('/stocks/inventaire', wrap(async (req, res) => {
     const x = await contexte(), L = etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), type = ['entreprise', 'marchandises'].includes(req.query?.type) ? req.query.type : 'tout';
-    if (req.query?.format === 'xlsx') return res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="inventaire-${type}-${aujourdhui()}.xlsx"`).send(xlsxInventaire(L, { type, aujourdhui: aujourdhui() }));
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(documentInventaire(L, { type, R: await R0(), retour: '/admin#/stocks/voir', aujourdhui: aujourdhui(), xlsx: `/api/admin/stocks/inventaire?type=${type}&format=xlsx` }));
+    if (req.query?.format === 'xlsx') return res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="inventaire-${type}-${aujourdhui()}.xlsx"`).send(xlsxInventaire(L, { type, aujourdhui: aujourdhui(), valeurs: voitValeur(req.ctx) }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(documentInventaire(L, { type, valeurs: voitValeur(req.ctx), R: await R0(), retour: '/admin#/stocks/voir', aujourdhui: aujourdhui(), xlsx: `/api/admin/stocks/inventaire?type=${type}&format=xlsx` }));
   }));
   A.get('/stocks/etat/document', wrap(async (req, res) => {
     const x = await contexte(), q = req.query || {};
@@ -1137,6 +1165,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     if (!Array.isArray(rb.photosPlace) && 'photoPlace' in rb) { const L = [...(avant.photosPlace || (avant.photoPlace ? [avant.photoPlace] : []))]; if (rb.photoPlace) L[0] = rb.photoPlace; else L.shift(); b.photosPlace = L; } /* ancienne façon : change la 1re photo */
     const a = nettoyerArticle(b, avant.id);
     const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.gout) delete neuf.gout; if (!a.fournisseurs) delete neuf.fournisseurs; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
+    if (a.prixHt > 0 && (rb.prixConfirme === true || a.prixHt !== avant.prixHt)) neuf.prixMajLe = neuf.majLe; /* prix tapé ou confirmé : passe devant les entrées d'avant */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));

@@ -65,7 +65,7 @@ test('articles repris du catalogue : boissons triées alcool / sans alcool, mat�
   ] });
   assert.deepEqual(T.map(a => a.nom).sort(), ['Buffet antillais', 'Sonorisation']);
   const bu = T.find(a => a.nom === 'Buffet antillais');
-  assert.equal(bu.categorie, 'traiteur'); assert.equal(bu.prixHt, 12.5); assert.equal(bu.fournisseur, 'Maison'); assert.equal(bu.photoCatalogue, '/site/bu.jpg'); assert.equal(bu.photo, undefined); assert.deepEqual(bu.produits, []);
+  assert.equal(bu.categorie, 'traiteur'); assert.equal(bu.prixHt, 11.36, "coutCents est TTC (10 %) : remis en HT"); assert.equal(bu.fournisseur, 'Maison'); assert.equal(bu.photoCatalogue, '/site/bu.jpg'); assert.equal(bu.photo, undefined); assert.deepEqual(bu.produits, []);
   assert.equal(T.find(a => a.nom === 'Sonorisation').categorie, 'materiel');
   assert.ok(!T.find(a => a.nom === 'Sonorisation').horsStock, 'rien n’est exclu d’office : Jean-Luc coche lui-même');
 });
@@ -83,10 +83,10 @@ test('les essais du stock sont effacés une fois, puis tout le catalogue est rep
     wrap: f => f, sameSite: null, json: null, audit() {}, log: { log() {}, error() {} }, aujourdhui: () => '2026-12-06' });
   let out; await H['GET /stocks']({ ctx: {} }, { set() { return this; }, json: j => { out = j; } });
   assert.deepEqual(out.articles.filter(a => a.origine === 'catalogue').map(a => a.nom), ['Coca-Cola 1,5 L']); assert.ok(!out.articles.some(a => a.id === 'essai'));
-  assert.equal(out.articles.find(a => a.nom.startsWith('Coca')).prixHt, 1.32); assert.equal(out.bons.length, 0);
+  assert.equal(out.articles.find(a => a.nom.startsWith('Coca')).prixHt, 1.2); assert.equal(out.bons.length, 0);
   assert.ok(!out.emplacements.includes('Congélateur 99')); assert.equal(out.smsAlerte, '0600000000'); assert.equal(out.debut, '2026-12-06');
   assert.equal(docs.get('stock/compteur-ENT-2026'), undefined); assert.equal(docs.get('stock/alertes'), undefined);
-  assert.equal(out.etat.find(l => l.nom.startsWith('Coca')).prixHt, 1.32, 'prix d’achat du catalogue dans l’état du stock');
+  assert.equal(out.etat.find(l => l.nom.startsWith('Coca')).prixHt, 1.2, 'prix d’achat du catalogue dans l’état du stock');
   /* une seule fois : un article ajouté ensuite reste */
   const n0 = out.articles.length; docs.set('stockArticles/sel', { id: 'sel', nom: 'Sel', categorie: 'epicerie', unite: 'kg', produits: [] });
   await H['GET /stocks']({ ctx: {} }, { set() { return this; }, json: j => { out = j; } });
