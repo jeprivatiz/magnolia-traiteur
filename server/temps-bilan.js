@@ -7,7 +7,7 @@
  * Une semaine (lundi → dimanche) compte dans le mois où elle se termine. Rien avant la semaine du 28/12/2026.
  * Collection : tempsAlertes/<uid> { vus: { cle: date }, sms: { cle: { at, ok, essais } } }.
  */
-const DEFAUT = { semMax: 35, moisMax: 151.67, alertes: {}, alerteTel: '' };
+const DEFAUT = { semMax: 35, moisMax: 151.67, alertes: {}, alerteTel: '', bilanMail: true };
 const DEPUIS = '2026-12-28', MOIS_DEPUIS = '2027-01', ESSAIS = 3;
 
 const plusJ = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -92,4 +92,4 @@ function creer({ store, brevo, tout, personnes, portable = async () => '' }) {
   return { aMontrer, vu, sms };
 }
 
-module.exports = { creer, messages, smsDus, compter, suivi, DEFAUT };
+module.exports = { jourPlus: plusJ, lundi, hTxt, jm, paris, DEPUIS, creer, messages, smsDus, compter, suivi, DEFAUT };

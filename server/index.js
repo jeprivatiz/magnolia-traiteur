@@ -3487,6 +3487,9 @@ ${texteAppel}`;
   /* « Suivi du temps » comme Teamleader (Jean-Luc, 2026-12-31) : mêmes fiches que l'application téléphone Heures de travail (server/suivi-temps.js) */
   const TEMPS = require('./suivi-temps').routes(A, { H: HEURES, sameSite, json, wrap, audit, store, brevo, SITE, destinataire: env.ADMIN_EMAIL, feries: DIF.feries, estProprio: ctx => CONSO.estProprio(ctx, env), voitOpp: (req, id) => voitDoc(req, 'demandes', id), visibles, portable: () => portableProprio() });
   app.locals.temps = TEMPS;
+  /* camembert du bilan de la semaine (server/temps-mail.js) : image sans aucune donnée personnelle, lue par la messagerie */
+  const camembertOk = limiter(120, 10 * 60e3);
+  app.get('/camembert/:parts.png', (req, res) => { const ok = camembertOk(req.ip), b = ok && require('./temps-mail').image(req.params.parts); if (!b) return res.status(ok ? 404 : 429).end(); res.type('png').set('Cache-Control', 'public, max-age=31536000, immutable').set('X-Robots-Tag', 'noindex').send(b); });
   require('./agenda-import').routes(A, { store, sameSite, json, wrap, audit, multer }); /* import d'agendas Teamleader (PDF) / .ics dans l'Agenda */
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log, ia, delaiIa: opts.delaiIaPhoto });
@@ -11191,6 +11194,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => TEMPS.alertes().catch(e => log.error?.('[heures dépassées]', e)), 15 * 6e4).unref(); /* SMS au responsable */
+    setInterval(() => TEMPS.mails().catch(e => log.error?.('[bilan de la semaine]', e)), 15 * 6e4).unref(); /* le lundi dès 8 h */
     setInterval(() => TEMPS.tour().catch(e => log.error?.('[suivi du temps]', e)), 15 * 6e4).unref(); /* le matin : heures de la veille par e-mail */
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();

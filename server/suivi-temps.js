@@ -12,6 +12,7 @@
 const { horairesTxt, duree, quoiDe } = require('./heures-sup');
 const TYPES = require('./temps-types');
 const BILAN = require('./temps-bilan');
+const MAIL = require('./temps-mail');
 const { ecrireXlsx } = require('./tableur');
 const { esc, isEmail } = require('./brevo');
 
@@ -28,7 +29,7 @@ const AIDE_ALERTES = 'À chaque fin de semaine, la personne cochée voit un mess
 const borne = (v, min, max, d) => { const n = Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? d : Math.min(max, Math.max(min, n)); };
 function lireReglages(b, avant = DEFAUT) {
   const o = { ...DEFAUT, ...avant, divers5: true };
-  for (const k of ['gel', 'rapport', 'supprimerSoi']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
+  for (const k of ['gel', 'rapport', 'supprimerSoi', 'bilanMail']) if (typeof b?.[k] === 'boolean') o[k] = b[k];
   if ('gelJours' in (b || {})) o.gelJours = Math.round(borne(b.gelJours, 1, 365, o.gelJours));
   if ('kmCents' in (b || {})) o.kmCents = Math.round(borne(b.kmCents, 0, 1000, o.kmCents));
   if ('heuresJour' in (b || {})) o.heuresJour = borne(b.heuresJour, 0, 24, o.heuresJour);
@@ -215,6 +216,13 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     res.json({ ok: true, chrono: c });
   }));
 
+  /* bilan de la semaine par e-mail, avec camembert ; aperçu réservé au responsable */
+  const mail = MAIL.creer({ store, brevo, H, reglages, SITE, destinataire });
+  A.get('/temps/bilan-mail/:uid', manager, wrap(async (req, res) => {
+    const d = (await H.toutesPers()).find(x => x.id === req.params.uid); if (!d || H.estExt(d.id)) return res.status(404).json({ error: 'Personne introuvable.' });
+    const m = await mail.apercu(d.id, d.data.prenom || d.data.name);
+    res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.sujet)}</title><body style="margin:0;background:#f6f1e6">${SITE ? m.html.replace(SITE + '/camembert/', '/camembert/') : m.html}</body></html>`);
+  }));
   /* bilan de la semaine et du mois : chacun ne lit que le sien */
   A.get('/temps/bilan', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ messages: await H.bilan.aMontrer(req.ctx.uid, req.ctx.name) })));
   A.post('/temps/bilan', sameSite, json, wrap(async (req, res) => { await H.bilan.vu(req.ctx.uid, req.ctx.name, String(req.body?.cle || '')); res.json({ ok: true }); }));
@@ -259,7 +267,7 @@ function routes(A, { H, sameSite, json, wrap, audit, store, brevo, SITE = '', de
     await brevo.sendEmail({ equipe: true, to: destinataire, subject: `⏱ Suivi du temps du ${jourFr(jour)} : ${duree(r.minutes)}`, html, text: html.replace(/<li[^>]*>/g, '- ').replace(/<\/(p|h3|li)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#39;/g, '’').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), tags: ['suivi-temps'] });
     return r;
   }
-  return { tour, alertes: H.bilan.sms };
+  return { tour, alertes: H.bilan.sms, mails: mail.tour };
 }
 
 module.exports = { routes, statistiques, rapport, rapportHtml, lireReglages, DEFAUT };
