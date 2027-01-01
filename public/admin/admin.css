@@ -8175,3 +8175,17 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .dva-m { white-space: nowrap; }
 .dva-b { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 860px) { .dv-sup1 { margin: 0 0 0 8px; padding: 8px; } .dv-ong a { flex: 1; text-align: center; } }
+/* 📝 Ma to-do list dans Barbara (2027-01-01) : une bulle blanche par chose à faire, bande de couleur selon l'urgence */
+.bb-todo-a { display: flex; gap: 8px; } .bb-todo-a .bb-hist-q { flex: 1; min-width: 0; } .bb-todo-a .bb-oui { flex: none; width: 46px; padding: 0; font-size: 1.3rem; }
+.bb-todo-r { margin: 10px 0 0; } .bb-todo-g { margin: 14px 0 6px; font-weight: 600; } .bb-todo-g small { opacity: .75; font-weight: 400; }
+.bb-todo-ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bb-todo-l { background: #fff; color: #1f2a24; border-radius: 12px; border-left: 5px solid #c9a56b; box-shadow: 0 1px 5px rgba(0, 0, 0, .14); }
+.bb-todo-l.retard { border-left-color: #b4412f; } .bb-todo-l.jour { border-left-color: #1e6b3c; } .bb-todo-l.fait { border-left-color: #b9beb8; }
+.bb-todo-l label { display: flex; gap: 12px; align-items: flex-start; padding: 11px 12px; cursor: pointer; }
+.bb-todo-l input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: #1d3b2f; }
+.bb-todo-l span { min-width: 0; overflow-wrap: anywhere; } .bb-todo-l b { font: 600 1rem/1.35 var(--sans); color: #1f2a24; }
+.bb-todo-l small { display: block; margin-top: 2px; color: #5f6a63; } .bb-todo-l.retard small:not(.bb-todo-n) { color: #a23b2a; } .bb-todo-n { white-space: pre-line; }
+.bb-todo-l.fait b { text-decoration: line-through; color: #7c857f; }
+.bb-todo-vide { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: #fff; color: #1f2a24; }
+.bb-todo-tout { margin: 16px 0 4px; width: 100%; padding: 11px 14px; border-radius: 999px; border: 1px solid #c9a56b; background: #fffaf0; color: #1d3b2f; font: 600 .92rem var(--sans); cursor: pointer; }
+.bb-avec-scene .bb-todo { color: #eceee7; } .bb-avec-scene .bb-todo .bb-lnk { color: #e3c48f; } .bb-avec-scene .bb-todo-vide .bb-lnk { color: #9a7a2e; }
