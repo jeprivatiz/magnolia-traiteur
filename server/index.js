@@ -32,6 +32,7 @@ const DELAI = require('./regles-traiteur');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
 const ARCH_DATES = require('./archive-dates');
+const ARCH_REFUS = require('./archive-refus');
 const OJ = require('./opps-jointes');
 const MRL = require('./mail-relance');
 const SIG = require('./signature');
@@ -2472,9 +2473,16 @@ async function createApp(opts = {}) {
       await suivreBon(d.id, ADR.LIV, d.evenement || {}, next.evenement, 'Client (signature en ligne)', now);
       if (cl && !cl.livraison?.identique && !cl.livraison?.adresse && (!cl.livraison?.cp || cl.livraison.cp === adrSig.cp)) await store.set('clients/' + d.clientId, { ...cl, livraison: LC.nette({ ...(cl.livraison || {}), ...adrSig }) });
     }
-    /* refuser une petite péniche proposée en complément ne ferme pas l'opportunité tant qu'un autre devis est ouvert ou signé (Jean-Luc 2026-12-22) */
-    const autreVivant = !accepte && d.complementaire && (await store.list('devis')).some(x => x.data?.demandeId === d.demandeId && x.data.id !== d.id && ['envoye', 'accepte'].includes(x.data.statut));
-    if (d.demandeId && !autreVivant) await changerStatut(d.demandeId, accepte ? 'accord' : 'refuse', 'client (en ligne)', motif ? { motifRefus: motif, motifRefusClient: true } : null);
+    /* refuser un devis ne ferme pas l'opportunité tant qu'un autre est signé ou attend sa réponse (péniche en complément, Jean-Luc 2026-12-22 ;
+       étendu à tous les devis le 2027-01-02) ; sinon elle est refusée ET archivée aussitôt, personne n'a à rappeler (server/archive-refus.js) */
+    const autreVivant = !accepte && !!d.demandeId && ARCH_REFUS.autreDevisVivant((await store.list('devis')).map(x => x.data), d.demandeId, d.id);
+    if (d.demandeId && accepte) await changerStatut(d.demandeId, 'accord', ARCH_REFUS.PAR);
+    else if (d.demandeId && !autreVivant) {
+      const dm = await store.get('demandes/' + d.demandeId), plus = { ...(motif ? { motifRefus: motif, motifRefusClient: true } : {}), ...ARCH_REFUS.rangement(dm, now) };
+      /* déjà « Refusé » (sans réponse après les relances), puis le client refuse lui-même : sa réponse remplace */
+      if (dm?.statut === 'refuse') { if (!dm.annulee) await store.set('demandes/' + dm.id, { ...dm, ...plus, historique: [...(dm.historique || []), { at: now, statut: 'refuse', par: ARCH_REFUS.PAR, ...(motif ? { motif } : {}) }] }); }
+      else await changerStatut(d.demandeId, 'refuse', ARCH_REFUS.PAR, plus);
+    }
     const t = totaux(d);
     if (accepte) {
       const cl = await store.get('clients/' + d.clientId); const R = (await cat.get()).reglages;
@@ -2485,8 +2493,9 @@ async function createApp(opts = {}) {
     }
     /* plateaux repas : prévenir la cuisine (CRM › Plateaux repas) ; puis SMS « une commande a été validée », sauf aux numéros de l'alerte « Devis signé » ci-dessous */
     if (accepte) alerterCommande(d.id, { saufTels: String((await cat.get()).reglages.alertes?.sms || '').split(/[,;]+/) });
-    const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${accepte ? CFa.formules(next, cDv.bySlug).map(f => `<p><b>Choix du client · ${esc(f.designation.replace(/\*\*/g, ''))}</b><br>${esc(CFa.texte(f))}</p>`).join('') : ''}${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : ${accepte ? 'une commande a été validée, ' : ''}devis ${d.numero} ${accepte ? `signé par ${nom} (${euros(t.ttcCents)} TTC)` : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
+    const libre = d.demandeId && (accepte || autreVivant) && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
+    const range = !accepte && !!d.demandeId && !autreVivant;
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${accepte ? CFa.formules(next, cDv.bySlug).map(f => `<p><b>Choix du client · ${esc(f.designation.replace(/\*\*/g, ''))}</b><br>${esc(CFa.texte(f))}</p>`).join('') : ''}${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${range ? '<p>Inutile de le rappeler : l’opportunité est archivée (Opportunités en cours › « 📦 Voir les archivées »).</p>' : ''}${autreVivant ? '<p>L’opportunité reste ouverte : ce client a un autre devis, signé ou en attente de sa réponse.</p>' : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Nouvelles opportunités », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : ${accepte ? 'une commande a été validée, ' : ''}devis ${d.numero} ${accepte ? `signé par ${nom} (${euros(t.ttcCents)} TTC)` : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${range ? ', opportunité archivée' : ''}${libre ? ', client à appeler (Nouvelles opportunités)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* destinataire d'une alerte sur un devis : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon null (→ alertes de l'équipe) */
@@ -2735,7 +2744,7 @@ async function createApp(opts = {}) {
        ne fait pas revenir la fiche à « Devis envoyé » (le chronomètre de la discussion continue) */
     if (statut === 'devis_envoye' && d.statut === 'discussion') return;
     const { annulee: _an, cloture: _cl, ...dn } = d; /* nouvelle étape (nouveau devis envoyé…) : la fiche n'est plus annulée ni clôturée */
-    const h = { ...dn, ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
+    const h = { ...ARCH_REFUS.sortir({ ...dn, statut }), ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
     /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
        jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
     /* pas de prise en charge par l'IA ou le client : sinon, pendant que l'IA envoie son devis, la demande filait quelques secondes
@@ -2972,7 +2981,7 @@ async function createApp(opts = {}) {
        « 100 % » venait des seuls devis signés ou refusés). Comme dans Opportunités en cours : celles archivées toutes seules (date passée) restent
        comptées, celles archivées à la main (essais) non. */
     const recues = dem.map(d => d.data).filter(d => {
-      if (!d || d.type === 'contact' || d.supprime || (d.archive && d.archive.auto !== 'date') || (vis && !vis.demandes.has(d.id))) return false;
+      if (!d || d.type === 'contact' || d.supprime || (d.archive && !d.archive.auto) || (vis && !vis.demandes.has(d.id))) return false;
       if (!com || !d.archive) return ok(comDem(d));
       const l = dv.map(x => x.data).filter(v => v?.demandeId === d.id), m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0];
       return ok(nomDe(d.commercial) || nomDe(m?.commercial)); /* ses devis sont hors de devisTous */
@@ -4191,7 +4200,7 @@ ${texteAppel}`;
     if (coll === 'demandes') for (const k of ['annulee', 'cloture']) { if (before?.[k] && (!data.statut || data.statut === before.statut)) data[k] = before[k]; else delete data[k]; }
     if (coll === 'demandes' && before?.annulee && !data.annulee) await FIN_OPP.rouvrirFactures(id);
     if (coll === 'demandes') { if (before?.facturation) data.facturation = before.facturation; else delete data.facturation; } /* changée par « ✏ Modifier l'événement et les adresses » */
-    if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; if (before?.archiveDateNon) data.archiveDateNon = true; } /* « 📦 Archiver » : changé seulement par son bouton */
+    if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; if (before?.archiveDateNon) data.archiveDateNon = true; if (data.statut) data = ARCH_REFUS.sortir(data); } /* « 📦 Archiver » : changé seulement par son bouton */
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
     /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » avec une raison annule aussi le devis signé ;
        « ↺ Réactiver la fiche » le remet comme avant */
@@ -5868,7 +5877,7 @@ ${texteAppel}`;
         delete suite.archive;
         /* archivée toute seule (date passée) puis remise à la main : plus jamais archivée automatiquement,
            et si elle venait de « Nouvelles opportunités », elle y retourne (Jean-Luc, 2026-12-21) */
-        if (d.archive?.auto) { suite.archiveDateNon = true; if (/^automatique/.test(d.classeePar || '')) { delete suite.classee; delete suite.classeePar; } }
+        if (d.archive?.auto) { if (d.archive.auto === 'date') suite.archiveDateNon = true; if (/^automatique/.test(d.classeePar || '')) { delete suite.classee; delete suite.classeePar; } }
       }
       await store.set('demandes/' + id, suite);
       n++;
@@ -7062,7 +7071,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     let x = { ...d, observations: [...(d.observations || []), ...(texte ? [{ id: rid(6), at: now, par, texte, etape }] : [])] };
     if (!deja) { delete x.annulee; delete x.cloture; }
     if (!deja) x = { ...x, statut: etape, ...(d.statut === 'refuse' ? { reactiveeLe: now, motifRefus: '' } : {}), historique: [...(d.historique || []), { at: now, statut: etape, par }] };
-    x = priseDe(x, par, etape === 'accord' ? 'accord client' : 'en discussion');
+    x = priseDe(ARCH_REFUS.sortir(x), par, etape === 'accord' ? 'accord client' : 'en discussion');
     await store.set('demandes/' + d.id, x);
     if (texte && d.clientId) {
       const c = await store.get('clients/' + d.clientId);
@@ -11150,6 +11159,12 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     return faits;
   }
   app.locals.archiverDatesPassees = archiverDatesPassees;
+  /* refus en ligne d'avant le 2027-01-02 : archivés une seule fois, rien n'est envoyé */
+  app.locals.archiverRefusClients = async () => {
+    const faits = await ARCH_REFUS.reprise(store);
+    if (faits.length) audit({ name: 'Automatique' }, 'opportunités archivées automatiquement (refusées en ligne par le client)', 'demandes', faits.length + ' fiche' + (faits.length > 1 ? 's' : '') + ' : ' + faits.join(', '));
+    return faits;
+  };
   if (!opts.noTimers && env.JP_NO_TIMERS !== '1') {
     /* demandes de l'ancien site arrivées depuis l'arrêt du transfert vers Teamleader (24/12, 5 h 47) et archivées par erreur : une seule fois, rien n'est envoyé (Jean-Luc, 2026-12-27) */
     setTimeout(() => BOITE.reprendreAncienSite('2026-12-24T04:45:00Z').then(r => { if (r) log.log?.('[ancien site] demandes reprises : ' + (Object.values(r).join(', ') || 'aucune')); }).catch(e => log.error?.('[ancien site]', e)), 50e3).unref();
@@ -11180,6 +11195,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => renvoyerAnniv1221().catch(e => log.error?.('[reprise anniv 21/12]', e)), 75e3).unref();
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     /* opportunités dont la date d'événement est passée : archivées toutes seules (Jean-Luc, 2026-12-21) */
+    setTimeout(() => app.locals.archiverRefusClients().catch(e => log.error?.('[archive refus]', e)), 20e3).unref();
     setTimeout(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 40e3).unref();
     setTimeout(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 90e3).unref(); setInterval(() => EFFACER.purger().catch(e => log.error?.('[contacts effacés]', e)), 36e5).unref();
     setInterval(() => archiverDatesPassees().catch(e => log.error?.('[archive dates passées]', e)), 36e5).unref();
