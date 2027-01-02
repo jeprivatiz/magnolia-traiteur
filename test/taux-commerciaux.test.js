@@ -16,6 +16,7 @@ test('taux par commercial : signées sur toutes ses opportunités', () => {
 });
 
 test('réservé au propriétaire, même un administrateur ne le voit pas', async () => {
+  assert.match(js, /\.\.\.\(session\.compteurIa \? \[\[baseTaux\.length/, 'pavé « taux de signature » compris');
   assert.match(js, /const tauxCom = session\.compteurIa \? tauxParCommercial\(/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
