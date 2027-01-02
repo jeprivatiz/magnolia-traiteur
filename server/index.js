@@ -8065,6 +8065,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     try { if (!await COPIE_ORDI.envoyer(req.params.id, +req.params.n, res)) res.status(410).type('text/plain; charset=utf-8').send('Cette préparation n’est plus valable : revenez dans Outils et appuyez de nouveau sur « Préparer la copie ».'); }
     catch (e) { log.error?.('[copie ordinateur]', e.message); if (!res.headersSent && !res.destroyed) throw e; }
   }));
+  /* Médiathèque › Photos de l'ancien site (Jean-Luc, 2027-01-02) : copie de l'ancien WordPress dans le stockage de la sauvegarde, server/anciennes-photos.js */
+  const ANCIENNES = require('./anciennes-photos'), AP = ANCIENNES.createAnciennesPhotos({ store, log, configuree: SAUVEGARDE.configuree, s3: SAUVEGARDE.stockage });
+  ANCIENNES.routes(A, { AP, sameSite, json, peut, wrap, audit, rangerMedia });
   A.get('/actions/disque/alerte', (req, res) => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); res.json(a && (a.juste || store.erreur) ? { ...a, baseErreur: !!store.erreur } : { ok: true }); });
   A.get('/actions/bandeaux-defaut', (req, res) => res.json(views.BANDEAUX_DEFAUT));
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
@@ -11208,6 +11211,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
     setTimeout(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 180e3).unref(); setInterval(() => SAUVEGARDE.tour().catch(e => log.error?.('[sauvegarde]', e)), 10 * 6e4).unref(); /* une fois par nuit, dès 3 h */
+    setTimeout(() => AP.tour().catch(e => log.error?.('[anciennes photos]', e)), 120e3).unref(); setInterval(() => AP.tour().catch(e => log.error?.('[anciennes photos]', e)), 10 * 6e4).unref(); /* copie unique de l'ancien site, reprise après une coupure */
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => TEMPS.alertes().catch(e => log.error?.('[heures dépassées]', e)), 15 * 6e4).unref(); /* SMS au responsable */
     setInterval(() => TEMPS.mails().catch(e => log.error?.('[bilan de la semaine]', e)), 15 * 6e4).unref(); /* le lundi dès 8 h */

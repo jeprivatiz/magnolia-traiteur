@@ -8218,3 +8218,13 @@ a.mc-b:hover { background: var(--vert); color: var(--carte); }
 .stk-val-v { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--ligne); }
 .stk-val-v .stk-act, .stk-val-s { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .stk-val-s .btn { white-space: normal; text-align: left; }
+/* Médiathèque › Photos de l'ancien site (2027-01-02) */
+.ap-c { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--carte); }
+.ap-c > a { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; background: var(--doux); }
+.ap-c img { width: 100%; height: 100%; object-fit: cover; }
+.ap-i { font-size: 40px; }
+.ap-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.ap-c .row { margin-top: auto; flex-wrap: wrap; gap: 6px; }
+.ap-c .row .btn { flex: 1 1 auto; justify-content: center; }
+.ap-pages { justify-content: center; align-items: center; margin-top: 16px; }
+@media (max-width: 560px) { .mgrid.big[data-apgrille] { grid-template-columns: repeat(2, 1fr); } }

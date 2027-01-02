@@ -547,7 +547,7 @@ function nomPropre(v) {
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, bons, remarketing, anniversaires, demandes, suivi, validees, devis, factures, depenses, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, 'produits-teamleader': produitsTeamleader, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, temps, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds, 'estimation-romain': estimationCom, 'regles-envoi': reglesEnvoi, envois };
-    let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
+    let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : route === 'medias' && id === 'ancien-site' && peut('admin') ? anciennesPhotos : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && !session.partage?.length && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
     if (dansCrm(route)) mem.set('mg_crm_last', route);
@@ -15203,11 +15203,50 @@ function nomPropre(v) {
     });
   };
 
+  /* ---------- photos de l'ancien site (Jean-Luc, 2027-01-02, server/anciennes-photos.js) : #/medias/ancien-site ---------- */
+  async function anciennesPhotos() {
+    return page('Photos de l’ancien site', '<a class="btn ghost" href="#/medias">← Médiathèque</a>', `<p class="muted">Les photos, vidéos et documents de votre ancien WordPress. Ils ne sont pas sur le nouveau site : appuyez sur « + Médiathèque » pour vous servir d’une photo.</p>
+      <div data-apetat></div>
+      <form class="bh mq-barre" data-apform><input type="search" placeholder="Rechercher par nom de fichier : péniche, buffet, loft…" data-mq aria-label="Rechercher">
+        <select data-apannee aria-label="Année"><option value="">Toutes les années</option></select>
+        <select data-aptype aria-label="Type"><option value="">Tout</option><option value="photo">Photos</option><option value="video">Vidéos</option><option value="document">Documents</option></select><span class="muted sm" data-mcount></span></form>
+      <div class="mgrid big" data-apgrille><p class="muted">Chargement…</p></div><div class="row ap-pages" data-appages></div>`);
+  }
+  anciennesPhotos.after = () => {
+    const U = A + '/actions/anciennes-photos', grille = $('[data-apgrille]'); let n = 1, tour = 0, attente;
+    const lien = (p, plus = '') => esc(`${U}/fichier?p=${encodeURIComponent(p)}${plus}`);
+    const charger = async () => {
+      const t = ++tour; let d;
+      try { d = await api(`${U}?${new URLSearchParams({ q: $('[data-mq]').value, annee: $('[data-apannee]').value, type: $('[data-aptype]').value, page: n })}`); }
+      catch (e) { if (t === tour && grille.isConnected) grille.innerHTML = `<p class="errbox">${esc(e.message)}</p>`; return; }
+      if (t !== tour || !grille.isConnected) return;
+      const nb = x => x.toLocaleString('fr-FR'), s = x => (x > 1 ? 's' : '');
+      $('[data-apetat]').innerHTML = d.fini ? `<p class="okbox">✓ Copie terminée et contrôlée : ${nb(d.copies)} fichiers (${tailleFr(d.octets)}).</p>`
+        : !d.configuree ? '<p class="errbox">L’espace de stockage n’est pas relié.</p>'
+          : `<p class="okbox">⏳ Copie de l’ancien site en cours : ${nb(d.copies)} fichier${s(d.copies)}${d.total ? ' sur ' + nb(d.total) : ''}. Vous pouvez fermer cette page.${d.erreur && !d.enCours ? ' Reprise automatique dans quelques minutes.' : ''}</p>`;
+      const an = $('[data-apannee]'), choix = an.value; an.innerHTML = '<option value="">Toutes les années</option>' + d.annees.map(a => `<option${a === choix ? ' selected' : ''}>${esc(a)}</option>`).join('');
+      $('[data-mcount]').textContent = `${nb(d.trouves)} fichier${s(d.trouves)}`; n = d.page;
+      grille.innerHTML = d.items.map(x => { const nom = x.p.split('/').pop(); return `<div class="ap-c"><a href="${lien(x.p)}" target="_blank" rel="noopener" title="${esc(nom)}">${x.vignette ? `<img src="${lien(x.p, '&v=1')}" alt="" loading="lazy">` : `<span class="ap-i">${x.g === 'video' ? '🎬' : x.g === 'photo' ? '🖼' : '📄'}</span>`}</a>
+        <span class="ap-n">${esc(nom)}</span><span class="muted sm">${esc(x.p.slice(5, 7) + '/' + x.p.slice(0, 4))} · ${tailleFr(x.o)}</span>
+        <div class="row"><a class="btn ghost sm" href="${lien(x.p, '&dl=1')}" download>⬇ Télécharger</a>${x.g === 'document' ? '' : `<button type="button" class="btn sm" data-apm="${esc(x.p)}">+ Médiathèque</button>`}</div></div>`; }).join('') || '<p class="muted">Aucun fichier ne correspond.</p>';
+      $('[data-appages]').innerHTML = d.pages > 1 ? `<button type="button" class="btn ghost" data-apv="-1"${n < 2 ? ' disabled' : ''}>← Précédente</button><span>Page ${nb(n)} sur ${nb(d.pages)}</span><button type="button" class="btn ghost" data-apv="1"${n >= d.pages ? ' disabled' : ''}>Suivante →</button>` : '';
+    };
+    const depuisDebut = () => { n = 1; charger(); };
+    $('[data-apform]').addEventListener('submit', e => { e.preventDefault(); depuisDebut(); });
+    $('[data-mq]').addEventListener('input', () => { clearTimeout(attente); attente = setTimeout(depuisDebut, 300); });
+    $$('[data-apannee], [data-aptype]').forEach(x => x.addEventListener('change', depuisDebut));
+    $('[data-appages]').addEventListener('click', e => { const b = e.target.closest('[data-apv]'); if (!b) return; n += +b.dataset.apv; charger().then(() => $('[data-apform]')?.scrollIntoView({ block: 'start' })); });
+    grille.addEventListener('click', async e => {
+      const b = e.target.closest('[data-apm]'); if (!b) return; b.disabled = true;
+      try { await api(A + '/actions/anciennes-photos/mediatheque', { method: 'POST', body: { p: b.dataset.apm } }); b.textContent = '✓ Ajoutée'; toast('Ajoutée à la Médiathèque.'); } catch (err) { b.disabled = false; toast(err.message, true); }
+    });
+    charger();
+  };
   /* ---------- médiathèque ---------- */
   async function medias() {
     const m = await api(A + '/actions/medias'); cache.medias = m;
     const nomes = [...m.envoyes, ...m.site].filter(x => x.nom).length;
-    return page('Médiathèque', '<label class="btn up">+ Envoyer des photos ou vidéos<input type="file" accept="image/*,video/mp4" multiple hidden data-up></label>', `<p class="muted">${m.envoyes.length} fichiers envoyés depuis le back-office · ${m.site.length} photos et vidéos reprises du brouillon · ${nomes} image${nomes > 1 ? 's' : ''} nommée${nomes > 1 ? 's' : ''}. Les photos de téléphone sont réduites automatiquement avant l’envoi.</p>
+    return page('Médiathèque', (peut('admin') ? '<a class="btn ghost" href="#/medias/ancien-site">🗄 Photos de l’ancien site</a>' : '') + '<label class="btn up">+ Envoyer des photos ou vidéos<input type="file" accept="image/*,video/mp4" multiple hidden data-up></label>', `<p class="muted">${m.envoyes.length} fichiers envoyés depuis le back-office · ${m.site.length} photos et vidéos reprises du brouillon · ${nomes} image${nomes > 1 ? 's' : ''} nommée${nomes > 1 ? 's' : ''}. Les photos de téléphone sont réduites automatiquement avant l’envoi.</p>
       <p class="mq-aide">👆 <b>Cliquez sur une image</b> pour lui donner un nom ou la supprimer. Pour en supprimer plusieurs, <b>cochez la case</b> dans leur coin.</p>
       <div class="bh mq-barre"><input type="search" placeholder="Rechercher par nom d’image, client, ville ou fichier…" data-mq><span class="muted sm" data-mcount></span></div>
       ${(() => { const pp = m.envoyes.filter(x => x.infos); if (!pp.length) return ''; const opts = k => [...new Set(pp.map(x => x[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => `<option>${esc(v)}</option>`).join('');

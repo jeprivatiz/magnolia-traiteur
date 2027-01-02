@@ -148,7 +148,7 @@ function createSauvegarde({ store, env, dirs, dbFile, log = console, alerter = a
     const d = (await store.get(ETAT)) || {};
     return { configuree: configuree(), manque, enCours, dernierOk: d.dernierOk || null, erreur: d.erreur || null, verrou: !!d.verrou, copies: [...(d.copies || [])].reverse().map(({ at, octets, docs }) => ({ at, octets, docs })) };
   }
-  return { configuree, lancer, tour, etat, aCopier, copieBase };
+  return { configuree, lancer, tour, etat, aCopier, copieBase, stockage: client };
 }
 
 module.exports = { createSauvegarde, copieBase, lireCopie, aEffacer, reglagesDe, VARIABLES };
