@@ -1,0 +1,8 @@
+{
+ "nonce": "mye0pzlm4e84fc6a",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA5sq1fXGUuvV9B9tnaWiS\n/U0tesykdYwDhX98FOC/c5QxvXHTiwN2bX5WCPnH4LQRuxAXCG88cHLNxWwBz54y\n/OAo3djSgRjrY1H8SmumkM+F5KEJg5+aXTzPLXO+2ZfP4YtI2CjOdh0wbEZhX6Ow\nmCbDHVJbhryTuC5W2hlt7bZ38SgE/D7nLXJOgIdKoLzw0hVugtfy0+yrtr5m0g1d\n+jr4C+tN3eX3RCKnrKX2wYIvhKT7piUyIdKu1M/LzrMj7PKMaPLzHi/kis/RHwZX\nEBfyo5roEjTNFonttEwg3VsCcChM20rZ/y9TG/K7avpgnDj74X9wCvHHwcI48LoT\ndAcc2Xvd3c3VF3w2zh/B0srqvbcpL0KX5FC25iqffML8DptUM6x3N4n5LXK6CUOc\n3AXI1ZnsjAZcnbUcUgRMwq76jKUC1u4lAbW/lhJxeL4PDQ1CpcrUJJ/QRsZNlRvE\nVu/X1BPGkM9BQ7kO3twm0VauI8Hl3GQfpAI8nbckvAd9APJlS+be/6o3Ikx51UQ6\n3JZqFhTXsPUC6wVeYAZ6KzBWyEJxvUMO8ZLoDmi26Efx4OgFWB3oYwZqr3hXzHYP\nM+hmC+rXJAoMcMIUCp6c/vnI/NuqQdltrupLG9uhMYXvkP9WuShUJPR2KBrXOByl\nGgYSQcRN8WzUXxs4uHwM2G0CAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "liste:_audit?n=500&tri=at&champs=at,who,op,path,resume",
+  "liste:tickets?n=500&champs=demandeId,luPar,luLe,nonLu,responsable,createdAt,archive,statut,archiveAuto"
+ ]
+}
