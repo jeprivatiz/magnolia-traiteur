@@ -571,7 +571,7 @@ const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="bt
    sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
 const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
 /* rappel des règles de commande (Jean-Luc, 2026-12-23), sur les formulaires de demande de devis */
-const reglesTraiteurHtml = R => `<p class="small regles-tr">ℹ️ Traiteur : commande minimum <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC pour les particuliers, ${DT_V.eur(DT_V.minCents(R.tarifs, true))} TTC pour les entreprises</b>, hors frais de livraison, au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b> (plateaux repas à part).</p>`;
+const reglesTraiteurHtml = (R, c) => `<p class="small regles-tr">ℹ️ Traiteur : commande minimum <b>${DT_V.eur(DT_V.minCents(R.tarifs))} TTC pour les particuliers, ${DT_V.eur(DT_V.minCents(R.tarifs, true))} TTC pour les entreprises</b>, hors frais de livraison, au moins <b>${DT_V.delaiJours(R.tarifs)} jours à l’avance</b>${c && lienMasque(c, '/plateaux-repas') ? '' : ' (plateaux repas à part)'}.</p>`;
 /* prefill : formulaire déjà rempli (lien « Demander mon devis traiteur −10 % » de l'e-mail d'un lieu 1001/ABC Salles, Jean-Luc 2026-12-17) ;
    offre : { token, pct, jusqu, lieu } → bandeau doré + champ caché, la fenêtre s'ouvre toute seule */
 function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, offre = null } = {}) {
@@ -594,7 +594,7 @@ function conseilModal(c, { page = '', nom = '', evenement = '', prefill = null, 
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
-    ${reglesTraiteurHtml(R)}
+    ${reglesTraiteurHtml(R, c)}
     <button class="btn btn-vert wide" data-send>${offre ? `Recevoir mon devis traiteur −${esc(offre.pct)} %` : 'Recevoir mon devis estimatif'}</button>
     <p class="cons-tel">Ou appelez-nous : <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
   </form></div></dialog>`;
@@ -2426,18 +2426,25 @@ const FAQ_ENT = [
   ['Livrez-vous en dehors de l’Île-de-France ?', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France. Pour un événement en province, contactez-nous : nous étudions chaque demande.'],
   ['Pouvez-vous fournir le personnel et le matériel ?', 'Oui : maîtres d’hôtel, serveurs, barmen, mange-debout, nappage, vaisselle et buffets. Nous installons et nous reprenons tout après l’événement.'],
 ];
+/* Plateaux repas fermés (rubrique masquée, Jean-Luc 2026-12-28, réouverture prévue en septembre 2027) : la page Entreprises n'en parle
+   plus nulle part. Rien n'est supprimé : tout revient seul dès que la rubrique est de nouveau affichée au back-office. */
+const sansPlateauxRepas = t => String(t || '').replace(/,\s*plateaux[ \u00a0]repas(?=\s*[,.:]|\s+et\b)/gi, '').replace(/plateaux[ \u00a0]repas,\s*(\S)/gi, (m, l) => /^P/.test(m) ? l.toUpperCase() : l);
 function entreprises(c) {
+  const avecPR = !lienMasque(c, '/plateaux-repas'), txt = t => avecPR ? t : sansPlateauxRepas(t);
+  const faqEnt = avecPR ? FAQ_ENT : FAQ_ENT.map(([q, r]) => [q, r.replace(', et la veille avant midi pour des plateaux repas', '').replace('séminaire, au moins', 'séminaire, et au moins')]);
+  const evtsEnt = avecPR ? EVTS_ENT : EVTS_ENT.map(e => e === 'Plateaux repas / déjeuner' ? 'Déjeuner de travail' : e);
   /* fond « cocktail champagne » (Jean-Luc, 2026-12-06), comme l'ambiance mer de /grand-large et la livraison de /plateaux-repas :
      vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cocktail-entreprises.md) ; mécanique .mer-fond + video[data-mer] */
   const FC = '/site/v/entreprises/fond-cocktail';
   const fondEnt = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FC}.jpg"><source src="${FC}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FC}.mp4?v=1" type="video/mp4"></video></div>`;
   /* anciens titres remplacés par le titre du moment, même s'ils restent enregistrés (Jean-Luc, 2026-11-28 : « Magnolia Traiteur » / « le partenaire des entreprises ») */
   const ANCIENS_TITRES_ENT = new Set(['Traiteur pour les entreprises', 'Magnolia|le traiteur des entreprises']);
-  const R = c.reglages, B = bandeauDe(c, 'entreprises'), A = R.accueil || {};
+  const R = c.reglages, B0 = bandeauDe(c, 'entreprises'), B = { ...B0, chapo: txt(B0.chapo), introTexte: txt(B0.introTexte) }, A = R.accueil || {};
   /* le plateau de mini-clubs (photo du coffret depuis la brochure) devient le Coffret italien (Jean-Luc, 2026-11-28) */
   const fiches = ((R.bandeaux?.entreprises?.fiches || []).length ? R.bandeaux.entreprises.fiches : FICHES_ENT).map(s => s === 'plateau-de-80-mini-clubs' ? 'coffret-italien-mamma-mia' : s).map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
   const rubVue = new Set(c.rubriques.filter(r => r.statut !== 'masque').map(r => '/' + r.slug).concat('/lieux'));
   const tuiles = BESOINS_ENT.map(([t, sous, href, photo, noms]) => {
+    if (!avecPR && t === 'Plateaux repas & coffrets') { t = 'Coffrets à partager'; sous = 'Pour vos réunions, livrés prêts à servir'; }
     if (Array.isArray(href)) {
       const duo = href.map((h, i) => ({ h, nom: noms?.[i] || '', r: c.rubriques.find(x => '/' + x.slug === h) })).filter(x => rubVue.has(x.h));
       if (!duo.length) return null;
@@ -2484,21 +2491,21 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
   <form class="card-form" data-entreprise novalidate>
     <label>Société<input name="societe" required maxlength="120" autocomplete="organization"></label><div class="f2"><label>Prénom <i class="obl">*</i><input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2 data-lib="votre prénom"></label><label>Nom <i class="obl">*</i><input name="nomFamille" data-lib="votre nom" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">
     <div class="f2"><label>E-mail professionnel<input type="email" name="email" required autocomplete="email"></label><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label></div>
-    <label>Type d’événement<select name="evenement">${EVTS_ENT.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
+    <label>Type d’événement<select name="evenement">${evtsEnt.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
     <div class="f2 ent-2"><label>Personnes<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre de personnes"></label><label>Date<input type="date" name="date" required></label></div>
     <div class="f2 ent-2"><label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75008"></label><label>Paiement souhaité<select name="paiement">${PAIEMENTS_ENT.map(x => `<option>${esc(x)}</option>`).join('')}</select></label></div>
     ${choixEnviesHtml(ENVIES_ENT, { qui: 'personnes', exemple: 'Ex. : cocktail à 18 h 30, avec 2 serveurs et du champagne.' })}
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
-    ${reglesTraiteurHtml(R)}
+    ${reglesTraiteurHtml(R, c)}
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
-<section class="wrap prose ent-faq"><h2>Questions fréquentes des entreprises</h2>${FAQ_ENT.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
+<section class="wrap prose ent-faq"><h2>Questions fréquentes des entreprises</h2>${faqEnt.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
 <section class="cta wrap"><h2>Votre prochain événement d’entreprise commence ici</h2><div class="row"><a class="btn btn-vert" href="#devis-entreprise">Demander mon devis</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></section>`;
   const schema = [{ '@context': 'https://schema.org', '@type': 'Service', name: 'Traiteur pour les entreprises', serviceType: 'Traiteur événementiel pour entreprises', provider: { '@type': 'Caterer', name: R.nom, telephone: R.telephone }, areaServed: 'Île-de-France' },
-    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ_ENT.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
-  return layout(c, { title: 'Traiteur entreprise : cocktails, plateaux repas, séminaires', description: B.chapo, body, path: '/entreprises', schema, image: B.photo, bodyClass: 'page-ent page-entc' });
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqEnt.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
+  return layout(c, { title: avecPR ? 'Traiteur entreprise : cocktails, plateaux repas, séminaires' : 'Traiteur entreprise : cocktails, buffets, séminaires', description: B.chapo, body, path: '/entreprises', schema, image: B.photo, bodyClass: 'page-ent page-entc' });
 }
 
 /* ---------- page Anniversaire : page d'arrivée de la publicité « traiteur anniversaire » pour les particuliers (Jean-Luc, 2026-11-30) ----------
@@ -2607,7 +2614,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     <p class="cons-err" data-cons-err role="alert"></p>
-    ${reglesTraiteurHtml(R)}
+    ${reglesTraiteurHtml(R, c)}
     <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Vos questions sur votre anniversaire</h2>${FAQ_ANNIV.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>

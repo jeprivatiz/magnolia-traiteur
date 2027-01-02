@@ -47,3 +47,28 @@ test('page Entreprises et demande entreprise', async () => {
     assert.equal(dem[0].devisAuto?.envoye, false);
   } finally { srv.close(); }
 });
+
+test('page Entreprises : plateaux repas absents quand la rubrique est masquée, de retour quand elle rouvre', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, method = 'GET', body) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); try { return JSON.parse(t); } catch { return t; }
+  };
+  try {
+    await call('/api/auth/login', 'POST', { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' });
+    const rub = (await call('/api/admin/rubriques')).find(r => r.slug === 'plateaux-repas');
+    const statut = async st => assert.ok(!(await call('/api/admin/rubriques/plateaux-repas', 'PUT', { ...rub, statut: st })).error);
+    await statut('masque');
+    const ferme = await call('/entreprises');
+    assert.doesNotMatch(ferme, /plateaux[ \u00a0]repas/i);
+    for (const t of ['Coffrets à partager', 'coffret-bois-9-cases.webp', 'Petits-déjeuners, cocktails, séminaires', 'Déjeuner de travail']) assert.ok(ferme.includes(t), t);
+    await statut('publie');
+    const ouvert = await call('/entreprises');
+    for (const t of ['Plateaux repas &amp; coffrets', 'Petits-déjeuners, plateaux repas, cocktails', 'Plateaux repas / déjeuner', 'la veille avant midi pour des plateaux repas']) assert.ok(ouvert.includes(t), t);
+  } finally { srv.close(); }
+});
