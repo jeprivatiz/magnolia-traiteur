@@ -7869,6 +7869,12 @@ function nomPropre(v) {
     suiviDessin();
     $('#qsList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  /* commercial → { signees, total, pct } (signées = accord, réservé ou terminé) */
+  function tauxParCommercial(L) {
+    const m = new Map();
+    for (const o of L) { if (!o.com) continue; const t = m.get(o.com) || { signees: 0, total: 0 }; t.total++; if (['acc', 'ok'].includes(o.cat)) t.signees++; t.pct = Math.round(t.signees / t.total * 100); m.set(o.com, t); }
+    return m;
+  }
   function suiviDessin() {
     const tl = $('#opTl'); if (tl) { const o = (cache.opps || []).find(x => x.d.id === tl.dataset.optl); tl.innerHTML = o ? ficheTimeline(o) : ''; return; }
     const box = $('#qs'); if (!box) return;
@@ -7924,13 +7930,17 @@ function nomPropre(v) {
     const list = (voirArch ? archL.filter(o => mine(o)) : all.filter(o => inF(o, SV.f) && motifOk(o))).filter(o => !S || S.split(/\s+/).every(w => hay(o).includes(w)))
       .sort((x, y) => String(y.tri).localeCompare(String(x.tri)));
     const owners = commerciaux();
+    /* taux de signature à côté de chaque nom de la case « Commercial », pour Jean-Luc seul (2027-01-02) : même calcul que le pavé
+       « taux de signature », dans la période et les filtres choisis. Les comptes sans « toutes les opportunités » n'en reçoivent pas les données. */
+    const tauxCom = session.compteurIa ? tauxParCommercial([...all, ...archL.filter(o => o.d.archive?.auto === 'date')].filter(inP)) : null;
+    const tauxTxt = n => { const t = tauxCom?.get(n); return t ? `${t.pct} % (${t.signees} sur ${t.total})` : 'aucune opportunité'; };
     const arch = ['ok', 'ko', 'clos', 'ann'].includes(SV.f) || voirArch || !!VUE_PAVE[SV.f];
     const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
     const nSel = SV.sel.size;
     /* « Filtrer par règles » dans un cadre repliable (Jean-Luc, 2026-12-21) ; plié, on voit quand même si un filtre est actif */
     box.innerHTML = `<section class="box sv-rg"><h2>Filtrer par règles${SVR.etat ? `<small class="sv-rg-on">🔎 filtre actif : ${all.length} sur ${tout0.filter(o => !o.d.archive).length}</small>` : ''}</h2>${barreRegles(SVR, all.length, tout0.filter(o => !o.d.archive).length)}</section><div class="qs-owners">${tlRow}<div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
-      <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
-        <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
+      <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}${tauxCom ? ' · ' + tauxTxt(n) : ''}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
+        <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}${tauxCom ? `<small class="qs-ctaux">🔒 Le pourcentage à côté de chaque nom = opportunités signées sur toutes celles de la personne (refusées et archivées pour date passée comprises)${SV.p !== 'all' || SV.tl || SVR.etat ? ', avec la période et les filtres choisis' : ''}. Vous seul le voyez.</small>` : ''}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''} ou annulée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
       <div class="kpis qk qk-ht">${kpis.map(([v, l, plus, f]) => { const on = SV.f === f && f !== 'all'; return `<button type="button" class="qk-b${on ? ' on' : ''}" data-qf="${on ? 'all' : f}" title="${on ? 'Revenir aux opportunités en cours' : 'Voir ces opportunités dans la liste en dessous'}"><b>${esc(v)}</b><span>${esc(l)}</span>${plus || ''}<em class="qk-voir">${on ? '✕ Revenir à la liste' : 'Voir la liste ›'}</em></button>`; }).join('')}</div>
       ${archBientotHtml(all.filter(mine).map(o => o.d), archL.filter(mine).map(o => o.d))}
