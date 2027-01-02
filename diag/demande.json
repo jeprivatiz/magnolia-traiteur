@@ -1,0 +1,8 @@
+{
+ "nonce": "mye2okzyf60538fb",
+ "cle": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAzQjMujXEM8Cfi4VLPTuI\nKhNK6V6EHk4Ec41eDinko/YmBN09iClOA4txy9Tq+K3x/Mle1DM4B661hvMpYNng\n2UdO8z4c5jdu+BgKsHc+2f0r3kS+DlMenuOgSUN9+Pf647OeWk8z92+bIU7+8kez\n7QNQFH5H/w+OLGTmrtrhX8GZm8nji2uZDmuBDono6/N6Pvs1fepJJlH8txWihSiZ\nsnrbOccBAaF2/O5VnjmarsbC8+zven3lh+S+eYzTQyGdC27l78Mn/gKa5epMISQ3\nYfQ1Cx9htWaqamzSmzZr2eXihW0IhoarZh/idGLhhLqvuP+UDuX4kUcpffxa08Te\nsNhirqaroBG5JqhGrCkg4NAsRGCmw1JOSUzXTpm6BZbt6mClhljpVaXkI2BHshsh\nUtJ9PbupYA/0uJkBLvQ4Q5SjwwCSWPl0p3gerL3s6asnoJE6euxdnUHxPkY9Jloi\njQ2qcF6kSyl+gfqFwd/ZBsOgAjn6HOjcsPjhmWNsTKuO6OeH5zcRpHQ0gnq4bWoM\ny2ZVLzTVHF44RXCAFJYBlrQUA/Xqy9EIyBiQR8pAeIXKXgb8IZUXaa4821PUXCD1\nXPcMNogBRlto7WTuMLh/pT/agjP4iSr+AvEAih5oyQ67Rdo0tz7xMyAURcG/KuW6\nWwSezUSDcRyuf+g+zQTOrpsCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+ "requetes": [
+  "doc:_sauvegarde/etat",
+  "doc:_sauvegarde/fichiers"
+ ]
+}
