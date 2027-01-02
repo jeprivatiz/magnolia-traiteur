@@ -100,6 +100,10 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     assert.match(aPaul[0].payload.subject, /devis estimatif/);
     assert.match(aPaul[0].payload.htmlContent, /Merci d’avoir pensé à Magnolia Traiteur/); assert.match(aPaul[0].payload.htmlContent, /retravailler ensemble/); assert.match(aPaul[0].payload.htmlContent, /vous appellera très prochainement/);
     assert.equal(envois.filter(e => e.kind === 'sms' && /611223344$/.test(e.payload.recipient) && !e.equipe).length, 1, 'un seul SMS au client');
+    /* le SMS invite le client à nous contacter, sans promettre un appel (Jean-Luc, 2027-01-02) */
+    const smsPaul = envois.find(e => e.kind === 'sms' && /611223344$/.test(e.payload.recipient) && !e.equipe).payload.content;
+    assert.match(smsPaul, /^Magnolia Traiteur : suite à votre demande de devis, votre devis estimatif \S+ \(.+ TTC\) est prêt\. N'hésitez pas à nous contacter au 0[\d ]+\. Consultez votre devis : https?:\/\/\S+\/devis\/\S+$/);
+    assert.doesNotMatch(smsPaul, /commercial/);
     /* toutes les demandes du site (Jean-Luc 2026-12-10) : la page Anniversaire reçoit aussi son devis estimatif */
     const a = await call('/api/demandes', { method: 'POST', body: { prenom: 'lea', nomFamille: 'petit', email: 'lea@example.test', tel: '0622334455', evenement: '40 ans', date, invites: '35', message: 'Buffet libanais et gâteau', anniversaire: true, lignes: [] } });
     assert.equal(a.status, 200, JSON.stringify(a.j));
