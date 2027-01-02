@@ -869,6 +869,11 @@ a.qs-back { display: inline-flex; align-items: center; text-decoration: none; }
 .qs-csel select:focus{outline:none}
 .qs-cname{flex:1 1 100%;font-size:15px;color:var(--bo-ink);padding:8px 12px;border-radius:10px;background:var(--bo-tint)}
 .qs-cname b{color:var(--bo-green)}
+.qs-orow{min-width:0}
+.qs-csel{max-width:100%;min-width:0;box-sizing:border-box}
+.qs-csel select{min-width:0;flex:0 1 auto;text-overflow:ellipsis}
+@media(max-width:560px){.qs-csel select{max-width:56vw;font-size:14px}}
+.qs-ctaux{display:block;margin-top:4px;font-size:13px;opacity:.8}
 .qs-cname.perso{background:light-dark(#fbf3e4,#2c2418);box-shadow:inset 3px 0 0 var(--bo-gold)}
 /* Fiche client : historique complet */
 .hc-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:center}
