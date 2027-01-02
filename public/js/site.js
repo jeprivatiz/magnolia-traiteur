@@ -6,6 +6,8 @@
   const MG = window.MG || {};
   const T = MG.tarifs || {};
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* « au 07… » cliquable, numéro repris de l'en-tête : on invite le client à nous contacter (Jean-Luc, 2027-01-02) */
+  const auTel = () => { const a = $('.top-tel'), t = a?.textContent.trim(); return t ? ` au <a href="${esc(a.getAttribute('href'))}"><b>${esc(t)}</b></a>` : ''; };
   /* formules de buffet : nom sur une ligne, formule en dessous, sans tiret (copie de server/util.js coupeTitre) */
   /* taille d'une portion, ajoutée au nom partout (Jean-Luc, 2026-11-24) — copie de server/util.js PORTIONS */
   const PORTIONS = [[/^a?c+ras?\b/i, '1 portion = 4 accras'], [/^boudins?\b/i, '1 portion = 1 boudin']];
@@ -1545,7 +1547,7 @@
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
-        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail dans quelques minutes ; un commercial Magnolia vous contactera ensuite pour l’ajuster avec vous.` : 'L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.'}</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
+        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail dans quelques minutes. N’hésitez pas à nous contacter${auTel()} pour l’ajuster ensemble.` : 'L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.'}</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         done.scrollIntoView({ block: 'start' });
         /* même message en fenêtre au milieu de l'écran, pour qu'on le voie tout de suite (Jean-Luc, 2026-12-08) */
         $('.mixte')?.remove();
@@ -1683,7 +1685,7 @@
       try {
         const r = await post('/api/demandes', { ...f, envies: new FormData(consForm).getAll('envies'), conseil: true, lignes: [] });
         conversion('demande', r.ref);
-        consForm.innerHTML = `<div class="merci cons-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail à <b>${esc(f.email)}</b> dans quelques minutes. Un commercial Magnolia vous contactera ensuite au <b>${esc(f.tel)}</b> pour l’ajuster avec vous.</p>` : `Un commercial Magnolia vous contacte très vite au <b>${esc(f.tel)}</b> pour préparer votre devis avec vous.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><button type="button" class="btn btn-vert" data-conseil-fermer>Continuer ma visite</button></p></div>`;
+        consForm.innerHTML = `<div class="merci cons-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail à <b>${esc(f.email)}</b> dans quelques minutes. N’hésitez pas à nous contacter${auTel()} pour l’ajuster ensemble.</p>` : `Un commercial Magnolia vous contacte très vite au <b>${esc(f.tel)}</b> pour préparer votre devis avec vous.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><button type="button" class="btn btn-vert" data-conseil-fermer>Continuer ma visite</button></p></div>`;
       } catch (err) { const m = $('[data-cons-err]', consForm); if (m) m.textContent = err.message; else toast(err.message); btn.disabled = false; btn.textContent = txt; } /* le toast resterait caché derrière la fenêtre */
     });
   }

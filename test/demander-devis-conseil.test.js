@@ -89,7 +89,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     const dv = v.devis || v;
     assert.equal(dv.estimatif, true);
     assert.equal(dv.titre, 'Devis estimatif suite à votre demande');
-    assert.match(dv.intro, /devis estimatif/); assert.match(dv.intro, /Un commercial Magnolia va vous contacter/);
+    assert.match(dv.intro, /devis estimatif/); assert.match(dv.intro, /N’hésitez pas à nous contacter au 0[\d ]+ pour l’ajuster ensemble/); assert.doesNotMatch(dv.intro, /commercial/);
     assert.ok((dv.lignes || []).some(x => x.personnel), 'personnel de service ajouté');
     assert.equal(dv.statut, 'envoye');
     /* un seul e-mail au client : celui du devis, sans accusé de réception avant (Jean-Luc, 2026-12-16), et un seul SMS */
@@ -98,7 +98,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
     const aPaul = envois.filter(e => e.kind === 'email' && e.payload.to?.[0]?.email === 'paul@example.test');
     assert.equal(aPaul.length, 1, aPaul.map(e => e.payload.subject).join(' | '));
     assert.match(aPaul[0].payload.subject, /devis estimatif/);
-    assert.match(aPaul[0].payload.htmlContent, /Merci d’avoir pensé à Magnolia Traiteur/); assert.match(aPaul[0].payload.htmlContent, /retravailler ensemble/); assert.match(aPaul[0].payload.htmlContent, /vous appellera très prochainement/);
+    assert.match(aPaul[0].payload.htmlContent, /Merci d’avoir pensé à Magnolia Traiteur/); assert.match(aPaul[0].payload.htmlContent, /retravailler ensemble/); assert.match(aPaul[0].payload.htmlContent, /N’hésitez pas à nous contacter au 0[\d ]+ : nous ferons le point/); assert.doesNotMatch(aPaul[0].payload.htmlContent, /vous appellera|vous contactera/);
     assert.equal(envois.filter(e => e.kind === 'sms' && /611223344$/.test(e.payload.recipient) && !e.equipe).length, 1, 'un seul SMS au client');
     /* le SMS invite le client à nous contacter, sans promettre un appel (Jean-Luc, 2027-01-02) */
     const smsPaul = envois.find(e => e.kind === 'sms' && /611223344$/.test(e.payload.recipient) && !e.equipe).payload.content;
